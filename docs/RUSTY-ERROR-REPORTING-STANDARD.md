@@ -87,15 +87,15 @@ A safe hold can coexist with a separate error. For example, if the readback requ
 
 ## 5. Historical records
 
-- Preserve original event payloads and timestamps; do not rewrite or delete raw evidence.
-- Build a historical classification/backfill from existing evidence using the same catalogue.
-- Where the cause is clear, attach the matching stable code and plain-English description to the historical reporting view or a separate linked classification record.
+- Preserve original event payloads and timestamps byte-for-byte; do not rewrite or delete raw evidence.
+- Store historical classifications in a separate linked record keyed to the original heartbeat event.
+- Where the cause is clear, attach the matching stable code and plain-English description to that linked classification.
 - Where evidence is incomplete, use RST-UNK-001 and say “The old record does not contain enough detail to identify the exact cause.” Do not guess.
-- Reclassify normal outcomes and safe holds as non-errors where the underlying evidence supports that conclusion.
+- Leave normal outcomes and safe holds without an error classification.
 - Keep the original provider/network diagnostic (sanitised and allow-listed) as supporting evidence, not as the user-facing description.
-- Historical backfill must be idempotent and must not change public-action state, retry counters, notification cursors, budgets, or heartbeat outcomes.
+- Historical backfill must be idempotent and must not change public-action state, retry counters, notification cursors, budgets, heartbeat outcomes, or original event payloads.
 
-## 6. Historical backfill status\n\nA D1 migration (`0006_error_event_classifications.sql`) adds stable codes and plain-English descriptions to evidenced historical fault events in place while preserving event IDs, timestamps, original descriptions, retry counts and unrelated evidence. It does not modify normal outcomes or safe holds. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established remain `RST-UNK-001`.\n\nThe production database currently contains 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 7. Future reporting
+## 6. Historical backfill status\n\nA D1 migration (`0006_error_event_classifications.sql`) creates a separate linked classification table for evidenced historical fault events. It leaves original event payloads untouched, preserves their IDs, timestamps, descriptions and retry counts, and leaves normal outcomes and safe holds unclassified. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established receive `RST-UNK-001` only when the original event is clearly a genuine error.\n\nThe production database inventory contained 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 7. Future reporting
 
 Every new genuine error must be recorded with all required fields in the durable event history. The same event must appear consistently in:
 1. the detailed historical event record;
