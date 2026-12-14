@@ -1486,6 +1486,13 @@ test('corrects Rusty’s failed 07:45 addition answer from the exact noisy two-l
   const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
   const diagnosis = debugRepeatedForceSourceChallenge(challengeText, "WhAt'S] ToTaL^ FoRcE?");
   assert.ok(diagnosis.match, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.hasTotal, true, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.hasForce, true, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.numberMatches.length, 2, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.parsedA, 32, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.parsedB, 2, JSON.stringify(diagnosis));
+  assert.equal(diagnosis.forceUnit, '*newton', JSON.stringify(diagnosis));
+  assert.equal(diagnosis.sourceUnitSignature, '*newton', JSON.stringify(diagnosis));
   const wrongModelAnswer = {
     operandA: 32,
     operandB: 2,
