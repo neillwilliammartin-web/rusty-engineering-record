@@ -593,7 +593,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('80 and 500 characters')));
   assert.match(writingInput.writingBrief.instruction, /80–500 characters \(roughly 120–320 is a useful target\)/u);
   assert.match(writingInput.writingBrief.instruction, /Keep the approved premise and its key details/u);
-  assert.match(writingInput.writingBrief.instruction, /do not explain the punchline/u);
+  assert.match(writingInput.writingBrief.instruction, /do not explain the punchline/iu);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
