@@ -1545,7 +1545,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Its result has a compound unit; this does not relax addition/subtraction.
   const explicitCompoundProduct = value.operator === '*' &&
     detectedOperations.length === 1 && detectedOperations[0] === '*' &&
-    Boolean(unitSignature(rawEvidence.operandA)) && Boolean(unitSignature(rawEvidence.operandB)) &&
+    Boolean(unitSignature(rawEvidence.operandA) ||
+      unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
+      unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA)) &&
+    Boolean(unitSignature(rawEvidence.operandB) ||
+      unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
+      unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB)) &&
     containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['product']);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
