@@ -1184,6 +1184,37 @@ function deriveCountedForceSourceScale(challengeText) {
   return { operandA: magnitude.number, operandB: count.number, aE, bE, opE, qE: question };
 }
 
+function hasMismatchedCountedForceSource(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const eachIndex = source.indexOf('each');
+  if (eachIndex < 0 || source.indexOf('each', eachIndex + 4) >= 0) return false;
+  const hasIndex = source.indexOf('has', eachIndex + 4);
+  if (hasIndex < 0) return false;
+  const sourceEntity = normaliseForceSourceEntity(source.slice(eachIndex + 4, hasIndex));
+  if (sourceEntity.length < 5) return false;
+  const afterHas = source.slice(hasIndex + 3);
+  const magnitude = matchLeadingChallengeNumber(afterHas);
+  if (!magnitude || magnitude.number <= 0) return false;
+  const afterMagnitude = afterHas.slice(magnitude.phrase.length);
+  const unit = afterMagnitude.match(/^newtons?/u);
+  if (!unit) return false;
+  const afterUnit = afterMagnitude.slice(unit[0].length);
+  const andIndex = afterUnit.indexOf('and');
+  if (andIndex < 0) return false;
+  const afterAnd = afterUnit.slice(andIndex + 3);
+  const count = matchLeadingChallengeNumber(afterAnd);
+  if (!count || count.number <= 1) return false;
+  const afterCount = afterAnd.slice(count.phrase.length);
+  const pushIndex = afterCount.indexOf('pushtogether');
+  if (pushIndex < 0) return false;
+  const countedEntity = normaliseForceSourceEntity(afterCount.slice(0, pushIndex));
+  if (!countedEntity) return false;
+  const sameEntity = countedEntity.startsWith(sourceEntity) &&
+    ['', 's', sourceEntity, sourceEntity + 's'].includes(countedEntity.slice(sourceEntity.length));
+  const question = deriveQuestionEvidence(challengeText);
+  return !sameEntity && Boolean(question && normalizeEvidence(question).includes('totalforce'));
+}
+
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
   const source = normalizeEvidence(challengeText);
@@ -1523,6 +1554,9 @@ function deriveGroundedEvidence(value, challengeText) {
 
 function checkedSolution(value, challengeText, diagnostics = null) {
   const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (physicalDimension(challengeText) === 'force' && hasMismatchedCountedForceSource(challengeText)) {
+    return fail('force-source-count-not-grounded');
+  }
   if (value?._sourceUnitConflict === true) return fail('operand-dimensions-conflict');
   if (!obj(value)) return fail('solver-output-not-object');
   const operandA = finiteOperand(value.operandA);
