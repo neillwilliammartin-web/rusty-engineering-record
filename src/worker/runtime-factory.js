@@ -244,6 +244,7 @@ export function createRustyWorkerRuntime(env, {
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
+  let sharedPublicActionHistoryPromise;
   let sharedResearchRecordsPromise;
   let sharedCreativeHistory;
   let sharedWritingLessons;
@@ -255,14 +256,21 @@ export function createRustyWorkerRuntime(env, {
           ? await runtime.repository.listPostDraftHistory(40) : [];
       } catch { return []; }
     })();
+    sharedPublicActionHistoryPromise ??= (async () => {
+      try {
+        return typeof runtime.repository.listPublicActionHistory === 'function'
+          ? await runtime.repository.listPublicActionHistory(40) : [];
+      } catch { return []; }
+    })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
       } catch { return []; }
     })();
-    const [history, researchRecords] = await Promise.all([
+    const [history, publicActionHistory, researchRecords] = await Promise.all([
       sharedDraftHistoryPromise,
+      sharedPublicActionHistoryPromise,
       sharedResearchRecordsPromise
     ]);
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
@@ -284,8 +292,17 @@ export function createRustyWorkerRuntime(env, {
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
-      recentHistory: history.filter(item => typeof item?.text === 'string' && item.text.trim())
-        .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) })),
+      recentHistory: (() => {
+        const recentComments = publicActionHistory
+          .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
+          .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
+          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
+          .slice(0, 4)
+          .map(item => ({ text: item.publicText.slice(0, 220) }));
+        return recentComments.length ? recentComments : history
+          .filter(item => typeof item?.text === 'string' && item.text.trim())
+          .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }));
+      })(),
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
