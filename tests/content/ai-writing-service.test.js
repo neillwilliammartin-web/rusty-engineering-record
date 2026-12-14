@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 289, 'the 12,000-character reservation uses the conservative GPT-OSS 20B token-density estimate');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the free-plan Gemma token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -224,7 +224,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
     lockedAt: now,
     resetAt: '2026-12-09T00:00:00.000Z',
     reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: '@cf/openai/gpt-oss-20b'
+    model: '@cf/google/gemma-4-26b-a4b-it'
   });
 
   const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
