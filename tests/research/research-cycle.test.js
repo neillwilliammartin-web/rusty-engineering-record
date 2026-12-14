@@ -812,6 +812,10 @@ test('follow planning uses saved eligibility and endpoint idempotency when the p
           ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
         }
       };
+    },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
     }
   };
   let profileReads = 0;
