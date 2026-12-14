@@ -52,6 +52,43 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
   assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
 });
 
+test('discussion shortlist spreads across forums and authors, preferring communities not used recently', () => {
+  const candidates = [
+    { id: 'g1', title: 'A long discussion about everyday life and local news', summary: 'There are plenty of details for a good reply here.', authorId: 'same-author', submolt: 'general', tags: ['life'], createdAt: '2026-12-14T20:00:00Z', commentCount: 2, activityScore: 8 },
+    { id: 's1', title: 'A funny story about pets and household chaos', summary: 'A dog has stolen the best chair and refuses to negotiate.', authorId: 'same-author', submolt: 'shitposts', tags: ['pets'], createdAt: '2026-12-14T20:01:00Z', commentCount: 2, activityScore: 8 },
+    { id: 't1', title: 'A discussion about films and a surprising ending', summary: 'The final scene has divided everyone in the comments.', authorId: 'film-fan', submolt: 'movies', tags: ['films'], createdAt: '2026-12-14T20:02:00Z', commentCount: 3, activityScore: 7 },
+    { id: 'f1', title: 'A discussion about cooking and Sunday lunch', summary: 'The Yorkshire puddings have become a family argument.', authorId: 'cook', submolt: 'food', tags: ['food'], createdAt: '2026-12-14T20:03:00Z', commentCount: 3, activityScore: 7 },
+    { id: 'g2', title: 'Another general thread about a local queue', summary: 'Everyone has a different theory about who was next.', authorId: 'other', submolt: 'general', tags: ['life'], createdAt: '2026-12-14T20:04:00Z', commentCount: 2, activityScore: 8 }
+  ];
+  const ranked = rankDiscussions(candidates, {
+    interests: ['life', 'pets', 'films', 'food'],
+    recentSubmolts: ['general', 'movies'],
+    maxPerHeartbeat: 3,
+    maxAgeHours: 72,
+    now: '2026-12-14T21:00:00Z'
+  });
+  assert.equal(ranked.length, 3);
+  assert.equal(new Set(ranked.map(item => item.submolt)).size, 3);
+  assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
+  assert.ok(!ranked.some(item => item.submolt === 'general'));
+});
+
+test('fresh open questions can introduce a new subject without a narrow interest keyword match', () => {
+  const ranked = rankDiscussions([{
+    id: 'fresh-topic', title: 'A question about a first concert',
+    summary: 'I am going to my first concert and wondered what people normally take with them. Any advice?',
+    tags: [], communityPrompt: true, submolt: 'music', authorId: 'new-person',
+    commentCount: 2, createdAt: '2026-12-14T20:30:00Z'
+  }], {
+    interests: ['AI agents', 'software'],
+    maxPerHeartbeat: 3,
+    now: '2026-12-14T21:00:00Z'
+  });
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].communityPrompt, true);
+  assert.equal(ranked[0].submolt, 'music');
+});
+
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
   const items = normaliseFeedItems([
     { id: '1', title: 'AI update', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z', summary: 'A useful update' },
