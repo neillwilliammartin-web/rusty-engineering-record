@@ -63,55 +63,69 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
-test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch is quarantined after two independent parses', async () => {
-  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
-  const challenge = {
-    verification_code: 'moltbook_verify_live_dimension_conflict',
-    challenge_text: challengeText,
-    expires_at: '2026-12-13T15:00:00.000Z'
-  };
-  const parses = [];
-  const saved = [];
+test('recovers the 14:46 live speed-change challenge only from its unique matching speed numerator', async () => {
+  const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
+  assert.ok(replay);
+  const calls = [];
   const submissions = [];
-  const interpretation = {
-    operandA: 23,
-    operandB: 7,
-    operator: '+',
-    confidence: 0.95,
-    aE: 'tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd',
-    bE: 'sEvEn< cEeNtI meTeRs>',
-    opE: 'aCcElErAtEs| bY',
-    qE: 'wHaT| iS tHe- nEw~ sPeEd?'
-  };
+  const saved = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-13T14:46:10.000Z'),
-    saveAttempt: async record => { saved.push(record); return true; },
+    apiKey: 'offline-live-speed-unit-completion',
+    clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
     solveChallenge: async (_text, context) => {
-      parses.push(context.pass);
-      return interpretation;
+      calls.push(context);
+      return { ...replay.observedSolverShape };
     },
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async (_url, options) => {
       submissions.push(JSON.parse(options.body));
-      return response({ success: true });
+      return response({ success: true, content_type: 'comment', content_id: 'live-speed-replay' });
     }
   });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_speed_unit_completion',
+    challenge_text: replay.challengeText,
+    expires_at: '2026-12-13T14:51:00.000Z'
+  } } }, { actionId: replay.id, kind: 'comment' });
 
-  const out = await handler({ success: true, data: { verification: challenge } }, {
-    actionId: 'historical-14-46-dimension-conflict',
-    kind: 'thread-participation'
-  });
-
-  assert.equal(out.status, 'quarantined');
-  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
-  assert.equal(out.verificationAttemptCount, 2);
-  assert.deepEqual(parses, [1, 2], 'identical grounded dimension conflicts do not trigger two futile repair parses');
-  assert.equal(submissions.length, 0, 'an incompatible length/speed pair must never be submitted');
-  assert.ok(saved.some(record => record.status === 'quarantined'));
-  assert.ok(saved.flatMap(record => record.solverAttempts ?? [])
-    .every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(calls.length, 2, 'two independent parses must agree before submission');
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_live_speed_unit_completion',
+    answer: '30.00'
+  }]);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
 });
 
+test('does not submit a distance-only speed delta when the independent parse disagrees', async () => {
+  const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
+  const calls = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-speed-unit-disagreement',
+    clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
+    solveChallenge: async (_text, context) => {
+      calls.push(context);
+      return context.pass === 1
+        ? { ...replay.observedSolverShape }
+        : { ...replay.observedSolverShape, operandB: 8 };
+    },
+    fetchImpl: async () => { submissions += 1; throw new Error('disagreeing parses must never be submitted'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_speed_unit_disagreement',
+    challenge_text: replay.challengeText,
+    expires_at: '2026-12-13T14:51:00.000Z'
+  } } }, { actionId: replay.id + ':disagreement', kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions, 0);
+  assert.ok(calls.length >= 2);
+});
 
 test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
   const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
@@ -697,7 +711,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
- assert.match(prompt,/An explicit accelerates\/slows by X may inherit one unambiguous speed unit/iu);
+ assert.match(prompt,/Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
@@ -735,7 +749,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /An explicit accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/u);
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
