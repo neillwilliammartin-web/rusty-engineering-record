@@ -549,7 +549,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
   const h = createHarness({ now });
   const repository = createInMemoryRepository({ clock: h.clock, limits });
   const savedFollowStates = [];
-  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowStates.push(record); return record; } };
+  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, getCommunityActionReservation: repository.getCommunityActionReservation, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getBudgetSnapshot: h.ports.storage.getBudgetSnapshot, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowStates.push(record); return record; } };
   const httpCalls = [];
   const readClient = {
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
@@ -613,7 +613,7 @@ test('a verified follow-up preserves the original conversation and increments it
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
-  for (let index = 0; index < 30; index += 1) {
+  for (let index = 0; index < 45; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
   const base = makeJob('thread-participation', 'midnight-followup', 3);
