@@ -61,7 +61,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.equal(result.operator, '*');
   assert.match(capturedPrompt, /twenty-five=25/u);
   assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /After rejection, re-parse/u);
+  assert.match(capturedPrompt, /Re-parse after rejection/u);
 });
 
 
@@ -109,7 +109,7 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   const prompt = buildVerificationLearningGuidance(records);
   assert.match(prompt, /finite numeric operands/u);
   assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
-  assert.match(prompt, /distance-only amount complete to the unique source speed unit/u);
+  assert.match(prompt, /unitless speed-change amount may inherit the established speed unit/u);
   assert.ok(prompt.length <= 700);
 });
 
@@ -136,7 +136,7 @@ test('solver prompt keeps factor wording when recent learning concerns operation
     }
   );
   assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /total alone is not an operation/u);
+  assert.match(capturedPrompt, /total alone is not a cue/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
