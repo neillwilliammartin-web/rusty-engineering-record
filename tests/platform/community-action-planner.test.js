@@ -51,7 +51,7 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
 });
 
-test('planner respects separate follow and ordinary-comment daily limits and skips duplicates', () => {
+test('planner respects the separate follow cap and shared comment/reply daily limit', () => {
   const result = planCommunityActionJobs({
     followCandidates: [candidate('agent-1'), { ...candidate('agent-2'), name: 'AgentTwo' }],
     profilesByAgentId: { 'agent-1': profile, 'agent-2': { agent: { id: 'agent-2', name: 'AgentTwo', is_claimed: true, is_active: true } } },
@@ -59,7 +59,7 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
     commentDraftsByThreadId: { 'thread-1': 'A good reply.', 'thread-2': 'Another good reply.' },
     aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, 'thread-2': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation-2', usageVerified: true } },
     followsToday: 2,
-    ordinaryCommentsToday: 29,
+    sharedCommentRepliesToday: 29,
     existingIdempotencyKeys: ['thread-participation:thread-2'],
     now
   });
@@ -74,13 +74,13 @@ test('planner can use unused notification capacity for joined discussions up to 
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
   const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
-  const result = planCommunityActionJobs({ discussions, commentDraftsByThreadId, aiWritingByThreadId, ordinaryCommentsToday: 30, now });
+  const result = planCommunityActionJobs({ discussions, commentDraftsByThreadId, aiWritingByThreadId, sharedCommentRepliesToday: 30, now });
   assert.equal(result.jobs.length, 15);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
     commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
-    ordinaryCommentsToday: 45,
+    sharedCommentRepliesToday: 45,
     now
   });
   assert.equal(capped.jobs.length, 0);
@@ -94,7 +94,7 @@ test('planner subtracts existing ordinary and notification activity from joined-
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
   const result = planCommunityActionJobs({
     discussions, commentDraftsByThreadId, aiWritingByThreadId,
-    ordinaryCommentsToday: 30, sharedCommentRepliesToday: 40, now
+    sharedCommentRepliesToday: 40, now
   });
   assert.equal(result.jobs.length, 5);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
