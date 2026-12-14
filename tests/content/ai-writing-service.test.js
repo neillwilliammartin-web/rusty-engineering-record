@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle has more authority than the work day calendar; it has appointed itself tea-break supervisor.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle chairs calendar meetings; instead, it's promoted itself to tea supervisor.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
