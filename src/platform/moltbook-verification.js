@@ -2044,8 +2044,9 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
     'operation-evidence-not-grounded': 'Quote the operation cue.',
     'operation-evidence-not-recognised': 'quote “total force” in opE; direction still must be explicit',
+    'force-source-count-not-grounded': 'Count only the same named force source; otherwise hold.',
     'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
+    'force-direction-ambiguous': 'Force vectors need direction; otherwise hold. Failure lesson: Force needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct source values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'Return JSON only.',
@@ -2061,9 +2062,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
     .filter(check => knownChecks.has(check)));
-  // The core prompt already contains every non-negotiable evidence and safety rule.
-  // Add only the five most recent distinct failure lessons so accumulated history
-  // cannot crowd the live challenge out of the model's bounded prompt.
+  // The core prompt carries the full safety rules. Keep every distinct recorded failure as a terse rule; never silently discard a learned failure.
   const lessons = failedChecks.size
     ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
