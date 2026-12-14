@@ -340,17 +340,21 @@ test('write redirects that could change the method are held as uncertain and nev
   assert.equal(fake.calls[0].options.redirect, 'manual');
 });
 
-test('write redirects with explicit method preservation may follow only the official host', async () => {
-  const fake = fakeFetch([
-    { ok: false, status: 307, headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/agents/Agent_Two/follow' : null }, text: async () => '' },
-    response({ success: true, data: { following: true } })
-  ]);
+test('write redirects to the bare hostname are rejected without forwarding the bearer key', async () => {
+  const fake = fakeFetch([{
+    ok: false, status: 307,
+    headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/agents/Agent_Two/follow' : null },
+    text: async () => ''
+  }]);
   const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
-  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
-  assert.equal(result.accepted, true);
-  assert.equal(fake.calls.length, 2);
-  assert.equal(fake.calls[1].options.method, 'POST');
-  assert.equal(fake.calls[1].options.headers.Authorization, 'Bearer fake-secret');
+  await assert.rejects(
+    client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' })),
+    error => error.code === 'REDIRECT_REJECTED'
+  );
+  assert.equal(fake.calls.length, 1);
+  assert.equal(fake.calls[0].options.method, 'POST');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer fake-secret');
+  assert.equal(fake.calls[0].options.redirect, 'manual');
 });
 
 test('thread comments are refused before network access when AI-writing proof is missing', async () => {
