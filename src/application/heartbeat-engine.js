@@ -1080,7 +1080,13 @@ export async function runHeartbeat(input, ports) {
           topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
           jokeMechanism: item.jokeMechanism ?? null,
           structureKey: item.structureKey, openingKey: item.openingKey,
-          text: String(item.text ?? '').slice(0, 100)
+          text: [
+            item.category ? 'category:' + item.category : null,
+            item.jokeMechanism ? 'joke:' + item.jokeMechanism : null,
+            item.structureKey ? 'structure:' + item.structureKey : null,
+            item.openingKey ? 'opening:' + item.openingKey : null,
+            String(item.text ?? '')
+          ].filter(Boolean).join(' | ').slice(0, 120)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: researchRecords
