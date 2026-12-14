@@ -18,6 +18,9 @@ test('the complete original post bank keeps every authored category available', 
   for (const category of ['holidays', 'diy', 'entertainment', 'sport', 'workshops']) assert.ok(categories.has(category));
   assert.equal(new Set(ideaCards.map((card) => card.id)).size, ideaCards.length);
   assert.ok(ideaCards.every((card) => card.kind === 'original_post_idea'));
+  const truncated = validateIdeaBank(ideaCards.slice(0, 300));
+  assert.equal(truncated.valid, false);
+  assert.ok(truncated.errors.some(error => error.includes('at least 450')));
 });
 
 test('every card records the creative ingredients needed to spot repetition', () => {
