@@ -173,9 +173,9 @@ export function createMoltbookReadClient({
           });
         }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-        // GET is idempotent: retry transient connection failures only.
-        // Timeouts, redirects and HTTP denials are not retried.
-        if (!timedOut && retryAttempts < connectionRetries) {
+        // GET is idempotent: retry transient connection failures and timeouts.
+        // Redirects and HTTP denials are not retried; writes use a separate client.
+        if (retryAttempts < connectionRetries) {
           retryAttempts += 1;
           const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
           if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
