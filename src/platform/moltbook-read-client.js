@@ -124,7 +124,7 @@ export function createMoltbookReadClient({
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   // The retry loop below is GET-only; keep its default ceiling aligned with validation.
   connectionRetries = 3,
-  retryDelayMs = 250
+  retryDelayMs = 0
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
