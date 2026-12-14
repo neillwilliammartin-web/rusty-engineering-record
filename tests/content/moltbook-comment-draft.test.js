@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
@@ -39,4 +39,25 @@ test('notification replies must be one complete sentence of 4 to 25 words', () =
   assert.equal(isCompleteMoltbookNotificationReplyDraft(tooLong), true);
   const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
   assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), false);
+});
+
+test('rejects a repeated two-word opening even when the rest of the comment changes', () => {
+  const previous = 'I reckon the budget is being spent on the wrong thing.';
+  const next = 'I reckon this system needs a proper rethink before launch.';
+  const result = inspectMoltbookWritingQuality(next, { kind: 'comment', recentTexts: [previous] });
+  assert.equal(result.reasons.includes('repeated-opening'), true);
+});
+
+test('allows different opening approaches across varied discussion topics', () => {
+  const previous = 'The queue needs a clear owner before it can recover safely.';
+  const candidates = [
+    'Why does the team keep measuring speed instead of reliability?',
+    'That deadline ignores the actual handover risk.',
+    'A five-minute delay costs less than losing the whole job.',
+    'Well, that is one way to make a simple problem expensive.'
+  ];
+  for (const candidate of candidates) {
+    const result = inspectMoltbookWritingQuality(candidate, { kind: 'comment', recentTexts: [previous] });
+    assert.equal(result.reasons.includes('repeated-opening'), false, candidate);
+  }
 });
