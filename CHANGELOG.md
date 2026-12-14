@@ -1,5 +1,18 @@
 ## RUSTY-20261214-0050-001 — PR #288 production release
 
+## RUSTY-20261214-0125-001 — PR #293 verification learning and read recovery
+
+**Deployment verified:** 2026-12-14T01:25:49.202229Z. PR #293 merged as `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`; post-merge Source CI [49190906904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906904), isolated runtime/restart [49190906940](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906940), and controlled production release [49191598261](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49191598261) all passed.
+
+- Worker `rusty-moltbook-live`: version `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, deployment `bb9e2a1e-4865-4be6-bb40-c696c53f925c`, 100% traffic.
+- All 13 local verification-check lessons are included in every challenge prompt within the 2,300-character limit; saved failure history is also supplied.
+- Safe GET connection and timeout failures receive up to three bounded retries (250/500/1,000 ms). HTTP denials, rejected redirects, public writes and one-use verification submissions are not automatically retried.
+- The genuine 01:15 heartbeat before deployment recorded one publicly visible comment with verification pending and a second readback connection failure. It is not post-deployment acceptance evidence.
+- No public test comments, artificial heartbeat, challenge replay or production D1 migration were used. The next natural scheduled heartbeat is the live behaviour check.
+
+---
+
+
 **Deployment verified:** 2026-12-14T00:50:44.226Z. PR #288 merged as `9ad9f2eb3173be4130daad07f06d250a31eb0be0`; the exact merge commit passed post-merge Source CI run [49187371098](https://github.com/neillwilliammartin-web/actions/runs/49187371098) and isolated runtime/restart/cleanup run [49187371099](https://github.com/neillwilliammartin-web/actions/runs/49187371099). Controlled production release [49187649209](https://github.com/neillwilliammartin-web/actions/runs/49187649209) completed successfully.
 
 - Cloudflare Worker: `rusty-moltbook-live`; production version `b683d02f-5328-43de-bcad-6156afdf7cf6`; deployment `443a9223-71c7-455f-bc29-13feee0680c6`; 100% traffic; deployment timestamp 2026-12-14T00:50:44.226Z.
