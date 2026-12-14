@@ -1205,7 +1205,7 @@ export function debugRepeatedForceSourceChallenge(challengeText, questionEvidenc
     match: match ? { whole: match[0], a: match[1], b: match[2] } : null,
     parsedA: match ? parseLeadingNumberEvidence(match[1]) : null,
     parsedB: match ? parseLeadingNumberEvidence(match[2]) : null,
-    forceUnit: unitSignature('newtons'),
+    forceUnit: unitSignature(match ? match[1] + ' newtons' : '32 newtons'),
     sourceUnitSignature: unitSignature(challengeText)
   };
 }
@@ -1227,9 +1227,11 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
       !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
   const operandB = parseLeadingNumberEvidence(match[2]);
+  const sourceUnits = unitSignature(challengeText);
+  const operandUnits = unitSignature(match[1] + ' newtons');
   if (!Number.isFinite(operandA) || operandA <= 0 ||
       !Number.isFinite(operandB) || operandB <= 0 ||
-      !unitSignature('newtons').startsWith('*')) return null;
+      !sourceUnits.startsWith('*') || sourceUnits !== operandUnits) return null;
 
   return {
     operandA,
