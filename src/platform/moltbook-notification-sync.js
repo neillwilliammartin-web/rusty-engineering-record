@@ -530,6 +530,9 @@ export function createMoltbookNotificationSynchronizer({
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
+      const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
+        pendingNotificationRecords, repository, checkedAt
+      );
 
       let persistedRetryStates = [];
       let retryPostIds = [];
@@ -562,9 +565,6 @@ export function createMoltbookNotificationSynchronizer({
         notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
       }
 
-      const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
-        pendingNotificationRecords, repository, checkedAt
-      );
       const pendingNotificationsByPost = new Map();
       for (const item of pendingNotificationScanRecords) {
         const post = typeof item?.postId === 'string' ? item.postId.trim() : '';
