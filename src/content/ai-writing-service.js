@@ -17,7 +17,8 @@ const MODEL_NEURON_RATES = Object.freeze({
   '@cf/qwen/qwen3.8-27b': Object.freeze({ input: 40_909, output: 290_909 }),
   '@cf/openai/gpt-oss-120b': Object.freeze({ input: 31_818, output: 68_182 })
 });
-const INPUT_TOKEN_PADDING = 2;
+// Conservative English token estimate: 1.1 tokens per character, then a 15% reserve margin.
+const INPUT_TOKEN_PADDING = 1.1;
 const RESERVATION_MARGIN = 1.15;
 
 function textFromContent(value) {
