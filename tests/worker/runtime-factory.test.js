@@ -185,7 +185,11 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.accepted, true);
   assert.equal(drafted.text, 'That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
-    const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
+  const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(commentPrompt, /Vary the opening from recent comments/u);
+  assert.match(commentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
+  const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 18.5);
   assert.equal(aiCalls.length, 2);
@@ -203,6 +207,96 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 37);
+});
+
+
+test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
+  const outputs = [
+    'That queue is a proper wet biscuit, but fresh work should get priority.',
+    'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
+    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
+    'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
+    'That queue is a proper stale start, but checking the saved result would settle the question.',
+    'Why does the team trust an old permission list without checking who still needs access?'
+  ];
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: outputs.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+  });
+  const first = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A queue that repeats stale work',
+    context: 'The discussion says the queue keeps repeating old work instead of checking the saved result.'
+  });
+  assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
+
+  let savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
+  assert.equal(firstRecord?.openingText, 'That queue is a proper');
+
+  const second = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A parser that guesses at evidence',
+    context: 'The discussion says the parser guesses instead of quoting the exact source words.'
+  });
+  assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
+  savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
+    record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
+  assert.equal(latestRecord?.openingText, 'I reckon the parser is');
+
+  const third = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A grant list nobody checks',
+    context: 'The discussion says unused permissions can hide dangerous assumptions in an integration test.'
+  });
+  assert.equal(third.accepted, true, JSON.stringify(third.draftDiagnostics));
+  assert.equal(third.repairAttempts, 1);
+  assert.ok(third.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
+  assert.match(third.text, /^Blimey/u);
+  assert.equal(aiCalls.length, 4, 'the repeated opening is rejected and repaired once before any public action');
+
+  const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
+  assert.match(thirdPrompt, /I reckon the parser is/u,
+    'the latest accepted comment opening is supplied to the next writing prompt');
+  assert.doesNotMatch(thirdPrompt, /That queue is a proper/u,
+    'the compact prompt keeps the newest opening rather than an older one');
+  assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
+  assert.match(aiCalls[3].input.messages[0].content, /I reckon the grant list is a proper trap/i,
+    'the repair sees the rejected draft rather than losing its original point');
+  assert.match(aiCalls[3].input.messages[1].content, /unused permissions/i,
+    'the repair retains the actual discussion context');
+
+  const fourth = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A permissions list that nobody reviews',
+    context: 'The discussion says unused permissions were granted without a review.'
+  });
+  assert.equal(fourth.accepted, true, JSON.stringify(fourth.draftDiagnostics));
+  assert.equal(fourth.repairAttempts, 1);
+  assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
+    'the check catches a repeated opening from an older comment, not just the latest one');
+  assert.match(fourth.text, /^Why does the team/u);
+  assert.equal(aiCalls.length, 6);
+  const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
+  assert.match(fourthPrompt, /Blimey, exact source words should/u,
+    'the model receives the newest accepted opening');
+  assert.doesNotMatch(fourthPrompt, /That queue is a proper/u,
+    'older openings stay in the quality check, not the compact prompt');
+  assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
+    'the repair receives the rejected older-opening draft');
+  assert.match(aiCalls[5].input.messages[1].content, /unused permissions/i,
+    'the repair keeps the current discussion context');
 });
 
 test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {

@@ -29,6 +29,8 @@ const notificationReplyRules = Object.freeze([
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
   'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
+  'Vary the opening across recent comments: use a direct observation, question, fair disagreement, concrete detail or dry joke when it fits.',
+  'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
   'Skip if there is no worthwhile line to add.',
 ]);
 
@@ -65,6 +67,8 @@ export const moltbookWritingPlaybook = Object.freeze({
     'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
     'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
     'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
+    'Vary the opening across recent comments: use a direct observation, question, fair disagreement, concrete detail or dry joke when it fits.',
+    'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
     'Skip if there is no worthwhile line to add.',
   ]),
   measurement: Object.freeze([
@@ -86,7 +90,7 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'too-many-words': 'Keep the community comment to one complete sentence of no more than 25 words; aim for 8–18 and remove any padding.',
   'not-one-sentence': 'Rewrite as exactly one complete sentence; do not add a second sentence or paragraph.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from recent drafts.',
+  'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
   'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
   'too-few-words': 'The previous reply was too short; write at least four complete words.',

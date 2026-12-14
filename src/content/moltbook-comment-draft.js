@@ -5,13 +5,21 @@ const LEGACY_SECRET_PATTERNS = [/\bBearer\s+[A-Za-z0-9._-]{12,}/i, /\b(?:api[_ -
 export function containsMoltbookSecret(value) { return LEGACY_SECRET_PATTERNS.some(pattern => pattern.test(String(value ?? ''))); }
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
+const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
+function hasRepeatedOpening(current, previous) {
+  const a = qualityWords(current), b = qualityWords(previous);
+  let common = 0;
+  while (common < Math.min(a.length, b.length) && common < 4 && a[common] === b[common]) common += 1;
+  const meaningfulOpeningWord = a.slice(1, 3).some(word => !GENERIC_OPENING_WORDS.has(word));
+  return (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1])) || (common >= 3 && meaningfulOpeningWord);
+}
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
   const limits = kind === 'post' ? [80, 500] : kind === 'comment' ? [20, 500] : [60, 1400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
-  if (Array.isArray(recentTexts)) { const opening = qualityWords(clean).slice(0, 5).join(' '); for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (opening && opening === qualityWords(previous).slice(0, 5).join(' ')) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
+  if (Array.isArray(recentTexts)) { for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (hasRepeatedOpening(clean, previous)) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
 

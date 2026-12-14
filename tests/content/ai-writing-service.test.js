@@ -703,7 +703,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
+  assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -723,8 +723,8 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'That worker repeats the API action because nobody checks the saved result, mate.', usage: { neurons: 12 } },
-      { response: "Fair point, mate, but that unchecked API action turns one saved-result mistake into two.", usage: { neurons: 12 } }
+      { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
+      { response: 'That duplicate API call is a daft photocopier; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -746,12 +746,16 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
+    assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
+    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
@@ -760,6 +764,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
+    assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
       assert.match(repairPrompt, /do not bolt on a joke or formulaic contrast/i);
@@ -1057,12 +1062,12 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
   const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
   assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
   assert.ok(repairReservation[2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 512
   }));
 });
 
@@ -1096,14 +1101,14 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400,
     'the repaired prompt must fit the bounded community-repair reservation'
   );
   const reservations = repo.calls.filter(call => call[0] === 'reserve');
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 512
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });

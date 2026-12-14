@@ -6,6 +6,42 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFA
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
+
+test('recovers the 07:45 noisy same-lobster force multiplier from exact source evidence', async () => {
+  const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
+  const wrongFirstRead = {
+    operandA: 32, operandB: 2, operator: '+', confidence: 0.95,
+    aE: '32{nOoToNs}', bE: '2',
+    opE: 'TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr',
+    qE: "WhAt'S] ToTaL^ FoRcE?"
+  };
+  const calls = [];
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return wrongFirstRead; },
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'noisy-force-proof' });
+    }
+  });
+  const out = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_noisy_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-14T09:00:00Z'
+    } }
+  });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(solverCalls, 2, 'two independent parses are still required');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].answer, '64.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+});
+
 test('extracts challenge and treats absent challenge as none',()=>{
  assert.equal(extractMoltbookVerificationChallenge({data:{verification:c}}).verificationCode,c.verification_code);
  assert.equal(extractMoltbookVerificationChallenge({data:{id:'p1'}}),null);
@@ -613,10 +649,44 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /shortest source phrase proving the operation/u);
-    assert.match(prompt, /count of identical force sources multiplies the per-source magnitude as a dimensionless scalar/u);
-    assert.match(prompt, /not vector addition/u);
+    assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
+    assert.match(prompt, /count only the same named source/iu);
+    assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
+  }
+});
+
+
+test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
+  const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
+  const differentSource = {
+    operandA: 32, operandB: 2, operator: '+', confidence: 0.99,
+    aE: 'thirty two newtons', bE: 'two crabs',
+    opE: 'push together', qE: 'what is the total force?'
+  };
+  const lowConfidence = {
+    ...differentSource, bE: 'two lobsters', confidence: 0.90
+  };
+  for (const [challenge, answer, code] of [
+    [base, differentSource, 'moltbook_verify_different_force_sources'],
+    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count']
+  ]) {
+    const submissions = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+      solveChallenge: async () => answer,
+      fetchImpl: async (_url, options) => {
+        submissions.push(JSON.parse(options.body));
+        return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+      }
+    });
+    const result = await handler({ success: true, data: { verification: {
+      verification_code: code, challenge_text: challenge, expires_at: '2026-12-08T02:00:00.000Z'
+    } } });
+    assert.notEqual(result.status, 'verified');
+    assert.equal(submissions.length, 0, code + ' must remain safely held');
   }
 });
 
@@ -991,7 +1061,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
- assert.match(prompt, /never guess or mix dimensions/iu);
+ assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
  assert.match(prompt, /Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/u);
@@ -1481,6 +1551,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
+  assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -2628,6 +2700,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite numeric operands/u);
+  assert.match(prompt, /include attached units or counted nouns/u);
   assert.match(prompt, /Never use unit names or dimension labels as operands/u);
   assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });
