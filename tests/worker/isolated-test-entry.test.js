@@ -70,11 +70,13 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   const runId = 'isolated-unit-run-20261212-1';
   const url = 'https://isolated.test/d1-replay?run_id=' + runId;
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
-  const invalid = await isolatedWorker.fetch(new Request('https://isolated.test/d1-replay?run_id=bad%2Fid', { headers }), env);
+  const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  assert.equal(getRejected.status, 405, 'a diagnostic that mutates D1 must not be callable as GET');
+  const invalid = await isolatedWorker.fetch(new Request('https://isolated.test/d1-replay?run_id=bad%2Fid', { method: 'POST', headers }), env);
   assert.equal(invalid.status, 400);
 
   // A rejected diagnostic ID must not consume the one-shot slot for a fresh proof.
-  const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
