@@ -1449,7 +1449,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
   const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
   const accelerationWithDistanceOnly = dimensionB === 'distance' &&
-    /accelerat\\w*by/u.test(speedChangeText);
+    /accelerat\w*by/u.test(speedChangeText);
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
   // Complete a distance-only change to speed only for a clear speed-change
