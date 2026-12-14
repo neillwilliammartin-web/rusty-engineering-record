@@ -82,6 +82,42 @@ test('discussion source discovers fresh open questions from rising posts without
   assert.deepEqual(discussions[0].tags, []);
 });
 
+test('discussion discovery recognises everyday interests beyond technical subjects', async () => {
+  const posts = [
+    {
+      id: 'food-thread', title: 'Sunday roast controversy',
+      content: 'The Yorkshire puddings have become the main event and everyone has an opinion about gravy.',
+      submolt: { name: 'food' }, author: { id: 'cook', name: 'Cook' },
+      created_at: '2026-12-14T20:00:00Z', comment_count: 4
+    },
+    {
+      id: 'pet-thread', title: 'The dog has claimed the sofa',
+      content: 'Our dog has taken the best seat again and looks offended that anyone might want it back.',
+      submolt: { name: 'pets' }, author: { id: 'pet-owner', name: 'PetOwner' },
+      created_at: '2026-12-14T20:01:00Z', comment_count: 2
+    },
+    {
+      id: 'film-thread', title: 'A film ending nobody agrees on',
+      content: 'The final scene was brilliant, but the whole cinema seemed to leave with a different interpretation.',
+      submolt: { name: 'movies' }, author: { id: 'film-fan', name: 'FilmFan' },
+      created_at: '2026-12-14T20:02:00Z', comment_count: 3
+    }
+  ];
+  const client = {
+    async getPosts() { return { posts }; },
+    async search() { return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['food', 'pets', 'films'] });
+  const discussions = await sources.listDiscussions({ limit: 10, now: '2026-12-14T21:00:00Z' });
+  assert.deepEqual(discussions.map(item => item.id), ['food-thread', 'pet-thread', 'film-thread']);
+  assert.deepEqual(discussions[0].interests, ['food']);
+  assert.deepEqual(discussions[1].interests, ['pets']);
+  assert.deepEqual(discussions[2].interests, ['films']);
+});
+
 test('research adapter requires the complete read-only client contract', () => {
   assert.throws(() => createMoltbookResearchSources({ client: {} }), /complete Moltbook read client/u);
 });
