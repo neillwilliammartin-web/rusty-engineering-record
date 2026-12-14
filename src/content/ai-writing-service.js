@@ -828,7 +828,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   category: briefText(item?.category, 18),
                   guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                 })).filter(item => item.category) : [],
-            recentHistory: selectRecentWritingHistory(brief.recentHistory, 3).map((item, index) => ({
+            recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map((item, index) => ({
               ...(index === 0 ? { text: briefText(item?.text, 32) } : {}),
               category: briefText(item?.category ?? item?.topicKey, 18),
               jokeMechanism: briefText(item?.jokeMechanism, 18),
