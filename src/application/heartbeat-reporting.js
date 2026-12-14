@@ -65,7 +65,7 @@ function dailyActivityLines(report) {
   if (!activity) return [];
   const entries = [
     ['Original post slots', activity.originalPosts],
-    ['Community comments', activity.communityComments],
+    ['Ordinary community comments', activity.communityComments],
     ['Joined-discussion comments', activity.joinedDiscussionComments],
     ['Notification replies', activity.notificationReplies],
     ['Ordinary comments and notification replies', activity.combinedCommentReplies]
@@ -76,7 +76,7 @@ function dailyActivityLines(report) {
   const anyFull = entries.some(([, item]) => item.remaining === 0);
   const lines = ['', 'DAILY ACTIVITY'];
   if (postsFull && communityFull) {
-    lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots and all ${activity.communityComments.limit} community-comment slots for today.`);
+    lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots and all ${activity.communityComments.limit} ordinary community-comment slots for today.`);
   } else {
     if (postsFull) lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots for today.`);
     if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} community-comment slots for today.`);
