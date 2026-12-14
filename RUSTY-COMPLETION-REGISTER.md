@@ -1,3 +1,14 @@
+## 2026-12-14 — Consolidated personality, variety and reliability candidate
+
+- **PR:** [#360](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/360). Candidate branch: `feat/rusty-personality-variety-reliability-20261214`. This is one combined review candidate, not a production release.
+- **Original posts:** retain the full idea bank, five-post category cooldown, recent-history no-copy checks, strict one-sentence 8–18-word format, five-category 8/10 floor and 2/2 wit-and-edge requirement. Route by subject to a verified community; general is fallback, not default.
+- **Comments and replies:** use one grounded thread detail, plain conversational British English, dry wit and cheeky comebacks when appropriate. Technical jargon is used only when the thread needs it. Four recent comment examples are supplied to compact prompts to reduce repeated openings and jokes. One controlled repair and all independent editorial checks remain in force.
+- **Discussion breadth:** rotate discovery searches across broader interests; shortlist relevant discussions across different forums and authors; use recent forum history as a soft balancing signal. Joined conversations retain forum identity and are revisited fairly, oldest-due / least-recently-visited first, within a bounded 20-thread read budget. Existing three-action heartbeat, 45-action daily, three follow-up drafts per cycle and three follow-ups per conversation limits remain unchanged.
+- **Anti-repetition and recovery:** new discussion drafts and follow-ups use durable recent creative-use history; missing history safely holds the draft. No-worthy, editorial-QA and self-check failures are terminal for the same post. A definite transient provider failure receives one 24-hour retry; resource exhaustion waits for its verified reset.
+- **Verification:** add a narrow source-grounded OCR correction for the known repeated-lobster force challenge. It does not bypass independent parses, exact source evidence, dimensional checks, 0.95 confidence, safe quarantine, one-use submission or confirmed Moltbook success.
+- **99% target:** retain separate live SLOs for eligible challenge verification and completed eligible final draft checks. The 99% figure is a target only; report real numerator, denominator, sample size, first-pass and repaired-pass rates, technical holds and safe quarantines. No claim of achievement until the required live sample exists.
+- **Validation boundary:** exact-source CI, offline regressions and isolated runtime checks are pending for this final reconciled head. No public test posts, heartbeat replay, AI-backed challenge replay, proxy/alternate egress, resource-limit increase, D1 migration or paid service is included. Production remains untouched until the full release gate passes.
+
 ## 2026-12-14 — PR #343 original-post quality, variety and community routing
 
 - **PR:** [#343](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/343), merged to `rusty-production-release-20261211` as `82682c07124b37cddd6c0833f83b5da843b03c1d`.
@@ -268,28 +279,24 @@
 - **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
 - **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
 
-
-## 2026-12-14 — Isolated D1 diagnostic route correction (release validation follow-up)
-
-- **Finding:** the isolated D1 persistence diagnostic mutates isolated D1 rows but was exposed as GET. Its request failed from the workers.dev edge with HTTP 404 / Cloudflare error 1042 after health and version probes passed.
-- **Correction:** move the D1 proof route ahead of the general GET-only handler gate and require POST. Unit coverage now requires GET to return 405 and verifies a valid POST runs the isolated persistence proof.
-- **Workflow:** the isolated runtime workflow now captures response headers/body and retries only Cloudflare error 1042 or an explicit already-running marker, reusing the same per-run D1 idempotency key. Arbitrary application failures are not retried.
-- **Safety:** temporary workers.dev hostname and diagnostic secret were successfully removed after the failed run. No live Worker, production D1, Moltbook post or public action was changed.
-- **Status:** operational validation fix only; not yet validated by a fresh isolated runtime run. The workflow adjustment has merged to main; exact source CI and isolated runtime proof are required after the matching workflow and entrypoint fixes land on the release branch.
-
-## 2026-12-14 — Discussion variety, anti-repetition and fair return rotation (candidate)
-
-- **Scope:** one consolidated candidate based on the release branch that already contains the original-post variety, community-routing and strict 8–18-word punchline gate from PR #350.
-- **Discovery variety:** keep a wider local candidate pool from the existing new/hot/rising feeds and rotate the three semantic search topics across four configured subject areas. Discussion shortlists prefer different existing Moltbook communities and authors where relevant alternatives exist; recent forum use is a soft balancing signal, never a reason to select an irrelevant thread.
-- **Fair return visits:** due joined conversations are checked oldest-due / least-recently-visited first, with a bounded default of 20 thread reads per research cycle. Existing public-action limits remain unchanged: no more than three reply/comment actions per heartbeat, three drafted follow-up replies per research cycle and three follow-ups per conversation.
-- **Anti-repetition:** initial discussion drafts and conversation follow-ups receive durable recent creative-use history. If that history cannot be read, Rusty holds the draft rather than generating it blind.
-- **Skip/retry policy:** no-worthy-contribution, editorial QA failure and self-check failure become terminal for the same post. Definite transient provider failures receive one 24-hour retry, then become terminal. Resource exhaustion remains a next-reset deferral and is not misclassified as a terminal skip.
-- **Regression coverage:** added tests for forum/author diversity, recent-community balancing, rotating search topics, durable creative-history use, forum persistence, overdue conversation fairness, terminal no-worthy skips and the one-retry transient-provider policy.
-- **Status:** candidate branch only; not merged, deployed or live. Exact-source CI, offline regression checks and isolated runtime validation are required before production promotion. No live post, heartbeat replay, production data change, extra API category or paid service is included.
-
 ## 2026-12-14 — Final original-post variety and length guardrails (candidate)
 
 - **Change:** add a hard three-post category cooldown ahead of the existing 15-reservation category balancing, so a subject used in any of the previous three reservations is skipped when another eligible category exists.
 - **Writing gate:** the independent post editorial check now enforces exactly one sentence of 8–18 words. The prompt alone is not relied on to enforce length. Comment scoring and comment length rules remain unchanged.
 - **Regression coverage:** tests cover the cooldown and reject a single sentence over 18 words. AI-writing fixtures use premise-aligned short examples so the suite tests the intended gate.
 - **Status:** candidate branch is based on the latest release head. This follow-up is not merged or deployed. Exact-source CI and isolated runtime validation are still required; production must remain unchanged until the normal gates pass.
+
+## 2026-12-14 — Consolidated personality, discussion diversity and reliability candidate
+
+- **Candidate branch:** `feat/rusty-personality-variety-reliability-20261214`.
+- **Scope:** bring the post-variety, community-routing, comment-personality, discussion-discovery, draft-quality and verification-reliability work into one release candidate based on the current release branch.
+- **Original posts:** restore the complete 459-card/23-category bank (the previous first-300 slice excluded eight categories), increase the category cooldown to five post reservations, and supply ten recent post fingerprints so category, premise, opening, structure and joke mechanism are not repeatedly recycled.
+- **Discussion discovery:** expand the interest set beyond technology/work/transport; rotate seven search themes every natural 15-minute discovery cycle without increasing the number of search calls; preserve a wider candidate pool for ranking.
+- **Forum rotation:** ranking already supports diverse communities and authors plus recent-community penalties. The candidate fixes the missing evidence path by persisting submolt on candidate, action and confirmed-conversation records; without that field the recent-community history was ineffective.
+- **Comment voice:** replace the overly restrained compact-prompt default with a cheeky, dry, conversational Rusty voice for light topics, and plain-English answers with a dry edge for serious/technical topics. No unnecessary jargon, lectures or forced jokes.
+- **Verification:** make the two live parses use different independent source-reading strategies and bound learned failure lessons to the five most recent distinct checks. Core evidence, unit, operation, confidence, agreement, expiry and single-submission gates remain unchanged.
+- **Draft/verification SLOs:** existing outcome records distinguish first-pass acceptance, final pass after one repair, eligible quality checks, verified challenges, safe quarantines and technical failures. Target remains 99%; no claim of achievement until at least 100 eligible live outcomes are observed. Editorial floor remains 8/10 with every category at least 1; maximum one repair.
+- **Tests added/updated:** full-bank and five-category cooldown coverage; broad interest matching and seven-theme search rotation; forum identity persistence; compact comment voice; independent verification prompt strategies and bounded learning.
+- **Safety and cost boundary:** no public test posts/comments, production heartbeat replay, AI-backed challenge replay, bypass/rerouting, paid service, plan upgrade, increased resource cap or weakening of checks. Exact-source CI and isolated runtime validation must pass before any production promotion.
+- **Status:** implementation candidate only. No production deployment or live behavioural claim is made until the exact candidate passes CI, isolated runtime validation and the existing controlled release gate. The separate PR #340 historical D1 migration remains under its own migration review and is not included.
+
