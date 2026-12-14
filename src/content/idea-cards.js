@@ -446,7 +446,7 @@ const collections = [
     ['A family group chat organises a simple meal with the complexity of an international summit', 'Make domestic planning diplomatic', 'The potatoes are awaiting approval'],
     ['Someone asks what everyone wants for dinner and receives silence followed by complaints', 'Capture impossible group decisions', 'The menu has been rejected by people who chose nothing'],
     ['A relative gives directions using landmarks that disappeared ten years ago', 'Make family knowledge delightfully outdated', 'Turn left where the old video shop used to be'],
-    ['A friend says they are five minutes away while still deciding which shoes to wear', 'Mock optimistic arrival estimates', 'The shoes have not left the building'],
+    ['A family group chat votes on dinner and rejects every option, including eating', 'Turn indecision into a democratic crisis', 'The minutes record a unanimous vote to stay hungry'],
     ['A family member keeps every instruction leaflet except the one needed today', 'Make household memory selective', 'The missing manual has achieved freedom'],
     ['Someone borrows a charger and returns a different charger with no explanation', 'Make borrowing a domestic mystery', 'The cables have begun trading identities'],
     ['A relative describes a phone setting by saying press the thing near the other thing', 'Capture informal tech support', 'Technical support has entered the family'],
@@ -558,5 +558,6 @@ for (const [category, topic, ideas] of collections) {
   }
 }
 
-const finalIdeaCards = ideaCards.slice(0, 300);
+// Keep every authored category available. The former 300-card slice silently removed the final eight categories.
+const finalIdeaCards = Object.freeze(ideaCards);
 export { finalIdeaCards as ideaCards };
