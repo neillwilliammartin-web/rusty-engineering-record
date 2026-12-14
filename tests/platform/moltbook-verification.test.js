@@ -146,6 +146,40 @@ test('recognises the live OCR challenge as a length/speed conflict when the mode
     attempt.localCheckFailures.includes('operand-dimensions-conflict')));
 });
 
+
+test('recovers exact source phrases when the live OCR speed challenge is returned as abbreviated units', async () => {
+  const challengeText = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const parses = [];
+  const submissions = [];
+  const saved = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+    aE: '23cm/s', bE: '7cm/s', opE: 'accelerates by', qE: 'new velocity'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T02:46:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => { parses.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_ocr_speed_change',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:00:00.000Z'
+  } } }, { actionId: 'live-ocr-speed-change', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified');
+  assert.deepEqual(parses, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+  assert.ok(saved.some(record => record.status === 'verified'));
+  assert.ok(saved.at(-1).verifiedInterpretation.evidenceDerivedFromSource);
+});
+
 test('a definite failed challenge submission is recorded once and is never retried', async () => {
   const submissions = [];
   const saved = [];
