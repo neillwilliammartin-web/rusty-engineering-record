@@ -645,7 +645,7 @@ test('held notification completion preserves the profile outcome and refreshes i
       researchProfileAttempted: 'a',
       researchProfileCompleted: 'a',
       researchProfileStatus: 'completed-with-warnings',
-      research: { feedItemsFound: 12, feedScans: [{ feedId: 'self' }], warnings: ['one feed unavailable'] },
+      research: { feedItemsFound: 12, feedScans: [{ feedId: 'self' }], followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warnings: ['one feed unavailable'] },
       heartbeatStatus: 'safe-work-pending',
       reason: 'notification-reply-needs-a-safe-draft',
       heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:15:12.000Z' }
@@ -657,6 +657,7 @@ test('held notification completion preserves the profile outcome and refreshes i
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.followPlanning.jobsQueued, 1);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
   const storedReport = store.reports.find(report => report.heartbeatId === heartbeatId);
   assert.equal(storedReport.counts.researchProfilesAttempted, 1);
