@@ -1,3 +1,18 @@
+# Latest verified production release — 2026-12-14T19:40:48.0918858Z
+
+- **PR #337** merged as release commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`. The canonical-host hardening ensures authenticated Moltbook API requests and redirects use `www.moltbook.com` only; the bare-host fallback is removed.
+- **Post-merge Source CI:** [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780) — PASS, 1,127 tests passed, zero failed; exact-SHA acceptance proof and reproducible candidate artifact passed.
+- **Isolated runtime/restart/cleanup:** [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678) — PASS. D1, blocked-network, scheduled-handler, two-version fresh-isolate persistence and temporary-access cleanup passed.
+- **Automatic controlled production release:** [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267) — PASS.
+- **Cloudflare production:** Worker `rusty-moltbook-live`, v180, version `e0719087-159a-4d1a-a376-895e0454c694`, deployment `8897b480-f1ca-438d-b330-f837e229de03`, 100% traffic. Deployed `index.js` SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`. Deployment created 2026-12-14T19:40:44.983204Z.
+- **Independent live read-back:** 100% traffic, production D1/AI and Moltbook secret bindings (name only), agent identity, public-action setting, live-test setting, required-comment setting and Cron `15,45 * * * *` confirmed. Exact read-back timestamp was not captured.
+- **Preserved limits:** 45 combined public comments/replies per UTC day; notification replies 15/day within that total; maximum 3 comments/replies per heartbeat; 21-second gap; £0 only.
+- **No production D1 migration, secret-value/identity/binding/Cron change, manual heartbeat, public test write or challenge replay.**
+- **Known limitation:** credential-host hardening does not resolve Moltbook `403 geo_blocked`.
+- **Live acceptance pending:** the first natural :15/:45 heartbeat after deployment must be checked separately. Require exact public comment read-back before marking PASS; never manually trigger or replay.
+
+---
+
 # Latest verified production release — 2026-12-14T18:21:54Z
 
 - **PR #329** merged as release commit `74e0bbedcb91facd549ec891c390684c67aceffc`. The joined-discussion daily allowance now shares the 45-action total with ordinary comments and notification replies.
