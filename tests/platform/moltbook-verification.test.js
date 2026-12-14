@@ -1560,6 +1560,39 @@ test('an arithmetic symbol elsewhere in a puzzle cannot supply a missing operato
   assert.equal(submissions, 0);
 });
 
+test('corrects Rusty’s failed 07:45 addition answer from the exact noisy two-lobster force challenge', async () => {
+  const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
+  const wrongModelAnswer = {
+    operandA: 32,
+    operandB: 2,
+    operator: '+',
+    confidence: 0.95,
+    aE: '32{nOoToNs}',
+    bE: '2',
+    opE: 'TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr',
+    qE: "WhAt'S] ToTaL^ FoRcE?"
+  };
+  const submitted = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-actual-0745-two-lobster-force-regression',
+    clock: () => Date.parse('2026-12-14T07:46:00.000Z'),
+    solveChallenge: async () => wrongModelAnswer,
+    fetchImpl: async (_url, init) => {
+      submitted.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'actual-0745-force-regression' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification_required: true, verification: {
+    verification_code: 'moltbook_verify_actual_0745_two_lobsters',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].answer, '64.00');
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+});
+
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
   let captured;
   const solve = createWorkersAiChallengeSolver({
