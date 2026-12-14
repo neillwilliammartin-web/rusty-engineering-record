@@ -69,15 +69,26 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
 });
 
-test('planner never borrows notification replies for ordinary discussion comments', () => {
+test('planner can use the unused notification reserve for joined discussions up to the 45-action ceiling', () => {
+  const discussions = Array.from({ length: 15 }, (_, index) => discussion('borrowed-' + index));
+  const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
   const result = planCommunityActionJobs({
-    discussions: [discussion()],
-    commentDraftsByThreadId: { 'thread-1': 'A good reply.' },
+    discussions, commentDraftsByThreadId, aiWritingByThreadId,
     ordinaryCommentsToday: 30,
     now
   });
-  assert.equal(result.jobs.length, 0);
+  assert.equal(result.jobs.length, 15);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  const capped = planCommunityActionJobs({
+    discussions: [discussion('at-total-cap')],
+    commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
+    ordinaryCommentsToday: 45,
+    now
+  });
+  assert.equal(capped.jobs.length, 0);
+  assert.equal(capped.remainingOrdinaryCommentSlots, 0);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
