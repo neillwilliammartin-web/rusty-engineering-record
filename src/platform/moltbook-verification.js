@@ -1447,15 +1447,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
-  const accelerationWithDistanceOnly = dimensionB === 'distance' &&
-    /accelerat\w*by/u.test(speedChangeText);
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
   // A unitless speed-change amount may inherit the established speed unit.
   // An explicitly stated distance unit must never be converted into speed.
   const speedDeltaUnitCompletion = Boolean(
     ['+', '-'].includes(value.operator) &&
-    !accelerationWithDistanceOnly &&
     speedMagnitudeChange &&
     dimensionA === 'speed' &&
     dimensionB === 'distance' &&
