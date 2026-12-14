@@ -2011,7 +2011,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Compounds stay whole; Factor of N means multiply. Total force wording must be quoted but never implies direction. Example: each engine has twelve newtons and three engines push together means 12 × 3, not vector addition.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
-      'Missing or conflicting cues: hold; confidence >=0.95; never guess or inflate confidence.',
+      'Missing or conflicting cues: hold; confidence below 0.95; never guess or inflate confidence.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
       correction,
