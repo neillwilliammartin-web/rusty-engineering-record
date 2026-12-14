@@ -88,7 +88,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -198,24 +198,14 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          release_automatic = release_workflow["on"]["workflow_run"]
-          if release_automatic.get("workflows") != ["Rusty isolated runtime deployment"]:
-              raise SystemExit("Automatic production promotion must follow only the isolated runtime workflow.")
-          if release_automatic.get("types") != ["completed"] or release_automatic.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit("Automatic production promotion must be limited to completed isolated runs on the release branch.")
+          if set(release_workflow["on"].keys()) != {"workflow_dispatch"}:
+              raise SystemExit("Production promotion must be manual-dispatch only; isolated success cannot trigger it.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          if "&& false" in release_condition:
-              raise SystemExit("Automatic production promotion must not be hard-disabled.")
-          for required in [
-              "github.event_name == 'workflow_dispatch'",
-              "github.event.workflow_run.conclusion == 'success'",
-              "github.event.workflow_run.event == 'push'",
-              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
-              "github.event.workflow_run.actor.login == 'neillwilliammartin-web'",
-          ]:
-              if required not in release_condition:
-                  raise SystemExit(f"Production promotion is missing event/branch guard: {required}")
+          if "github.event_name == 'workflow_dispatch'" not in release_condition:
+              raise SystemExit("Production promotion must require an explicit manual dispatch.")
+          if "github.event_name == 'workflow_run'" in release_condition:
+              raise SystemExit("Isolated runtime completion must never trigger production promotion.")
           dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
           for name in ["release_sha", "confirmation"]:
               if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
