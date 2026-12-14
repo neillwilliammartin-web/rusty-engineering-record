@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-source-ci-${{ github.event.pull_request.number || github.sha }}
+  group: rusty-source-ci-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
