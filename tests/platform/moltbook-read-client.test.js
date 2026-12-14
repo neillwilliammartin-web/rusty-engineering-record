@@ -22,7 +22,7 @@ function fakeFetch(queue) {
   return { fetchImpl, calls };
 }
 
-test('all Moltbook requests are GET-only, pinned to www and use the bearer key', async () => {
+test('Moltbook reads use www as the primary GET host and send the bearer key', async () => {
   const fake = fakeFetch([response({ success: true, agent: { name: 'Rusty' } }), response({ success: true, data: { notifications: [] } })]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
   await client.getOwnProfile();
@@ -227,14 +227,36 @@ test('response stream failures return a safe, specific read error', async () => 
 });
 
 test('network errors do not leak credentials', async () => {
-  const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
+  const fake = fakeFetch([new Error('socket failed for secret-test-key'), new Error('fallback socket failed')]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
   await assert.rejects(client.getHome(), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
-    assert.equal(error.retryAttempts, 0);
+    assert.equal(error.retryAttempts, 1);
+    assert.equal(error.fallbackHostTried, true);
     assert.doesNotMatch(error.message, /secret-test-key/u);
     return true;
   });
+  assert.equal(fake.calls.length, 2);
+  assert.equal(fake.calls[1].url.origin, 'https://moltbook.com');
+});
+
+test('a failed primary host falls back once to the other official host for GET only', async () => {
+  const fake = fakeFetch([
+    new TypeError('temporary network failure'),
+    new TypeError('temporary network failure'),
+    new TypeError('temporary network failure'),
+    new TypeError('temporary network failure'),
+    response({ success: true, notifications: [] })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
+  const result = await client.getNotifications();
+  assert.equal(result.success, true);
+  assert.equal(fake.calls.length, 5);
+  assert.ok(fake.calls.slice(0, 4).every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.equal(fake.calls[4].url.origin, 'https://moltbook.com');
+  assert.equal(fake.calls[4].url.pathname, '/api/v1/notifications');
+  assert.equal(fake.calls[4].options.method, 'GET');
+  assert.equal(fake.calls[4].options.headers.Authorization, 'Bearer secret');
 });
 
 test('transient connection failures retry up to three times with bounded recovery', async () => {
@@ -406,6 +428,7 @@ test('403 diagnostics distinguish account restrictions from endpoint permissions
       assert.equal(error.status, 403);
       assert.equal(error.failureCategory, item.expected);
       assert.equal(error.endpoint, '/api/v1/notifications');
+      assert.equal(fake.calls.length, 1, 'HTTP denials must not trigger host fallback');
       return true;
     });
   }
@@ -429,7 +452,7 @@ test('retries up to two transient connection failures for an idempotent GET', as
   assert.equal(result.data.status, 'claimed');
 });
 
-test('preserves endpoint and retry count when both read-only connection retries fail', async () => {
+test('preserves endpoint and retry count when both official-host read attempts fail', async () => {
   let calls = 0;
   const client = createMoltbookReadClient({
     apiKey: 'secret',
@@ -443,11 +466,12 @@ test('preserves endpoint and retry count when both read-only connection retries 
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.retryAttempts, 4);
+    assert.equal(error.fallbackHostTried, true);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
 });
 
 test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
