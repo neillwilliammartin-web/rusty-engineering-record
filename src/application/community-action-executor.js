@@ -164,7 +164,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
-    'getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot'];
+    'getCommunityActionReservation'];
+  if (job.kind === 'thread-participation') {
+    requiredMethods.push('getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+  }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
     return { status: 'safe-work-pending', reason: `community-action-budget-store-unavailable:${missingStorageMethods.join(',')}`, publicWrites: 0, ordinaryCommentsSent: 0 };
@@ -200,7 +203,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   } catch {
     return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
   }
-  if (!existingCommunityReservation || existingCommunityReservation.status === 'released') {
+  if (job.kind === 'thread-participation' &&
+      (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
     const sharedBudget = await getSharedCommentReplyBudget(storage, observedAt);
     if (!sharedBudget.ok) {
       const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
