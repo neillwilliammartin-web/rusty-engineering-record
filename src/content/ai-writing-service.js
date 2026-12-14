@@ -642,7 +642,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? briefText(writingBrief.instruction, 260)
             : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
-      const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
+      let repairContext = cleanContext;
+      try {
+        const parsedContext = JSON.parse(cleanContext);
+        if (typeof parsedContext?.taskContext === 'string') repairContext = parsedContext.taskContext;
+      } catch { /* Plain-text context is already suitable for the repair. */ }
+      const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
         writingBrief: {
           ...brief,
           draftToRepair: briefText(rejectedDraftText, 100),
