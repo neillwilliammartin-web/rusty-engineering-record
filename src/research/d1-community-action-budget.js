@@ -58,10 +58,26 @@ export function createD1CommunityActionBudgetRepository(db) {
          AND NOT EXISTS (
            SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
          )
+         AND (
+           COALESCE((
+             SELECT SUM(CASE WHEN status = 'settled' THEN actual
+               WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+             FROM rusty_usage_reservations, json_each(chain_json)
+             WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'
+           ), 0)
+           +
+           COALESCE((
+             SELECT SUM(amount) FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = 'ordinary_comment'
+               AND status IN ('pending', 'uncertain', 'settled')
+           ), 0)
+           + 1 <= ?
+         )
          RETURNING *`,
         request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
         request.createdAt, request.createdAt, request.dayUtc, request.bucket,
-        request.dailyLimit, request.idempotencyKey
+        request.dailyLimit, request.idempotencyKey,
+        request.dayUtc, request.dayUtc, request.dailyLimit
       );
       if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
 
