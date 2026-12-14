@@ -2041,11 +2041,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_800) return null;
     const lessonBudget = Math.max(0, 2_800 - basePrompt.length - 1);
-    // Include whole lesson sentences only; never send misleading fragments.
-    const completeLessons = lessons.length <= lessonBudget ? lessons : '';
-    const prompt = completeLessons
-      ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:')
-      : basePrompt;
+    // Learned failure rules are safety-critical. Never omit them to fit a prompt.
+    if (lessons.length > lessonBudget) return null;
+    const completeLessons = lessons;
+    const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_800) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
@@ -2091,6 +2090,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
       structuredPayloadFound: Boolean(structuredPayload),
       parseFailed: !parsed,
+      promptCharacters: prompt.length,
+      learningRuleCount: completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0,
       finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
       inputTokens: Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0
         ? usage.prompt_tokens : Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
