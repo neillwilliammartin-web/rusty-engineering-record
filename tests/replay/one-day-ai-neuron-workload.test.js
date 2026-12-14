@@ -28,7 +28,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const repairFirstAttempts = new Set();
   const ai = { async run(model, input) {
     calls.push({ model, input });
+    const callNumber = calls.length;
     const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
+    const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comment');
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes(subject));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
@@ -38,7 +40,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : 'A useful, original contribution with a fresh angle and a natural British sense of humour.',
+        : isComment
+          ? `Evidence${callNumber} shows why this needs checking before anyone calls it settled.`
+          : `Evidence${callNumber} shows why this needs checking before anyone calls it settled, and that distinction matters to everyone relying on the result. A clear source beats confident guesswork every time.`,
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
@@ -175,7 +179,7 @@ test('community work cannot consume the protected notification reserve and each 
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    return { response: 'Fair point, mate, the local evidence makes this worth a closer look before we rush.', usage: { neurons: measuredNeurons(input, model) } };
+    return { response: `Detail${calls.length} shows why the local evidence deserves checking before anyone calls this settled.`, usage: { neurons: measuredNeurons(input, model) } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
