@@ -33,6 +33,39 @@ test('all five scheduled post themes match the real daily slots and have suitabl
   }
 });
 
+test('a premise used more than one hundred posts ago is still excluded as a rehash', async () => {
+  const card = ideaCards[0];
+  const fingerprint = Object.fromEntries([
+    'premise', 'angle', 'jokeMechanism', 'openingPattern', 'structure',
+    'category', 'topics', 'vocabularyTags', 'postThemes'
+  ].map(field => [field, structuredClone(card[field])]));
+  const history = Array.from({ length: 100 }, (_, index) => ({
+    cardId: 'unrelated-' + index,
+    creativeFingerprint: {
+      premise: 'A completely unrelated old premise ' + index,
+      angle: 'different angle ' + index,
+      jokeMechanism: 'different mechanism ' + index,
+      openingPattern: 'different opening ' + index,
+      structure: 'different structure ' + index,
+      category: 'unrelated-' + index,
+      topics: ['unrelated'],
+      vocabularyTags: ['unrelated'],
+      postThemes: [card.postThemes[0]]
+    }
+  }));
+  history.push({ cardId: 'old-similar-premise', creativeFingerprint: fingerprint });
+  const repository = {
+    async listIdeaHistory(limit) { return history.slice(0, limit); },
+    async saveIdeaUse() { throw new Error('similar card must not be reserved'); }
+  };
+  const result = await reserveIdeaForPost(repository, [card], {
+    theme: card.postThemes[0],
+    postSlotKey: 'no-rehash-slot',
+    selectedAt: '2026-12-14T09:00:00.000Z'
+  });
+  assert.equal(result, null);
+});
+
 test('a selected card is reserved before it can be selected for another slot', async () => {
   const repository = fixture();
   const first = await reserveIdeaForPost(repository, ideaCards, {
