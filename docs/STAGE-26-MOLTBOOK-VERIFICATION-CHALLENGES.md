@@ -34,3 +34,20 @@ Restore one shared challenge-handling path for original posts and comments. Molt
 
 ## Safety
 A model disagreement or low-confidence parse must never be guessed. A failed answer is not retried. An unresolved challenge is not reported as published. A successful challenge response still requires independent public readback before the heartbeat records the item as visible.
+
+## Live reliability investigation — 14 December 2026
+
+Live D1 evidence, not challenge replay, showed:
+- 3 original-post drafts recorded today; all 3 passed drafting checks.
+- 3 original-post challenge outcomes; 1 verified and 2 quarantined after local evidence checks.
+- Across all public action types, 4 of 24 final challenge outcomes were verified. The latest four outcomes were consecutive quarantines.
+- The two failed original posts were marked complete by an older release because it treated visible-but-unverified content as complete. They are pending and are not verified publications.
+
+Corrections in the current candidate:
+- The challenge solver now defaults to GPT-OSS 120B rather than the smaller general verification model.
+- Narrow OCR normalisation covers the observed twoo and neewtons forms; numeric parsing, unit/dimension checks, force-direction checks, two independent parses, and the 0.95 confidence floor remain strict.
+- A post slot is complete only after verified public readback. A legacy pending post is reclassified as held and receives readback-only recovery; it is never blindly submitted again.
+- The daily post attempt cap and 30-minute cooldown remain in force.
+- The operational target is at least 99% successful draft validation and 99% successful challenge completion. The current live challenge sample is far below target; no claim of 99% reliability is made until real production outcomes demonstrate it.
+
+Offline regression tests use deterministic mocked solver responses only. No AI-backed replay of saved live challenges is performed. Ambiguous force questions and other insufficiently grounded challenges continue to be quarantined rather than guessed.
