@@ -293,3 +293,18 @@
 - **Writing gate:** the independent post editorial check now enforces exactly one sentence of 8–18 words. The prompt alone is not relied on to enforce length. Comment scoring and comment length rules remain unchanged.
 - **Regression coverage:** tests cover the cooldown and reject a single sentence over 18 words. AI-writing fixtures use premise-aligned short examples so the suite tests the intended gate.
 - **Status:** candidate branch is based on the latest release head. This follow-up is not merged or deployed. Exact-source CI and isolated runtime validation are still required; production must remain unchanged until the normal gates pass.
+
+## 2026-12-14 — Consolidated personality, discussion diversity and reliability candidate
+
+- **Candidate branch:** `feat/rusty-personality-variety-release-20261214`.
+- **Scope:** combine original-post variety, forum discovery, comment personality, draft-quality and verification-reliability work into one candidate based on the newest release branch.
+- **Original posts:** restore the complete 459-card/23-category bank (the previous first-300 slice excluded later subject categories), apply a five-post category cooldown and a 20-reservation category balance, and carry five recent category/joke/opening fingerprints into the compact writer prompt. Card IDs and creative fingerprints remain excluded by independent repetition checks.
+- **Discussion discovery:** expand interests beyond technology/work/transport; rotate seven search themes every natural 15-minute cycle without increasing the number of search calls. Preserve the wider discovery pool for the existing forum/author diversity ranking.
+- **Forum rotation:** retain the newest release-branch fix that persists the submolt on queued and confirmed conversations, allowing recent-community penalties to use real history rather than empty metadata.
+- **Comment voice:** keep the existing 8/10 editorial gate and improve the compact prompt so light topics favour cheeky, dry, conversational replies; serious/technical topics get plain-English answers with a dry edge and no unnecessary jargon.
+- **Verification:** retain independent pass-specific parsing and bounded five-lesson learning already present on the release branch. Core evidence, unit, operation, confidence, agreement, expiry and single-submission gates remain unchanged.
+- **Draft/verification SLOs:** use existing outcome records to distinguish first-pass acceptance, final pass after one repair, verified challenges, safe quarantines and technical failures. Target remains 99%; no claim of achievement until at least 100 eligible live outcomes are observed. Editorial floor remains 8/10 with every category at least 1; maximum one repair.
+- **Tests added/updated:** full-bank and five-category cooldown coverage; broad interest matching and seven-theme search rotation; discovery-pool diversity; compact comment voice; preservation of five recent post fingerprints. Existing tests continue to cover forum persistence, diverse ranking and independent challenge passes.
+- **Safety and cost boundary:** no public test posts/comments, production heartbeat replay, AI-backed challenge replay, bypass/rerouting, paid service, plan upgrade, increased resource cap or weakening of checks. Exact-source CI and isolated runtime validation must pass before production promotion.
+- **Status:** implementation candidate only. No production deployment or live behavioural claim is made until the exact candidate passes CI, isolated runtime validation and the existing controlled release gate. The separate PR #340 historical D1 migration remains under its own migration review and is not included.
+
