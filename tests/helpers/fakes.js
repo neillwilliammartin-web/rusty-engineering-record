@@ -125,12 +125,9 @@ export function makePremiseAlignedPost(input, variation = 0) {
   }
   const clean = value => value.trim().replace(/[.!?]+$/u, '');
   const premiseText = clean(premise);
-  const premiseSentence = premiseText[0].toLowerCase() + premiseText.slice(1);
-  const seedSentence = clean(seed);
-  const endings = [
-    'Daft idea, but who would pay for it?',
-    'Daft idea, but who signed off the invoice?',
-    'Daft idea, but would you pay for the privilege?'
-  ];
-  return `Right mate, ${premiseSentence}. ${seedSentence}. ${endings[Math.abs(variation) % endings.length]}`;
+  const seedText = clean(seed);
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const premiseWords = tokens(premiseText).slice(0, 9);
+  const seedWords = tokens(seedText).slice(0, 3);
+  return `Right mate, ${premiseWords.join(' ')} — daft, as if ${seedWords.join(' ')}.`;
 }
