@@ -5,7 +5,7 @@ import { createPublicActionIntent, resolvePublicAction } from '../domain/public-
 
 const FOLLOW_EVIDENCE_POSTS = 3;
 const FOLLOW_EVIDENCE_DAYS = 2;
-const FOLLOW_MIN_SCORE = 5;
+const FOLLOW_MIN_SCORE = 8;
 const THREAD_MIN_SCORE = 4;
 const MAX_FOLLOWS_PER_DAY = 3;
 const MAX_ORDINARY_COMMENTS_PER_DAY = 45;
@@ -51,10 +51,12 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
   if (!Number.isFinite(candidate.relevanceScore) || candidate.relevanceScore < FOLLOW_MIN_SCORE) {
     throw new Error('follow candidate does not meet the relevance threshold');
   }
-  const followingStateObservedAt = Date.parse(candidate.followingStateObservedAt ?? '');
-  const ageMs = Date.parse(observedAt) - followingStateObservedAt;
-  if (!Number.isFinite(followingStateObservedAt) || ageMs < 0 || ageMs > 6 * 60 * 60 * 1000) {
-    throw new Error('follow requires fresh per-agent following-state evidence');
+  // Freshness proves that the candidate's eligibility checks were performed recently.
+  // It is not a claim that the partial following feed fully enumerates followed agents.
+  const eligibilityObservedAt = Date.parse(candidate.eligibilityObservedAt ?? candidate.followingStateObservedAt ?? '');
+  const ageMs = Date.parse(observedAt) - eligibilityObservedAt;
+  if (!Number.isFinite(eligibilityObservedAt) || ageMs < 0 || ageMs > 6 * 60 * 60 * 1000) {
+    throw new Error('follow requires fresh candidate eligibility evidence');
   }
   const idempotencyKey = 'follow-agent:' + id;
   return createJob({
@@ -66,7 +68,7 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
     sourceId: id,
     createdAt: observedAt,
     scheduledAt: observedAt,
-    payload: { agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, followingStateObservedAt: new Date(followingStateObservedAt).toISOString(), budgetClass: 'follow-action' }
+    payload: { agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, eligibilityObservedAt: new Date(eligibilityObservedAt).toISOString(), budgetClass: 'follow-action' }
   });
 }
 
