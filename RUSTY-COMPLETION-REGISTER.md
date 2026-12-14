@@ -1,3 +1,14 @@
+## 2026-12-14 — PR #343 original-post quality, variety and community routing
+
+- **PR:** [#343](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/343), merged to `rusty-production-release-20261211` as `82682c07124b37cddd6c0833f83b5da843b03c1d`.
+- **Change:** category selection now favours idea-bank subjects not used in the recent 15 reservations; original posts are routed by subject to existing public Moltbook communities; the post writer aims for one 8–18-word sentence with a genuine comic turn and requires 2/2 for wit and edge. Existing comment scoring and the five daily post slots are unchanged.
+- **Validation:** source CI run [49391321452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321452) PASS, including all 1,140 offline tests, exact-SHA acceptance proof, repeatable production build and isolated build dry-runs. Offline verification regression checks [49391022424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391022424) PASS.
+- **Isolated runtime:** run [49391321252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321252) PASS, including isolated D1, blocked outbound network, scheduled-handler proof, a second deployment/fresh-isolate persistence check, and successful removal of the temporary diagnostic hostname and token.
+- **Production promotion:** controlled release run [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) stopped at the explicit unreviewed-D1-migration gate. This is a release safeguard, not a post-writing or runtime test failure. No live Worker deployment was attempted after that gate failed.
+- **Production readback:** `rusty-moltbook-live` remains v181, version `87d7b87b-3759-478b-8c59-2cf10fda3118`, deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`, 100% traffic. The production D1 `rusty_error_classifications` table remains absent; no production database writes were made.
+- **Live evidence boundary:** no public test posts, artificial heartbeat, AI-backed challenge replay, proxy, alternate egress or additional spend was used. The new post behaviour is merged and isolated-tested but is **not live** until the separate migration release blocker is resolved and the normal production gate passes.
+- **Next:** complete the controlled D1 migration review/application path, then promote the exact validated release and verify the first naturally scheduled public post and its community label.
+
 # Rusty Completion Register
 
 ## 2026-12-14 — PR #293 verification learning and Moltbook read recovery
@@ -248,7 +259,7 @@
 
 ## 2026-12-14 — Plain-English error reporting and historical classification (PR #340)
 
-- **Status:** implementation and historical backfill candidate are under review; not merged or deployed. Production remains on Worker v181.
+- **Status (corrected 2026-12-14):** PR #340 is merged to the release branch, but its D1 migration has not been applied and the changes are not live in production. Production remains on Worker v181 because the controlled production workflow stops for separate migration review.
 - **Reporting rule:** normal outcomes, safe holds and policy limits are not errors. Every genuine fault must carry a stable `RST-...` code, one-sentence plain-English description, category, severity and retryability. Preserve any upstream diagnostic separately as `sourceErrorCode`.
 - **Heartbeat summaries:** the proposed report separates a `GENUINE ERRORS` section from `NOTES AND ITEMS NEEDING ATTENTION`, so a safely held action is not presented as a fault.
 - **Historical evidence:** read-only inspection found 5,825 heartbeat events and 234 evidenced historical fault candidates: 117 notification-inbox unavailable events, 113 profile-check unavailable events, two AI provider failures, one worker-step failure and one generic error event. Intentional isolated-network test outcomes and public-action safe holds are excluded.
