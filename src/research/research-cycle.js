@@ -99,14 +99,16 @@ async function planDiscoveredFollowJobs({
   // The following overview is a partial positive-match list, never proof that
   // an absent handle is not followed. Require a successful read before planning:
   // a failed request must never look like "following nobody".
-  let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : null;
-  let followingStateAvailable = Array.isArray(suppliedFollowingNames);
-  if (!followingStateAvailable && typeof sources.getFollowingOverview === 'function') {
+  // The following overview is a partial positive-match list, never proof that
+  // an absent handle is not followed. Use positive matches to skip known follows;
+  // if the list is unavailable, the idempotent follow endpoint identifies an
+  // existing follow and public readback confirms any newly-created follow.
+  let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
+  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
         observedFollowingNames = following.observedAgentNames;
-        followingStateAvailable = true;
       } else {
         summary.warnings.push('follow-planning-following-read-unusable:positive-match-list-missing');
       }
@@ -114,13 +116,6 @@ async function planDiscoveredFollowJobs({
       summary.warnings.push('follow-planning-following-read-failed:' + (error?.code ?? error?.name ?? 'read-failed'));
     }
   }
-  if (!followingStateAvailable) {
-    const retryAt = new Date(Date.parse(now) + 15 * 60_000).toISOString();
-    summary.followPlanning = { status: 'deferred', reason: 'following-state-unavailable', jobsQueued: 0, retryAt };
-    summary.followPlanningRetryAt = retryAt;
-    return;
-  }
-  observedFollowingNames ??= [];
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
     repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 }),
