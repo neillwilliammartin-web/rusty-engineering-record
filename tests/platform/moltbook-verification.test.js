@@ -1822,7 +1822,18 @@ test('each failed verification interpretation is durably taught before its repai
   const saved = [];
   const sequence = [];
   let releaseSecondSolver;
-  const secondSolverGate = new Promise(resolve => { releaseSecondSolver = resolve; });
+  let firstFailurePersistedBeforeRepair = false;
+  let secondSolverWatchdog;
+  const secondSolverGate = new Promise(resolve => {
+    releaseSecondSolver = () => {
+      firstFailurePersistedBeforeRepair = true;
+      clearTimeout(secondSolverWatchdog);
+      resolve();
+    };
+    // Keep a broken persistence path from hanging the whole verifier suite.
+    // The assertion below still fails unless the first failure was saved first.
+    secondSolverWatchdog = setTimeout(resolve, 250);
+  });
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
@@ -1852,6 +1863,8 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(result.status, 'verified');
   assert.equal(result.failureLearningRecordsSaved, 1);
   assert.equal(result.failureLearningSaveFailures, 0);
+  assert.equal(firstFailurePersistedBeforeRepair, true,
+    'the first failed interpretation must be persisted before the bounded repair parse completes');
   assert.equal(saved[0].status, 'failed');
   assert.equal(saved[0].reason, 'challenge-solution-failed-local-checks');
   assert.equal(saved[0].learningEventId, 'attempt-1');
