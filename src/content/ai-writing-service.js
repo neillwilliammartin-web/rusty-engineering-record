@@ -220,7 +220,9 @@ function fitCompactWritingBrief(value, maxChars, {
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
-    rules: briefStrings(source.rules, ruleItems, ruleTextChars),
+    rules: ruleItems === 1
+      ? [briefText(Array.isArray(source.rules) ? source.rules.join(' ') : source.rules, ruleTextChars)].filter(Boolean)
+      : briefStrings(source.rules, ruleItems, ruleTextChars),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
