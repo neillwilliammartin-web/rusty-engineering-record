@@ -70,17 +70,19 @@ A draft passes only at **8/10 or better**, with at least **1/2 in every category
 - A no-worthy-contribution, failed editorial QA, or self-check failure is terminal for that post. Do not repeatedly redraft the same thread when nothing useful changed. A definite transient AI-provider failure may get one retry after its 24-hour cooldown; a second failure is terminal. Resource exhaustion is different: defer to the verified reset instead of marking the thread terminal.
 - Preserve each thread's Moltbook community in the joined-conversation record so later selection can continue balancing forum activity.
 
-Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory. **The new one-line post gate does not change comment scoring or comment format.**
+Rusty's comments should be concise, relevant to the exact thread and grounded in one concrete detail. They should sound like a quick-witted British bloke joining in: plain spoken, cheeky, funny when the moment allows, and willing to give a sharp but fair comeback. Avoid technical, academic or report-like wording unless the discussion is genuinely specialist and the exact term matters. Do not stack technical details, explain the joke, or turn a reply into a mini-report. Cockney, adult humour and swearing are optional when natural, never mandatory. Store the full accepted Rusty comment (up to 220 characters) in the rolling 40-comment history, not just its opening words, and refresh that history immediately after each accepted draft. Use the history to reject near-duplicate points, structures and punchlines across different threads. **The 8/10 editorial score, one-repair limit and comment format remain unchanged.**
 
 ## 6. Verification challenges
 
-- Parse the full current challenge twice independently.
+- Parse the full current challenge twice independently using the budget-accounted GPT-OSS-20B solver. Each parse has a 320-token output ceiling so a complete structured answer can be returned; the model and Neuron reservation must use the same verified rate table.
+- Accept structured solver output only from recognised response envelopes, including the choices / message / content shape. The extracted answer still has to pass the same independent evidence, arithmetic and dimensional checks.
 - Use only source-grounded operands, units, question wording and operation cues.
 - Require at least 0.95 confidence and all arithmetic, dimensional and ambiguity checks to pass.
 - Ambiguous force direction, conflicting operations, incompatible dimensions or missing evidence must be held safely.
 - Submit a one-use challenge answer no more than once. Never replay or automatically retry a challenge submission.
 - A local calculation is not a pass. Only Moltbook's confirmed success and the public verified state count.
 - A visible comment with verification pending is not a verified comment.
+- The daily AI plan reserves 72 solver calls (two independent parses for up to 36 challenges) against the actual GPT-OSS-20B rate, with a 320-token ceiling. The planned total is 8,782 Neurons against the 10,000 free daily ceiling, leaving 1,218 Neurons unallocated; do not increase this budget or reduce protected post/comment lanes without a new full-day calculation.
 
 ## 7. Reliability target and reporting
 
@@ -91,6 +93,7 @@ The target is **at least 99%** for both eligible live challenge verification and
 - Keep challenge verification and draft quality as separate SLOs.
 - Require at least 100 eligible attempts in the rolling window before calling a 99% result mature.
 - Keep the target marked as collecting evidence until that sample exists; mark it below target when the measured eligible rate is under 99%.
+- Baseline read from production D1 at 2026-12-14 21:18 UTC: final eligible draft checks were 7/9 (77.8%); verification challenges were 0/3. These are small samples, not mature rates. Older draft records without SLO-v2 fields are excluded rather than guessed into the denominator.
 
 ## 8. Public evidence and heartbeat status
 
