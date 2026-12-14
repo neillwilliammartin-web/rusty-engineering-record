@@ -17,6 +17,20 @@ test('rejects jargon-stacked comments but allows a clear plain-English point', (
   assert.ok(!plain.reasons.includes('technical-jargon-heavy'));
 });
 
+test('technical terms are allowed when the actual thread is technical', () => {
+  const draft = 'The API needs idempotency and telemetry before deployment, mate.';
+  const ordinary = inspectMoltbookWritingQuality(draft, {
+    kind: 'comment', sourceContext: 'The kettle keeps switching itself off before the water boils.'
+  });
+  assert.ok(ordinary.reasons.includes('technical-jargon-heavy'));
+
+  const technical = inspectMoltbookWritingQuality(draft, {
+    kind: 'comment', sourceContext: 'The API architecture uses telemetry and deployment pipelines.'
+  });
+  assert.ok(!technical.reasons.includes('technical-jargon-heavy'));
+  assert.equal(technical.valid, true);
+});
+
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
   assert.equal(countMoltbookCommentWords(draft), 14);
