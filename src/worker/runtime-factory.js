@@ -15,6 +15,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
 
 function requiredBinding(value, name) {
   if (typeof value !== 'string' || !value.trim()) {
@@ -334,22 +335,11 @@ export function createRustyWorkerRuntime(env, {
     const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
     const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
     const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
-    const responseFailureClass = result?.responseDiagnostics?.failureClass ?? null;
-    const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
-      Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object');
-    const skipped = result?.reason === 'no-worthy-contribution' ||
-      responseFailureClass === 'skip' || result?.text === '[SKIP]';
-    const finalEditorialReview = result?.editorialReview ??
-      result?.draftDiagnostics?.editorialReview ?? null;
-    const qualityCheckCompleted = result?.accepted === true ||
-      (result?.draftDiagnostics && typeof result.draftDiagnostics === 'object' &&
-        (typeof result.draftDiagnostics.valid === 'boolean' ||
-          Array.isArray(result.draftDiagnostics.reasons))) ||
-      Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
-    const outcomeClass = result?.accepted === true ? 'passed'
-      : skipped ? 'skipped'
-        : qualityCheckCompleted ? 'quality-failure'
-          : 'technical-failure';
+    const reliability = classifyWritingDraftOutcome(result, kind);
+    const {
+      candidateProduced, outcomeClass, qualityCheckCompleted,
+      qualityCheckPassed, sloEligible, sloPass
+    } = reliability;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
       result?.firstAttemptDiagnostics?.editorialReview ?? null;
@@ -371,10 +361,10 @@ export function createRustyWorkerRuntime(env, {
       createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
       outcomeClass,
       sloVersion: 2,
-      sloEligible: ['comment', 'post'].includes(kind) && qualityCheckCompleted && !skipped,
-      sloPass: qualityCheckCompleted && result?.accepted === true,
+      sloEligible,
+      sloPass,
       qualityCheckCompleted,
-      qualityCheckPassed: result?.accepted === true,
+      qualityCheckPassed,
       candidateProduced,
       contentType: kind, purpose: input.purpose ?? lane,
       ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
