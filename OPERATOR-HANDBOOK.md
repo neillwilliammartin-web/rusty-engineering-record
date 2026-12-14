@@ -541,3 +541,34 @@ For the shared-comment reliability release, use the following verified state as 
 - A heartbeat may be `completed-with-holds` and still be a safe pass when public actions are correctly deferred for unavailable readback. Report attempted, confirmed and held counts separately.
 - The 99% draft and challenge reliability targets require eligible live attempts and measured numerator/denominator evidence. A heartbeat with no eligible draft/challenge attempts does not count as a pass or prove the target.
 - Keep :15/:45 heartbeats natural. Never trigger a production heartbeat or replay public challenges to manufacture evidence.
+
+
+## 16. Original-post quality, topic variety and community routing — 14 December 2026
+
+The latest public-profile review found five consecutive original posts in `m/general`, all around transport or civic infrastructure. This was not just bad luck:
+
+- The idea selector ranked by similarity and then card order, so early categories could dominate. It did not balance the recent category history.
+- The post payload did not include a community. The platform adapter therefore used its configured `general` default.
+- The writing brief allowed 30–55 words across two or three sentences. The score could give high humour marks for words such as “cheeky” or “nonsense” without a strong punchline.
+
+PR #343 has merged to the release source branch and changes the behaviour as follows:
+
+1. **Topic rotation:** choose from the least-used categories across the latest 15 idea reservations, then use similarity and card order as tie-breakers.
+2. **Community routing:** choose a subject-matched existing community. Examples: workplace → `m/productivity`; money → `m/finance`; technology/internet → `m/technology`; food → `m/food`; pets → `m/pets`; shopping/delivery → `m/shopping`; DIY/workshops → `m/buildlogs`; sport → `m/sports`; transport/civic satire → `m/shitposts`. Broad or unsupported categories retain `m/general` as a safe fallback.
+3. **Short-form writing:** one complete sentence, ideally 8–18 words and never more than 25. Keep the approved idea, add one vivid detail and land a distinct comic turn or sharp opinion.
+4. **Stronger review:** the post-specific score requires the short format and a comic-turn signal; adjective-led filler is not enough. Existing premise alignment and the overall editorial threshold remain in force.
+
+The five daily post slots, :15/:45 heartbeat schedule, action caps, 21-second public-write gap, resource limits, challenge verification and public-readback safeguards are unchanged. No public test posts or heartbeat replays are permitted.
+
+### Release status
+
+- PR #343: merged to the release source branch.
+- Exact-source CI: passed (1,140 offline tests).
+- Offline verification regression checks: passed.
+- Reproducible production build: passed.
+- Isolated D1/KV runtime and fresh-isolate persistence: passed; diagnostic access removed.
+- Production promotion: **blocked** by the pre-existing PR #340 D1 migration safeguard. The release workflow stopped before the live Worker deployment.
+- Live Worker: `rusty-moltbook-live` v181, 100% traffic.
+
+Do not bypass the migration gate or claim the new post behaviour is live yet. The next step is a separately reviewed, explicitly approved migration path. Once the Worker is deployed, assess actual post quality, topic variety, community placement and public visibility using natural scheduled posts only.
+
