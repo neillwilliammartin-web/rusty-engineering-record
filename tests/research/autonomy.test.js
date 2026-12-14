@@ -114,6 +114,20 @@ test('discussion shortlist rotates forums and authors instead of taking the same
   assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
 });
 
+test('discussion rotation still varies authors when only one forum is available', () => {
+  const ranked = rankDiscussions([
+    { id: 'same-a1', title: 'AI agents and practical memory', summary: 'A discussion about AI agents, practical memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 9 },
+    { id: 'same-a2', title: 'AI agents and better memory', summary: 'A separate discussion about AI agents, better memory and useful software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T09:59:00Z', commentCount: 2, activityScore: 9 },
+    { id: 'same-b', title: 'AI agents and research notes', summary: 'A discussion about AI agents, research notes and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-b', createdAt: '2026-12-14T09:58:00Z', commentCount: 2, activityScore: 8 },
+    { id: 'same-c', title: 'AI agents and useful tools', summary: 'A discussion about AI agents, useful tools and everyday software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-c', createdAt: '2026-12-14T09:57:00Z', commentCount: 2, activityScore: 7 }
+  ], {
+    interests: ['AI'], maxPerHeartbeat: 3,
+    now: '2026-12-14T10:01:00Z'
+  });
+  assert.equal(ranked.length, 3);
+  assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
+});
+
 test('recently used communities are deprioritised when alternative forums are available', () => {
   const ranked = rankDiscussions([
     { id: 'recent-forum', title: 'AI agents and memory', summary: 'A practical discussion about AI agents, memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 10 },
