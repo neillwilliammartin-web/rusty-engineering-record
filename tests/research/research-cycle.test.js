@@ -216,10 +216,18 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     diagnosticReasons: ['editorial-reader-value-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
     createdAt: '2026-12-08T03:00:00Z'
   });
+  await repository.saveResearchRecord({
+    id: 'creative-use:recent-public-contribution', kind: 'creative-use',
+    lane: 'creative-memory', status: 'used', createdAt: '2026-12-08T03:20:00Z',
+    text: 'Rusty recently argued that a saved note needs a clear timestamp and source.',
+    topicKey: 'saved notes', structureKey: 'clear distinction',
+    openingKey: 'A saved note needs evidence', inspirationIds: [], researchIds: []
+  });
   const discussion = { id: 'first-join-thread', title: 'Why do agents forget useful conversations?',
     summary: 'A detailed discussion about memory, returning to threads and keeping context between separate conversations.',
     tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-08T03:30:00Z',
-    commentCount: 4, url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
+    commentCount: 4, submolt: 'technology',
+    url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
   const sources = {
     async listDiscussions() { return [discussion]; },
     async getDiscussionThread(id) {
@@ -260,6 +268,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge')));
@@ -267,9 +276,11 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
   assert.equal(queued[0].payload.threadUrl, discussion.url);
+  assert.equal(queued[0].payload.submolt, 'technology');
   assert.deepEqual(queued[0].payload.lastCommentIds, ['oldest', 'existing-1', 'existing-2', 'existing-3']);
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'join-queued');
+  assert.equal(candidate.submolt, 'technology');
   assert.equal(candidate.joinJobId, queued[0].id);
 
   const second = await runAutonomousResearchCycle({ now: '2026-12-08T04:30:00Z',
@@ -396,10 +407,13 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
   assert.equal(first.initialCommentsSkipped, 1, JSON.stringify(first));
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'ai-skipped');
-  assert.equal(candidate.skipUntil, '2026-12-09T04:00:00.000Z');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.skipUntil, null);
   const second = await runAutonomousResearchCycle({ now: '2026-12-08T04:30:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
+  const nextDay = await runAutonomousResearchCycle({ now: '2026-12-09T04:01:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
   assert.equal(second.initialThreadsChecked, 0);
-  assert.equal(writerCalls, 1);
+  assert.equal(nextDay.initialThreadsChecked, 0);
+  assert.equal(writerCalls, 1, 'a terminal no-worthy-contribution skip must not be redrafted after the cooldown');
 });
 
 test('return visits get first call on the shared AI budget before new discussion discovery', async t => {
@@ -530,6 +544,50 @@ test('conversation follow-up drafting is capped at three attempts per research c
   assert.equal(queued.length, 3);
   const saved = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 10 });
   assert.equal(saved.filter(item => Array.isArray(item.deferredCommentIds) && item.deferredCommentIds.length === 1).length, 2);
+});
+
+test('joined conversation checks rotate by overdue visit rather than repository creation order', async t => {
+  const { repository } = await temporaryRepository(t);
+  for (let index = 1; index <= 5; index += 1) {
+    await repository.saveResearchRecord({
+      id: `conversation:fair-${index}`, kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: `fair-${index}`, threadId: `fair-${index}`,
+      joinedAt: '2026-12-07T09:00:00Z',
+      // Newer records are returned first by the repository, deliberately opposite
+      // to the least-recently-checked order below.
+      createdAt: `2026-12-07T09:${String(60-index).padStart(2,'0')}:00Z`,
+      lastCheckedAt: `2026-12-08T09:${String(index).padStart(2,'0')}:00Z`,
+      lastCommentCount: 1, lastCommentIds: [`old-${index}`],
+      nextCheckAt: '2026-12-08T09:30:00Z',
+      followUpCount: 0, status: 'active'
+    });
+  }
+  const queued = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T10:00:00Z',
+    settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 5 },
+    sources: {
+      async getDiscussionThread(id) {
+        const index = Number(id.split('-')[1]);
+        return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
+          { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
+          { id: `new-${index}`, author_name: 'Human', content: `A new human point for discussion number ${index} with useful context.` }
+        ] };
+      }
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true, text: 'A distinct follow-up point that moves this discussion forward.',
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
+        };
+      }
+    },
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  assert.equal(result.conversationRepliesAttempted, 3);
+  assert.equal(result.conversationRepliesQueued, 3);
+  assert.deepEqual(queued.map(job => job.sourceId), ['fair-1', 'fair-2', 'fair-3']);
 });
 
 test('a terminally failed return-reply job clears its pending lock and preserves the human reply for retry', async t => {
@@ -944,7 +1002,8 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
     'editorial-score-below-threshold'
   ]);
   assert.equal(candidate.nextAttemptAt, null);
-  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.skipUntil, null);
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-13T08:30:00Z',
@@ -1089,11 +1148,10 @@ test('a transient provider failure skips that thread for the day and tries the n
 });
 
 
-test('transient AI provider errors are quarantined for the day rather than retried every heartbeat', async t => {
+test('transient AI provider errors get one bounded retry and then become terminal', async t => {
   const { repository } = await temporaryRepository(t);
   let draftCalls = 0;
-  const jobs = [];
-  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
+  const researchRepository = { ...repository, async saveJob() { throw new Error('a failed draft must not queue'); } };
   const sources = {
     async listDiscussions() {
       return [{
@@ -1122,10 +1180,12 @@ test('transient AI provider errors are quarantined for the day rather than retri
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, repository: researchRepository
   });
-  const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(draftCalls, 1);
   assert.equal(first.initialCommentsQueued, 0);
   assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.draftAttemptCount, 1);
+  assert.equal(candidate.terminalSkip, false);
   assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
 
@@ -1135,6 +1195,24 @@ test('transient AI provider errors are quarantined for the day rather than retri
     sources, writing, repository: researchRepository
   });
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
+
+  await runAutonomousResearchCycle({
+    now: '2026-12-14T08:01:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository: researchRepository
+  });
+  candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(draftCalls, 2, 'one retry is allowed after the cooldown');
+  assert.equal(candidate.draftAttemptCount, 2);
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.skipUntil, null);
+
+  await runAutonomousResearchCycle({
+    now: '2026-12-14T08:30:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository: researchRepository
+  });
+  assert.equal(draftCalls, 2, 'a second provider failure must not create an endless retry loop');
 });
 
 test('a wider relevant shortlist never increases the per-heartbeat AI draft-attempt cap', async t => {

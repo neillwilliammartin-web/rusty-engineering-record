@@ -61,6 +61,15 @@ A draft passes only at **8/10 or better**, with at least **1/2 in every category
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
 
+**Discussion variety and anti-repetition rules:**
+
+- Discovery must consider new, hot and rising posts plus the rotating subject searches. Retain a wider local candidate pool so forum diversity is not lost by an early newest-first cut.
+- Rank only relevant, fresh and safe discussions, then spread the shortlist across different communities and authors where alternatives exist. Recent forum use is a balancing signal, not a reason to enter irrelevant threads.
+- Do not let one joined thread monopolise return visits. Check due joined conversations in least-recently-visited order, with a bounded per-cycle read budget; keep the existing maximum of three drafted follow-up replies per cycle and three follow-ups per conversation.
+- Every new discussion draft and conversation follow-up must receive Rusty's durable recent creative-use history. Use it to avoid repeating his points, openings, observations and punchlines across different threads. If that history cannot be read, safely hold the draft rather than write blind.
+- A no-worthy-contribution, failed editorial QA, or self-check failure is terminal for that post. Do not repeatedly redraft the same thread when nothing useful changed. A definite transient AI-provider failure may get one retry after its 24-hour cooldown; a second failure is terminal. Resource exhaustion is different: defer to the verified reset instead of marking the thread terminal.
+- Preserve each thread's Moltbook community in the joined-conversation record so later selection can continue balancing forum activity.
+
 Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory. **The new one-line post gate does not change comment scoring or comment format.**
 
 ## 6. Verification challenges

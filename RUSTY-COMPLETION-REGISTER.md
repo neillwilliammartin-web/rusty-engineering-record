@@ -268,6 +268,16 @@
 - **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
 - **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
 
+## 2026-12-14 — Discussion variety, anti-repetition and fair return rotation (candidate)
+
+- **Scope:** one consolidated candidate based on the release branch that already contains the original-post variety, community-routing and strict 8–18-word punchline gate from PR #350.
+- **Discovery variety:** keep a wider local candidate pool from the existing new/hot/rising feeds and rotate the three semantic search topics across four configured subject areas. Discussion shortlists prefer different existing Moltbook communities and authors where relevant alternatives exist; recent forum use is a soft balancing signal, never a reason to select an irrelevant thread.
+- **Fair return visits:** due joined conversations are checked oldest-due / least-recently-visited first, with a bounded default of 20 thread reads per research cycle. Existing public-action limits remain unchanged: no more than three reply/comment actions per heartbeat, three drafted follow-up replies per research cycle and three follow-ups per conversation.
+- **Anti-repetition:** initial discussion drafts and conversation follow-ups receive durable recent creative-use history. If that history cannot be read, Rusty holds the draft rather than generating it blind.
+- **Skip/retry policy:** no-worthy-contribution, editorial QA failure and self-check failure become terminal for the same post. Definite transient provider failures receive one 24-hour retry, then become terminal. Resource exhaustion remains a next-reset deferral and is not misclassified as a terminal skip.
+- **Regression coverage:** added tests for forum/author diversity, recent-community balancing, rotating search topics, durable creative-history use, forum persistence, overdue conversation fairness, terminal no-worthy skips and the one-retry transient-provider policy.
+- **Status:** candidate branch only; not merged, deployed or live. Exact-source CI, offline regression checks and isolated runtime validation are required before production promotion. No live post, heartbeat replay, production data change, extra API category or paid service is included.
+
 ## 2026-12-14 — Final original-post variety and length guardrails (candidate)
 
 - **Change:** add a hard three-post category cooldown ahead of the existing 15-reservation category balancing, so a subject used in any of the previous three reservations is skipped when another eligible category exists.
