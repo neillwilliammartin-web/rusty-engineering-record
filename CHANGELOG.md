@@ -624,3 +624,13 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - **Live-state provenance:** latest documented production read-back remains 03:10 UTC on 13 December 2026 (Worker v131); this process change is not a fresh live verification.
 - **Status:** prepared on `chore/streamlined-timestamped-ops-20261213`; exact commit/PR identifiers will be added after creation.
 
+
+## 2026-12-14T01:38:43Z — Deploy verification/read recovery and accelerate PR checks
+
+- **Scope:** Rusty verification learning and safe Moltbook read recovery are live; CI process improvement is now active.
+- **Release source:** `49cfc0852954b927e64a37339164a84336132d80`.
+- **Tests:** source CI run `49192321745` PASS; isolated runtime/restart run `49192321828` PASS; controlled production release run `49193010161` PASS.
+- **Production:** Worker `rusty-moltbook-live`, version `260040ef-d0a3-4475-ac55-537b50bee178`, deployment `c290a1b5-6310-4f5f-9169-7b54c863f3fd`, 100% traffic. Exact deployed bundle SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; Cron `15,45 * * * *` unchanged.
+- **Process:** cancel superseded PR-only source CI runs to prevent stale commits blocking current work; never cancel release-branch runs. Keep isolated runtime and production promotion serialised and exact-SHA guarded.
+- **Safety:** no production D1 migration, no public test action, no challenge replay, no AI-backed test and no paid service/upgrade.
+- **Live acceptance:** first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback.
