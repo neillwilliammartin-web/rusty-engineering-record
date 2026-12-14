@@ -250,7 +250,7 @@ function fitCompactWritingBrief(value, maxChars, {
     recentHistory: Array.isArray(source.recentHistory) ? selectRecentWritingHistory(source.recentHistory,
       source.kind === 'comment' ? (maxChars <= 600 ? 2 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
     ).map(item => ({
-      text: briefText(item?.text, maxChars <= 600 ? 42 : 72),
+      text: briefText(item?.text, maxChars <= 600 ? 90 : 110),
       category: briefText(item?.category ?? item?.topicKey, 18),
       jokeMechanism: briefText(item?.jokeMechanism, 20),
       structureKey: briefText(item?.structureKey, 20),
@@ -528,7 +528,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 180)).filter(Boolean),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
-        text: briefText(item?.text, 72),
+        text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
         structureKey: briefText(item?.structureKey, 20),
@@ -561,7 +561,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
-        text: briefText(item?.text, 72),
+        text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
         structureKey: briefText(item?.structureKey, 20),
