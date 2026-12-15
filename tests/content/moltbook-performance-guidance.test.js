@@ -10,7 +10,8 @@ test('notification reply writing brief enforces one complete sentence of no more
   });
   const result = await adapter({ notification: { content: 'A comment.' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 112);
+  assert.equal(received.maxOutputTokens, 192);
+  assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
