@@ -2245,7 +2245,7 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   });
 
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.equal(submissions, 0);
   assert.ok(saved);
   assert.ok(saved.solverAttempts.length > 0);
