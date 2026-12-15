@@ -73,6 +73,44 @@ async function persistPostDraftRecord(ports, record) {
   }
 }
 
+async function persistVerifiedWritingExample(ports, job, intent, publicReadback, evidence, resolution, now) {
+  const review = job?.payload?.postDraftEditorialReview;
+  const remoteId = evidence?.remoteId;
+  const exactPublicProof = job?.kind === 'post' &&
+    resolution?.state === 'visible' &&
+    publicReadback === 'visible' &&
+    evidence?.available === true &&
+    evidence?.visible === true &&
+    ['verified', 'not-required'].includes(evidence.verificationStatus) &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
+  if (!exactPublicProof || review?.passed !== true ||
+      !['gold', 'silver'].includes(review.tier) ||
+      typeof job.payload?.postDraftId !== 'string' || !job.payload.postDraftId ||
+      typeof job.payload?.text !== 'string' || !job.payload.text.trim()) return null;
+
+  return persistPostDraftRecord(ports, {
+    id: 'writing-quality-example:post:' + job.payload.postDraftId,
+    kind: 'writing-quality-example',
+    lane: 'writing-quality',
+    subjectId: job.id,
+    createdAt: now,
+    status: 'approved',
+    contentType: 'post',
+    tier: review.tier,
+    scores: review.scores ?? null,
+    text: job.payload.text.trim().slice(0, 220),
+    publicEvidence: {
+      actionId: intent.id,
+      remoteId,
+      verificationStatus: evidence.verificationStatus,
+      readbackAt: evidence.readbackAt ?? now,
+      evidence: typeof evidence.evidence === 'string'
+        ? evidence.evidence.slice(0, 240) : 'exact-public-readback-confirmed'
+    },
+    instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+  });
+}
+
 async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason, responseDiagnostics, editorialReview }) {
   const diagnosticReasons = [...new Set((Array.isArray(errors) ? errors : [])
     .filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))].slice(0, 8);
@@ -306,6 +344,12 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     outcomeSaved = false;
   }
 
+  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible'
+    ? await persistVerifiedWritingExample(
+        ports, job, intent, publicReadback, publicReadbackEvidence, resolution, readbackAt
+      )
+    : null;
+
   const attemptCount = Math.max(0, Number(job.payload?.publicReadbackAttemptCount ?? 0)) + 1;
   const hasMoreChecks = attemptCount < MAX_PUBLIC_READBACK_RECOVERY_CHECKS;
   const nextAttemptAt = hasMoreChecks
@@ -342,6 +386,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
+    ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved }),
     ...(nextAttemptAt ? { nextAttemptAt } : {})
   };
 }
@@ -1758,44 +1803,9 @@ export async function runHeartbeat(input, ports) {
     resolution
   });
 
-  // A quality-approved draft is not a successful-writing example until the
-  // exact submitted post is publicly listed and any required challenge passed.
-  let writingQualityExampleSaved = null;
-  const review = job.payload?.postDraftEditorialReview;
-  const verifiedPublicPost = job.kind === 'post' &&
-    resolution.state === 'visible' &&
-    publicReadback === 'visible' &&
-    publicReadbackEvidence?.available === true &&
-    publicReadbackEvidence?.visible === true &&
-    ['verified', 'not-required'].includes(publicReadbackEvidence.verificationStatus) &&
-    typeof publicReadbackEvidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(publicReadbackEvidence.remoteId);
-  if (verifiedPublicPost && review?.passed === true &&
-      ['gold', 'silver'].includes(review.tier) &&
-      typeof job.payload?.postDraftId === 'string' && job.payload.postDraftId &&
-      typeof job.payload?.text === 'string' && job.payload.text.trim()) {
-    writingQualityExampleSaved = await persistPostDraftRecord(ports, {
-      id: 'writing-quality-example:post:' + job.payload.postDraftId,
-      kind: 'writing-quality-example',
-      lane: 'writing-quality',
-      subjectId: job.id,
-      createdAt: now,
-      status: 'approved',
-      contentType: 'post',
-      tier: review.tier,
-      scores: review.scores ?? null,
-      text: job.payload.text.trim().slice(0, 220),
-      publicEvidence: {
-        actionId: intent.id,
-        remoteId: publicReadbackEvidence.remoteId,
-        verificationStatus: publicReadbackEvidence.verificationStatus,
-        readbackAt: publicReadbackEvidence.readbackAt ?? now,
-        evidence: typeof publicReadbackEvidence.evidence === 'string'
-          ? publicReadbackEvidence.evidence.slice(0, 240) : 'exact-public-readback-confirmed'
-      },
-      instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
-    });
-  }
+  const writingQualityExampleSaved = await persistVerifiedWritingExample(
+    ports, job, intent, publicReadback, publicReadbackEvidence, resolution, now
+  );
 
   let creativeUseRecordSaved = null;
   if (job.kind === 'post' && resolution.state === 'visible' && typeof ports.storage.saveResearchRecord === 'function' &&
