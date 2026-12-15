@@ -636,7 +636,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       recentWritingHistory.push(item);
     }
     const recentCommentStyleGuard = kind === 'comment'
-      ? buildRecentCommentStyleGuard(recentPublicCommentHistory)
+      ? buildRecentCommentStyleGuard(recentWritingHistory)
       : null;
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
