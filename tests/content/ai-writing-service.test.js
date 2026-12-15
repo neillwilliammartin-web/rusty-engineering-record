@@ -863,6 +863,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Every eligible reply needs one small, thread-specific dry contrast or playful turn/i);
+      assert.match(firstPrompt, /made unmistakable with a natural but\\/yet\\/instead\\/however contrast/i);
       assert.match(firstPrompt, /Every eligible reply needs one small, thread-specific dry contrast or playful turn/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
