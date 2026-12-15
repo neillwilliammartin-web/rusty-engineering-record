@@ -511,7 +511,16 @@ function fitCompactWritingBrief(value, maxChars, {
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
   }
-  if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) compact.recentHistory = compact.recentHistory.slice(0, 1);
+  if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
+    compact.recentHistory = preserveHistory
+      ? compact.recentHistory.slice(0, 4).map(item => ({
+          text: briefText(item.text, 48),
+          category: briefText(item.category, 16),
+          jokeMechanism: briefText(item.jokeMechanism, 16),
+          openingKey: briefText(item.openingKey, 16)
+        }))
+      : compact.recentHistory.slice(0, 1);
+  }
   if (JSON.stringify(compact).length > maxChars && compact.successfulExamples?.length) {
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
       tier: item.tier,
@@ -859,25 +868,28 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
-    const recentCommentStyleHistory = recentPublicCommentHistory.length
-      ? recentPublicCommentHistory.map(item => {
-          const matchingBriefEntry = Array.isArray(writingBrief?.recentHistory)
-            ? writingBrief.recentHistory.find(entry =>
-                (item.actionId && entry?.actionId === item.actionId) ||
-                (item.createdAt && entry?.createdAt === item.createdAt) ||
-                (typeof entry?.text === 'string' && entry.text === item.text))
-            : null;
-          return {
-            ...item,
-            category: matchingBriefEntry?.category ?? item.topicKey,
-            jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism,
-            structureKey: matchingBriefEntry?.structureKey ?? item.structureKey,
-            openingKey: matchingBriefEntry?.openingKey ?? item.openingKey,
-            inspirationIds: item.inspirationIds?.length
-              ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
-          };
-        })
-      : writingBrief?.recentHistory;
+    const recentCommentStyleHistory = [
+      ...recentPublicCommentHistory.map(item => {
+        const matchingBriefEntry = Array.isArray(writingBrief?.recentHistory)
+          ? writingBrief.recentHistory.find(entry =>
+              (item.actionId && entry?.actionId === item.actionId) ||
+              (item.createdAt && entry?.createdAt === item.createdAt) ||
+              (typeof entry?.text === 'string' && entry.text === item.text))
+          : null;
+        return {
+          ...item,
+          category: matchingBriefEntry?.category ?? item.topicKey,
+          jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism,
+          structureKey: matchingBriefEntry?.structureKey ?? item.structureKey,
+          openingKey: matchingBriefEntry?.openingKey ?? item.openingKey,
+          inspirationIds: item.inspirationIds?.length
+            ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
+        };
+      }),
+      ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
+    ].filter((item, index, all) =>
+      typeof item?.text === 'string' && item.text.trim() &&
+      all.findIndex(other => other?.text === item.text) === index);
     const recentCommentStyleGuard = kind === 'comment'
       ? buildRecentCommentStyleGuard(recentCommentStyleHistory)
       : null;
