@@ -271,9 +271,55 @@ export async function runScheduledHeartbeatStep({
   } catch (error) {
     const reason = String(error?.message ?? 'unknown error').slice(0, 240);
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
+    const errorCode = Number(error?.code ?? error?.cause?.code);
+    const d1DailyReadExhausted = errorCode === 7500 ||
+      /exceeded D1['’]s free tier daily row read limit/iu.test(reason);
+    if (d1DailyReadExhausted) {
+      // D1 is the durable safety ledger. Once its daily read allowance is
+      // exhausted, Rusty cannot safely inspect jobs or action history. This
+      // is a genuine resource lock, unlike ordinary Moltbook/network errors.
+      const current = await repository.getOperationModeState();
+      const locked = lockOperationModeUntilMidnight({
+        ...current,
+        activeLogicalHeartbeat: null,
+        lastLogicalHeartbeat: {
+          ...(current.activeLogicalHeartbeat ?? heartbeat),
+          status: 'allowance-exhausted',
+          finishedAt: now,
+          reason: 'd1-daily-row-read-limit'
+        }
+      }, now);
+      const saved = await persist(repository, current, locked);
+      if (typeof repository.recordHeartbeatEvent === 'function') {
+        await repository.recordHeartbeatEvent({
+          id: workerRunId + ':d1-daily-read-limit',
+          heartbeatId: heartbeat.id,
+          at: now,
+          type: 'resource-allowance-exhausted',
+          description: 'Rusty switched OFFLINE because Cloudflare D1 exhausted its daily row-read allowance.',
+          details: {
+            workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
+            resource: 'cloudflare-d1-daily-row-reads',
+            errorCode: 7500,
+            operationMode: 'offline',
+            offUntil: saved.offUntil
+          }
+        });
+      }
+      return {
+        action: 'stay-off',
+        ran: false,
+        logicalHeartbeatId: heartbeat.id,
+        operationMode: 'offline',
+        reason: 'daily-resource-allowance-exhausted',
+        detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+        retryAt: saved.offUntil,
+        state: saved,
+        errorName
+      };
+    }
     // An unexpected step failure must be visible in the durable heartbeat
-    // history. Previously the whole agent paused but the actual cause vanished
-    // from the report, making the next recovery guesswork.
+    // history. Ordinary platform/network errors do not take Rusty offline.
     if (typeof repository.recordHeartbeatEvent === 'function') {
       try {
         await repository.recordHeartbeatEvent({
