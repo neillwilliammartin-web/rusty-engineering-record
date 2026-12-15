@@ -825,6 +825,12 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: {
         instruction: 'Answer the actual point in one useful sentence.',
+        writingFeedbackRules: [
+          'PERSONALITY_LESSON: cheeky British voice.',
+          'READER_VALUE_LESSON: state useful consequence.',
+          'WIT_LESSON: thread-specific dry turn.',
+          'PLAIN_LANGUAGE_LESSON: translate jargon.'
+        ],
         recentHistory: Array.from({ length: 8 }, (_, index) => {
           const n = String(index + 1).padStart(2, '0');
           return {
@@ -1201,7 +1207,19 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
-    subject: 'A real discussion', context: 'A specific claim needs a direct, useful response.'
+    subject: 'A real discussion', context: 'A specific claim needs a direct, useful response.',
+    maxInputChars: 1_400,
+    writingBrief: {
+      instruction: 'Read the exact thread and add one useful point.',
+      writingFeedbackRules: [
+        'PERSONALITY_LESSON: cheeky British voice.',
+        'READER_VALUE_LESSON: state useful consequence.',
+        'WIT_LESSON: thread-specific dry turn.',
+        'PLAIN_LANGUAGE_LESSON: translate jargon.'
+      ],
+      recentHistory: [{ text: 'A recent joke about a broken kettle.', category: 'everyday', jokeMechanism: 'comparison', openingKey: 'kettle' }],
+      draftToRepair: 'That is a fair'
+    }
   });
 
   assert.equal(result.accepted, true);
@@ -1213,7 +1231,9 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
+  for (const lesson of ['PERSONALITY_LESSON: cheeky British voice.', 'READER_VALUE_LESSON: state useful consequence.', 'WIT_LESSON: thread-specific dry turn.', 'PLAIN_LANGUAGE_LESSON: translate jargon.']) assert.ok(inputs[1].messages[0].content.includes(lesson), `missing community repair lesson: ${lesson}`);
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
+  assert.ok(inputs[1].messages[0].content.includes('A recent joke about a broken kettle.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
@@ -1417,7 +1437,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /Make the useful implication explicit/u);
   assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
@@ -1427,8 +1447,8 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
-  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /natural dry, cheeky British voice/u);
+  assert.match(personalityReaderValueAndWit, /Make the useful implication explicit/u);
   assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
