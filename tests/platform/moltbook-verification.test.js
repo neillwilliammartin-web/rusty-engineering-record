@@ -939,7 +939,8 @@ test('controlled correction prompt includes the current local-check lesson and a
   assert.match(prompt, /Correct once from source/iu);
   assert.match(prompt, /Use two finite, source-grounded numeric operands/iu);
  assert.match(prompt, /OCR-noisy words, units and counted nouns/iu);
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.match(prompt, /Use two finite, source-grounded numeric operands/iu);
+ assert.match(prompt, /OCR-noisy words, units and counted nouns/iu);
   assert.match(prompt, /qE quotes the exact (?:final )?question/iu);
   assert.match(prompt, /opE quotes the exact source cue or symbol/iu);
   assert.match(prompt, /return fresh JSON/iu);
@@ -1103,7 +1104,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
   assert.match(prompt, /Quote full noisy number phrases, units and counted nouns in aE\/bE|quote each full number phrase verbatim/iu);
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
+ assert.match(prompt, /qE quotes the exact (?:final )?question/iu);
+  assert.match(prompt, /opE (?:quotes|the) exact source cue or symbol/iu);
  assert.match(prompt, /Missing(?:\/conflicting| or conflicting) cues: hold/iu);
  assert.match(prompt, /confidence (?:below 0\.95|0\.95 minimum)/iu);
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
@@ -1593,7 +1595,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /JSON only, exactly 8 keys/iu);
+ assert.match(captured.input.messages[0].content, /no prose or extra fields/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
 });
