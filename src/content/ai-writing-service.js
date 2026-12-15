@@ -727,7 +727,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               }
               return buildWritingLessonInstruction([reason]);
             })
-          ].map(item => briefText(item, compactDiscussionPrompt ? 80 : 56)).filter(Boolean).filter((item, index, all) => all.indexOf(item) === index).slice(0, 4)
+          ].map(item => briefText(item, compactDiscussionPrompt || compactNotificationPrompt ? 80 : 56)).filter(Boolean).filter((item, index, all) => all.indexOf(item) === index).slice(0, 4)
         : [];
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
