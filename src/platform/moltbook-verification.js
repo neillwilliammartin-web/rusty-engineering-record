@@ -226,26 +226,56 @@ function solverValueShape(value, allowedKeys, depth = 0) {
   };
 }
 
+const CONFIDENCE_FIELD_ALIASES = Object.freeze([
+  'confidence', 'numeric_confidence', 'numericConfidence', 'confidence_score', 'confidenceScore'
+]);
+const CONFIDENCE_VALUE_KEYS = Object.freeze([
+  'value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty',
+  'confidenceScore', 'confidence_score', 'numeric_confidence', 'numericConfidence'
+]);
+
+function readStrictModelConfidence(record) {
+  const fields = CONFIDENCE_FIELD_ALIASES.filter(key => Object.hasOwn(record, key));
+  if (fields.length !== 1) {
+    return {
+      value: null,
+      shape: {
+        type: fields.length ? 'ambiguous-confidence-fields' : 'missing',
+        length: null, itemTypes: [], keys: fields, childKeys: []
+      }
+    };
+  }
+  const field = fields[0];
+  const raw = record[field];
+  return {
+    value: strictModelScalar(raw, CONFIDENCE_VALUE_KEYS, { percentage: true }),
+    shape: solverValueShape(raw, CONFIDENCE_VALUE_KEYS)
+  };
+}
+
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
-  const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
+  const confidenceResult = readStrictModelConfidence(record);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
+  const confidence = confidenceResult.value;
+  const normalizedRecord = { ...record };
+  for (const alias of CONFIDENCE_FIELD_ALIASES) {
+    if (alias !== 'confidence') delete normalizedRecord[alias];
+  }
   return {
-    ...record,
+    ...normalizedRecord,
     operandA,
     operandB,
     confidence,
     _solverValueShapes: {
       operandA: operandAShape,
       operandB: operandBShape,
-      confidence: confidenceShape
+      confidence: confidenceResult.shape
     },
     aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
       strictModelEvidence(record.operandA),
@@ -1278,7 +1308,6 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
@@ -1291,11 +1320,12 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const confidenceResult = readStrictModelConfidence(item);
+  const confidence = confidenceResult.value;
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(item.confidence, confidenceKeys)
+    confidence: confidenceResult.shape
   };
   return {
     ...item,
