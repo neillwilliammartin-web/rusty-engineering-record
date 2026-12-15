@@ -1,4 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
@@ -2489,7 +2490,8 @@ export function createMoltbookVerificationHandler({
         };
         try {
           learningRecordSaved = await saveAttempt(record) !== false;
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           learningRecordSaved = false;
         }
       }
@@ -2530,7 +2532,8 @@ export function createMoltbookVerificationHandler({
         }
         failureLearningRecordsSaved += 1;
         return true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         failureLearningSaveFailures += 1;
         return false;
       }
@@ -2590,7 +2593,8 @@ export function createMoltbookVerificationHandler({
         // The solver prompt receives only sanitised interpretations/diagnostics.
         previousFailures = Array.isArray(records)
           ? records.filter(record => record && typeof record === 'object').slice(0, 32) : [];
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         previousFailures = [];
       }
     }
@@ -2616,6 +2620,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -2759,6 +2764,7 @@ export function createMoltbookVerificationHandler({
           repairAttempt: 1
         });
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         solverFailed = true;
         repairOutput = {
           _error: 'solver-call-failed',
