@@ -778,7 +778,7 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
   const posts = [
     { id: 'profile-b-post-1', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
     { id: 'profile-b-post-2', createdAt: '2026-12-14T11:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
-    { id: 'profile-b-post-3', createdAt: '2026-12-15T09:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' }
+    { id: 'profile-b-post-3', createdAt: '2026-12-15T01:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' }
   ];
   await repository.saveResearchRecord({
     id: 'agent-candidate:agent-b', kind: 'agent-candidate', lane: 'moltbook',
@@ -797,7 +797,7 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
     now, settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty', workProfile: 'b'
   });
-  assert.equal(result.followJobsQueued, 1);
+  assert.equal(result.followJobsQueued, 1, JSON.stringify(result.followPlanning));
   assert.equal(result.followPlanning.status, 'checked');
   assert.equal(result.followPlanning.jobsQueued, 1);
   assert.equal(profileReads, 1);
