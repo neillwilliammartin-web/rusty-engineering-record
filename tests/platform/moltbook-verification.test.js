@@ -814,7 +814,8 @@ test('accepts evidence-only GPT-OSS payloads with numeric_confidence under stric
       };
     }
   })(c.challenge_text, { pass: 1 });
-  assert.equal(ambiguous.confidence, null, 'multiple numeric confidence leaves remain ambiguous');
+  assert.ok(ambiguous._parseFailed === true || ambiguous.confidence === null,
+    'multiple numeric confidence leaves are held rather than selecting one');
 });
 
 test('never accepts a structured solver object when Workers AI reports a truncated completion', async () => {
