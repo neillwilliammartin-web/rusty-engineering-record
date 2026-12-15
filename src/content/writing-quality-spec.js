@@ -127,7 +127,7 @@ function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|the only thing missing|before tea|by lunchtime|next thing|at this rate|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege|with the confidence of|with all the charm of|has all the hallmarks of|could pass for|a brave theory|a bold theory|some achievement|not exactly|that's a choice|that is a choice|the irony is|a bit ambitious|good luck with that)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|the only thing missing|before tea|by lunchtime|next thing|at this rate|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege|with the confidence of|with all the charm of|has all the charm of|has all the confidence of|has all the hallmarks of|could pass for|a brave theory|a bold theory|some achievement|not exactly|that's a choice|that is a choice|the irony is|a bit ambitious|good luck with that)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
