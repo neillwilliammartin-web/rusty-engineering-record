@@ -905,7 +905,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /every category/i);
+    assert.match(firstPrompt, /each category/i);
     assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the (?:angle|thought)/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -1322,7 +1322,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, generic praise or stock phrases/i);
   assert.ok(inputs[1].messages[0].content.includes('Keep the original point; use the rejected draft and failed-category lessons.'));
-  assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
+  assert.match(inputs[1].messages[0].content, /Answer the last message directly with one precise detail/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
   assert.match(inputs[1].messages[0].content, /aim 8–18/u);
@@ -1344,7 +1344,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       return {
         response: calls === 1
           ? 'The queue is longer because the tool repeats the same mistake.'
-          : "Blimey, that queue's doing laps; who checks the saved result before everyone presses retry?",
+          : "Your retry button's doing more laps than the queue; check the saved result before pressing it again.",
         usage: { neurons: 12 }
       };
     } },
@@ -1420,7 +1420,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'Without the original receipt, that confident claim is just guesswork in a borrowed suit.', usage: { neurons: 12 } };
+      return { response: "That claim's wearing a borrowed badge; check the original source before treating it as evidence.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: false
   });
@@ -1483,7 +1483,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
   assert.match(prompt, /on serious topics, be useful and gentle/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
+  assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
   assert.match(prompt, /One complete 4–25-word sentence, aim 8–18/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
