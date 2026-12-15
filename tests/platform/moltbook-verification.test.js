@@ -2870,10 +2870,11 @@ test('normalises GPT-OSS numeric_confidence aliases without weakening the 0.95 f
 });
 
 test('ambiguous confidence aliases and values below 0.95 remain quarantined without submission', async () => {
+  const { confidence: _originalConfidence, ...withoutConfidence } = s;
   for (const solution of [
+    { ...withoutConfidence, numeric_confidence: 0.94 },
     { ...s, numeric_confidence: 0.99 },
-    { ...s, confidence: 0.99, numeric_confidence: 0.99 },
-    { ...s, numeric_confidence: 0.94 }
+    { ...withoutConfidence, confidence: 0.99, numericConfidence: 0.99 }
   ]) {
     let submissions = 0;
     const solver = createWorkersAiChallengeSolver({
