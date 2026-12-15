@@ -2382,9 +2382,9 @@ export function createMoltbookVerificationHandler({
             ? 'safe-quarantine'
             : 'failed';
       // A correctly held ambiguous challenge is reported separately from
-      // solver accuracy. It must never be counted as a successful solve or
-      // used to inflate the eligible first-pass denominator.
-      const challengeSloEligible = !['ineligible', 'safe-quarantine'].includes(challengeReliabilityClass);
+      // solver accuracy. It is a first-pass miss, not a successful solve.
+      // Only malformed, expired or otherwise ineligible challenges leave the denominator.
+      const challengeSloEligible = challengeReliabilityClass !== 'ineligible';
       const firstParse = verificationAttempts.find(attempt => attempt.pass === 1);
       const secondParse = verificationAttempts.find(attempt => attempt.pass === 2);
       const challengeSloFirstPass = challengeReliabilityClass === 'passed' &&
