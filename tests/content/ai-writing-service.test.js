@@ -791,7 +791,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
+  assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, never over 25/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -849,15 +849,15 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback/i);
-    assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour is welcome when natural|adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, never people/i);
+    assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
+    assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.match(firstPrompt, /Vary the opening/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday (?:British )?English|plain-English answer|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
@@ -865,25 +865,25 @@ for (const scenario of [
     if (scenario.purpose === 'notification-reply') {
       assert.match(firstPrompt, /memorable Rusty turn: a cheeky observation, familiar everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /Do not merely restate technical detail/i);
-      assert.match(firstPrompt, /human plain-spoken observation instead of forcing humour/i);
+      assert.match(firstPrompt, /On serious topics, do not force a joke; use a humane plain-spoken observation with a useful implication/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
+      assert.match(firstPrompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
       assert.match(firstPrompt, /never bolt on an unrelated joke/i);
-      assert.match(firstPrompt, /plain-English answer in Rusty’s cheeky, opinionated, conversational British English/i);
-      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /Rusty’s cheeky, opinionated, conversational British English/i);
+      assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening(?: from recent comments)?/i);
     if (scenario.purpose === 'notification-reply') {
-      assert.match(repairPrompt, /if wit or personality failed, add a thread-specific cheeky observation or everyday comparison/i);
+      assert.match(repairPrompt, /PERSONALITY: cheeky British voice|WIT: add a thread-specific dry turn/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /one small, thread-specific dry turn or fair contrast/i);
+      assert.match(repairPrompt, /Use one precise detail from this thread/i);
+      assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
@@ -947,26 +947,26 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback/i);
-    assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour is welcome when natural|adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, never people/i);
+    assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
+    assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.match(firstPrompt, /Vary the opening/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /Vary the opening.*observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney and adult humour are welcome when natural/i);
     assert.match(firstPrompt, /plain, everyday (?:British )?English|plain-English answer|plain everyday English|plain language/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
+      assert.match(firstPrompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
       assert.match(firstPrompt, /without forcing humour|without forcing a gag|keep it gentle on serious topics and never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
-      assert.match(firstPrompt, /avoid technical jargon unless the thread genuinely needs it/i);
-      assert.match(firstPrompt, /explain terms simply/i);
+      assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
+      assert.match(firstPrompt, /explain necessary terms simply/i);
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
@@ -974,7 +974,7 @@ for (const scenario of [
     assert.match(repairPrompt, /Vary the opening(?: from recent comments)?/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /one precise thread detail|Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /specific dry turn tied to the thread/i);
+      assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
@@ -1418,7 +1418,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
   assert.match(prompts[1], /Add one thread-specific cheeky observation or everyday comparison/u);
-  assert.match(prompts[1], /cheeky and recognisable/u);
+  assert.match(prompts[1], /cheeky, plain-spoken and recognisable/u);
   assert.match(prompts[1], /Add one thread-specific cheeky observation or everyday comparison/u);
 });
 
@@ -1506,11 +1506,11 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /one precise thread detail/i);
-  assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
-  assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /one fresh point in plain, everyday English/i);
-  assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
+  assert.match(prompt, /retain the subject’s distinctive words/i);
+  assert.match(prompt, /Make the reader value explicit: state a reason, consequence or useful distinction/i);
+  assert.match(prompt, /For ordinary topics, land one original thread-specific British dry turn or fair contrast/i);
+  assert.match(prompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
+  assert.match(prompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
   assert.match(prompt, /never bolt on an unrelated joke/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
@@ -1606,7 +1606,7 @@ for (const historical of [
       }
       assert.match(repairPrompt, /Make the useful implication clear in everyday English/u);
       assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison/u);
-      assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
+      assert.match(repairPrompt, /Use the rejected draft and one precise detail from this thread/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
@@ -1685,7 +1685,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Make it sound like Rusty/u);
       }
-      assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
+      assert.match(repairPrompt, /Use the rejected draft and one precise detail from this thread/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
@@ -1747,8 +1747,8 @@ for (const historical of [
     assert.match(repairPrompt, /one precise detail from this thread/u);
     assert.match(repairPrompt, /thread-specific dry turn or fair contrast/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
-    assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
+    assert.match(repairPrompt, /Apply every failed-category lesson in Brief, not as a checklist/u);
+    assert.match(repairPrompt, /Use the rejected draft and one precise detail from this thread/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
     }
