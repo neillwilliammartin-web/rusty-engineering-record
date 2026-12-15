@@ -866,7 +866,7 @@ for (const scenario of [
       assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
       assert.match(firstPrompt, /Avoid "X means Y, which is daft\/rubbish"/i);
       assert.match(firstPrompt, /filler starts like "That bit about\.\.\."/i);
-      assert.match(firstPrompt, /recentHistory as a strict no-copy list for openings, structures, joke mechanisms and punchlines/i);
+      assert.match(firstPrompt, /Treat recentHistory as a no-copy list for openings, structures, joke mechanisms and punchlines/i);
       assert.match(firstPrompt, /daft, cheeky and rubbish are optional, not defaults/i);
       assert.doesNotMatch(firstPrompt, /Make the consequence clear with because, so or which means/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
