@@ -484,3 +484,26 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
   assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
     'global/search-only results must remain unlabelled rather than guessed');
 });
+
+test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
+  const calls = [];
+  const networkError = Object.assign(new Error('temporary connection failure'), { code: 'CONNECTION_FAILED' });
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { calls.push('authenticated:' + name); throw networkError; },
+    async getPublicAgentProfile(name) { calls.push('public:' + name); return { agent: { id: 'agent-1', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const profile = await sources.getAgentProfile('Alpha');
+  assert.equal(profile.agent.id, 'agent-1');
+  assert.deepEqual(calls, ['authenticated:Alpha', 'public:Alpha']);
+
+  const forbidden = Object.assign(new Error('profile access denied'), { code: 'FORBIDDEN' });
+  client.getAgentProfile = async () => { throw forbidden; };
+  calls.length = 0;
+  await assert.rejects(sources.getAgentProfile('Alpha'), error => error.code === 'FORBIDDEN');
+  assert.deepEqual(calls, [], 'HTTP and authentication errors must not trigger an unauthenticated fallback');
+});
+
