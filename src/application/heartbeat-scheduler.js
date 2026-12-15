@@ -1,6 +1,7 @@
 import { buildHeartbeatReport } from './heartbeat-reporting.js';
 import {
   decideWorkerSchedule,
+  D1_DAILY_ROW_READ_RESOURCE,
   lockOperationModeUntilMidnight,
   normalizeOperationModeState
 } from './operation-mode.js';
@@ -137,7 +138,7 @@ export async function runScheduledHeartbeatStep({
     // The durable state cannot be read once D1's daily row-read quota is
     // exhausted. Fail closed in memory; every later wake repeats this gate
     // until midnight restores D1 access.
-    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now);
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
     return {
       action: 'stay-off',
       ran: false,
@@ -307,7 +308,7 @@ export async function runScheduledHeartbeatStep({
           finishedAt: now,
           reason: 'd1-daily-row-read-limit'
         }
-      }, now);
+      }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
       let saved = locked;
       // A best-effort CAS write may succeed even when reads are exhausted;
       // failure leaves this wake fail-closed and the next wake hits the read gate.
@@ -384,9 +385,6 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
-  // Public activity is evidence, not a mandatory heartbeat target. The engine
-  // checks discussions and notifications on every official wake; any public
-  // action it attempts must still pass its own exact visibility readback.
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
   // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
@@ -487,15 +485,18 @@ export async function runScheduledHeartbeatStep({
       }
     };
   } else if (status === 'allowance-exhausted') {
+    // An AI/lane allowance must not stop the whole Worker. Account-wide D1
+    // row-read exhaustion is handled only by the explicit D1 error paths above.
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat), status, finishedAt: completedAt,
-        reason: 'daily allowance exhausted'
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status: 'completed-with-holds',
+        finishedAt: completedAt,
+        reason: result?.reason ?? 'resource-lane-allowance-exhausted'
       }
     };
-    finalState = lockOperationModeUntilMidnight(finalState, completedAt);
   } else if (status === 'completed') {
     finalState = {
       ...latest,
