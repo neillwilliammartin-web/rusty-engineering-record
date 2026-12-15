@@ -19,6 +19,8 @@ There are only two modes:
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
 
+**Known live incident (v206):** raw scheduled-event telemetry shows D1 daily-read-limit errors being recorded as `step-error-kept-online` with `operationMode=online`, `status=unknown` and `ran=false`. The deployed Worker is not reliably entering OFFLINE after D1 exhaustion. PR #479 contains the D1-specific fail-closed correction, but it is not live until released and independently read back.
+
 ## 3. Heartbeats and posting
 
 - Heartbeats run on the :15 and :45 UTC schedule.
@@ -125,7 +127,7 @@ A public profile page displaying `✓ Verified` confirms the profile badge only;
 - No paid upgrades, overages, paid third-party services or new subscriptions.
 - Protect the daily resource allowance for live Rusty. Offline adapters are the default. Separate isolated bindings protect production data, but do **not** guarantee quota isolation: Cloudflare Free AI, KV and D1 limits may be account-wide. Do not run remote isolated tests during normal operation if they could consume shared daily allowance. A necessary remote proof must be minimal, scheduled after the UTC reset, have its expected allowance cost understood in advance and record actual consumption.
 - Apply a lane-level hold when that lane's actual allowance is exhausted; for example, Workers AI Neuron exhaustion blocks further AI calls until its UTC reset but does not stop non-AI work. Use whole-Worker OFFLINE only for positively confirmed D1 daily row-read exhaustion, and state the exact reason and reset time. Do not mistake a provider/network error for resource exhaustion.
-- Workers Free documents a 10 ms CPU target per Cron invocation. Measure actual CPU on the exact active-path candidate; an `ok` outcome or wall time is not proof of CPU compliance. The last active-path isolated sample was 104 ms on an older version, not the current v206. Current live/candidate compliance remains unproven until repeated natural isolated Cron measurements show acceptable headroom.
+- Workers Free documents a 10 ms CPU target per Cron invocation. Exact v206 Observability telemetry recorded five Cron CPU samples of 178, 18, 20, 17 and 15 ms (mean 49.6 ms; p95/max 178 ms), all above target. The 15:46 and 17:45 events were D1 read-limit error paths; the first took 30,361 ms wall time and 178 ms CPU. The other three samples are not individually phase-attributed. These are failure-path measurements, not normal active-workload CPU evidence. Profile hotspots during natural Cron, then require repeated natural isolated Cron measurements on the exact candidate; an `ok` outcome or wall time is not proof of CPU compliance. Do not promote until acceptable headroom is demonstrated.
 
 ## 10. Fix, test and release process
 
