@@ -435,7 +435,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             json_extract(job.payload_json,'$.reason') IN
               ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
             OR (
-              json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','follow-agent','thread-participation')
+              json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
+              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
               AND EXISTS (
                 SELECT 1 FROM rusty_runtime_records AS intent
                 WHERE intent.record_type='action_intent'
