@@ -1,0 +1,99 @@
+# Optional manual offline-only diagnostic. Routine release evidence comes from Rusty source CI; this workflow never deploys a Worker or calls Cloudflare APIs.
+name: Rusty offline validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Reviewed source branch to validate offline"
+        required: true
+        type: choice
+        options:
+          - rusty-reliability-current-release-20261211
+          - rusty-production-release-20261211
+        default: rusty-reliability-current-release-20261211
+      confirmation:
+        description: "Type VALIDATE-OFFLINE to run local tests only"
+        required: true
+        type: string
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-offline-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-offline:
+    timeout-minutes: 25
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'VALIDATE-OFFLINE' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+
+      - name: Pin the exact source commit under test
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_source_commit="$(git rev-parse HEAD)"
+          [[ "$candidate_source_commit" =~ ^[a-f0-9]{40}$ ]]
+          echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
+          echo "Manual offline validation is pinned to $candidate_source_commit."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run the full offline test suite
+        run: npm test
+
+      - name: Build production Worker locally without deployment
+        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+
+      - name: Build offline test harness locally without deployment
+        run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
+
+      - name: Verify test harness has no Cloudflare resource bindings
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(fs.readFileSync('wrangler.isolated-test.jsonc', 'utf8'));
+          const hasResources = Boolean(config.ai) ||
+            (Array.isArray(config.d1_databases) && config.d1_databases.length > 0) ||
+            (Array.isArray(config.kv_namespaces) && config.kv_namespaces.length > 0) ||
+            (Array.isArray(config.r2_buckets) && config.r2_buckets.length > 0) ||
+            (Array.isArray(config.durable_objects?.bindings) && config.durable_objects.bindings.length > 0) ||
+            (Array.isArray(config.triggers?.crons) && config.triggers.crons.length > 0);
+          if (hasResources || config.workers_dev !== false) {
+            throw new Error('Offline test harness must have no AI, D1, KV, R2, Durable Object, Cron or public Worker binding.');
+          }
+          console.log('Offline test harness contains no Cloudflare resource bindings and cannot be deployed publicly.');
+          NODE
+
+      - name: Create exact-commit offline validation proof
+        shell: bash
+        env:
+          CANDIDATE_SOURCE_COMMIT: ${{ env.CANDIDATE_SOURCE_COMMIT }}
+          VALIDATION_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/offline-validation
+          node scripts/create-offline-validation-proof.mjs artifacts/offline-validation/offline-validation-proof.json
+          cat artifacts/offline-validation/offline-validation-proof.json
+
+      - name: Upload exact-commit offline validation proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-offline-validation-${{ env.CANDIDATE_SOURCE_COMMIT }}
+          path: artifacts/offline-validation/offline-validation-proof.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,724 @@
+import { runHeartbeat } from '../application/heartbeat-engine.js';
+import { ensureDailyPostJobs } from '../application/post-scheduling.js';
+import { planRecovery } from '../application/recovery.js';
+import { runAutonomousResearchCycle } from '../research/research-cycle.js';
+import { transitionJob } from '../domain/jobs.js';
+import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
+import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
+import { createD1ResearchRepository } from '../research/d1-research-repository.js';
+import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
+import { createDefaultResearchSettings } from '../research/default-feeds.js';
+import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
+
+function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
+  const reason = job?.reason ?? resolution?.reason ?? null;
+  if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
+    return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
+  }
+  if (job?.state === 'held' && [
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'community-action-intent-save-not-confirmed',
+    'followed-agent-record-save-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held completion because its local safety record could not be confirmed; it will recover before any retry.';
+  }
+  if (confirmed) return `Rusty sent a ${actionName} and confirmed it was visible on Moltbook.`;
+  if (Number(publicWrites ?? 0) > 0) {
+    return `Rusty attempted a ${actionName}, but the result was not positively confirmed.`;
+  }
+
+  if (reason === 'public-actions-disabled') {
+    return 'Rusty held this action because public actions are disabled by the Worker environment.';
+  }
+  if ([
+    'reused-reservation-readback-unavailable-or-not-authoritative',
+    'public-readback-unavailable'
+  ].includes(reason)) {
+    return 'Rusty held this action because authoritative public readback was unavailable; it will check again before any retry.';
+  }
+  if ([
+    'reused-reservation-not-visible-after-accepted-or-unknown-transport',
+    'public-readback-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held this action because the earlier submission outcome is uncertain; it will not resend without authoritative readback.';
+  }
+  if (reason === 'community-action-recovery-could-not-be-confirmed') {
+    return 'Rusty held this action because safe recovery could not be confirmed; it will check again before any retry.';
+  }
+  if (reason === 'conversation-record-save-not-confirmed') {
+    return 'Rusty held completion because the public action was confirmed but its conversation record could not be saved.';
+  }
+  if ([
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'community-action-intent-save-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held this action because its safety record could not be confirmed; it will recover before any retry.';
+  }
+  if (reason === 'submission-not-sent') {
+    return 'Rusty deferred this action because the platform confirmed no request was sent; it may retry after the cooldown.';
+  }
+  return job?.state === 'held'
+    ? 'Rusty held this action pending safe recovery; it will not resend until the outcome is verified.'
+    : 'Rusty recorded no confirmed public action; the outcome remains under review.';
+}
+
+function normalisedTimestamp(value, label) {
+  const milliseconds = Date.parse(value ?? '');
+  if (!Number.isFinite(milliseconds)) throw new TypeError(`${label} must be a valid timestamp`);
+  return new Date(milliseconds).toISOString();
+}
+
+async function ensureLiveStartedAt(repository, at, configuredLiveStartedAt = null) {
+  const now = normalisedTimestamp(at, 'current time');
+  const configured = configuredLiveStartedAt === null || configuredLiveStartedAt === undefined
+    ? null : normalisedTimestamp(configuredLiveStartedAt, 'configured live start time');
+  const state = await repository.getOperationModeState();
+  const existing = state.liveStartedAt ?? state.observationStartedAt ?? null;
+  const target = configured ?? (existing ? normalisedTimestamp(existing, 'saved live start time') : now);
+
+  if (state.liveStartedAt === target) return target;
+  try {
+    const saved = await repository.saveOperationModeState(
+      { ...state, liveStartedAt: target }, state.version ?? 0
+    );
+    if (saved?.saved === true && saved.state?.liveStartedAt === target) return target;
+    throw new Error('live start time save was not confirmed');
+  } catch (error) {
+    // Two first heartbeats can arrive together. The one that saves first owns
+    // the launch time; the other must reuse it rather than resetting the clock.
+    const latest = await repository.getOperationModeState();
+    const winner = latest.liveStartedAt ?? latest.observationStartedAt ?? null;
+    if (winner && normalisedTimestamp(winner, 'saved live start time') === target) return target;
+    if (configured === null && winner) return normalisedTimestamp(winner, 'saved live start time');
+    throw error;
+  }
+}
+
+export function createD1HeartbeatRuntime({
+  db, limits, clock, platform, communityActions = null, notifications = null,
+  ideaCards = null, research = null, researchSettings = null,
+  researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
+  commentRequirementEnabled = false
+} = {}) {
+  if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
+  if (!platform) throw new TypeError('runtime platform adapters are required');
+  const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(db, {
+    limits, clock: () => clock.now()
+  }));
+  const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
+  const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(db);
+  const researchAdapter = research ?? (
+    researchSettings && researchSources
+      ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
+          now, workProfile, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchRepository
+        }) }
+      : null
+  );
+  const ports = {
+    clock,
+    platform,
+    storage: repository,
+    ideaRepository: repository,
+    commentRequirementEnabled: commentRequirementEnabled === true,
+    ...(communityActions ? { communityActions } : {}),
+    ...(notifications ? { notifications } : {}),
+    ...(Array.isArray(ideaCards) ? { ideaCards } : {}),
+    ...(researchAdapter ? { research: researchAdapter } : {})
+  };
+
+  return Object.freeze({
+    repository,
+    researchRepository,
+    ports,
+    async inspectRecovery(at = clock.now()) {
+      const heartbeatState = await repository.getHeartbeatState();
+      const plan = planRecovery(heartbeatState, at);
+      if (plan.action === 'inspect-stale-run') {
+        return { ...plan, staleRun: await repository.inspectStaleRun(at) };
+      }
+      return plan;
+    },
+    async recoverStaleRun(at = clock.now()) {
+      let inspection = await this.inspectRecovery(at);
+      if (inspection.action !== 'inspect-stale-run') {
+        return { released:false,reason:'stale-run-not-ready-for-inspection',inspection };
+      }
+
+      const reconciledActions = [];
+      const heldActions = [];
+      for (const action of inspection.staleRun.actions) {
+        if (!action.intent) continue;
+        let job = await repository.getJob(action.jobId);
+        if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
+
+        let verifiedVisible = action.resolution?.state === 'visible';
+        let publicReadback = null;
+        if (!verifiedVisible) {
+          let readback = null;
+          try {
+            if (['follow-agent','thread-participation'].includes(action.intent.kind)) {
+              if (communityActions?.readback) readback = await communityActions.readback(action.intent);
+              verifiedVisible = readback?.available === true &&
+                readback?.authoritative === true && readback?.visible === true;
+            } else if (typeof platform.readPublic === 'function') {
+              readback = await platform.readPublic(action.actionId, action.intent);
+              verifiedVisible = readback?.visible === true;
+            }
+          } catch {
+            verifiedVisible = false;
+          }
+          publicReadback = readback;
+        }
+
+        if (!verifiedVisible) {
+          // Do not keep the whole heartbeat stopped for one uncertain send.
+          // Hold only that job, count any possibly-used resource conservatively,
+          // and keep its community budget reserved. It can never be auto-sent again.
+          const uncertain = {
+            state:'uncertain',retryable:false,
+            reason:'stale-action-public-outcome-could-not-be-confirmed'
+          };
+          if (action.resolution?.state !== 'uncertain') {
+            await repository.recordPublicOutcome(action.actionId,{
+              transportOutcome:'unknown-before-recovery',
+              publicReadback:'unavailable',
+              resolution:uncertain
+            });
+          }
+          for (const reservation of inspection.staleRun.pendingReservations) {
+            if (reservation.job_id === job.id) {
+              if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+              await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+            }
+          }
+          for (const reservation of inspection.staleRun.pendingCommunityReservations) {
+            if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
+              await repository.markCommunityActionUncertain(reservation.idempotency_key,at);
+            }
+          }
+          if (['queued','deferred'].includes(job.state)) {
+            const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
+            if (await repository.updateJob(running) !== true) {
+              throw new Error('stale-action-job-claim-not-confirmed');
+            }
+            job = running;
+          }
+          if (job.state === 'running') {
+            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:null});
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-job-hold-not-confirmed');
+            }
+          }
+          heldActions.push(action.actionId);
+          continue;
+        }
+
+        const resolution = {
+          state:'visible',retryable:false,
+          reason:'stale-action-recovered-by-positive-public-readback'
+        };
+        if (action.resolution?.state !== 'visible') {
+          await repository.recordPublicOutcome(action.actionId,{
+            transportOutcome:'unknown-before-recovery',
+            publicReadback:'visible',
+            resolution
+          });
+        }
+
+        // Settle any still-pending reservations before marking the job
+        // complete. If recovery stops halfway, the running job remains
+        // visible to the next recovery pass and settlement can safely resume.
+        for (const reservation of inspection.staleRun.pendingReservations) {
+          if (reservation.job_id === job.id) {
+            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+          }
+        }
+        for (const reservation of inspection.staleRun.pendingCommunityReservations) {
+          if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
+            await repository.settleCommunityAction(reservation.idempotency_key,{
+              now:at,verifiedVisible:true
+            });
+          }
+        }
+
+        if (['queued','deferred'].includes(job.state)) {
+          const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
+          if (await repository.updateJob(running) !== true) {
+            throw new Error('stale-action-job-claim-not-confirmed');
+          }
+          job = running;
+        }
+        if (job.state === 'running') {
+          if (job.kind === 'thread-participation') {
+            await saveConfirmedConversationRecord({ job, now: at, readback: publicReadback, storage: repository });
+          }
+          const completed = transitionJob(job,'completed',{reason:resolution.reason});
+          if (await repository.updateJob(completed) !== true) {
+            throw new Error('stale-action-job-completion-not-confirmed');
+          }
+        }
+        reconciledActions.push(action.actionId);
+      }
+
+      // A stalled AI draft can reserve Neurons before it creates any public
+      // action intent. Once the Worker lease is stale, conservatively settle
+      // those orphaned reservations so they cannot block every later Cron wake.
+      // Reservations belonging to action intents were already reconciled above.
+      const actionJobIds = new Set(
+        inspection.staleRun.actions.filter(action => action.intent).map(action => action.jobId)
+      );
+      for (const reservation of inspection.staleRun.pendingReservations) {
+        const ownerId = String(reservation.job_id ?? '');
+        // Only accounted AI calls can be orphaned without a public action
+        // intent. Other resource reservations remain a hard release blocker.
+        if (actionJobIds.has(ownerId) || !ownerId.startsWith('ai-')) continue;
+        if (!Number.isFinite(reservation.estimate)) {
+          throw new Error('stale-run-usage-estimate-unavailable');
+        }
+        await repository.settleUsage(reservation.id, reservation.estimate, { usageSource: 'estimated' });
+      }
+
+      inspection = await this.inspectRecovery(at);
+      if (inspection.action !== 'inspect-stale-run') {
+        return {released:false,reason:'stale-run-state-changed-during-recovery',reconciledActions,inspection};
+      }
+      const released = await repository.releaseStaleLeaseAfterInspection(inspection.runId,at);
+      const finalInspection = await this.inspectRecovery(at);
+      return {...released,reconciledActions,heldActions,inspection:finalInspection.staleRun ?? finalInspection};
+    },
+    async run(input = {}) {
+      const now = clock.now();
+      const runId = input.runId ?? crypto.randomUUID();
+      const logicalHeartbeatId = input.logicalHeartbeatId ?? runId;
+      const priorReport = await repository.getHeartbeatReport(logicalHeartbeatId);
+      const startedAt = priorReport?.startedAt ?? now;
+      const scheduledSlot = input.scheduledSlot ?? priorReport?.scheduledSlot ?? null;
+      // Seed today's five London-time post slots into the real job queue.
+      // Deterministic slot keys make this safe on every wake.
+      if (Array.isArray(ideaCards) && ideaCards.length > 0) {
+        const liveStartedAt = await ensureLiveStartedAt(repository, now, configuredLiveStartedAt);
+        await ensureDailyPostJobs({ repository, at: now, liveStartedAt });
+      }
+      const initialJobs = await repository.listOpenJobs(maxJobs);
+      if (typeof repository.listHeldJobs === 'function') {
+        const recoverableKinds = new Set(RECOVERABLE_HELD_JOB_KINDS);
+        const recoverableReasons = new Set(RECOVERABLE_HELD_JOB_REASONS);
+        const held = typeof repository.listRecoverableHeldJobs === 'function'
+          ? await repository.listRecoverableHeldJobs(maxJobs)
+          : await repository.listHeldJobs(maxJobs);
+        for (const heldJob of held) {
+          if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
+          if (heldJob.nextAttemptAt && Date.parse(heldJob.nextAttemptAt) > Date.parse(now)) continue;
+          if (heldJob.reason === 'public-action-intent-conflict') {
+            // Keep the original held state and reason until heartbeat-engine
+            // proves the saved intent and uncertain outcome permit readback-only
+            // recovery. Requeueing here could erase that gate and draft anew.
+            initialJobs.push(heldJob);
+            continue;
+          }
+          const queued = transitionJob(heldJob, 'queued', { reason: 'retrying-readback-only-recovery' });
+          if (await repository.updateJob(queued) !== true) throw new Error('held-community-recovery-requeue-not-confirmed');
+          initialJobs.push(queued);
+        }
+      }
+      const dueJobs = (items, at) => items.filter((job) =>
+        (!job.scheduledAt || Date.parse(job.scheduledAt) <= Date.parse(at)) &&
+        (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= Date.parse(at))
+      );
+      const describePending = (items) => items.slice(0, 50).map((job) =>
+        `${job.kind} (job ${job.id}) is still waiting to be processed.`
+      );
+      const resourceSnapshot = async (at) => {
+        const result = {};
+        let batched = null;
+        if (typeof repository.getBudgetSnapshots === 'function') {
+          try { batched = await repository.getBudgetSnapshots(at); } catch { batched = null; }
+        }
+        for (const bucket of Object.keys(limits)) {
+          if (batched?.[bucket]) {
+            result[bucket] = batched[bucket];
+            continue;
+          }
+          try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
+          catch { result[bucket] = { status: 'unknown', used: null, remaining: null }; }
+        }
+        if (typeof repository.getAiUsageReport === 'function') {
+          try { result.aiUsage = await repository.getAiUsageReport(at); }
+          catch { result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) }; }
+        }
+        return result;
+      };
+
+      const startEvent = {
+        id: `${runId}:worker-started`,
+        heartbeatId: logicalHeartbeatId,
+        at: now,
+        type: 'worker-step-started',
+        description: 'Rusty started one saved step of this heartbeat.',
+        details: { workerRunId: runId, scheduledSlot, wakeSlot: input.wakeSlot ?? null, operationMode: input.operationMode ?? 'unspecified' }
+      };
+      await saveHeartbeatProgress(repository, {
+        heartbeatId: logicalHeartbeatId, startedAt, at: now, status: 'in-progress',
+        scheduledSlot, event: startEvent,
+        pendingWork: describePending(dueJobs(initialJobs, now))
+      });
+
+      const [heartbeatState, jobs] = await Promise.all([
+        repository.getHeartbeatState(),
+        Promise.resolve(initialJobs)
+      ]);
+      const leaseMs = input.leaseMs ?? 120_000;
+      let result;
+      try {
+        result = await runHeartbeat({
+          ...input,
+          runId,
+          leaseMs,
+          jobs,
+          heartbeatState
+        }, ports);
+      } catch (error) {
+        const failedAt = clock.now();
+        const failureEvent = {
+          id: `${runId}:error`,
+          heartbeatId: logicalHeartbeatId,
+          at: failedAt,
+          type: 'error-detected',
+          description: `Rusty could not finish this step: ${error?.message ?? 'unknown error'}`,
+          details: { workerRunId: runId, error: true, errorName: error?.name ?? 'Error' }
+        };
+        await saveHeartbeatProgress(repository, {
+          heartbeatId: logicalHeartbeatId, startedAt, at: failedAt,
+          status: 'failed', scheduledSlot, event: failureEvent,
+          pendingWork: describePending(dueJobs(await repository.listOpenJobs(maxJobs), failedAt)),
+          problems: [error?.message ?? 'Unknown heartbeat error'],
+          resourceUsage: await resourceSnapshot(failedAt)
+        });
+        throw error;
+      }
+
+      const finishedAt = clock.now();
+      const notificationSync = result.notificationSync;
+      if (notificationSync) {
+        const wakeSlot = notificationSync.wakeSlot ?? scheduledSlot;
+        // Record every bounded continuation step. A single event per wake hid
+        // later page progress and made backlog diagnosis misleading.
+        const eventId = `${logicalHeartbeatId}:notification-inbox:${wakeSlot ?? 'unknown'}:${runId}`;
+        const existingEvents = typeof repository.listHeartbeatEvents === 'function'
+          ? await repository.listHeartbeatEvents(logicalHeartbeatId, 500) : [];
+        const notificationEvents = [];
+        // One durable inbox summary per scheduled wake, even if Cloudflare
+        // re-delivers the same wake or a continuation step repeats the read.
+        if (!existingEvents.some(event => event.id === eventId)) {
+          notificationEvents.push({
+            id: eventId,
+            heartbeatId: logicalHeartbeatId,
+            at: notificationSync.checkedAt ?? finishedAt,
+            type: 'notification-inbox-checked',
+            description: `Rusty checked Moltbook notifications and saw ${notificationSync.notificationsSeen ?? 0} item(s).`,
+            details: {
+              wakeSlot: wakeSlot ?? null,
+              unreadCount: notificationSync.unreadNotificationCount ?? null,
+              notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
+              notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
+              postsAvailableInPage: Number(notificationSync.postsAvailableInPage ?? 0),
+              postsSelected: Number(notificationSync.postsSelected ?? 0),
+              postsChecked: notificationSync.postsChecked ?? 0,
+              postsRemainingInPage: notificationSync.postsRemainingInPage === true,
+              commentPagesRemaining: notificationSync.commentPagesRemaining === true,
+              paginationCursorUnavailable: notificationSync.paginationCursorUnavailable === true,
+              commentsChecked: notificationSync.commentsChecked ?? 0,
+              homeActivityCommentsReported: Number(notificationSync.homeActivityCommentsReported ?? 0),
+              commentsRecoveredFromHomeActivity: Number(notificationSync.commentsRecoveredFromHomeActivity ?? 0),
+              pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? 0,
+              pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? 0,
+              outstandingNotificationReplyJobs: notificationSync.outstandingNotificationReplyJobs ?? 0,
+              heldNotificationReplyJobs: notificationSync.heldNotificationReplyJobs ?? 0,
+              maxPendingNotificationReplyJobs: notificationSync.maxPendingNotificationReplyJobs ?? 0,
+              maxOutstandingNotificationReplyJobs: notificationSync.maxOutstandingNotificationReplyJobs ?? 0,
+              notificationReplyDraftBudget: notificationSync.notificationReplyDraftBudget ?? 0,
+              notificationReplyQueueChecked: notificationSync.notificationReplyQueueChecked === true,
+              draftingPausedByBacklog: notificationSync.draftingPausedByBacklog === true,
+              draftingPausedByCooldown: notificationSync.draftingPausedByCooldown === true,
+              notificationDraftPacingAvailable: notificationSync.notificationDraftPacingAvailable === true,
+              notificationDraftPacingSaved: notificationSync.notificationDraftPacingSaved === true,
+              notificationDraftCooldownActive: notificationSync.notificationDraftCooldownActive === true,
+              notificationDraftCooldownUntil: notificationSync.notificationDraftCooldownUntil ?? null,
+              pendingNotificationReadFailed: notificationSync.pendingNotificationReadFailed === true,
+              draftAttempts: notificationSync.draftAttempts ?? 0,
+              draftLimitReached: notificationSync.draftLimitReached === true,
+              replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
+              alreadyHandled: notificationSync.alreadyHandled ?? 0,
+              pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
+              warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
+            }
+          });
+        }
+        for (const notificationId of notificationSync.notificationIds ?? []) {
+          const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
+          if (existingEvents.some(event => event.id === id)) continue;
+          notificationEvents.push({
+            id,
+            heartbeatId: logicalHeartbeatId,
+            at: notificationSync.checkedAt ?? finishedAt,
+            type: 'notification-seen',
+            description: 'Rusty saved a new notification from a comment on one of his posts.',
+            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+          });
+        }
+        for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
+          const id = `${eventId}:warning:${index + 1}`;
+          if (existingEvents.some(event => event.id === id)) continue;
+          notificationEvents.push({
+            id,
+            heartbeatId: logicalHeartbeatId,
+            at: notificationSync.checkedAt ?? finishedAt,
+            type: 'research-warning',
+            description: `Notification check warning: ${warning}`,
+            details: { warning: true, wakeSlot: wakeSlot ?? null }
+          });
+        }
+        if (notificationEvents.length) {
+          if (typeof repository.recordHeartbeatEvents === 'function') {
+            await repository.recordHeartbeatEvents(notificationEvents);
+          } else {
+            for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
+          }
+        }
+      }
+
+      if (result.job?.kind === 'notification-reply' &&
+          result.resolution?.state === 'visible' &&
+          typeof result.job.payload?.notificationId === 'string') {
+        const notificationId = result.job.payload.notificationId;
+        const acknowledged = await repository.acknowledgeNotification(
+          notificationId, result.job.id, finishedAt
+        );
+        await repository.recordHeartbeatEvent({
+          id: `${runId}:notification-acknowledged`,
+          heartbeatId: logicalHeartbeatId,
+          at: finishedAt,
+          type: 'notification-acknowledged',
+          description: 'Rusty confirmed his public reply and marked the notification handled in his saved records.',
+          details: {
+            workerRunId: runId,
+            notificationId,
+            replyJobId: result.job.id,
+            acknowledgedAt: acknowledged.acknowledgedAt
+          }
+        });
+        await repository.recordHeartbeatEvent({
+          id: `${runId}:notification-reply-confirmed`,
+          heartbeatId: logicalHeartbeatId,
+          at: finishedAt,
+          type: 'notification-reply-confirmed',
+          description: 'Rusty sent a reply to the notification and confirmed it appeared on Moltbook.',
+          details: { workerRunId: runId, notificationId, replyJobId: result.job.id }
+        });
+      }
+
+      const workerDescription = result.status === 'idle'
+        ? 'Rusty checked the queue and found no due work waiting.'
+        : result.status === 'processed'
+          ? 'Rusty completed one saved step of the heartbeat.'
+          : result.status === 'partial'
+            ? `Rusty held this step because ${result.reason ?? 'a required check was not completed'}.`
+            : result.status === 'held'
+              ? `Rusty safely held this step because ${result.reason ?? 'something needs checking'}.`
+              : result.status === 'skipped'
+                ? `Rusty did not start this step because ${result.reason ?? 'another step is active'}.`
+                : `Rusty saved this step with the result: ${result.status}.`;
+      const stepEvent = {
+        id: `${runId}:worker-finished`,
+        heartbeatId: logicalHeartbeatId,
+        at: finishedAt,
+        type: result.status === 'failed' ? 'error-detected' : 'worker-step-finished',
+        description: workerDescription,
+        details: {
+          workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
+          reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null
+        }
+      };
+      await repository.recordHeartbeatEvent(stepEvent);
+
+      if (result.job && result.resolution) {
+        const confirmed = result.resolution?.state === 'visible';
+        const actionName = ({
+          post: 'post',
+          'ordinary-comment': 'comment',
+          'notification-reply': 'notification reply',
+          'follow-agent': 'follow',
+          'thread-participation': 'discussion reply'
+        })[result.job.kind] ?? 'public action';
+        const actionEvent = {
+          id: `${runId}:public-action`,
+          heartbeatId: logicalHeartbeatId,
+          at: finishedAt,
+          type: confirmed ? 'public-action-confirmed'
+            : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
+          description: publicActionDescription({
+            confirmed, actionName, publicWrites: result.publicWrites,
+            job: result.job, resolution: result.resolution
+          }),
+          details: {
+            workerRunId: runId, wakeSlot: input.wakeSlot ?? null, actionId: result.job.id, jobId: result.job.id,
+            actionKind: result.job.kind,
+            attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
+            resolution: result.resolution?.state ?? 'unknown',
+            ...(typeof result.job?.reason === 'string' ? { holdReason: result.job.reason } : {}),
+            ...(typeof result.resolution?.reason === 'string' ? { resolutionReason: result.resolution.reason } : {}),
+            ...(Number.isInteger(result.platformRejectionStatus)
+              ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
+            ...(typeof result.platformRejectionReason === 'string' && result.platformRejectionReason
+              ? { platformRejectionReason: result.platformRejectionReason } : {})
+          }
+        };
+        await repository.recordHeartbeatEvent(actionEvent);
+      }
+
+      const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
+      const resources = await resourceSnapshot(finishedAt);
+      let communityBudgetSnapshot = null;
+      try {
+        communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
+      } catch { communityBudgetSnapshot = null; }
+      const activityCounter = (snapshot, fallbackLimit) => {
+        if (!snapshot || typeof snapshot !== 'object') return null;
+        const used = Number(snapshot.committed ?? snapshot.used);
+        const limit = Number(snapshot.dailyLimit ?? snapshot.workingLimit ?? fallbackLimit);
+        return Number.isFinite(used) && Number.isFinite(limit) && limit > 0
+          ? { used, limit } : null;
+      };
+      const utcDay = finishedAt.slice(0, 10);
+      const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const dailyActivity = {
+        originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
+        communityComments: activityCounter(resources.ordinaryComments, 45),
+        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 45),
+        notificationReplies: activityCounter(resources.notificationReplies, 15),
+        combinedCommentReplies: (() => {
+          const shared = activityCounter(resources.commentReplyAttempts, 45);
+          const joined = communityBudgetSnapshot?.buckets?.ordinary_comment;
+          if (!shared || !joined || !Number.isFinite(Number(joined.committed))) return null;
+          return { ...shared, used: shared.used + Number(joined.committed) };
+        })()
+      };
+      const exhaustedBuckets = Object.entries(resources)
+        .filter(([, item]) => item?.status === 'exhausted')
+        .map(([bucket]) => bucket);
+      let reportStatus = 'in-progress';
+      // The live production runtime has communityActions only when public writes are enabled.
+      // Isolated/offline tests cannot publish and must not be treated as production heartbeats.
+      const commentRequired = input.requireCommentPerHeartbeat === true && ports.commentRequirementEnabled === true;
+      const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
+        result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
+        result.resolution?.state === 'visible'
+      );
+      const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
+      if (result.status === 'failed') reportStatus = 'failed';
+      else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
+      else if (result.status === 'partial') reportStatus = 'completed-with-holds';
+      else if (['deferred', 'safe-work-pending'].includes(result.status)) {
+        reportStatus = 'completed-with-holds';
+      } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
+        reportStatus = commentRequired && !commentConfirmedThisWake
+          ? 'completed-with-holds' : 'completed';
+      } else if (input.logicalHeartbeatComplete === true && remainingJobs.length === 0) {
+        reportStatus = commentRequired && !commentConfirmedThisWake
+          ? 'completed-with-holds' : 'completed';
+      }
+      const problems = [...(notificationSync?.warnings ?? [])];
+      if (commentRequired && !commentConfirmedThisWake &&
+          !['failed', 'allowance-exhausted'].includes(result.status)) {
+        problems.push('comment-required-not-publicly-confirmed');
+      }
+      if (exhaustedBuckets.length) {
+        problems.push(
+          `Daily working limit reached for ${exhaustedBuckets.join(', ')}; only work requiring those resources is held until the UTC reset. Other work remains eligible.`
+        );
+      }
+      if (result.profileCheck?.available === false) {
+        problems.push(`Public profile check unavailable (${result.profileCheck.reason ?? 'unknown'}); public posts and comments were not blocked.`);
+      }
+      if (typeof result.platformRejectionReason === 'string' && result.platformRejectionReason) {
+        const code = Number.isInteger(result.platformRejectionStatus)
+          ? 'HTTP ' + result.platformRejectionStatus : 'HTTP status not recorded';
+        problems.push('Moltbook rejected the ' + (result.job?.kind ?? 'public action') +
+          ' (' + code + '): ' + result.platformRejectionReason);
+      }
+      const issueReason = result.reason ?? result.resolution?.reason;
+      if (issueReason && ['held', 'partial', 'failed'].includes(result.status) ||
+          (publicActionUnconfirmed && issueReason)) problems.push(issueReason);
+      const finalEvent = {
+        id: `${runId}:report-updated`,
+        heartbeatId: logicalHeartbeatId,
+        at: finishedAt,
+        type: 'heartbeat-report-updated',
+        description: `The saved report was updated. Current result: ${reportStatus}.`,
+        details: { workerRunId: runId, wakeSlot: input.wakeSlot ?? null, reportStatus }
+      };
+      const saved = await saveHeartbeatProgress(repository, {
+        heartbeatId: logicalHeartbeatId, startedAt, at: finishedAt,
+        status: reportStatus, scheduledSlot, event: finalEvent,
+        pendingWork: describePending(remainingJobs), problems,
+        resourceUsage: resources,
+        dailyActivity,
+        evidence: { lastWorkerRunId: runId, lastWorkerResult: result.status }
+      });
+      return {
+        ...result,
+        logicalHeartbeatId,
+        heartbeatReport: {
+          id: logicalHeartbeatId,
+          status: reportStatus,
+          finishedAt: reportStatus === 'completed' || reportStatus === 'completed-with-holds'
+            ? finishedAt : null,
+          statusText: saved.report.statusText,
+          text: saved.text
+        }
+      };
+    },
+    async runScheduledStep(input = {}) {
+      // Recover an expired Worker lease before the scheduler tries to acquire
+      // another one. A stale lease must not strand every future Cron wake.
+      let staleRunRecovery = null;
+      try {
+        staleRunRecovery = await this.recoverStaleRun(clock.now());
+      } catch (error) {
+        staleRunRecovery = {
+          released: false,
+          reason: 'stale-run-recovery-failed',
+          errorName: error?.name ?? 'Error'
+        };
+      }
+      // Save the first-run marker before the schedule controller writes its
+      // own operation-mode version, avoiding a version race during the step.
+      await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
+      const result = await runScheduledHeartbeatStep({
+        repository,
+        at: clock.now(),
+        wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
+        runId: input.runId ?? null,
+        runStep: (step) => this.run({ ...input, ...step })
+      });
+      return staleRunRecovery?.released === true || staleRunRecovery?.reason !== 'stale-run-not-ready-for-inspection'
+        ? { ...result, staleRunRecovery }
+        : result;
+    },
+    async getHeartbeatReport(heartbeatId) {
+      const report = await repository.getHeartbeatReport(heartbeatId);
+      if (!report) return null;
+      return {
+        report,
+        events: await repository.listHeartbeatEvents(heartbeatId, 500)
+      };
+    },
+    async listHeartbeatReports(limit = 100) {
+      return repository.listHeartbeatReports(limit);
+    }
+  });
+}

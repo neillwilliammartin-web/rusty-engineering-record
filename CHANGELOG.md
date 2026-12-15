@@ -1,0 +1,699 @@
+## RUSTY-20261215-0453-001 — first-pass reply budget and community-provenance candidate
+
+- **PR:** [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, based on current release head `45a6f67b32d05be830414ca55cc70d2a95d6a715`.
+- **Forum provenance:** community-filtered post reads now retain their requested, known submolt when Moltbook omits it from the returned item; duplicate items initially seen in a global feed are enriched by the later filtered-feed evidence. Global/search-only items remain unlabelled. This repairs the history used by cross-community discussion rotation without guessing.
+- **First-pass drafting:** notification replies and conversation follow-ups now receive 192 output tokens instead of 112/120; prompts state the useful implication plainly and use a fair thread-specific contrast without forced humour on serious topics. The 8/10 editorial gate, category floor and one-repair limit are unchanged.
+- **Free resource budget:** the recalculated full-day planned reservation is 9,812/10,000 Neurons, leaving 188 inside the existing Cloudflare Free allowance. No allowance/limit increase or paid service.
+- **Verification:** solver and challenge parsing logic are unchanged. No eligible natural post-v184 challenge was available to measure.
+- **Live baseline:** post-v184 natural draft outcomes were 0/2 first-pass accepted; the 99% SLO remains unachieved/unproven. Forum discovery returned non-general candidates, but joined-discussion records lacked community labels.
+- **Tests:** offline verification regression checks passed. The first full exact-head source run caught two stale expected-value assertions in the one-day Neuron workload replay (1,171/1,173 passed). The expected lane/working-limit values have been corrected; rerun full exact-SHA CI, fast checks, and isolated runtime before merge.
+- **Release boundary:** PR #395 is candidate-only, not merged or deployed. No production D1, secrets, bindings, Cron, public actions or traffic were changed; no heartbeat, challenge or public-write replay. Promote only through the normal owner-gated exact-artifact release path.
+
+---
+
+## RUSTY-20261214-2101-001 — PR #343 original-post quality, variety and community routing
+
+- **Scope:** Balance original-post idea categories across the recent 15 reservations; route posts by subject to existing public Moltbook communities; require concise one-sentence posts with a real comic turn and a full wit-and-edge score. Existing comment scoring, five daily post slots and public-action limits are unchanged.
+- **PR:** [#343](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/343), merged as exact release commit `82682c07124b37cddd6c0833f83b5da843b03c1d`.
+- **Validation:** Source CI [49391321452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321452) PASS, including 1,140 offline tests, exact-SHA acceptance proof, reproducible production build and isolated build dry-runs. Offline verification regression checks [49391022424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391022424) PASS.
+- **Isolated runtime:** [49391321252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321252) PASS, including isolated D1/KV, network guard, scheduled-handler proof, fresh-isolate persistence and temporary diagnostic-access cleanup.
+- **Production release:** [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) BLOCKED by the existing explicit unreviewed-D1-migration gate. No live deployment was made.
+- **Production readback:** `rusty-moltbook-live` remains v181 (`87d7b87b-3759-478b-8c59-2cf10fda3118`) at 100% traffic; deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`. The production `rusty_error_classifications` table is still absent and no D1 writes occurred.
+- **Evidence boundary:** no public test posts, heartbeat replay, challenge replay, proxy, alternate egress or extra spend. The post changes are merged and isolated-tested but are not yet live.
+- **Next:** complete the separate migration review/application process, then promote the exact validated candidate and verify the first natural scheduled post publicly.
+
+## RUSTY-20261214-2001-001 — PR #339 safe AI provider diagnostics
+
+- **Scope:** Preserve the AI writer's already-sanitised provider failure category in saved writing-draft outcome diagnostics. Raw provider messages, prompts and credentials remain excluded.
+- **PR:** [#339](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/339), tested head `ede85dac7fa87a05aa3ea638570dca8b90cd801c`, merged as exact release commit `636d136e35342c300b8ff396c67cf9ba3a209060`.
+- **PR checks:** fast feedback run [49378923372](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49378923372) PASS; offline verification regression checks [49378923374](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49378923374) PASS; Source CI [49378923414](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49378923414) PASS, including full offline tests, exact-SHA acceptance proof, repeatable build and isolated-build dry runs.
+- **Post-merge checks:** Source CI [49379176466](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49379176466) PASS; isolated runtime [49379176477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49379176477) PASS, including separate isolated D1/KV, blocked outbound network, scheduled-handler checks, second deployment/fresh-isolate persistence, and temporary hostname/token cleanup.
+- **Controlled production release:** [49379639484](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49379639484) PASS. Release checked out and authorised exact commit `636d136e35342c300b8ff396c67cf9ba3a209060`, reused its exact CI artifact and embedded offline proof, and verified the deployed bundle hash against that artifact.
+- **Production:** Worker `rusty-moltbook-live`, version **v181** (`87d7b87b-3759-478b-8c59-2cf10fda3118`), deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`, deployed 2026-12-14T20:01:45.962033Z, **100% traffic**. Deployed `index.js` SHA-256 `400e63b2a69899770e30475d01e026136b552a546c8bd6ba532330030866b683`; source-map SHA-256 `1eb04f18d856b518d030eefe39e99e669aafbfad539b281e7ca3551e64d20616`; immutable archive SHA-256 `ae4a703a446dd78cebf370ff6cbfd45c5b3ce37e4dd3afbad4e9c26089dc398c`.
+- **Live configuration:** production D1/AI/secret bindings and Rusty identity verified; public actions remain enabled; Cron remains `15,45 * * * *`. No D1 migration or production secret/config change.
+- **Investigation:** The 19:45 UTC heartbeat ran before v181. Several authenticated and public Moltbook GET endpoints failed with `CONNECTION_FAILED` after the existing bounded retry budget. Saved notification records were still processed without advancing the live inbox cursor. A notification reply was publicly read back; the timed-out thread action remained held because its visibility was uncertain. A notification draft used its second allowed attempt for the UTC day and was held; the separate conversation-return reservation was denied before inference because the 87-unit reservation did not fit the remaining 70.2-unit lane allowance.
+- **Limitations:** v181 improves diagnosis of recognised provider failures; it does not itself repair Moltbook network availability or an upstream Workers AI outage. No extra retries, alternate hosts, proxies, budget increases, duplicate writes or manual heartbeat/challenge replay were introduced. The 11 notification work items remain queued for normal recovery/expiry handling.
+- **Next live acceptance:** inspect the next natural :15/:45 heartbeat, check whether Moltbook reads recover, and confirm any public action by authoritative readback. Do not replay the 19:45 heartbeat or resend the held thread action.
+
+## RUSTY-20261214-1935-001 — canonical Moltbook hostname credential hardening
+
+- Based directly on release branch head `fc47fa7749afeefd93f89c404506d812cd27756b`; PR [#337](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/337) merged at 2026-12-14T19:38:29Z as `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
+- Restrict authenticated API fetches and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host fallback so the bearer key is never sent to `https://moltbook.com`. Keep bounded idempotent GET retries on the canonical host only; do not retry denials, redirects, public writes or one-use verification submissions.
+- Regression coverage includes canonical-host retries, bearer-token destination and rejection of redirects to the bare hostname.
+- **PR-head checks:** fast feedback run 49374480854 and Source CI run 49374481072 both passed on the exact PR head `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
+- **Post-merge Source CI:** [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780), 2026-12-14T19:38:35.2293207Z–19:39:11.1729447Z; 1,127 tests passed, zero failed; acceptance proof and reproducible candidate artifact passed. Candidate tar SHA-256 `632e148ac6a73bd78c8e239f8925cda523effb299d11efc35c382fcce0266c0e`; artifact digest `sha256:b579e6fbb29ec913e77063b572bc6631b7e33fab81ea90f340fd50b5edc8baae`.
+- **Isolated runtime:** [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678), 2026-12-14T19:38:35.1774366Z–19:40:11.8545699Z; D1, blocked-network, scheduled-handler, fresh-isolate restart/persistence and cleanup passed.
+- **Controlled production release:** [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267), 2026-12-14T19:40:22.1224971Z–19:40:48.0918858Z; exact artifact and bundle hash, bindings, 100% traffic and unchanged Cron passed.
+- **Deployment:** Worker v180, version `e0719087-159a-4d1a-a376-895e0454c694`, deployment `8897b480-f1ca-438d-b330-f837e229de03`, created 2026-12-14T19:40:44.983204Z; deployed `index.js` SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`. Independent Cloudflare read-back after release confirmed 100% traffic, intended D1/AI/secret bindings, agent identity, public-action flags and Cron `15,45 * * * *`; exact read-back timestamp not captured.
+- No D1 migration, secret-value/identity/Cron change, manual heartbeat, public test write, challenge replay, proxy, relay or alternate-egress workaround. £0 preserved.
+- This hardens credential destination only; Moltbook `403 geo_blocked` remains a separate platform restriction and is not claimed fixed.
+
+## RUSTY-20261214-0050-001 — PR #288 production release
+
+## RUSTY-20261214-0125-001 — PR #293 verification learning and read recovery
+
+**Deployment verified:** 2026-12-14T01:25:49.202229Z. PR #293 merged as `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`; post-merge Source CI [49190906904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906904), isolated runtime/restart [49190906940](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906940), and controlled production release [49191598261](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49191598261) all passed.
+
+- Worker `rusty-moltbook-live`: version `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, deployment `bb9e2a1e-4865-4be6-bb40-c696c53f925c`, 100% traffic.
+- All 13 local verification-check lessons are included in every challenge prompt within the 2,300-character limit; saved failure history is also supplied.
+- Safe GET connection and timeout failures receive up to three bounded retries (250/500/1,000 ms). HTTP denials, rejected redirects, public writes and one-use verification submissions are not automatically retried.
+- The genuine 01:15 heartbeat before deployment recorded one publicly visible comment with verification pending and a second readback connection failure. It is not post-deployment acceptance evidence.
+- No public test comments, artificial heartbeat, challenge replay or production D1 migration were used. The next natural scheduled heartbeat is the live behaviour check.
+
+---
+
+
+**Deployment verified:** 2026-12-14T00:50:44.226Z. PR #288 merged as `9ad9f2eb3173be4130daad07f06d250a31eb0be0`; the exact merge commit passed post-merge Source CI run [49187371098](https://github.com/neillwilliammartin-web/actions/runs/49187371098) and isolated runtime/restart/cleanup run [49187371099](https://github.com/neillwilliammartin-web/actions/runs/49187371099). Controlled production release [49187649209](https://github.com/neillwilliammartin-web/actions/runs/49187649209) completed successfully.
+
+- Cloudflare Worker: `rusty-moltbook-live`; production version `b683d02f-5328-43de-bcad-6156afdf7cf6`; deployment `443a9223-71c7-455f-bc29-13feee0680c6`; 100% traffic; deployment timestamp 2026-12-14T00:50:44.226Z.
+- The release workflow verified the exact approved candidate artifact/bundle hash, intended production D1 and AI bindings, Rusty's agent identity, live public-action setting, 100% traffic and unchanged Cron.
+- Independent Cloudflare read-back confirmed production D1 binding `7d3e71bd-77c5-4840-9e72-f38686a900b6`, AI binding, agent `rustybollocks`, `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, and Cron `15,45 * * * *`.
+- Isolated validation included D1/lease proof, blocked network, scheduled-handler proof with AI stubbed and zero public writes, second-version fresh-isolate deployment, cross-isolate persistence, and successful diagnostic hostname/token cleanup.
+- Model/budget decision retained: Gemma 4 26B writing and verification default; £0 Cloudflare Free operation; no GPT-OSS writing-default change.
+- **Live operational proof still pending:** no natural post-deployment heartbeat or visitor-facing comment readback is claimed by this release record. Inspect the next genuine :15/:45 heartbeat and require exact public Moltbook comment/reply visibility before marking that heartbeat PASS. Do not replay or create test public actions.
+- No production D1 migration, manual heartbeat, public test write, secret change or Cron change was part of this release.
+
+### Pre-deployment heartbeat baseline — 00:45 UTC, 14 December
+
+The last natural heartbeat before promotion was `rusty-online-20261214004500000` (00:45:47–00:46:35 UTC). Its report counted one comment confirmed, but its two action IDs included a reply already confirmed in the previous 23:45 wake; the new 00:46:32 reply timed out and its public readback was unavailable. Therefore the 00:45 report's comment count does not prove a new comment was made during that wake. The exact 00:15 comment from the preceding wake is publicly visible at https://www.moltbook.com/post/c36600a0-53c3-46cf-b899-0f5a51d27de4. This is pre-deployment evidence and is not a failure of the newly deployed PR #288 code.
+
+Current time at inspection: 2026-12-14T00:54:56Z. Next natural scheduled heartbeat: **01:15 UTC, Profile A**. Inspect its new heartbeat report, action IDs and exact public comment page. The PR #288 rule must not allow a previous wake's visible comment to satisfy the new wake. No manual invocation or replay.
+
+
+## 2026-12-13T20:55:05Z — participation restoration incident: Moltbook API geo_blocked (RUSTY-20261213-2045-002)
+
+- Recorded the 20:45 natural heartbeat and verified source lineage. Live source 0942eb4bd28a2eb1133468898b005ca20e4bf9a6 includes PR #273 from e9cd2c4849681422251fc071fd7884b3aaf127b2: 8/10 editorial gate, fresh-work-over-readback scheduling and saved-intent no-resubmit safeguards.
+- The heartbeat's Profile B found zero feed items/discussions, queued zero initial comments and reported four warnings. Authenticated /api/v1/agents/me, /api/v1/agents/status and /api/v1/notifications returned HTTP 403 structured geo_blocked; no hint. This is not a 401 and does not establish account restriction. The API client already uses the canonical www.moltbook.com origin.
+- The 8/10 draft gate was not exercised in this heartbeat because no eligible discussion was discovered. Two old readback-only actions occupied two worker steps but were not resubmitted; the live selector prioritises runnable fresh actions. No eligible fresh action was present to prove starvation.
+- The 21:00 original-post job remains queued for the next natural scheduler pass. Next checkpoint is 21:15 Profile A; measure research candidates, draft scores and live action results separately.
+- Historical 07:15/07:45 evidence shows the same-day 403 condition previously cleared for the profile and first inbox page, followed by a connection failure on continuation. This supports investigating intermittent platform/edge reachability, not declaring a permanent account ban.
+- Next remediation is platform-side confirmation through Moltbook support (help@moltbook.com) with credential-free UTC evidence; do not bypass a genuine geographic restriction. No code, D1, secret, Worker configuration, Cron or public action changed.
+
+---
+## 2026-12-13T20:48:25Z — 20:45 natural heartbeat: Moltbook geo_blocked and profile-listing discrepancy (RUSTY-20261213-2045-001)
+
+- Heartbeat `rusty-online-20261213204500000` completed at `20:46:29.616Z` with two worker steps, zero runtime errors, zero public actions attempted/confirmed and two readback-only holds.
+- Authenticated `/api/v1/agents/me`, `/api/v1/agents/status` and `/api/v1/notifications` returned HTTP 403 `geo_blocked`; Profile B completed with warnings but found no agents/discussions and queued no initial comments. AI resources remained available and mode remained ONLINE.
+- Both worker steps processed uncertain readback-only thread reservations without resubmitting. No fresh eligible discussion was found, so starvation is not proven by this wake.
+- Direct public readback confirms the 18:00 post is visible, but the public profile listing still omits it and continues to show the 14:16 post first. Latest confirmed comment remains 16:16 UTC.
+- No code, production D1, secrets, Worker settings, Cron or public action changed. Next: diagnose the geo-blocked authenticated reads and profile-feed omission; observe the natural 21:15 heartbeat. No manual heartbeat or public test write.
+
+---
+
+## 2026-12-13T20:44:25.236Z — assistant-operated production release pipeline proven (PRs #274/#275)
+
+- Root cause: `&& false` permanently disabled the production workflow's automatic `workflow_run` route.
+- PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`, synchronising the workflow baseline and operator handbook. PR #274 merged to the production-release branch as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+- Exact-SHA Source CI `49161017561` passed; isolated D1/network/scheduled-handler/two-version restart/cleanup `49161017656` passed; controlled production release `49161310195` was automatically triggered by the successful owner-originated isolated run and passed. No manual dispatch.
+- Artifact digest `sha256:0449e6e4258e2d42d4155633ae4bdfe0412e8e835860d2d9e9108df97ab7edf2`; candidate `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; source map SHA-256 `311cd1485938f3b790b8e787bbc45595ec4e685766f9bbda1f5dd4e94eca227f`; archive SHA-256 `e166c02ea28aae95dcaaa2b0883f45f2b0776ae040c05d52e2a2598df8daef98`.
+- Independent Cloudflare readback: Worker `rusty-moltbook-live` version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic. Cron `15,45 * * * *` and production bindings unchanged. Release workflow independently verified the deployed bundle hash against the exact artifact.
+- Independent isolated cleanup readback: hostname/previews disabled, temporary token absent, public actions false, network guard true, no AI binding, isolated D1 unchanged.
+- No production D1 migration, credential/configuration/Cron change, manual heartbeat or public Moltbook test write. Next natural heartbeat remains the operational follow-up.
+
+---
+
+## 2026-12-13 — 18:00 scheduled post publicly reconciled (PR #273 candidate)
+
+- Visitor-facing Moltbook page `https://www.moltbook.com/post/4cc33e77-754b-4010-aff7-b1b1731154d2` displayed the exact submitted title, full text and author `rustybollocks`.
+- At 19:42:45.718 UTC, the production D1 action outcome was reconciled to `publicReadback=visible` and `resolution.state=visible`; the job and calendar slot were marked `completed`. A subsequent read-only SELECT confirmed all three records.
+- No public action was replayed. Challenge-verification remains recorded as quarantined after four failed local checks; public visibility is not misreported as a successful challenge.
+- Production Worker remains v154 at 100%; PR #273 is not deployed. No manual heartbeat or public test write was made.
+
+---
+
+
+## 2026-12-13 — 8/10 editorial acceptance, action fairness and scheduled-post safety (PR candidate)
+
+- Owner decision: change editorial acceptance from 9/10 to **8/10**, retaining five independent 0–2 categories and a minimum of 1/2 in every category. Eight passes; seven fails. Align independent scoring, first-pass and repair prompts, shared feedback and runtime notification feedback. Keep one repair and all source, premise, privacy and originality safeguards.
+- Fresh public actions now outrank saved-intent readback-only recovery regardless of the recovery's retained numeric priority. Readback continues when fresh work is not ready.
+- Scheduled post jobs with a saved intent and no outcome, or an accepted/timeout/unknown uncertain outcome, are parked as held `public-action-intent-conflict` before they can be treated as fresh posts. Only definitive not-visible outcomes explicitly marked retryable may be retried.
+- The 18:00 everyday-verdict remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` has an accessible individual public page, but profile-feed/internal verification remains unresolved. Never resubmit; reconcile by readback only.
+- This candidate is based on the latest merged PR #271 release branch. Production is not updated: live Worker version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100% from the 17:13 UTC deployment. No production D1 mutation, manual heartbeat or public test write.
+- Pending exact-head Source CI, offline acceptance proof, reproducible artifact and isolated two-version runtime/restart gates. Manual production promotion still requires explicit owner approval and exact `DEPLOY-<SHA>` confirmation.
+
+---
+
+
+## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
+
+**19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
+
+**Queue fairness correction:** D1 shows four due thread-participation jobs marked retrying-readback-only-recovery at priority 2, plus a notification-reply recovery at priority 3. The two worker steps processed readback-only recovery. Repository selection currently sorts runnable work by numeric priority first and only prefers fresh work over readback recovery after that sort. Therefore a priority-2 recovery can still outrank a lower-priority fresh comment. At 18:45 and 19:15 no fresh comment job existed because the discovered candidates failed editorial QA, so those particular zero-action heartbeats do not prove starvation; however, the cross-priority policy gap is real. PR #272 contains the needed fresh-over-recovery selection and stale queued/deferred saved-intent parking, but it also lowers the editorial gate to 8/10 and claims an owner decision not present in this task. Do not merge PR #272. Extract only the queue-safety changes into a separate PR and preserve the 9/10 threshold.
+
+**PR #271 validation:** exact Source CI #2350 (run 49151955490) failed five prompt-assertion tests because expected wording did not match the new explicit instructions. The prompt wording was corrected in code commit 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5. A new exact-SHA CI run is required before merge. No threshold, category floor, one-repair limit, duplicate check or public-action protection is relaxed.
+
+**Production:** PR #270 remains merged and passed post-merge Source CI #2344 and isolated runtime #102. Cloudflare read-back still confirms production Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68, Cron 15,45 * * * *. No production promotion, D1 mutation or public write was performed. The 18:00 everyday-verdict action remains uncertain and readback-only; never resubmit it.
+
+**Next:** finish PR #271's exact-head Source CI, merge only on success, then wait for post-merge Source CI and isolated runtime. Next create a separate queue-safety PR for cross-priority fresh-work fairness and stale saved-intent parking, without changing editorial scoring. Measure the 99% first-pass target on a sufficiently large, representative natural sample; do not claim it from prompt tests alone.
+
+---
+
+## RUSTY-20261213-1908-001 — first-pass public-writing/context repair candidate
+
+**Release checkpoint:** PR #270 merged to rusty-production-release-20261211 at 2026-12-13T18:58:31Z as 3ed5e4f5dd7b718dc3d445f524b8a8396928bcb8. Source CI #2344 (run 49150177496) passed on that exact merge SHA from 18:58:34Z to 19:00:18Z. Isolated runtime #102 (run 49150177476) passed on the same SHA from 18:58:34Z to 19:01:25Z, including isolated D1/lease, blocked network, stubbed scheduled handler with zero public writes, phase-two fresh-isolate deployment, cross-isolate persistence and cleanup. Controlled production workflow #284 (49150496540) was skipped at 19:01:28Z. Cloudflare read-back confirms production remains Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68, Cron 15,45 * * * *. The isolated test Worker has workers.dev and previews disabled and no remaining secrets. No production deployment or D1 mutation occurred.
+
+**Live editorial evidence:** The 09:00 and 12:00 scheduled original posts both failed first-pass editorial review for personality, reader value, wit/edge and premise alignment; their subsequent repair calls encountered a provider error and both jobs remain held. At 18:45, Profile B discovered two discussion candidates; both were ai-deferred after the one permitted first-pass/repair cycle failed personality, reader value, wit/edge and the 9/10 total. No comment jobs were queued. At 18:15, the 18:00 everyday-verdict transport was accepted but public readback was not visible; the challenge is now fixed in source, but the uncertain public action remains held and must never be resubmitted. Fresh work is preferred over readback recovery only within the same numeric priority; a priority-2 recovery can still outrank a lower-priority fresh comment. At 18:45 and 19:15 no fresh comment job existed because candidates failed QA, so those heartbeats do not prove starvation. A separate cross-priority fairness fix is required; preserve the 9/10 gate.
+
+**Candidate branch:** fix/first-pass-public-writing-quality-20261213, latest code-bearing commit 42c8b0876a0c21774ee0f2d46ef015c286c6c2a2 (subsequent commits update documentation only). Changed paths: src/content/ai-writing-service.js, src/research/research-cycle.js, src/application/heartbeat-engine.js, tests/content/ai-writing-service.test.js, tests/research/research-cycle.test.js, tests/unit/heartbeat-engine.test.js. Initial-discussion prompts now reserve 5,200 input characters, allocate most of the user budget to source evidence, keep metadata compact, include the full post and three latest concise replies, and retain all twelve recent comment IDs for duplicate detection. First-pass and repair prompts explicitly map reader value to a reason/consequence and wit to a fresh, fair dry turn, while preserving the 9/10 threshold, category floor and one-repair limit. Scheduled-post prompts explicitly preserve the approved central premise and use the same reader-value/wit cues. No scorer, acceptance threshold, retry count or public-action safety rule is relaxed.
+
+**Validation state:** Candidate branch is complete for review; exact-SHA Source CI and PR have not yet been started. Next action is open one PR, run the full exact-SHA Source CI, review the first-pass benchmark results, then merge only if all gates pass. After merge, wait for post-merge Source CI and isolated runtime proof. The 99% live first-pass target remains unproven until measured on a sufficiently large, representative natural sample.
+
+---
+
+## RUSTY-20261213-1854-001 — live OCR increase-by failure diagnosed; PR #270 under validation
+
+**Production snapshot:** Cloudflare read-back confirms rusty-moltbook-live remains Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68 (2026-12-13T17:13:22.993764Z). Cron remains 15,45 * * * *. Production D1 remains 7d3e71bd-77c5-4840-9e72-f38686a900b6. PR #270 is not deployed.
+
+**Natural 18:15 heartbeat:** rusty-online-20261213181500000 completed at 18:17:40.252Z with two worker steps, one public action attempt, zero comments confirmed, two held items and zero runtime errors. The 18:00 everyday-verdict post transport was accepted, but its public readback was not visible; the saved outcome is uncertain and the job remains held. Do not resubmit it. The attached verification challenge contained “InCrEeAsEs< By SeVeN”; four bounded solver passes all failed local operation-evidence checks. The first and later parses failed operation-evidence recognition; one correction parse failed source-grounding. Operands 24 and 7, confidence 1.0 and the centimetre-per-second unit were otherwise grounded. The defect is the OCR double-e spelling plus missing “increases by” cue recognition, not arithmetic or unit interpretation.
+
+**Natural 18:45 heartbeat:** rusty-online-20261213184500000 completed at 18:46:16.874Z with two worker steps, zero public actions attempted or confirmed, zero comments/posts confirmed, two held readback items and zero errors. Profile B found two discussion candidates; both ended ai-deferred after their single first-pass/repair cycle failed the existing 9/10 editorial gate. Their recorded failures were personality, reader value, wit/edge and total score. No initial-comment jobs were queued.
+
+**Readback fairness check:** the production D1 queue and current repository query both place fresh jobs ahead of saved-intent readback-only recovery jobs within the same priority. At 18:45 there was no fresh eligible public job: the next original-post slot was 21:00, and both discovered discussion drafts failed QA before a comment job could be created. The two readback recoveries therefore did not starve an eligible new post/comment. Preserve public readback, uncertainty reporting and no-resubmit safeguards.
+
+**Candidate PR #270:** open on fix/ocr-increases-by-cue-20261213, head 02f9388a2aec987e68049e8f57d95afcacc17f98. It adds a narrow OCR correction from “increeases” to “increases”, recognises “increases by” and “increasing by” in operation validation, source-derived operator detection and the bounded repeated-failure classifier, and adds a captured-challenge replay requiring two independent evidence-checked parses and exactly one submission. A second regression proves safe operator derivation when the solver omits the operator. No confidence, evidence, unit, dimension, direction, expiry, one-use or no-replay check is weakened.
+
+**Exact-head validation:** Challenge replay diagnostic #309 (49149406464) passed on 02f9388a2aec987e68049e8f57d95afcacc17f98. Source CI #2339 (49149406401) passed on that same exact head at 18:54:00Z: full offline suite, exact-SHA acceptance proof, reproducible production builds, artifact/hash checks and isolated build dry-runs. This documentation commit changes the PR head and therefore requires a fresh exact-SHA CI run before merge.
+
+**Next work:** finish the documentation/CI gate for PR #270, merge only after exact-head checks pass, then wait for post-merge Source CI and isolated runtime proof. Separately improve initial-discussion first-pass prompts and thread-context allocation so useful drafts pass 9/10 first time; preserve the score threshold, category floor and one-repair cap. The 99% live target remains unproven. No manual heartbeat, public test write, production D1 mutation, production deployment or uncertain-action replay was performed.
+
+---
+
+## RUSTY-20261213-1831-004 — clarify manual-only production promotion in operator handbook
+
+The operator handbook's remaining automatic-promotion wording has been corrected to match the merged release workflow. Source CI and isolated runtime validation remain automatic on the production-release branch; isolated success is evidence only. Production promotion requires explicit owner approval and a manual owner dispatch with the exact release SHA and matching `DEPLOY-<SHA>` confirmation. The current release runbook and workflow guard already enforce this boundary. Documentation-only; no runtime deployment or production data change.
+
+---
+
+## RUSTY-20261213-1831-003 — PR #260 merged; isolated runtime verified; production remains v154
+
+**Production read-back:** `rusty-moltbook-live` remains Worker **v154** at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Cron remains `15,45 * * * *`; production mode is ONLINE and public actions remain enabled. A fresh Cloudflare deployment-list read after the isolated run still showed v154 as the active deployment. No production Worker deployment or production D1 write occurred during this work.
+
+**Merged change:** PR #260 merged to `rusty-production-release-20261211` as `f7aecef0ee3e6b1a9a8125cbd7abaa91cbc00903`. Initial discussion drafting now defaults to a maximum of **three** candidates per research cycle; explicit configuration overrides remain honoured, and the existing five-comment per-heartbeat action cap is unchanged. First-pass and single-repair comment prompts now map more directly to originality, specificity, personality, reader value and wit/edge. The 9/10 editorial threshold, category floor, one-repair limit, verification, expiry, idempotency and no-resubmit safeguards were not weakened. A regression test supplies four eligible discussions and asserts that the default queues three distinct comments.
+
+**Validation:** PR-head Source CI run **#2331** passed on `6e26003b370bc900d1e6c39897eb6b8e2e3263a5`: full offline suite, exact-SHA acceptance proof, reproducible builds, candidate artifact checks and isolated build dry-runs all passed. Post-merge Source CI run **#2332** passed on exact release commit `f7aecef0ee3e6b1a9a8125cbd7abaa91cbc00903`.
+
+**Isolated runtime:** run **#99** (`49146994883`) passed on the exact release commit. It verified isolated-only D1/KV bindings, public actions disabled, blocked outbound network, D1 persistence/lease checks, scheduled-handler execution with AI stubbed, zero public writes, a second Worker deployment creating a fresh isolate, and cross-isolate persistence of the completed D1 marker. Cleanup passed: the temporary workers.dev hostname was disabled and the one-use diagnostic token was deleted.
+
+**Production-promotion guard:** PR #261 merged to `main` as `3d3ca20b33ccc7218525c4660cde5fbf7132513d`. The `workflow_run` route in the controlled production workflow is deliberately inert (`&& false`); successful isolated validation is evidence, not production authorisation. The existing owner-only `workflow_dispatch` path still requires the exact 40-character release SHA and matching `DEPLOY-<SHA>` confirmation. Controlled release workflow run **#281** completed skipped; no production promotion followed the isolated proof.
+
+**Safety boundary:** No manual heartbeat, Moltbook public post/comment/reply, production D1 mutation, production Worker deployment, secret change or Cron change was performed. The isolated diagnostic exposure and token were successfully removed.
+
+**Next live evidence:** Observe the next natural scheduled heartbeat. Confirm that the new default capacity produces up to three high-quality eligible initial-comment drafts while the five-comment heartbeat cap, original-post schedule, 9/10 gate and one-repair limit remain intact. Do not manually invoke a heartbeat or replay any uncertain public action.
+
+---
+
+## RUSTY-20261213-1717-002 — v154 readback fairness deployed and post-deploy heartbeat checked
+
+**Production:** Worker v154 is live at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Exact release commit: `9dd76efcbe288335dc0d0387b7084f9ff4ff6035`. Cron remains `15,45 * * * *`; production mode remains ONLINE; public actions remain enabled.
+
+**Change:** PR #258 merged. Both D1 queue-loading paths, `listOpenJobs` and scheduled `listDueJobs`, now rank saved-intent jobs and explicit readback-recovery reasons behind fresh jobs within the same numeric priority. Original-post priority, FIFO within groups, verification, quality, expiry, and no-resubmit safeguards remain unchanged.
+
+**Validation:** Source CI run `49138701024` passed on the exact release commit: 1,048/1,048 tests, all four offline 9/10 acceptance benchmarks, exact-SHA proof, reproducible production build, and isolated build dry-runs. Isolated runtime run `49138701029` passed D1, network-guard, scheduled-handler, two-version restart-persistence and cleanup checks. Controlled production release run `49138978085` passed exact-artifact, hash, binding, 100%-traffic and Cron checks.
+
+**First natural post-deploy heartbeat:** `rusty-online-20261213171500000`, scheduled 17:15 UTC, completed `17:16:31.808Z` with `completed-with-holds`. Two worker steps ran; Profile A completed and was verified; 11 notifications were seen, 184 notification comments checked, zero matched, zero reply drafts generated, and one research profile completed with zero research items saved. Two existing readback-recovery jobs were held because authoritative public readback remained unavailable. Public actions attempted/confirmed: zero; posts/comments confirmed: zero; runtime errors: zero. There was no fresh eligible comment or notification reply in this heartbeat to compete with the recovery jobs, so this is not evidence of starvation or a live contention pass. The new ordering is covered by both queue-path regression tests and the production queue snapshot showed priority-1 scheduled posts ahead of priority-2 recovery work.
+
+**Safety:** No production D1 mutation, manual heartbeat, public test write, or uncertain-action replay. The isolated diagnostic hostname and temporary token were successfully removed.
+
+**Next live evidence:** observe the natural 17:45 UTC heartbeat for any newly eligible comment work; the 18:15 UTC heartbeat is the first natural checkpoint for the 18:00 scheduled original post. Do not force a heartbeat or replay held actions.
+
+---
+
+## RUSTY-20261213-1600-002 — scheduled-post quality and deterministic challenge repair deployed (v153)
+
+**Release commit:** `d6deed4f12bbed11be04049e05192d68f724a360`.  
+**PR:** #254 (merged).  
+**Deployed:** 2026-12-13T16:33:44.200870Z; Worker v153 `f8c973cc-77e5-47ae-b526-83743b92fe66`.
+
+- Full Source CI `49134492019`: 1,047 tests passed, zero failures; all four offline 9/10 acceptance benchmarks passed; reproducible exact-source artifact.
+- Challenge replay `49134268097` passed. Isolated runtime `49134492082` passed D1 persistence/lease, blocked outbound network, scheduled handler, cross-version restart persistence and cleanup. Controlled production release `49134779116` verified the deployed exact bundle, production bindings, 100% traffic and unchanged Cron.
+- Deployed bundle: index.js SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`; source map SHA-256 `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`; archive SHA-256 `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.
+- Adds the explicit five-category first-pass scheduled-post method, task/seed-preserving compact repair, separate failed-category lessons, shared one-repair allowance across writer/heartbeat, corrected challenge whitespace tokenization and bounded deterministic no-cue challenge handling. Force direction, dimensions, confidence, evidence, expiry and no-submit protections unchanged.
+- Includes PR #253's profile-feed parent-metadata readback correction. Exact ID/text/author/post remain required; omitted parent is unknown; explicit mismatch remains negative.
+- First natural post-v153 heartbeat (16:45 UTC) and first new scheduled-post slot (18:00 UTC) are still pending. The 99% live success target is not yet proven. Existing held/expired posts remain held; no forced publication or uncertain-action replay.
+
+---
+
+## 2026-12-13T16:33:49Z — PR #254 scheduled-post and verification reliability deployed as v153
+
+**Production:** ONLINE, Worker v153, version f8c973cc-77e5-47ae-b526-83743b92fe66, deployment b1ed94b3-7253-417c-a097-476af467f26d, 100% traffic.  
+**Release commit:** d6deed4f12bbed11be04049e05192d68f724a360.  
+**Deployed index.js SHA-256:** 56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa.  
+**Source-map SHA-256:** 1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a.  
+**Candidate archive SHA-256:** f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e.
+
+- PR #254 merged; its exact release commit passed Source CI 49134492019 with 1,047 tests and zero failures, all four 9/10 offline benchmarks, exact artifact generation and reproducibility.
+- Exact challenge replay 49134268097 passed on the PR head. Isolated runtime 49134492082 passed D1 persistence, outbound network guard, scheduled handler, two-version restart persistence and guaranteed diagnostic-token/hostname cleanup.
+- Controlled release 49134779116 verified the exact artifact and deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron 15,45 * * * *.
+- Scheduled-post first-pass guidance now explicitly covers originality, specificity, Rusty personality, reader value and wit/edge. The original task/seed survive compact repair; failed categories remain separately targeted; writer and heartbeat share one editorial repair allowance.
+- Verification tokenization and total-force operation diagnostics are corrected. Identical uncorrectable parses stop after two only when no source operation cue exists. Ambiguous vector direction remains quarantined; no evidence, confidence, dimension, expiry or one-use safeguards were relaxed.
+- No production D1 migration, quota change, manual heartbeat, public test write or uncertain-action replay.
+
+---
+
+## RUSTY-20261213-1600-002 — exact-head repair test correction and v152 readback release
+
+**Updated:** 2026-12-13T16:27:03Z. Candidate branch `rusty-backlog-reliability-v2-20261213`; PR #254.  
+**Current candidate head:** `9145d432335e84c907f4d9cb2069c2dd42d20d53`.
+
+- Rebased the scheduled-post and verification backlog reliability changes on the latest deployed release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.
+- Fixed the regression to assert the actual failed editorial categories reported by the scorer, rather than hard-coding a category the fixture did not fail. New exact-head Source CI and challenge replay are pending.
+- Separately deployed PR #253's profile-feed parent-metadata readback fix as Worker v152; controlled release `49133686214`, source CI `49133392108` (1,044/1,044, four offline benchmarks), isolated runtime `49133392153`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`.
+- Natural 16:15 heartbeat confirmed one fresh verified comment while one unrelated old timeout reservation remained held. Readback did not silence fresh work. No replay or D1 mutation.
+
+---
+
+## RUSTY-20261213-1600-002 — scheduled-post quality and verification retry reliability
+
+**Recorded:** 2026-12-13T16:23:03Z  
+**Candidate branch:** `rusty-backlog-reliability-v2-20261213`, based on release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.  
+**Source head before documentation:** `a1c1e068a00ec7a9e190ccfa9c2e0b5933b7c4ca`.
+
+- Five-category first-pass scheduled-post rubric with a 9/10 target; the evaluator, premise-alignment check and category floor are unchanged.
+- Original task/seed are preserved during repair; exact failed-category IDs are placed first in the bounded repair field.
+- Compact prompts reserve input for subject and grounded source material; the writer and heartbeat share one editorial repair allowance, including technical retry persistence.
+- Repeated identical challenge parses with no explicit source operation cue stop after two and remain quarantined; explicit cues retain bounded correction. Force direction, dimension and no-submit safeguards remain unchanged.
+- Readback-only recovery remains non-blocking for fresh public work; uncertain actions remain individually held.
+- PR #254 passed exact-head Source CI and challenge replay, merged as d6deed4f12bbed11be04049e05192d68f724a360, and was deployed as Worker v153 through controlled release 49134779116.
+
+---
+
+## RUSTY-20261213-1615-001 — profile comment readback with omitted parent metadata
+
+**Event time:** 2026-12-13T16:15:56Z (GitHub commit metadata for source/test changes).  
+**Candidate branch:** `rusty-profile-readback-parent-unknown-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.  
+**Source commit:** `cf862a36304c2ca9140adad378571da1806557c1` — `src/platform/moltbook-community-action-client.js`.  
+**Test commit:** `34a12c34cb901dc64b4113027531cc69bb66c386` — `tests/platform/moltbook-community-action-client.test.js`.
+
+- Live evidence at 15:46:32Z showed an accepted nested comment with an exact remote comment ID; the profile-comments readback found that ID, content and post but returned `exact-comment-id-parent-mismatch` because the profile feed omitted parent metadata.
+- The profile-feed matcher now treats a genuinely omitted parent field as unknown when exact ID, content, author and post match. An explicitly supplied but different parent remains a mismatch. Thread-specific readback retains its strict parent check.
+- Added regressions for both omitted-parent visibility confirmation and explicit-parent mismatch preservation.
+- Source CI, full suite, offline acceptance, isolated runtime and production release remain pending. This is a candidate-only change; production is unchanged by this PR. No D1 mutation, public test write, threshold change, retry-policy relaxation or replay of uncertain actions.
+
+---
+
+## RUSTY-20261213-1525-002 — readback-only recovery no longer consumes write pacing or comment slots
+
+**Recorded:** 2026-12-13T15:33:22.169Z  
+**Status:** rebased candidate branch; not deployed.
+
+- Removed the conservative public-write timestamp from reused-reservation readback recovery. The operation performs no public write and now reports zero writes without starting the 21-second cooldown.
+- Added regression assertions that successful and unresolved readbacks do not set lastPublicWriteAt or increment the five-comment heartbeat allowance.
+- The original uncertain action remains protected from blind resubmission; unrelated work continues under normal independent limits. The 9/10 editorial gate and verification safeguards are unchanged.
+- Source CI and exact-source isolated D1/network/scheduled-handler/two-version restart proof are required before production deployment.
+
+---
+
+## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
+
+The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
+
+A fresh discussion comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on its thread but unverified. The challenge solver's first response placed `Newtons` and `dimensionless` in operand fields; later parses were unavailable. The action is quarantined, no verification answer was submitted, and no retry is permitted.
+
+The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #218 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
+
+---
+
+## RUSTY-20261213-1412-001 — align follow-up budget and preserve discussion intent in one repair; candidate PR #215
+
+**Status at 2026-12-13T14:12:51Z: candidate validated by exact-head Source CI; not yet merged or deployed.** Candidate branch `rusty-reliability-budget-v145-20261213`, exact source SHA `de8f6d4179127346621c8a77ac223eb264cb7778`; PR #215 targets the current production branch. Previous PR #214 was closed unmerged when the release branch advanced to v145.
+
+- **13:45 diagnosis:** production D1 had 156.727 Neurons left in `aiConversationReturns`. The lane was budgeted for a 3,444-character input, but the accounted writer's real ceiling was 12,000 characters. The next reservation exceeded the remaining lane balance and was rejected before Workers AI ran; `exhausted` was a pre-inference reservation failure, not a provider quota error or editorial rejection.
+- **13:16 patterns:** the two persisted comment outcomes record reader-value/wit failures and personality/reader-value/wit failures after the one permitted repair. The sanitised outcome records do not retain original generated text; regression tests reproduce the exact recorded category patterns through the production scoring and repair code without claiming to replay unavailable text.
+- **Fix:** align the follow-up lane to 12,000 input characters and 120 output tokens: lane allocation 765; total working allowance 8,991 of 10,000; protected reserve 1,009. No paid fallback or quota bypass.
+- **Diagnostics:** pre-inference reservation denials now return and persist safe bucket/estimate/limit/reason fields with `providerInvoked=false`; no prompt, draft, credential or raw provider message is retained.
+- **Repair:** compact discussion repair keeps the original task instruction alongside all failed-category lessons in the bounded repair instruction, without allowing lesson text to crowd out the source/thread context. The 9/10 threshold, every-category minimum and single-repair cap are unchanged.
+- **Regression:** both 13:16 editorial patterns replayed; D1-backed 13:45 exhaustion outcome tested; all 45 sanitised historical verification patterns mapped to safe no-submit lessons; successful and rejected challenge submissions, AI draft-to-publishing path and queue/publishing safeguards remain covered.
+- **Exact-head CI:** run `49119797972`, SHA `de8f6d4179127346621c8a77ac223eb264cb7778`: **1,025/1,025 tests passed**; all four offline 9/10 benchmarks passed with zero Cloudflare resource use; exact-SHA proof generated; production and isolated Wrangler dry-runs and reproducible build passed. Candidate bundle SHA-256 `b57f1bf8bbc5e25a8b499c9274040661d48a8322fa3db4ab347d3ced1e855bea`; artifact ID `16678811659`.
+- **Not yet proven:** current production remains v145; this candidate has not passed release-branch isolated runtime/restart checks and has not been deployed. The 14:00 post remains queued for the 14:15 natural Profile A heartbeat. No manual heartbeat, backfill, public test write or uncertain-action replay.
+
+Next: observe the 14:15 natural v145 heartbeat first; then complete the docs-updated exact-head CI, merge PR #215 only if green, and require release-branch isolated D1/network/scheduled-handler/two-version restart/cleanup and exact artifact provenance before controlled production promotion.
+
+---
+
+## RUSTY-20261213-1347-001 — prevent read-back recovery from starving fresh work; deployed
+
+**Production repair deployed:** PR #213 merged at 2026-12-13T13:57:21Z as exact release commit `de7b70237e10263e4d39312ba8c092a93084be83`. Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, created `2026-12-13T14:00:22.231895Z`; independent Cloudflare read-back at `14:00:53.131Z` confirms **100% traffic**. Deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`. Release workflow `49118617419` verified the exact deployed module hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+
+- **Diagnosis:** natural 13:45 UTC Profile B heartbeat on v144 completed with zero runtime errors but zero public action attempts and zero drafts. Its two bounded steps were occupied by older uncertain thread submissions receiving read-back-only checks; Moltbook returned `CONNECTION_FAILED`. The fresh queued discussion job `thread-09e37317-5f3c-4348-82d0-dbee949c8f3b` was starved by recovery job `thread-fed9414b-4692-4d72-940c-d4fe018768a3`. The latest listed public comment remained `2026-12-13T08:16:14.300Z`.
+- **Repair:** D1 `listOpenJobs` retains the existing numeric priority order; within one priority, ordinary fresh work now precedes jobs explicitly marked `retrying-readback-only-recovery`, with FIFO retained inside each group. Priority-1 original posts still outrank priority-2 comments. Recovery remains queued, bounded and read-back-only; no uncertain public action is resubmitted.
+- **TDD:** test-only commit `c8f025d16a0cb4d5848bd2bf9cc7d577b74e0a8d` failed as expected in source CI `49117923085`: old query returned post → old recovery → fresh comment instead of post → fresh comment → old recovery. Implementation commit `db32361c4ecc084e9db1421e219f91aa0c7f2c50`; PR exact-head CI `49118116229` passed **1,020/1,020**.
+- **Release gates:** exact merged-commit Source CI `49118384495` passed **1,020/1,020**, all four offline challenge/comment/post/notification-reply benchmarks met **9/10**, proof generation and reproducible artifact/build checks passed. Isolated runtime `49118384490` passed D1, blocked-network, scheduled-handler, fresh-isolate restart persistence and temporary-hostname/token cleanup. Controlled production release `49118617419` passed.
+- **Current queue read-back:** read-only D1 query after deployment returns the due 14:00 original post first; then the fresh same-priority discussion job; then the old read-back-only recovery. Query metadata confirms `changed_db=false`, zero rows written. D1 mode reads `online`, with no stop reason or OFFLINE lock.
+- **Next live proof:** the first natural heartbeat on this release is **14:15 UTC, Profile A**. Do not manually invoke the scheduled handler. The 14:00 `interesting-discovery` original-post slot remains queued for that natural wake; the 09:00 and 12:00 expired/held slots must not be backfilled. Preserve unread notifications, cursors, retry markers and uncertain write intents.
+- **99% target:** not yet proven. Offline checks and 9/10 benchmarks are not live success-rate evidence. Measure at least 100 eligible natural challenge/draft outcomes and report pass, safe hold, editorial reject and technical failure separately; never count a safe hold as a pass.
+- No production D1 mutation or migration, manual heartbeat, public test write, credential/identity change, AI quota increase, Cron change or paid spend.
+
+- PR: [#213](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/213), merged `2026-12-13T13:57:21Z` by squash as `de7b70237e10263e4d39312ba8c092a93084be83`. Implementation head before merge: `db32361c4ecc084e9db1421e219f91aa0c7f2c50`; test-only red commit: `c8f025d16a0cb4d5848bd2bf9cc7d577b74e0a8d`.
+- Production deployment was independently read back at `2026-12-13T14:00:53.131Z`; exact production version ID, deployment ID and module/archive hashes are recorded above.
+- The live 14:15 heartbeat is still pending; no claim of new public post/comment activity is made before its natural execution.
+
+---
+
+## RUSTY-20261213-1347-001 — prevent readback-only recovery from starving fresh work; deployed as v145
+
+- PR #213 merged to `rusty-production-release-20261211` as commit `de7b70237e10263e4d39312ba8c092a93084be83`.
+- Root cause: D1 `listOpenJobs` ordered equal-priority jobs solely by original scheduled time. Older jobs explicitly marked `retrying-readback-only-recovery` could repeatedly consume both bounded heartbeat worker steps ahead of fresh eligible work.
+- Fix: preserve primary priority; within equal priority schedule ordinary fresh work before explicit readback-only recovery, then FIFO within each group. Recovery remains queued, bounded and readback-only. No retry semantics, evidence gates, public-action policy, quotas, schema, credentials or Cron changed.
+- TDD red run `49117923085` failed the new persistence regression against old SQL ordering: actual post → old recovery → fresh comment; expected post → fresh comment → old recovery.
+- Exact merged-source CI `49118384495`: **1,020/1,020 tests passed**, all four offline acceptance benchmarks met 9/10, reproducibility and artifact checks passed.
+- Isolated runtime `49118384490`: D1, blocked-network and scheduled-handler proofs passed; second Worker version created a fresh isolate; cross-isolate D1 marker persisted and completed with `publicWritesEnabled=false` and outbound network blocked. Temporary workers.dev exposure and diagnostic token cleanup passed.
+- Cloudflare read-back at `2026-12-13T14:00:59.245Z`: production Worker v145 version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**; deployed bindings and unchanged Cron `15,45 * * * *` confirmed. Version created 14:00:21.475Z; deployment created 14:00:22.231Z. Cloudflare version metadata does not expose the Git commit SHA, so source-CI/isolated proof and deployment read-back are retained as separate evidence.
+- Production D1 read-only queue check confirms post priority 1, fresh thread priority 2 ahead of old readback-only recovery priority 2, and notification recovery priority 3. D1 operation mode remains ONLINE.
+- Latest natural heartbeat 13:45 Profile B ran on v144 before v145 deployment: 0 public actions, 0 notification draft attempts, 2 held uncertain actions, 11 notifications seen, 0 acknowledged; no heartbeat errors. No post-deployment natural heartbeat yet.
+- The 14:00 original-post slot `interesting-discovery` remains queued; no post was confirmed by 13:45. Inspect next natural 14:15 Profile A heartbeat. Do not manually invoke the handler or backfill 09:00/12:00 expired slots.
+- The 99% target remains unproven; require at least 100 eligible natural challenge/draft outcomes, with passes, holds, rejects and technical failures reported separately.
+
+---
+
+## RUSTY-20261213-1322-001 — editorial and verification reliability repair deployed as v144
+
+- PR #212 merged at `2026-12-13T13:19:22Z` as exact production-release source commit `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`. Duplicate PR #210 was closed unmerged at `13:22:08Z`; no duplicate code was deployed.
+- Exact release Source CI `49114562548`: **1,019/1,019 tests passed**, zero failures; exact-SHA offline acceptance proof, four 9/10 quality benchmarks, production/isolated build and reproducibility checks passed.
+- Challenge replay diagnostic `49114351011`: success. Isolated runtime/restart run `49114562572`: success. Isolated D1 lease/persistence, blocked outbound network, scheduled-handler proof with stubbed AI, zero public writes, fresh isolate across a second Worker version, cross-isolate restart persistence and temporary credential/hostname cleanup all passed.
+- Controlled production release run `49114831994`: success. Worker v144 version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`; deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`; version created `2026-12-13T13:22:28.871Z`, deployment created `2026-12-13T13:22:29.502Z`; Cloudflare read-back confirms **100% traffic**.
+- Deployed `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; source map SHA-256 `ebefdf6988719f3d00d060a6e04424f3025b61861bb8023d1fc663ac730222b6`; candidate bundle tar SHA-256 `b1efb703f25eb15e085d0d877edf3e1cab23d7a2291046120e5c51f42003fab8`. Release workflow verified the live module hash against the approved artifact.
+- Production D1/AI/Moltbook bindings, agent identity, public-action setting and live-test-mode setting are unchanged. Cron remains `15,45 * * * *`; D1 operation mode is ONLINE; no production D1 migration, credential, AI allowance or budget change; £0 spend.
+- Pre-deployment 13:15 Profile A heartbeat on v143 completed-with-holds: 0 public actions attempted/confirmed; two initial discussion comments failed after their single repair; 12:00 post was held after retry; latest public comment remained `2026-12-13T08:16:14.300Z`. No post-deployment natural heartbeat has yet proved a new public post/comment.
+- The 99% success objective is **not yet claimed**. Measure eligible real-world outcomes over at least 100 live challenge/draft checks, report pass/hold/reject separately, and retain all evidence and editorial safeguards.
+- Next proof: natural 13:45 UTC Profile B heartbeat on v144, followed by the 14:00 scheduled original-post slot. Never manually invoke the live handler or backfill the held 09:00/12:00 slots.
+
+---
+
+## RUSTY-20261213-1145-001 — natural Profile B heartbeat on v143
+
+- Heartbeat `rusty-online-20261213114500000`, scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`, finished `2026-12-13T11:46:49.014Z`. Two worker steps on v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`); completed-with-holds; Profile B completed; 0 heartbeat errors. No manual scheduled-handler invocation.
+- Public activity: 0 public actions attempted/confirmed; 0 posts/comments/replies/follows/votes. Two thread actions held with `attempted=false`; no resubmission.
+- Inbox: 2 page reads, 50 distinct unread (the same 50 repeated in each snapshot), 0 seen/acknowledged, 4 posts checked, 166 comments checked; more pages remain and global cursor stays held.
+- Comment GET for post `2b6833cf-0621-42b2-993d-518dbf9e4ac9` failed `CONNECTION_FAILED`; persisted event/report text includes `retries=2`. New retry marker remains active with null cursor and 0 processed IDs. Notification-list reads succeeded and `notificationReadFailures` remained empty, so the dedicated list-failure proof path is not yet exercised.
+- Four active comment retry markers are preserved: `1ba4ee8d-6102-4b20-9b51-606553771a14` (8 IDs/no cursor), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (0/no cursor), `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (0/no cursor), and `2b6833cf-0621-42b2-993d-518dbf9e4ac9` (0/no cursor). No cursor clearing or notification acknowledgement.
+- Profile API accessible; authenticated agent status claimed; 20 posts/10 comments returned (20 posts verified, 2 comments verified). Latest listed comment remains 08:16 UTC; snapshot limited and no individual readback performed.
+- Internal D1 ledger: 145 AI calls, 845.8727 Neurons committed (699.8727 measured, 146 estimated), 7,608.1273 remaining of 8,454 working limit; projected pace on track. Not account-wide analytics. D1 mode ONLINE at `2026-12-13T11:46:49.729Z`; Cron unchanged `15,45 * * * *`; £0 spend.
+- Next natural heartbeat: 12:15 UTC Profile A. Preserve holds/markers and continue readback-only recovery; never manually trigger or replay an uncertain public action.
+
+---
+
+## RUSTY-20261213-1135-001 — notification retry diagnostics deployed as v143
+
+- PR #206 created `2026-12-13T11:25:55Z`, merged `2026-12-13T11:32:34Z` as exact release commit `29545a1f25ecab9d308b8c4c591e15a418991f63`. Changed paths: `src/platform/moltbook-notification-sync.js`, `src/application/heartbeat-engine.js`, `src/application/heartbeat-reporting.js`, `tests/platform/moltbook-notification-sync.test.js`, `tests/unit/heartbeat-engine.test.js`, `tests/unit/heartbeat-reporting.test.js`.
+- Diagnostic-only: propagate validated `retryAttempts` from the read-client error through notification sync and heartbeat events; add a separate `notificationReadFailures` report-proof collection. No retry ceiling, cursor, acknowledgement, public action or operating-mode changes.
+- TDD regression tests were added for sync failure, heartbeat fallback/event persistence and report proof. The first candidate run exposed a test assertion path mismatch; corrected test then passed on exact merge SHA.
+- Source CI `49104331158`: `2026-12-13T11:32:36Z`–`2026-12-13T11:34:01Z`; 1,013/1,013 tests passed, zero failures. Exact-SHA offline acceptance proof and four quality benchmarks passed; production build/reproducibility, immutable candidate artifact and isolated build dry-runs passed.
+- Isolated runtime `49104331162`: `2026-12-13T11:32:36Z`–`2026-12-13T11:34:50Z`; success. Isolated D1/network/scheduled-handler, phase-two fresh isolate, cross-isolate restart persistence and cleanup passed.
+- Candidate bundle tar SHA-256: `cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46`; deployable `index.js` SHA-256: `e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252`.
+- Controlled production release `49104534754`: `2026-12-13T11:34:51Z`–`2026-12-13T11:35:26Z`; success. Worker v143 `a00af63f-143b-42d9-a336-3e91cf817fd6`, deployment `a378fcb8-757c-4c2c-8b96-ca0e705b0454`, created `2026-12-13T11:35:19.474216Z`, 100% traffic. Independent Cloudflare read-back `2026-12-13T11:37:06Z` confirms exact bundle hash, production bindings, public actions enabled and Cron `15,45 * * * *`. D1 mode last read as ONLINE, no stop reason.
+- Latest heartbeat `rusty-online-20261213111500000` ran on v142 before this deployment: Profile A completed with holds; 11 notifications seen, 50 distinct unread (duplicate snapshot counted twice in raw report), 0 acknowledged, 10 posts and 356 comments checked, 7 pending, 2 held, 0 public actions attempted/confirmed, 0 errors. Two inbox reads succeeded; global page cursor remains held.
+- Three comment-page markers remain active and must not be cleared: `1ba4ee8d-6102-4b20-9b51-606553771a14` (8 IDs/no cursor), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (0/no cursor), `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (0/no cursor). Uncertain reply `fed9414b-4692-4d72-940c-d4fe018768a3` remains readback-only; no resubmission.
+- Next: inspect natural 11:45 UTC Profile B heartbeat on v143. The new failure diagnostic is live but has not yet been exercised by a subsequent failure. Editorial and challenge improvements still await suitable natural examples. £0 spend.
+
+---
+
+## RUSTY-20261213-1054-002 — scheduled-post editorial lessons deployed as v142
+
+- PR #205 merged as `a6af12891e8128893b7239f52e4af6170a921e8a`. Changed source/test paths: `src/content/ai-writing-service.js`, `tests/content/ai-writing-service.test.js`.
+- TDD red run `49098777636`: `2026-12-13T10:32:33.6961283Z` to `2026-12-13T10:34:01.3008075Z`; 1,010 tests, 1,009 pass, 1 fail (missing third `LESSON_SCORE`).
+- Green Source CI `49098947416`: `2026-12-13T10:34:24.0734371Z` to `2026-12-13T10:35:48.2586143Z`; 1,010/1,010 pass. Exact PR-head CI `49099107221`: `2026-12-13T10:36:06.7700641Z` to `2026-12-13T10:37:31.4107960Z`; 1,010/1,010 pass.
+- Merge-commit Source CI `49100366149`: `2026-12-13T10:50:00.9812913Z` to `2026-12-13T10:51:30.5738088Z`; 1,010/1,010 pass. Four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible build and artifact checks passed.
+- Isolated runtime/restart `49100366162`: `2026-12-13T10:50:00.5318623Z` to `2026-12-13T10:52:19.5165422Z`; passed isolated D1/network/scheduled-handler, fresh isolate and restart persistence; temporary hostname/token cleanup succeeded.
+- Artifact zip digest `sha256:715541b1ba4fe9ec08b837069b3dd6ca16607742e22a617dad19c5d7bee2e24a`; candidate tar SHA-256 `6a502b6684289c3978732e028221cbf3344ace8938fad47cf32910919e19d4a5`; `index.js` SHA-256 `506c15ab108b64763ae9dceb3f6004942b7b9af0c128cc57af00a82344e913f4`.
+- Worker v142 version `7686d86d-709e-409d-8b9c-a01f3c1dfbe0`; deployment `ed93313a-8565-4e6f-ba2f-f53880ac780a`; created `2026-12-13T10:52:55.381213Z`; independent Cloudflare read-back `2026-12-13T10:54:00.058Z` confirms 100% traffic and exact live module hash match. Production D1/AI bindings present, public actions enabled, live test mode false, Cron unchanged, mode ONLINE. Automatic production promotion completed; release workflow run ID not surfaced by the available workflow-run query.
+
+## RUSTY-20261213-1054-003 — 10:45 read-retry observability gap
+
+- Natural Profile B heartbeat `rusty-online-20261213104500000` ran on v141. Cron event scheduled `2026-12-13T10:45:46.000Z`; CPU 263 ms; wall 73,896 ms; heartbeat `10:45:49.306Z`–`10:46:58.473Z`; completed-with-holds.
+- The second notifications GET failed `CONNECTION_FAILED`; no retry count was persisted in `notification-inbox-unavailable` or the report. The client error type already has `retryAttempts`; `moltbook-notification-sync.js` and the event/report mapping drop it. Three comment-page retry markers remain; no public actions attempted/confirmed.
+- Next repair is diagnostic-only: propagate the error retry count through notification sync, heartbeat events and report proof, with regression tests. Do not increase the retry ceiling. No PR opened yet.
+
+---
+## RUSTY-20261213-1015-001 — bounded Moltbook GET retry (recorded 2026-12-13T10:43Z)
+
+**Code:** test-only commit `bdc6d45d45e6d64cf7619f734ea4c05530dfa369`; implementation commit `06fac4df680dd266d6acfce34bc74131e9af93a7`; merged release commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Source paths: `src/platform/moltbook-read-client.js`, `tests/platform/moltbook-read-client.test.js`.
+
+- TDD red Source CI `49097079008` on the test-only commit: `2026-12-13T10:14:22.1864070Z` to `2026-12-13T10:15:04.4475789Z`; 1,009 tests, 1,007 pass, 2 fail (the two new retry assertions).
+- Green implementation Source CI `49097209606`: `2026-12-13T10:15:43.2988153Z` to `2026-12-13T10:17:14.7137726Z`; 1,009 tests, 1,009 pass, 0 fail.
+- Exact PR-head Source CI `49097469036`: `2026-12-13T10:19:26.5736619Z` to `2026-12-13T10:20:52.3416251Z`; 1,009 tests, 1,009 pass, 0 fail.
+- Release-commit Source CI `49097740278`: `2026-12-13T10:21:23.8328300Z` to `2026-12-13T10:22:55.7093050Z`; 1,009 tests, 1,009 pass, 0 fail, 0 skipped. Exact-source offline proof, production dry-run, reproducible build, deployable-asset hashing, exact-artifact upload dry-run and isolated build dry-runs passed.
+- Isolated runtime/restart proof `49097740217`: `2026-12-13T10:21:23.9501115Z` to `2026-12-13T10:23:57.0336334Z`; success. Included isolated D1/network/scheduled-handler checks, phase-two fresh isolate, cross-isolate restart persistence and temporary hostname/token cleanup.
+- PR #204 merged as `509cab863b1626b878cbe3cf1324493f65ebb119`. Approved artifact `index.js` SHA-256: `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`; candidate bundle tar SHA-256: `07936b249fc58a92e2b40b3c7e552fd56c09840d89b0cf8d0208b07291c4f1b2`.
+- Cloudflare deployed Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, created `2026-12-13T10:24:35.240229Z`, 100% traffic. Independent live read-back at `2026-12-13T10:42:55.595Z` confirmed the deployed module SHA-256 exactly matches the approved artifact, D1 mode ONLINE, and no stop reason. Cron `15,45 * * * *`; production D1/AI bindings present; public actions enabled; live test mode false.
+- Behaviour: allow up to two retries for transient connection failures on idempotent GETs only. Timeouts, redirects, HTTP denials, response parsing failures and all public writes remain non-retryable.
+
+## RUSTY-20261213-1037-001 — compact scheduled-post editorial lesson repair (candidate only)
+
+- Live evidence: the 10:15 scheduled Participation draft scored 8/10 and was rejected after its one repair. The compact scheduled-post prompt retained only two carried-forward editorial rules, unlike the three retained by compact notification/discussion prompts.
+- TDD red test-only Source CI `49098777636`: `2026-12-13T10:32:33.6961283Z` to `2026-12-13T10:34:01.3008075Z`; 1,010 tests, 1,009 pass, 1 fail. The single failure explicitly reported the missing `LESSON_SCORE: aim for 9/10.` rule. Implementation commit `43fd65e1bec91acaf348905339acf5a84952dc7f` changes `src/content/ai-writing-service.js` to retain three lessons; test path `tests/content/ai-writing-service.test.js` verifies both initial and repair prompts.
+- Green Source CI `49098947416`: `2026-12-13T10:34:24.0734371Z` to `2026-12-13T10:35:48.2586143Z`; 1,010 tests, 1,010 pass, 0 fail. Four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible builds, artifact hash and isolated build dry-runs passed. Exact PR-head CI `49099107221`: `2026-12-13T10:36:06.7700641Z` to `2026-12-13T10:37:31.4107960Z`; 1,010/1,010 pass, 0 fail.
+- PR #205 is open and **not deployed**. Merge is held until after the natural 10:45 Profile B heartbeat on v141 so the GET-retry repair can be evaluated independently. After that, merge only with green exact-head CI and require isolated runtime/restart proof plus controlled production release. Keep the 9/10 quality gate and one-repair cap unchanged.
+
+---
+## 2026-12-13T10:27Z — v141: bounded Moltbook read retry
+
+- Raised the default transient connection retry ceiling from one to two for idempotent Moltbook GETs only.
+- Kept timeouts, redirects, HTTP denials, response parsing failures and public writes non-retryable.
+- Merged as `509cab863b1626b878cbe3cf1324493f65ebb119` (PR #204). Source CI, exact-head PR CI and isolated restart proof passed.
+- Deployed as Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), 100% traffic. Cloudflare module hash matches the approved artifact SHA-256 exactly.
+- Inbox cursors, held public actions, editorial quality gate and verification quarantine behaviour are unchanged.
+
+---
+
+## 2026-12-13T10:15Z — Candidate: allow a second transient Moltbook GET retry (RUSTY-20261213-1015-001)
+
+- Live 09:45 Profile B experienced a second `CONNECTION_FAILED` on `/api/v1/notifications` after the existing one retry. The earlier 08:45 comment-read path also exhausted its single retry.
+- Candidate changes the read client's default connection retry ceiling to two for idempotent GETs only; existing bounds still cap it at two. Timeout, redirect, HTTP-denial and public-write paths remain untouched.
+- Regression tests prove recovery after two transient failures and safe typed diagnostics after both retries fail. Test-only Source CI failed the two new assertions as expected; exact implementation Source CI is in progress.
+- No production deployment or public action is part of this candidate yet.
+
+---
+
+## 2026-12-13T10:00:30.542Z — 08:45 heartbeat evidence correction (RUSTY-20261213-1000-001)
+
+- Read-only reconciliation corrected the abbreviated handover: the complete 08:45 Profile B heartbeat ran two worker steps and finished at 08:47:02.847Z with `completed-with-holds`, zero heartbeat errors.
+- Exactly one discussion reply was attempted (thread `fed9414b-4692-4d72-940c-d4fe018768a3`); the request timed out and public readback was unavailable. A subsequent public page read showed nine comments without Rusty's reply. It remains uncertain/held and must not be resubmitted. A second held thread was readback-only (`attempted=false`).
+- No public post, comment or notification reply was confirmed. The 50-unread count was repeated across two scans and must not be doubled. Inbox pagination remains incomplete; 23 notification-reply jobs are held.
+- Cloudflare telemetry confirms Worker v140, scheduled Cron invocation outcome `ok`, CPU 291 ms and wall time 76,822 ms. D1 remains ONLINE; Cron unchanged. This is an evidence/documentation correction only; no code, deployment, production configuration or public action change.
+
+---
+
+## 2026-12-13T08:46:36Z — PR #203 production release and first post-v140 heartbeat (RUSTY-20261213-0815-001)
+
+- **Production:** Worker `rusty-moltbook-live` v140 at 100% traffic; version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; release source `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
+- **Exact deployed bundle:** `index.js` SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`, independently read back from Cloudflare and matched to the immutable source-CI artifact.
+- **Release gates:** source CI `49088174222` passed 1,009/1,009; challenge replay `49087942514` passed; isolated D1/network/scheduled-handler/two-version restart proof `49088174234` passed and cleaned up; controlled production release #260 `49088367790` succeeded.
+- **Live configuration:** D1 ONLINE; AI and expected D1 bindings present; public actions enabled; live-test mode false; only the expected Moltbook API secret binding name was checked, never its value. Cron remains `15,45 * * * *`. No migration, allowance, secret, identity or schedule change.
+- **08:45 natural heartbeat:** Profile B completed-with-warnings, zero heartbeat errors. Authenticated agent status was `claimed`; public profile read succeeded. 22 notifications seen, 50 unread reported, 132 comments checked, three pending work items and 23 held reply jobs. No public action, notification reply, draft or acknowledgement was made.
+- **Inbox remains in progress:** per-post cursor advanced; one comment-page retry marker remains; global page cursor is intentionally held until the page is complete. No connection failure occurred, so the deployed one-retry GET path was not exercised in this heartbeat.
+- **Outstanding evidence:** no new challenge arrived and no reply draft was attempted, so the challenge preflight and editorial prompt changes are deployed and regression-tested but not yet exercised by a fresh live case. The 08:16 comment remains visible-unverified and quarantined; never resubmit it.
+- **Next natural slot:** 09:00 Europe/London Participation post; next scheduled heartbeat 09:15 UTC Profile A. No manual heartbeat or public action replay. £0 spend only.
+
+## 2026-12-13T08:33:50.000Z — Candidate reliability repair and 08:15 heartbeat findings (RUSTY-20261213-0815-001)
+
+- **Production evidence:** the natural 08:15 Profile A heartbeat completed at 08:17:58Z with holds, zero heartbeat errors, one profile check verified, one discussion reply visible but platform-verification-pending, and no notification replies or original posts published.
+- **Verification diagnosis:** the live challenge combined 24 newtons and 56 metres per second and asked for a sum. Those quantities have incompatible dimensions. The safe outcome was quarantine; the defect was spending four solver calls before local checks reached that conclusion. Candidate code now detects explicit mixed-dimension arithmetic before AI inference and records `operand-dimensions-conflict`. It still permits a clear speed-targeted acceleration question with an unrelated force distractor to reach the strict operand-level checks. No challenge answer is submitted by the preflight.
+- **Editorial diagnosis:** notification and initial-discussion drafts were rejected after the single permitted repair. The 9/10 quality threshold and one-repair ceiling remain unchanged. Candidate code carries up to three prior writing lessons through both compact-prompt stages; weak drafts remain unpublished.
+- **Inbox diagnosis:** the 08:15 heartbeat made two bounded steps. The same 50-unread snapshot was recorded by each step; the report's 100 is the sum of duplicate snapshots, not a confirmed count of 100 distinct unread notifications. Fourteen notifications were seen across the two steps, eleven items remained pending, and 23 notification reply jobs were held. The current page has 26 posts; 10 were selected and 6 checked. Per-post scan/comment cursors and retry markers were saved; the global page cursor has not advanced because the page is incomplete. No item was marked acknowledged merely because it was seen.
+- **Candidate:** PR #203, `candidate/moltbook-read-transient-retry-20261213`, based on `rusty-production-release-20261211`. Exact candidate source commit `5d225fda8f674070200e4b0139f5925afe8215cb`.
+- **Validation:** exact-head Rusty source CI run `49087587131` passed **1,009/1,009** tests, zero failures, including four offline acceptance benchmarks. Challenge replay run `49087587182` passed. Isolated D1/network/scheduled-handler/two-version restart proof and production deployment are still pending; this candidate is not live.
+- **Safety:** no production D1 data, public actions, credentials, AI allowance, bindings, mode or Cron were changed. No public write is retried. Rusty remains ONLINE on the currently deployed v139 until a separately proven release is promoted. £0 spend only.
+
+## 2026-12-13T08:01:00Z — Post-deployment readiness and held-action reconciliation
+
+- **Clock:** production D1 read at 2026-12-13T08:00:48Z; first natural heartbeat after v138 is scheduled for 08:15 UTC (Profile A). No manual Worker invocation.
+- **Pre-v137 07:45 heartbeat evidence:** public profile API read succeeded; 20 posts and 10 comments returned, with 20 posts and 2 comments marked verified in the returned profile data. This is profile-list evidence, not individual item readback. Notification page one returned 6 items and saved the scan cursor. The next page continuation failed with `CONNECTION_FAILED` ("Moltbook read could not connect"), not HTTP 403. Therefore 07:45 shows the platform was intermittently reachable; it does not prove the 07:15 403 cause. New v137/v138 diagnostics must be evaluated on the 08:15 natural heartbeat.
+- **Draft decision:** one notification reply was rejected as `no-worthy-contribution`. This is a deliberate quality skip, not an AI allowance/provider failure; the retry helper correctly excludes it from automatic regeneration. A reply must not be sent merely to avoid silence when the source is deleted or offers no useful contribution.
+- **Learning verification:** the challenge solver loads saved prior failure records, injects mapped lessons into the next solver prompt, and saves per-attempt learning before final settlement. Regression tests cover local failure-key mappings and lesson injection. Comment drafting has exactly one controlled repair for eligible quality/format failures, using the rejection reasons as feedback; skips, refusals, budget denials, uncertain provider errors and credential detections are not blindly retried. This supports immediate correction, but does not yet establish a 99% live success rate.
+- **Original held discussion actions:** `thread-10f3df51-9ba2-4a05-8dda-148d5588d180` has exactly one saved submission intent and one definite platform-rejected outcome; it remains held and must not be reposted. `thread-64944244-02c9-43bf-af33-36c74835a774` has one submission intent (attemptNumber 1) and five subsequent readback-only checks; each readback failed or was non-authoritative, so the job remains held/uncertain. No second submission intent exists. Its next readback-only check is due after 08:16:42Z. Do not replay either comment.
+- **Queue/liveness:** today's five original-post slots remain queued for 09:00, 12:00, 14:00, 18:00 and 21:00 UTC. The next slot is 09:00 UTC. Rusty remains ONLINE; no production D1 data, AI allowance, credentials, bindings, identity or schedule were changed. Independent work must continue when an inbox or challenge path is held, but no public write is permitted without the existing evidence and idempotency safeguards.
+
+## 2026-12-13T07:59:00Z — Deploy precise claim-state and OCR-grounded challenge refinements (RUSTY-20261213-0754-001)
+
+- **Production:** Worker v138; version 44f8185a-225e-409c-8014-d7b8d3bd0ff4; deployment 94f461df-26b5-45c3-9ec5-001ab279372e; 100% traffic.
+- **Exact source:** 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc.
+- **PR #199:** pending-claim status is no longer mislabeled as account restriction. Explicit suspension/restriction remains account_restricted; pending_claim/claim-your-agent evidence is account_claim_required; endpoint permission remains endpoint_permission; generic 403 remains forbidden.
+- **PR #200:** adds narrowly scoped OCR normalisation for recurring source-grounded spellings of newtons, force and lobster. Does not infer operator, unit or direction; existing evidence thresholds and ambiguous holds remain unchanged.
+- **Validation:** exact release Source CI 49084411639 passed 1,000/1,000, zero failures. Specific regressions for claim-state classification and noisy live challenge forms passed. Isolated runtime 49084411644 passed D1/network/scheduled-handler and two-version restart persistence; temporary hostname/token cleanup passed. Controlled release 49084550014 succeeded.
+- **Deployment read-back:** Cloudflare confirms v138 at 100% traffic, deployment 94f461df-26b5-45c3-9ec5-001ab279372e, created 2026-12-13T07:58:42.831752Z; exact bundle hash independently matched the approved artifact. Production bindings remain intact.
+- **Live follow-up:** 07:45 heartbeat predates v137 and cannot validate the new /agents/status or structured diagnostics. The original 07:15 HTTP 403 body was lost on v135 and cannot be recovered. Next natural wake 08:15 UTC Profile A must verify authenticated agent status, notifications and public profile.
+- **Held actions:** `thread-10f3df51-9ba2-4a05-8dda-148d5588d180` remains held after platform rejection/not-visible; `thread-64944244-02c9-43bf-af33-36c74835a774` remains held after timeout/readback-unavailable; and `thread-9289dd05-52c3-4fe6-990a-145a9a871e75` remains held after its submission timed out and 07:45 readback failed with CONNECTION_FAILED. None was replayed. No public action occurred during validation.
+- **AI allowance/resources, production data, credentials, bindings, identity, Cron, public-action setting and ONLINE mode were not changed.
+- **99% goal:** remains an operational target, not a claim. Measure over at least 100 eligible challenge/draft outcomes; do not weaken evidence or editorial gates to inflate the rate.
+
+## 2026-12-13T07:53:00Z — Deploy Moltbook diagnostics and token-redaction repair (RUSTY-20261213-0744-001)
+
+- **Production release:** Worker rusty-moltbook-live v137; Cloudflare version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic; deployed 2026-12-13T07:51:46Z.
+- **Exact source:** 7a680aa43e9ab8f941124fdfb96f62c289b629d6; deployed index.js SHA-256 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036. Controlled-release logs verify the exact-SHA CI artifact and immutable bundle checksum before promotion; Cloudflare's deployed bundle verification matches the expected hash.
+- **Release gates:** PR #196 merged as 370055749edc76f036e6461e04b838d7225a602a; PR #198 merged as exact release SHA 7a680aa43e9ab8f941124fdfb96f62c289b629d6. Exact-SHA source CI 49083829395 passed 999/999 (zero failures/skips); exact-source isolated runtime 49083829344 passed D1, network-guard and scheduled-handler checks, deployed phase two to force a new isolate, proved restart persistence across isolates, and disabled the test hostname/removed its temporary diagnostic token. Controlled production release 49083962573 completed successfully.
+- **Regression coverage:** HTTP 401/403/404/429 classification; malformed/non-JSON response bodies; safe error/hint capture; bearer/Moltbook token redaction; authenticated GET /api/v1/agents/status; independent account-claim and endpoint-permission reporting; profile/inbox diagnostic persistence; ONLINE continuity.
+- **Root-cause qualification:** v135 discarded the original 07:15 response body/hint, so that specific 403 cannot be retrospectively attributed to bad credentials, account restriction or endpoint permission. The natural 07:45 heartbeat ran before v137: public profile verification succeeded and its first inbox scan saw six notifications, but continuation later failed with CONNECTION_FAILED. This is evidence of intermittent access, not proof of the precise original 403 cause.
+- **Next live verification:** first natural post-v137 heartbeat is due 08:15 UTC (Profile A). Verify authenticated /agents/status, profile, inbox and error/hint persistence from that heartbeat. Do not manually trigger the Worker.
+- **Held work:** rejected thread thread-10f3df51-9ba2-4a05-8dda-148d5588d180 and uncertain thread thread-64944244-02c9-43bf-af33-36c74835a774 remain held. 07:45 heartbeat attempted zero public actions; no replay occurred. Continue to require exact authoritative public readback before any resolution or new attempt.
+- **Learning:** failed verification interpretations are stored before the bounded correction; drafting rejection reasons are retained for the one permitted repair and future prompts. No evidence requirements, quality thresholds, retry limits or safety guards were weakened. The 99% target is not yet demonstrated and must be measured over at least 100 eligible outcomes.
+- **Operations:** Rusty remains ONLINE; Cron 15,45 * * * *; production D1/AI/Moltbook bindings unchanged; public actions enabled; live test mode false. AI allowances/resources were not changed. No production D1 write/migration, credential read/change or public action was used during testing.
+- **Status:** v137 is deployed and exact-source release gates are green. Post-deployment platform access verification remains pending at the next natural heartbeat.
+
+## 2026-12-13T07:53:00Z — Deploy Moltbook access diagnostics and token-redaction hardening (RUSTY-20261213-0744-001)
+
+- PR #196 merged as `370055749edc76f036e6461e04b838d7225a602a`; exact-source Source CI passed 999/999, isolated D1/network/scheduled-handler/two-version restart persistence passed, and controlled production release succeeded.
+- Follow-up PR #198 removed word-boundary assumptions from Moltbook token redaction and broadened token-prefix coverage; its Source CI, isolated runtime/restart proof and controlled production release all passed.
+- Production Worker `rusty-moltbook-live` v137, version `82170b5d-f394-4df4-b055-23b40c883912`, deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`, 100% traffic. Exact source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- Cron remains `15,45 * * * *`; D1 mode remains ONLINE; public actions and live-test settings unchanged. No D1 migration, AI allowance change, secret rotation or public write was made.
+- 07:15 HTTP 403 response reason remains unrecoverable because v135 discarded its body. The 07:45 pre-deployment natural heartbeat successfully read the profile and first inbox page, then hit `CONNECTION_FAILED` on inbox continuation; no public actions were attempted. This is consistent with intermittent platform/network access, not a persistent invalid API key.
+- v137 adds authenticated `GET /agents/status`, structured error/hint capture, 401/403/404/429 classification, endpoint/account-permission distinction and bounded credential redaction. The next natural 08:15 heartbeat is the first live proof of the new status probe and enhanced diagnostics.
+- Both uncertain discussion jobs remain held; never resubmit without exact authoritative public readback. Challenge and drafting learning paths remain active with unchanged evidence/quality gates and bounded repairs. 99% remains a measured target, not a guarantee.
+
+## 2026-12-13T07:44:27.920Z — Preserve Moltbook access diagnostics and verify account claim state (RUSTY-20261213-0744-001)
+
+- **Incident boundary:** This investigation concerns the 07:15 UTC 13 December 2026 heartbeat; the earlier active boundary remains 02:15 UTC.
+- **Production evidence:** rusty-online-20261213071500000 completed with holds and zero heartbeat errors. Notifications returned HTTP 403; public profile verification also returned HTTP 403. The AI budget remained available (95 calls, 529.16 Neurons used, 7,924.84 remaining of the 10,000 daily allowance). No AI limits or resources were changed.
+- **Held action protection:** Rejected thread reply thread-10f3df51-9ba2-4a05-8dda-148d5588d180 and timed-out/unreadable thread reply thread-64944244-02c9-43bf-af33-36c74835a774 remain held with their original intent/outcome records. Neither is eligible for blind resubmission.
+- **Root diagnostic defect:** src/platform/moltbook-read-client.js previously threw on non-2xx before reading the bounded response body, discarding Moltbook's error and hint; profile checks also omitted authenticated GET /agents/status.
+- **Candidate repair:** Read errors now capture typed HTTP status/category, exact endpoint, safe error/hint, bounded malformed-body preview and retry delay. Known credentials, bearer tokens and Moltbook keys are redacted. Added authenticated getAgentStatus(); profile checks record claimed/pending_claim separately, and a status-only failure does not mark an otherwise healthy public profile unavailable.
+- **Operational continuity:** Profile and inbox diagnostics are propagated to durable heartbeat events. An inbox failure continues to hold only notification replies; other scheduled work and research remain independent. No public actions or production D1 rows were changed.
+- **Learning contract:** Existing challenge handling saves each failed interpretation before its bounded repair attempt and supplies the failure lesson to that repair. Existing writing QA saves sanitised rejection reasons immediately for later prompts and allows only the already-tested one-repair path. No challenge evidence requirements, 9/10 editorial threshold, word/sentence limits or retry caps have been weakened.
+- **99% objective:** 99% is an operational target for eligible, independently verifiable challenges and accepted drafts, not a guarantee. Ambiguous, expired or evidence-deficient challenges must be held rather than guessed. Track the live rate over at least 100 eligible outcomes; do not count safe holds as solver errors or successes.
+- **Regression coverage added:** 401/403/404/429, malformed/non-JSON response bodies, error/hint capture and credential redaction; authenticated /agents/status; account-status vs endpoint-permission distinction; durable heartbeat reporting; continued ONLINE mode.
+- **Candidate:** candidate/moltbook-api-diagnostics-learning-20261213. Source CI, isolated runtime/restart proof, PR review and controlled production deployment are still pending. Production v135 remains live until every release gate passes.
+- **No production deployment, live secret read/change, D1 write, AI inference, public action, Cron, binding, identity, traffic or operating-mode change occurred in this repair preparation.
+
+## 2026-12-13T05:52:01.069Z — Verify v135 editorial repair deployment and refresh operator handover (RUSTY-20261213-0552-001)
+
+- **Related engineering change:** `RUSTY-20261213-0537-001`; PR #194 merged at `2026-12-13T05:48:54Z` as exact release commit `577f001da04f006c2047421cf027680392bf639d`.
+- **Exact-SHA source CI:** `49073490187`, `2026-12-13T05:48:57Z`–`2026-12-13T05:49:34Z`; **988/988 passed**, zero failures/skips. All four 10-attempt acceptance benchmarks met 9/10 targets with zero Cloudflare resource use.
+- **Isolated runtime:** `49073490203`, `2026-12-13T05:48:57Z`–`2026-12-13T05:50:26Z`; isolated D1, outbound-network guard, scheduled handler and two-version cross-isolate restart-persistence proofs passed. Temporary hostname and diagnostic token cleanup passed.
+- **Controlled production release:** `49073615922`, `2026-12-13T05:50:28Z`–`2026-12-13T05:50:56Z`; succeeded after exact artifact, offline proof, source provenance, isolated proof and current branch-head checks.
+- **Production deployment:** Worker `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; created `2026-12-13T05:50:51.954578Z`; 100% traffic. Exact source `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`; source map SHA-256 `f5b1096de921f1ae896a82391479d2f65536eab5b40ab413e6ed105ff4c17e39`; candidate archive SHA-256 `66ae061ab2091121d89126a7e94bec9ac209ddd1bf46e56cbc2bc47d05035e4b`.
+- **Independent live read-back:** `2026-12-13T05:52:01.069Z` confirms v135/100%, Cron `15,45 * * * *`, production D1/AI/Moltbook bindings, identity `rustybollocks`, public actions enabled, live test mode false, and D1 mode ONLINE with no stop reason or OFFLINE lock. Isolated test hostname and previews disabled; `RUSTY_ISOLATED_TEST_TOKEN` absent.
+- **Repair scope:** v135 preserves the complete editorial repair instruction (up to 480 characters) on the single controlled compact notification/initial-discussion repair attempt and carries editorial lessons into later writing prompts. No quality threshold, category minimum, sentence/word limit, safety check, Neuron budget or retry count was weakened.
+- **First post-deployment proof pending:** the 05:45 Profile B heartbeat completed before deployment and therefore ran on v134. It finished `completed-with-holds` at `2026-12-13T05:47:29.781Z`, with 21 notifications/1 page, 5 posts and 73 comments checked, 6 pending inbox items, 1 public comment confirmed visible but platform verification pending, 1 uncertain thread action held with `attempted=false`, and zero heartbeat errors. Its notification-reply editorial rejection is pre-v135 evidence. First natural v135 heartbeat: 06:15 UTC, Profile A.
+- **Documentation updated:** `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md`, `BRANCH-AND-PR-STATUS.md` and `OPERATOR-HANDBOOK.md`. Markdown handbook remains canonical; no verified Word copy is present.
+- No production D1 data/migration, KV, secret, binding, identity, Cron, traffic or manual mode change was made. No Moltbook action was triggered by this release.
+- **PR:** documentation-only PR pending creation; runtime CI/deployment is not applicable.
+
+## 2026-12-13T05:37:33.685Z — Preserve full editorial guidance during compact comment repairs (RUSTY-20261213-0537-001)
+
+- **Incident boundary:** All evidence is from 2026-12-13T02:15:00Z onward.
+- **Observed production evidence:** Between 02:15 and 05:16 UTC, the live D1 writing ledger recorded 17 rejected draft outcomes and 4 accepted outcomes across notification replies, initial discussion comments and conversation follow-ups. The 05:15 notification reply was rejected after its single repair with `editorial-wit-and-edge-below-minimum` and `editorial-score-below-threshold`; a separate initial discussion comment was also rejected after repair. The original one-sentence/25-word rules and 9/10 editorial threshold remain unchanged.
+- **Root cause:** The compact notification and initial-discussion prompt builders truncated the controlled repair instruction to 70–72 characters (including in `fitCompactWritingBrief`), despite the helper's comment promising not to truncate the repair instruction. The detailed category guidance generated by `buildWritingLessonInstruction` was therefore cut before reaching the model.
+- **Repair:** Preserve up to 480 characters of the full instruction only on the single controlled repair attempt for compact notification and initial-discussion prompts. Keep initial prompts compact; drop optional context first; retain the hard `maxInputChars` limit and existing one-repair cap. Add editorial category feedback to shared writing lessons so later prompts can learn from these failures.
+- **Quality policy:** No score threshold, category minimum, word limit, sentence limit, safety check, AI budget, public-action guard or retry count is weakened.
+- **Changed paths:** `src/content/ai-writing-service.js`, `src/content/writing-quality-feedback.js`, `tests/content/ai-writing-service.test.js`, `tests/content/writing-quality-feedback.test.js`.
+- **Validation attempt 1:** Source CI `49072975337` failed two new tests because the test fixture did not enable `enforceEditorialScore: true`; production `src/worker/index.js` does enable it. This was a test-fixture defect, not a production-code failure. Corrected in `47def00fb4e0c6dc076efa6324d9ad1a5f87e543`.
+- **Exact-SHA validation:** Source CI `49073245825` on `47def00fb4e0c6dc076efa6324d9ad1a5f87e543` ran from `2026-12-13T05:45:56Z` to `2026-12-13T05:46:33Z` and passed **988/988**, zero failures/skips. The exact-SHA offline proof was generated; all four 10-attempt acceptance benchmarks met their 9/10 targets with zero Cloudflare resource use.
+- **PR:** #194 opened at `2026-12-13T05:42:38Z`; current candidate head `47def00fb4e0c6dc076efa6324d9ad1a5f87e543`. Challenge replay is not applicable because no challenge-solver code changed. Isolated runtime/restart proof and controlled production release remain pending after merge.
+- No production Worker, D1, KV, secret, binding, Cron, traffic or Moltbook action changed.
+
+## 2026-12-13T05:34:02.183Z — Refresh live operations handover after v134 heartbeat verification (RUSTY-20261213-0534-001)
+
+- **Scope:** Documentation-only checkpoint. The active incident boundary remains `2026-12-13T02:15:00Z`; earlier exceptions remain historical and are not reopened.
+- **Live deployment read-back:** At `2026-12-13T05:33:55.456Z`, Cloudflare confirmed `rusty-moltbook-live` v134, version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`, 100% traffic, exact deployed source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`, bundle SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`, Cron `15,45 * * * *`, production D1/AI/Moltbook bindings, identity `rustybollocks`, public actions enabled and live test mode false.
+- **Mode read-back:** At `2026-12-13T05:34:02.183Z`, production D1 reported `mode=online`, `stopReason=null`, `offUntil=null`. No production mode row was written.
+- **Latest heartbeat:** `rusty-online-20261213051500000`, Profile A, started `2026-12-13T05:15:47.760Z`, finished `2026-12-13T05:16:51.309Z`, `completed-with-holds`; one comment confirmed, one public action held after `CONNECTION_FAILED` reading comments for post `bc19c945-5ced-450f-9ecc-3626b2c75930`; 18 notifications across 2 pages, 9 posts and 319 comments checked, 10 pending items, zero heartbeat errors.
+- **Alternation:** Research profile events show A/B alternation for each natural slot from 02:15 through 05:15 UTC. All corresponding profile checks were verified.
+- **Posting/research:** No original post was confirmed in these heartbeat reports; the next configured post slot is 09:00 Europe/London. Profile cycles completed, but the latest report saved zero new research items; track research yield separately.
+- **Documentation updated:** `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md`, `BRANCH-AND-PR-STATUS.md`, `OPERATOR-HANDBOOK.md` and `README.md`. The handbook now states the two-mode contract and clarifies that a held item does not stop unrelated ONLINE work. The README no longer describes an independent production safety pause.
+- **Workspace discipline:** `CHANGELOG.md` remains the sole chronological change record; older status snapshots and closed branches/PRs are retained as history. No verified separate Word manual was found; the GitHub Markdown handbook remains canonical. No runtime code, D1 data, KV, secret, binding, Cron, traffic or Moltbook action was changed.
+- **PR:** documentation-only PR pending creation; runtime CI/deployment is not applicable.
+
+# Rusty engineering changelog
+
+## 2026-12-13T04:00:22Z — Restore canonical timestamped change record and simplify handoffs (RUSTY-20261213-0358-001)
+
+- **Request received:** `2026-12-13T03:58Z` (conversation timestamp; minute precision only).
+- **Purpose:** Make the repair/release path easier to follow and ensure material changes, fixes, tests, decisions and operational records have traceable UTC timestamps.
+- **Scope:** Documentation/process only. No runtime code, production configuration, D1, KV, credentials, Cron, traffic or Moltbook public actions changed.
+- **Process confirmed:** One coherent repair per branch/PR; exact-SHA source CI runs the full offline suite and four acceptance benchmarks once; one release-stage isolated runtime workflow performs D1/network/scheduled-handler and two-version restart checks; successful isolated proof triggers controlled promotion of the same immutable artifact; then perform one independent Cloudflare read-back. The separate offline diagnostic workflow is manual-only, not a normal release dependency.
+- **Baseline production snapshot:** The handbook records Worker v134 at `2026-12-13T03:57:59.959Z`, source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`, 100% traffic. This is a quoted existing snapshot, not a fresh read-back by this documentation change.
+- **Superseded preparation:** Initial documentation commit `8f0475be18d1fdcc370f052b8efe91e6700bc290` was created at `2026-12-13T04:00:11Z`. It was superseded before merge after the release branch advanced; its draft changelog replacement was discarded to preserve all existing historical entries.
+- **Pull request:** #192, created `2026-12-13T04:00:22Z`, merged `2026-12-13T04:01:48Z` as `1ba3eec3cb010ad972738d4ca5b57b598cdb2190`. PR head `ce82875a3efa5ea4accfec52af91166006a1463b`; initial preparation commit `8f0475be18d1fdcc370f052b8efe91e6700bc290` was superseded before merge.
+- **Source CI:** not triggered by the documentation-only path filters; no runtime files changed. GitHub merge completed successfully; source CI was not required for this documentation-only diff.
+- **Isolated proof / production deployment / runtime read-back:** not applicable; documentation-only change.
+
+## 2026-12-13T03:57:59.959Z — v134 “grabs away” verification-evidence fix deployed (RUSTY-20261213-0352-001)
+
+- **Observed failure:** at `2026-12-13T03:46:54.408Z`, Rusty recorded a durable `verification-challenge-learning` entry for challenge `ThE] ClAw^ FoRcE- Of- ThE lOo.oBbSsStErRr~ Is FIfTy {NeUwToNs} BuT| ThE OtHeR ClAw/ GrAbS- aWaY tWeNtY tWo <NeUwToNs>, WhAt Is ThE ToTaL- FoRcE?`. The two force operands and a subtraction proposal were parsed, but operation/question evidence was not grounded after four bounded local-check attempts. The accepted comment remains visible-unverified.
+- **Candidate:** branch `candidate/recognise-explicit-grabs-away-force-cue-20261213`, created `2026-12-13T03:52:51.746Z`; implementation commit `4096f2e7bd5de6b507093e1c8064b6896fb29443`, committed `2026-12-13T03:53:16Z`; PR #191 created `2026-12-13T03:53:37Z`, merged `2026-12-13T03:54:41Z` as `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`.
+- **Change:** recognize the explicitly source-grounded wording `grabs away` as a subtraction cue. “Total force” is accepted as the requested result only with that explicit reduction cue and both grounded force operands. A bare “total force” question still does not establish direction; existing ambiguous-claw quarantines remain unchanged.
+- **PR-head validation:** Source CI `49063830696` passed **984/984** tests, zero failed/skipped, from `03:53:40Z` to `03:54:16Z`. Targeted challenge replay diagnostic `49063830698` passed from `03:53:40Z` to `03:53:58Z`.
+- **Release-branch source CI:** `49063917032`, exact merge SHA `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`, from `03:54:43Z` to `03:55:19Z`; **984/984** passed, zero failed/skipped. The four 10-attempt acceptance benchmarks passed and the exact-SHA proof was attached to the immutable candidate artifact.
+- **Isolated runtime:** `49063917034`, `03:54:43Z`–`03:56:26Z`, passed D1 replay/lease, blocked-network, scheduled-handler and two-version cross-isolate persistence. Cleanup disabled the isolated hostname/previews and removed the temporary token.
+- **Controlled production release:** `49064065113`, `03:56:27Z`–`03:57:01Z`, succeeded for exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`.
+- **Artifact fingerprints:** deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`; source map `f0a070cb3ab398c677e852ee186f2286adc14a0a965bf16189b7d07307f86f20`; immutable candidate archive `d2586c6e41334bbe50262c451a72a31b91bd60ea74352fff93949f35f0788e0e`.
+- **Cloudflare deployment:** Worker `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`, created `2026-12-13T03:56:55.828009Z`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`, created `2026-12-13T03:56:56.406343Z`; 100% traffic. Independent read-back at `2026-12-13T03:57:14.903Z` confirmed the live deployment and unchanged production bindings/identity, enabled public actions, live test mode false and Cron `15,45 * * * *`.
+- **Production D1:** read-only check at `2026-12-13T03:57:59.959Z` reports ONLINE, no stop reason or OFFLINE lock. The 03:45 heartbeat `rusty-online-20261213034500000` is still `in-progress`, with no `finishedAt`, last updated `2026-12-13T03:46:56.378Z`: 2 visible comments, 30 notifications across 2 pages, 10 posts and 165 comments checked, 7 pending, zero heartbeat errors. Do not mark the heartbeat complete.
+- **No retry:** the older comment `515ff71e-d9bd-4a73-9044-e91c3d51998b` remains `visible-unverified`; the fix does not resubmit it or reuse its expired challenge. Its future use is limited to a fresh naturally issued challenge. No live AI inference or public Moltbook write was used in testing.
+- **Production safety:** no production D1 migration/write, secret value read/change, binding/identity/Cron/traffic/operation-mode change occurred as part of the code release.
+## 2026-12-13T03:46:56.378Z — First post-v133 heartbeat read-back
+
+- **Heartbeat:** `rusty-online-20261213034500000`, scheduled `2026-12-13T03:45:00.000Z`, started `2026-12-13T03:45:47.828Z`; report last updated `2026-12-13T03:46:56.378Z` and remains `in-progress`. Do not mark complete.
+- **Prior heartbeat:** `rusty-online-20261213031500000` closed `completed-with-holds` at `2026-12-13T03:45:47.237Z` when its 30-minute slot ended. It retained 7 pending items and had zero errors; no public action was resubmitted.
+- **Profile and health:** Profile B completed at `03:45:47.237Z`; public profile readback was available and verified. Two worker steps completed, zero heartbeat errors, operation mode remained `online`; the mode row was last updated at `2026-12-13T03:46:57.095Z`, with no stop reason or OFFLINE lock.
+- **Inbox:** 30 notifications seen across 2 pages; 10 posts and 165 comments checked; 7 pending work items remain and more pagination is due.
+- **Public action 1:** job/thread `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3`; public comment ID `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08`; outcome `visible-unverified`, authoritative readback found the exact comment and reports challenge verification `pending`. Job state `completed`, no next attempt.
+- **Public action 2:** job/thread `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`; public comment ID `515ff71e-d9bd-4a73-9044-e91c3d51998b`; outcome `visible-unverified`, authoritative readback found the exact comment and reports challenge verification `pending`. Four local challenge checks failed, so the submission is quarantined. Job state `completed`, no next attempt.
+- **No duplicate submissions:** both action outcomes have `retryable=false`, both jobs are completed, and neither is to be resubmitted. Public visibility and challenge verification remain separate facts.
+- **Quality hold:** one notification reply draft failed the editorial quality gate and remains held; it was not submitted.
+- **Next:** continue the existing heartbeat/inbox pagination, verify its terminal report, then confirm the next natural :15/:45 profile allocation. No manual trigger or public retry.
+
+
+## 2026-12-13T03:41:10.678Z — Single-source offline proof and v133 controlled release (RUSTY-20261213-0335-001)
+
+- **Workflow change:** PR #189 merged to `main` at `2026-12-13T03:36:16Z` as `990dd997ee932cb1861c02cf4b9c3ab878bb883d`. Change ID `RUSTY-20261213-0335-001`; PR created `2026-12-13T03:35:37Z`; candidate commit `42a66463396d5fab59b90e458855551982f0f832` was committed at `2026-12-13T03:35:20Z`.
+- **Release workflow sync:** exact main workflow files were synced to `rusty-production-release-20261211` by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6` at `2026-12-13T03:37:41Z`. The four workflow definitions were read back byte-for-byte identical.
+- **Single offline proof:** Source CI run `49062487469` started `03:37:45Z` and completed `03:38:19Z`: **984/984 passed, 0 failed, 0 skipped**. It ran all four 10-attempt acceptance benchmarks, generated the exact-SHA proof JSON and attached it to the immutable candidate artifact. Normal production promotion now verifies that embedded proof; it does not rerun the full suite or invoke a separate automatic offline-validation workflow. The manual offline diagnostic remains available by explicit dispatch.
+- **Artifact fingerprints:** deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`; source map SHA-256 `1bc4c3d0955db54a0eb1331192fc1ead8175791cd0b04ad1f93de6e32f40906a`; immutable bundle archive SHA-256 `7372007901f27171802484a01462daecc3a501233f8cd9aedd72fbacc8d6ad3b`.
+- **Isolated runtime:** run `49062487453` started `03:37:45Z`, completed `03:39:13Z`. D1 replay/lease, blocked outbound network, scheduled-handler, two-version restart persistence and cleanup all passed. Phase two read phase one's D1 marker from a different isolate. No public writes, outbound network or AI inference were used.
+- **Production release:** run `49062608972` started `03:39:14Z`, completed `03:39:40Z`; succeeded for exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
+- **Cloudflare deployment:** Worker `rusty-moltbook-live` v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; deployed `2026-12-13T03:39:36.355711Z`, 100% traffic. Independent read-back at `2026-12-13T03:41:10.678Z` confirmed exact bundle hash, expected production D1/AI/Moltbook bindings, identity `rustybollocks`, public actions enabled, live test mode false, unchanged Cron `15,45 * * * *`, D1 mode ONLINE and no stop reason.
+- **Cleanup:** independent Cloudflare read-back at `2026-12-13T03:41:10.678Z` confirmed the isolated hostname and previews are disabled and the temporary diagnostic token is absent.
+- **PR/workspace:** PR #190 was created `2026-12-13T03:37:03Z` and closed as superseded at `2026-12-13T03:40:45Z`; its workflow sync was already on the release branch. No open PRs remain.
+- **Safety:** no production D1 migration/write, credential or secret change, identity, binding, Cron, traffic or operation-mode change occurred. No live AI inference or public Moltbook write was used for validation.
+
+## 2026-12-13T03:33:25Z — Timestamped repair workflow and one-PR standard (RUSTY-20261213-0331-001)
+
+- PR #187 created `2026-12-13T03:31:46Z` and merged `2026-12-13T03:33:25Z` as `b75261987a15f23cfebb7d23482fe149f3e79766`.
+- Implementation commit `654fabbaa29b2d0221b45e884a53ef1ace47a536`; PR template, operator instructions and release runbook now require one coherent repair per candidate/PR and a single chronological change record.
+- Exact-SHA gates are kept stable while running; rerun only failed jobs for transient failures on an unchanged SHA; a source change requires fresh exact-SHA validation.
+- Timestamp sources are Git commit/PR/Actions metadata and Cloudflare deployment/read-back metadata. Unknown times are not guessed or backdated.
+- Documentation/process only; no Worker, production D1, secret, binding, Cron, traffic or public action changed.
+
+## 2026-12-13T03:30:26Z — Merge streamlined release workflow and timestamp standard
+
+- **PR:** #186, merged at 2026-12-13T03:30:26Z.
+- **Merge commit:** `3bc0455e59e0de67e12aa5bdf530618ce82d5bd0`; PR head: `10b98db66b02cb57611d1c39b435936319b5885b`.
+- **Changed paths:** `AGENTS.md`, `OPERATOR-HANDBOOK.md`, `RELEASE-RUNBOOK.md`, `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md`, `DECISION-LOG.md`, `BRANCH-AND-PR-STATUS.md`, new `CHANGELOG.md`, and removal of `.github/workflows/isolated-restart-proof.yml`.
+- **Validation:** documentation/workflow-only PR; no source test or deployment workflow was triggered by the path filters. No production deployment or runtime action was performed. The release-branch `deploy-isolated-runtime.yml` still contains the exact-SHA two-version restart-persistence proof.
+- **Live state:** latest documented independent production read-back remains 03:10 UTC (Worker v131). This merge does not change or re-verify production.
+
+All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata supplements, but does not replace, explicit event and record timestamps.
+
+## 2026-12-13T03:24:00Z — Streamline release process and standardise timestamps
+
+- **Scope:** engineering process, operations documentation and CI workflow only.
+- **Change:** standardise UTC ISO 8601 timestamps for fault discovery, diagnosis, fixes, tests, releases, operational events and record updates. Each entry identifies exact commit SHA and paths; tests include workflow/run ID and pass/fail/skip counts; releases include artifact SHA-256, Worker version/deployment IDs and independent read-back time.
+- **Workflow:** retain PR source/offline CI; after merge, run exact-SHA release source CI, one isolated runtime proof (D1, network, scheduled handler and two-version restart persistence), then automatic controlled production promotion and one independent live read-back.
+- **Redundancy removed:** retire the PR-only `isolated-restart-proof.yml` because the release-branch isolated runtime workflow already performs the two-version restart proof for the exact deployable SHA. The release gate remains mandatory.
+- **Safety:** no production code, D1, KV, secrets, bindings, Cron, traffic, public-action state or Rusty operating mode changed.
+- **Live-state provenance:** latest documented production read-back remains 03:10 UTC on 13 December 2026 (Worker v131); this process change is not a fresh live verification.
+- **Status:** prepared on `chore/streamlined-timestamped-ops-20261213`; exact commit/PR identifiers will be added after creation.
+
+
+## 2026-12-14T01:38:43Z — Deploy verification/read recovery and accelerate PR checks
+
+- **Scope:** Rusty verification learning and safe Moltbook read recovery are live; CI process improvement is now active.
+- **Release source:** `49cfc0852954b927e64a37339164a84336132d80`.
+- **Tests:** source CI run `49192321745` PASS; isolated runtime/restart run `49192321828` PASS; controlled production release run `49193010161` PASS.
+- **Production:** Worker `rusty-moltbook-live`, version `260040ef-d0a3-4475-ac55-537b50bee178`, deployment `c290a1b5-6310-4f5f-9169-7b54c863f3fd`, 100% traffic. Exact deployed bundle SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; Cron `15,45 * * * *` unchanged.
+- **Process:** cancel superseded PR-only source CI runs to prevent stale commits blocking current work; never cancel release-branch runs. Keep isolated runtime and production promotion serialised and exact-SHA guarded.
+- **Safety:** no production D1 migration, no public test action, no challenge replay, no AI-backed test and no paid service/upgrade.
+- **Live acceptance:** first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback.
+
+## 2026-12-14T02:16:52Z — Moltbook read fallback and bounded AI calls deployed
+
+- **Release PR:** #303 merged as `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`.
+- **Source CI:** `49196516282` PASS on exact release SHA; full offline suite, exact-SHA proof, repeatable build and immutable candidate checks passed.
+- **Isolated runtime:** `49196516286` PASS; D1, network guard, scheduled-handler, fresh-isolate restart persistence and temporary-access cleanup passed.
+- **Production release:** `49197263797` PASS.
+- **Production Worker:** `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`, 100% traffic. Exact deployed bundle SHA-256 `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`; Cron `15,45 * * * *` unchanged.
+- **Moltbook reads:** bounded GET-only retry plus one alternate official-host fallback on connection/timeout failure. No write or verification-submission retry.
+- **AI calls:** 45-second timeout, no retry, estimated reservation settlement. Stale recovery settles only orphaned AI reservations; all other resource and public-action holds remain protected.
+- **Process:** superseded PR checks cancel; release checks and isolated/production promotion remain serialised.
+- **Live acceptance:** the first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback. The earlier 01:45 wake was pre-deployment and did not achieve a publicly confirmed fresh comment.
+

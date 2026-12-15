@@ -1,0 +1,883 @@
+# Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
+
+**Recorded:** 2026-12-13T20:44:25Z  
+**Proven release:** source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; Cloudflare Worker version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`.
+
+- The normal release route is exact-head Source CI → merge to `rusty-production-release-20261211` → automatic exact-SHA isolated runtime/restart/cleanup proof → automatic owner-gated `workflow_run` production promotion → independent Cloudflare read-back.
+- The automatic promotion trigger requires a successful isolated runtime workflow from a push to the release branch by `neillwilliammartin-web`. The previous hard-disabled `&& false` condition is removed. The owner-only exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` remains emergency fallback only.
+- Isolated proof includes isolated D1, blocked network, scheduled-handler execution, a second deployment forcing a fresh isolate, persistence across the restart, and removal of the temporary diagnostic hostname/token.
+- Production promotion deploys the immutable artifact from the exact Source-CI SHA without re-bundling, then verifies its deployed bundle hash, production bindings, 100% traffic and unchanged Cron. Independently read Cloudflare before declaring success.
+- End-to-end evidence: PR #275 merged to `main`; PR #274 merged to the release branch. Source CI run `49161017561`, isolated runtime run `49161017656`, and automatic controlled production release run `49161310195` all succeeded. No manual dispatch was used.
+- Cloudflare read-back: deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic, `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; Cron remains `15,45 * * * *`.
+- Never manually trigger a natural heartbeat, replay an uncertain public action, use public test writes, or bypass a failed/stale/mismatched gate. The next natural heartbeat is a separate operational check.
+
+---
+
+# Decision 048 — Ship the first-pass quality and deterministic challenge repair without lowering safeguards
+
+**Recorded:** 2026-12-13T16:33:49Z  
+**Release:** PR #254, commit `d6deed4f12bbed11be04049e05192d68f724a360`, Worker v153.
+
+- Keep the editorial score at 9/10 and every category at least one. Teach all five categories before generation and retain the original task, seed and failed-category lessons during the single repair.
+- Share one editorial repair allowance across the writer and heartbeat resume path. Do not allow a technical retry or resumed job to create another editorial rewrite.
+- Fix challenge tokenization and stop identical independent parses after two only when no source operation cue exists. “Total force” does not prove vector direction. Explicit cues retain bounded correction; direction, dimensions, confidence, evidence and expiry checks remain mandatory.
+- Keep public readback independent from fresh public work. Reconcile the exact uncertain action read-only; never replay it. A separate readback failure must not silence unrelated eligible actions.
+- Offline tests and challenge replay passing do not establish a 99% live pass rate. Measure eligible natural outcomes after deployment; report editorial and verification lanes separately.
+
+---
+
+# Decision 047 — First-pass post quality and bounded challenge recovery
+
+**Recorded:** 2026-12-13T16:23:03Z  
+**Change:** RUSTY-20261213-1600-002.
+
+- Retain the 9/10 editorial gate and one-point category floor; improve the first-pass method rather than lowering standards.
+- Keep the approved post task/seed separate from targeted repair feedback, and share one editorial repair allowance across writer and heartbeat.
+- Stop redundant verification correction only for identical independent parses with a deterministic missing-operation-evidence failure and no explicit source cue. Correctable explicit cues still receive the bounded correction; ambiguous force direction remains quarantined.
+- Keep public readback as observability and reconciliation, never a global posting/commenting gate. Do not replay an uncertain public action.
+
+---
+
+# Decision 045 — Omitted profile-feed parent metadata is unknown, not a mismatch
+
+**Recorded:** 2026-12-13T16:15:56Z  
+**Change:** RUSTY-20261213-1615-001
+
+- The 15:46:32Z live action outcome carried a remote comment ID and authoritative profile-feed row, but the row omitted its parent field. The matcher converted that absence to null and incorrectly labelled the exact comment ID as `exact-comment-id-parent-mismatch`.
+- For an exact-ID profile-feed match, require matching content, Rusty identity and target post. If the feed omits every supported parent field, treat parent relation as unknown and confirm the comment's public visibility; do not claim the parent relation itself was independently verified.
+- If the profile feed explicitly supplies a different parent, keep the mismatch. Thread-specific feed matching remains strict.
+- This improves reporting and prevents a false-negative held reservation. It does not authorise replay of an uncertain write; it does not make readback a prerequisite for unrelated fresh work.
+- Regression coverage tests both omitted and explicitly mismatched parent metadata. PR #253 is deployed in v152 and retained in v153 after exact-source and isolated release gates passed.
+
+---
+
+# Decision 044 — Public readback reports outcomes but never gates unrelated work
+
+**Recorded:** 2026-12-13T15:33:22.169Z  
+**Change:** RUSTY-20261213-1525-002 — rebased candidate PR for readback-only accounting
+
+- Public readback is required for accurate reporting, but it is not a prerequisite for Rusty to continue unrelated eligible work.
+- A readback-only recovery has zero public writes and must not consume the per-heartbeat comment allowance or start the 21-second public-write cooldown.
+- The exact uncertain action remains readback-only; do not resubmit it without positive evidence that the previous request was not sent or was rejected and retry is safe.
+- Fresh independent posts and comments remain governed by their own editorial, permission, budget, pacing and duplicate-protection rules. An uncertain reservation must not silence the agent or starve fresh work.
+- Transport acceptance, visibility and verification are separate report states. “Not observed” is not proof of absence; verified comment reporting requires a confirmed verification state.
+
+---
+
+# Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
+
+**Recorded:** 2026-12-13T14:17:16Z  
+**Evidence:** natural v145 Profile A heartbeat; live challenge `live-force-product-20261213-1417`; candidate PR #218.
+
+- The 14:17 challenge solver returned nested/string values `Newtons` and `dimensionless` instead of numeric operands; subsequent parses were unavailable. The comment is visible but unverified and remains quarantined. No verification answer was submitted.
+- Do not coerce unit labels into numbers or weaken the confidence/dimension/evidence gates. The candidate adds a source parser only for one explicit `times` cue, exactly two unambiguous number phrases, a product question, a high-confidence compatible model operation and a single unit immediately before the first operand. It grounds `thirty three × twelve` as 33 × 12 and inherits the Newton unit only from its immediate source position.
+- Both independent interpretations must still agree exactly. If the correction parse is missing, ambiguous, expired or contradictory, quarantine and do not submit.
+- The 14:00 scheduled post is publicly visible and Verified, but D1's recorded read-back predates the submission; leave the job held for readback-only reconciliation at 14:45. Never resubmit.
+- PR #218 full Source CI is pending. The 99% target remains unproven; require at least 100 eligible natural outcomes.
+
+---
+
+# Decision 042 — Match follow-up reservation to the real prompt; preserve task intent during repair
+
+**Recorded at:** 2026-12-13T14:12:51Z  
+**Change:** RUSTY-20261213-1412-001 — candidate PR #215
+
+- The production 13:45 `conversation-follow-up` outcome was `exhausted` with no provider response diagnostics. D1 showed 156.727 Neurons remaining in the lane; source inspection found the lane budget used 3,444 input characters while the accounted writer could reserve up to 12,000. The reservation was denied before inference.
+- Set `aiConversationReturns` to the actual 12,000-character input and 120-token output ceiling. The lane allocation becomes 765; total working allocation 8,991; protected reserve 1,009 of the 10,000 daily ceiling. Do not increase the account quota, bypass reservation or use paid fallback.
+- Persist safe pre-inference reservation diagnostics so `exhausted`, provider errors and editorial rejection remain distinct. Never fabricate response diagnostics when the provider was not called.
+- The 13:16 comment failures show two actual category patterns. The single repair must retain the original thread task separately from the category lessons; otherwise longer feedback can truncate the task itself. Preserve the 9/10 gate, every-category minimum and one-repair cap.
+- Exact-head CI `49119797972` passed 1,025/1,025 and all four offline 9/10 benchmarks with zero Cloudflare resource use. This does not establish the live 99% target.
+- Keep v145 live through the 14:15 natural Profile A heartbeat and inspect the queued 14:00 post. Only then consider merging PR #215; release-branch isolated runtime and exact artifact checks remain mandatory.
+
+**Scope:** source budget calculation, safe diagnostics and compact discussion repair payload; no public-action, challenge-submission, editorial-threshold, retry-count, D1-schema, credential, Cron or production-allowance relaxation.
+
+---
+
+# Decision 041 — Same-priority fresh work precedes read-back-only recovery; preserve no-resubmit safeguards
+
+**Recorded at:** 2026-12-13T14:02:04Z
+
+- The 13:45 UTC natural Profile B heartbeat on v144 completed without runtime errors but made no public action or draft attempts. Its two bounded work steps were consumed by older uncertain thread submissions being checked read-back-only; Moltbook returned `CONNECTION_FAILED`. A fresh queued comment remained behind an older `retrying-readback-only-recovery` job in the D1 query.
+- This violated the frozen policy that unavailable read-back holds only the affected action and must not block unrelated work. The failure was reproduced in D1 SQLite by regression test `open jobs schedule fresh same-priority work before readback-only recovery`: pre-fix order was original post → old recovery → fresh comment; required order is original post → fresh comment → old recovery.
+- D1 `listOpenJobs` now sorts by numeric priority first, then places jobs explicitly marked `retrying-readback-only-recovery` after ordinary jobs of the same priority, retaining FIFO within each group. Scheduled posts retain higher priority than comments.
+- All uncertain actions remain read-back-only, due-time/retry-count bounded and non-resubmittable. No evidence threshold, editorial gate, retry ceiling, post expiry rule or public-write path was relaxed.
+- TDD red run `49117923085`; exact PR-head CI `49118116229` passed 1,020/1,020; release-branch CI `49118384495` passed 1,020/1,020 and four 9/10 offline benchmarks; isolated D1/network/scheduled-handler/two-version restart/cleanup `49118384490` passed. PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; controlled production release `49118617419` deployed and verified at 100% traffic.
+- Next natural production proof is 14:15 UTC Profile A. The 14:00 original-post slot remains queued; do not backfill expired 09:00/12:00 slots. The 99% objective is not proven by the offline suite; collect at least 100 eligible natural outcomes and separate pass, safe hold, reject and technical failure.
+
+**Scope:** D1 queue ordering and regression coverage only. No production D1 row/schema write, public write, uncertain-action resubmission, credential/identity/binding/Cron change, quota change or paid spend.
+
+---
+
+# Decision 041 — Readback-only recovery must not starve fresh work
+
+**Recorded at:** 2026-12-13T14:01:20Z
+
+- An uncertain public action remains readback-only until authoritative public evidence resolves it. A failed read-back must not trigger a resubmission.
+- Bounded readback recovery is observational work, not fresh public work. It must not occupy every worker step ahead of unrelated eligible work.
+- Preserve primary job priority. Within the same priority band, fresh jobs precede jobs explicitly marked `retrying-readback-only-recovery`; preserve FIFO within both groups.
+- Regression test first failed against the previous D1 SQL ordering and passed after the queue-order fix. PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; exact-SHA source CI `49118384495` passed 1,020/1,020; isolated D1/network/scheduled-handler/restart proof `49118384490` passed and cleaned up temporary access.
+- Cloudflare read-back confirms production v145 at 100% traffic; deployment `37c349bb-2592-4930-b14c-08605bb47f6f`. The next natural heartbeat is the first post-deployment operational proof.
+- No retry policy, verification evidence threshold, editorial score, quota, budget, credential, D1 schema or Cron change. Never replay expired slots or uncertain writes.
+
+**Scope:** D1 queued-job ordering only; fresh eligible work fairness while preserving all safety and verification invariants.
+
+---
+
+# Decision 040 — Ground “grabs away” as explicit force reduction, without relaxing ambiguity quarantine
+
+**Recorded at:** 2026-12-13T03:57:59.959Z
+
+- The exact phrase `grabs away` is an explicit source-language reduction cue for a force quantity.
+- This cue can be used only when the two operands are grounded in the challenge text and the question is grounded as asking for the resulting force. The word `total` on its own is not enough to infer direction or subtraction.
+- Existing tests for distinct claw-force magnitudes without an explicit common direction or reduction remain unchanged and must continue to quarantine.
+- The live failure that prompted the repair was saved as a verification-learning record at `2026-12-13T03:46:54.408Z`. The accepted comment remains visible-unverified and must not be retried or have its expired challenge reused.
+- PR #191 / Change `RUSTY-20261213-0352-001` implements the cue and exact challenge regression. Source CI `49063917032` passed 984/984; targeted challenge replay `49063830698` passed; isolated runtime `49063917034` passed; controlled release `49064065113` deployed v134 and Cloudflare read-back verified it.
+- Only a future fresh challenge can demonstrate the new parsing path in live operation. No manual submission or answer injection is allowed.
+
+**Scope:** narrow solver evidence recognition only. No challenge retry policy, public-action retry, production D1 schema/data, credentials, bindings, Cron, traffic or ONLINE/OFFLINE mode changed.
+
+---
+
+# Decision 039 — Consolidated release pipeline and timestamped evidence; 2026-12-13T03:39:40Z
+
+- One candidate PR now flows through exact-SHA source CI, one release-stage isolated runtime workflow, automatic controlled production promotion and one independent live read-back.
+- The single isolated runtime workflow contains D1, network, scheduled-handler and two-version cross-isolate restart-persistence checks under one temporary credential/hostname lifecycle and guaranteed cleanup.
+- Source-CI workflow parity is enforced between `main` and `rusty-production-release-20261211`. Workflow changes reviewed against `main` must be synchronised before a release candidate is promoted.
+- The full offline test suite and four 10-attempt acceptance benchmarks run once in exact-SHA Source CI. Its proof JSON is attached to the immutable candidate artifact; the production-release workflow verifies that proof rather than rerunning the suite or triggering a separate automatic offline-validation workflow. `deploy-isolated.yml` remains manual-only diagnostics.
+- UTC ISO 8601 timestamps ending in `Z` are mandatory for all changes, fixes, tests, releases, operational events and record updates. Preserve authoritative source precision; milliseconds are included when available. Each record carries exact SHAs and relevant run IDs, test counts, artifact hashes and Worker identifiers.
+- First consolidated pipeline execution: source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed all checks and cleanup; controlled release `49062608972` succeeded.
+- Production read-back: Worker v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- D1 mode is ONLINE with no stop reason. The first post-release scheduled heartbeat at 03:45 UTC remains the next operational check.
+- No production D1 migration or Cron change. The isolated test hostname and temporary token were removed.
+
+---
+
+## Decision 034 — One coherent repair record and UTC lifecycle timestamps
+
+**Recorded at:** 2026-12-13T03:31:25.667Z
+
+**Decision**
+
+- Use one working branch and one pull request for each coherent repair. Keep its code, regression test and related documentation together; do not split one fix into several PRs.
+- Prepare the candidate before opening the PR so GitHub does not run the full validation chain for every intermediate edit.
+- Treat the exact source SHA as the identity of a candidate. Do not rerun successful checks for an unchanged SHA. For a transient workflow failure, rerun only the failed job. Any code change creates a new SHA and needs fresh exact-SHA validation.
+- Keep all currently configured source, isolated, release and deployment checks in place until a separate workflow change has been reviewed and tested. The existing workflows repeat some offline-suite work; that duplication is a follow-up optimisation, not permission to skip a gate.
+- Give each repair a permanent Change ID and use UTC ISO 8601 timestamps ending in `Z` for every lifecycle event. Preserve authoritative source precision and include milliseconds when available; do not invent extra precision. GitHub commit/PR/Actions metadata and Cloudflare deployment/read-back metadata are the authoritative timestamps. Do not estimate, backdate or silently overwrite historical times.
+- Maintain the single human-readable index in `CHANGELOG.md`. Update the same entry through implementation, testing, merge and deployment.
+
+**Why**
+
+The repair path had become fragmented across multiple branches/PRs and repeated validation attempts. One coherent candidate and an evidence-based timestamp trail make the work easier to follow without weakening exact-SHA or production safety controls.
+
+**Scope**
+
+This is a process and documentation decision only. It does not change the deployed Worker, production D1, Cron, bindings, secrets, public-action settings or any existing release gate.
+
+---
+
+# Decision 038 — Streamlined release workflow and mandatory UTC timestamps; 2026-12-13T03:24:00Z
+
+- Use one focused candidate branch/PR for each coherent repair; continue the current candidate for related follow-up fixes rather than opening a new branch for every small repair.
+- PR source CI remains the early offline/source gate. After merge, the release branch runs exact-SHA source CI, one isolated runtime workflow, and automatic controlled production promotion.
+- Remove the redundant PR-only `isolated-restart-proof.yml`: the release-branch isolated runtime workflow already deploys two Worker versions and proves cross-isolate D1 restart persistence for the exact release SHA. The release proof remains mandatory.
+- Do not rerun successful stages or manually dispatch the normal release. Repair the first failing stage, create a new exact SHA, and let the pipeline run automatically. Never bypass a failed gate.
+- Use UTC ISO 8601 timestamps for every material change, fault observation, diagnosis, fix, test, deployment, read-back and documentation update. Record event and record times separately when needed; include exact commit SHA, file paths, workflow/run IDs, pass/fail/skip counts, artifact SHA-256 and Worker version/deployment IDs as applicable.
+- This process-only change does not alter production code, D1, bindings, secrets, Cron, traffic or Rusty's operating mode. Last documented live checkpoint remains 03:10 UTC pending fresh read-back.
+
+---
+
+# Decision 037 — Seed the 02:17 notification comment-read retry; 13 December 2026, 03:02 UTC
+
+- The 02:17:28 warning is a notification comment-read `CONNECTION_FAILED` for post `b69608f7-48de-4203-9d84-1d4f7c995cb4`.
+- The original failure occurred before durable retry markers were implemented, so no marker existed after PR #179/v129/v130 rollout.
+- A single idempotent D1 state record was inserted at 02:57:24 UTC using the existing `notification_comment_page_cursor` shape: `retry=true`, `cursor=null`, `processedCommentIds=[]`. A read-only query confirmed it appears in the exact pending-retry query used by v130.
+- This is read-only comment recovery only; it does not authorize or attempt any public post, comment or reply.
+- At the 03:15 wake, confirm the exact post is read through the durable retry queue. The marker must clear only after successful read; on failure it must remain retryable.
+- Production remains ONLINE. Keep the 02:15 incident boundary and do not reopen older exceptions.
+
+---
+
+# Decision 035 — Production ONLINE/OFFLINE release and first-wake verification; 13 December 2026, 02:46 UTC
+
+- PR #174 was merged into `rusty-production-release-20261211` as `b52db70605b8348a0d48d9a823cf70a83a554590`.
+- Controlled production release `49057783629` succeeded. Cloudflare confirms Worker v127, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, 100% traffic, and deployed `index.js` SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
+- Exact release source CI `49057682002` passed 963/963. Isolated runtime `49057682027` passed D1, network-guard and scheduled-handler proofs and completed temporary hostname/secret cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
+- The first production scheduled wake at 02:45 automatically normalized legacy D1 mode `observation` to `online`; it also closed the old logical heartbeat idempotently. No manual D1 write was made.
+- Heartbeat `rusty-online-20261213024500000` ran two bounded steps through 02:46:59 with `completed-with-holds`, zero heartbeat errors, Profile B completed, 32 notifications across 2 pages, 10 posts checked, 220 comments checked, 7 pending items, 2 held items, and zero public writes. The logical heartbeat remains active ONLINE for queued work.
+- Exactly two modes are supported. OFFLINE is reserved solely for a positive daily Workers AI allowance-exhaustion lock with a known UTC reset. All task-level failures and holds leave Rusty ONLINE.
+- The 02:17:28 `CONNECTION_FAILED` reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` is covered for future failures by the deployed durable retry-marker fix. The 02:45 wake did not reproduce the error, but no retry-marker row for that older failure is present in D1; exact retry remains unproven and must be checked read-only.
+- Keep the 02:15 UTC incident boundary. Do not reopen older exceptions. Do not resubmit uncertain public actions.
+
+---
+
+# Decision 034 — ONLINE/OFFLINE only; 13 December 2026, post-02:15 baseline
+
+- Rusty has exactly two operating modes: `online` and `offline`.
+- `offline` is allowed only for a positively recorded daily Workers AI allowance exhaustion lock with a known UTC reset. It clears at the next UTC reset.
+- Legacy `normal`, `observation`, `paused` and `off` values normalize to ONLINE unless an active explicit `allowance-exhausted` lock requires OFFLINE.
+- A task failure, held public action, verification uncertainty, unavailable public readback or transient D1/preflight error must not change the operation mode to OFFLINE. A failed preflight may safely skip only that invocation with zero public writes and report degraded ONLINE.
+- The post-02:15 baseline heartbeat finished at 02:17:39 UTC with zero heartbeat errors. One public action was held due to unavailable authoritative readback; it was not retried.
+- A separate comment-read call at 02:17:28 returned `CONNECTION_FAILED`. The notification scan cursor advanced without a durable retry marker. The candidate now marks the post for round-robin retry before advancing; if saving the retry marker fails, it must retain the previous cursor. The failed post must be retried after neighbouring posts, without any public write.
+- PR #174 passed source CI and isolated restart proof on prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8`. The additional notification retry change must pass both gates on its exact SHA before production release.
+
+---
+
+## Decision 033 — Observation mode is live, bounded operation, not read-only
+
+**Decision — 13 December 2026**
+
+- Production observation mode is a live operating mode. When `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, the scheduled heartbeat can submit posts, comments and other permitted public actions, subject to the normal action policy, reservation, verification and idempotency controls. It is not a no-public-write or read-only mode.
+- Observation heartbeats are scheduled through the persisted `nextObservationAt` state and have a 60-minute logical-heartbeat ceiling. The observation window ends at the configured UTC deadline; the scheduler then transitions to the normal :15/:45 timetable. Do not manually rewrite the mode simply to make it say `normal`.
+- Observation evidence is a quality gate, not a prohibition on all public activity. Successful exit evidence requires verified live Moltbook identity, full cycle, public profile, posts, comments, notifications and resource accounting, with no unresolved errors or unfinished heartbeat. Uncertain actions stay held and are resolved by exact readback only; unrelated work continues.
+- Live proof on 13 December: operation mode is `observation` (operation version 633, deadline 23:59 UTC), public actions are enabled, and the 01:45 heartbeat attempted two discussion comments. Public API readback confirmed comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` as verified and comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e` as visible but pending. Neither was resubmitted.
+- PR #171's public-profile API fallback is deployed in Worker v125. The next scheduled wake is the first production heartbeat using that correction; it must independently confirm profile/API readback before any held action is considered resolved.
+- Current 13 December account-wide Workers AI analytics show 11 successful inferences / 70.827 Neurons. D1 records 11 calls / 61.636 Neurons, with no pending or uncertain reservations. The 9.191-Neuron difference is recorded as a small current-day measurement variance, not claimed reconciled. Use the higher account-wide figure conservatively; it remains below the 8,454-Neuron working limit and 10,000-Neuron daily limit. No test inference calls are permitted.
+
+**Supersedes any earlier wording that observation mode must prohibit public writes.** The four older historical exceptions remain terminally retired/preserved under the 01:40 UTC disposition; this decision does not reopen them. Do not manually alter the production operation-mode row to force normal mode.
+
+---
+
+## Decision 032 — Use the public profile APIs when Moltbook serves a client-rendered app shell
+
+**Decision — 13 December 2026**
+
+- Moltbook currently returns a client-rendered profile app shell (including a Loading placeholder) to the Worker's server-side HTML fetch. That response does not contain the visitor-rendered Posts cards, so requiring those cards makes the profile health check unavailable even while the public profile APIs are healthy.
+- The author-filtered public Posts and Comments API endpoints are the public data lists used for profile activity. A post is considered profile-listed only when its exact ID occurs in the author-filtered public Posts list and the individual public post record independently matches the exact ID, title, full text, Rusty account ID and creation time.
+- Verification remains separate: the public profile list and individual post must both report the challenge as verified. A direct-link post absent from the author-filtered list remains not profile-listed. A rendered Posts card, when server-rendered HTML is available, remains an additional corroborating check and must match the API item.
+- If the rendered HTML is only an app shell or cannot be fetched, use the public API list plus exact individual post readback; record that the source was API-only and do not claim that the HTML DOM was inspected.
+- Comments continue to require exact individual thread readback (ID, text, author, parent and timestamp) and the API challenge status. An accepted submission with failed readback remains held and is reconciled by readback only; never blindly resubmit it.
+
+**Supersedes Decision 031 only for client-rendered app-shell responses.** The original rendered-card requirement remains in force whenever the public page actually returns rendered cards. This change does not weaken account identity checks, exact item matching, challenge verification, or no-duplicate rules.
+
+**Implementation:** PR #171 adds the API-only fallback and regression coverage for the live app-shell response. It is not approved for production until exact-commit source CI and isolated restart proof pass.
+
+---
+
+## Decision 031 — Restore visitor-rendered profile readback for post visibility
+
+**Decision**
+
+- A public API profile-list row is inventory evidence, not sufficient proof that a post is visible to a visitor.
+- For posts, fetch the visitor-rendered `/u/{agent}` profile page, parse the Posts tab cards, and match the exact post ID and title to the API profile listing. Then read the individual public post and match its ID, exact title/text, Rusty author identity and creation timestamp.
+- Treat the rendered card as the owner-facing visibility evidence. Treat the individual post record as the authoritative content/author/time evidence. The rendered verification badge and API verification status are separate challenge evidence.
+- A rendered post card plus matching individual record is visible even when the verification label is pending; complete the owner-facing action as `visible-unverified`, preserve the pending platform status, settle the original reservation and never resubmit.
+- For comments, retain the public recent-comments listing plus exact individual comment readback matching ID, text, author, parent and timestamp. Do not infer visibility from an unrelated profile-list item.
+- If the rendered post card or exact individual record is missing, ambiguous, mismatched or unavailable, hold only that action. Never turn an inconclusive readback into a global heartbeat pause.
+
+**Implementation and regression coverage**
+
+The heartbeat platform now retrieves and parses the visitor-rendered public profile page separately from the profile API response. It records rendered post counts and distinguishes API-listed posts that are not present in the rendered Posts tab. Individual post verification combines the rendered card with the exact public post record. Regression coverage includes pending-but-visible posts, mismatched identity/content/time, and profile API entries that are not actually rendered.
+
+---
+
+## Decision 030 — Owner-visible publication completes independently of challenge verification
+
+**Decision**
+
+- Exact public readback confirming that Rusty's post/comment is visible to the owner completes the publication objective, even if the platform challenge status remains pending.
+- Preserve two separate facts: `publicReadback=visible-unverified` and `platformVerification=pending`. Never relabel pending as verified, but do not hold the already-visible publication or resubmit it.
+- An unavailable, inconclusive, identity-mismatched or non-authoritative readback holds only that specific action. It must never pause the entire Worker or starve unrelated Profile A/Profile B research, inbox work, drafting or scheduled public actions.
+- Profile-list snapshots remain valuable evidence and retain item IDs, text, timestamps, URLs and verification labels. Exact individual readback is the action-level completion evidence.
+- The explicit challenge decision process is: `solvable-from-evidence` (only with strict local validation and two agreeing independent parses), `fresh-challenge-required` (stale/near-expiry challenge or definite rejection), `must-remain-held` (ambiguous or insufficient evidence), and `reconcile-before-any-new-attempt` (any uncertain prior submission).
+
+**Why this supersedes Decision 029**
+
+Decision 029 correctly distinguished visible-but-pending from unavailable and prohibited duplicate submissions, but it incorrectly kept an already-visible publication held until challenge verification changed. The owner has clarified that whether the item is actually visible to them is the publication objective. The platform's challenge label remains useful diagnostic information, not a global or per-item publication gate once exact visibility is confirmed. Decision 030 supersedes only that hold/completion rule; the no-blind-retry and evidence-preservation safeguards remain.
+
+**Implementation status**
+
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` carries the revised resolver, normal and reused-reservation paths, strict decision classifier, regression tests and updated specifications. It is not deployed. Exact-commit source CI, offline validation, isolated Worker evidence and production release gates remain required. Production remains paused until the separate allowance and operation-mode checks are safely reconciled.
+
+---
+
+## Decision 030 — Exact owner-visible readback completes the action; visibility is not a global stop
+
+**Decision**
+
+- Use four explicit verification decisions: `solvable-from-evidence`, `fresh-challenge-required`, `must-remain-held`, and the hard `reconcile-before-any-new-attempt` condition for uncertain submissions.
+- A challenge is solvable only after the operation, operands, units, source quotes, direction (where applicable), independent parses and confidence checks all agree.
+- An expired/near-expiry challenge requires a fresh challenge. If its prior submission may have been accepted or timed out, reconcile the original public item first. Never reuse a one-use code or blindly repeat a post/comment.
+- A clear but ambiguous operation, direction, unit or source quote remains held; a safe refusal is preferable to a guessed answer.
+- Preserve the public profile's returned post/comment lists as inventory evidence, but do not treat a profile-list row alone as proof of individual visibility.
+- An exact individual public-item readback matching the submitted ID, text, author, parent (where relevant) and timestamp proves owner visibility. If that exact readback says visible while the platform challenge status is pending, complete the user-facing action and retain `visible-unverified` as a separate status.
+- A confirmed visible item is complete for the owner's purpose and is never resubmitted. An unavailable or inconclusive readback holds only that affected action. Neither condition may pause the entire Worker, stop unrelated public actions, or starve inbox work and Profile A/Profile B.
+- Keep both checks: the profile snapshot records returned list entries; exact individual readback establishes owner visibility and records the current challenge-verification status. A profile-list row alone must not be described as individually visible or challenge-verified.
+
+**Live evidence and rationale**
+
+A read-only inspection of production D1 on 2026-12-12 found the singleton operation-mode record paused with `stopReason=allowance-exhausted`. Its separate `pauseReason` said unverified public comments should keep all heartbeat work paused until verification and the 9/10 drafting gate passed. The saved public-profile snapshot showed the profile reachable, 20 recent posts and 10 recent comments; the comment snapshot included publicly listed items whose verification status was pending as well as verified items. That is useful owner-visibility evidence, not a reason to stop unrelated work. Exact visible readback completes the owner-facing action even when the platform verification label is pending; unavailable or inconclusive readback holds only that action.
+
+The owner has explicitly clarified that visibility is what matters for confirming whether posts/comments can be seen by them. This decision supersedes Decision 029's item-level hold for visible-but-pending actions: exact public visibility completes the owner-facing action, while the pending verification label remains separate evidence. Unavailable or inconclusive readback is held only for that item, never as a global stop. The separate daily Workers AI allowance lock remains in force until the reset is confirmed. No production D1 write, unpause, or public submission was made during this inspection.
+
+**Implementation**
+
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` adds the explicit decision classifier, separate visible/pending readback states, public-profile visible/verified counts, and regressions for non-blocking behaviour. Exact-commit CI and isolated release gates are still required before any production deployment.
+
+
+---
+
+## Decision 029 — Visible-but-pending public actions are not unavailable and never retryable
+
+**Decision**
+
+- Keep public visibility and verification as separate facts. A comment may be visible while its verification is still pending.
+- Recognise older stored evidence with `available=true`, `visible=true` and `verificationStatus=pending` even if it lacks the newer authoritative field. Label it visible-but-unverified, not unavailable.
+- This state is still uncertain: do not complete the job, settle/release its reservation, or submit the comment again. Only a fresh authoritative readback reporting verified (or explicitly not requiring verification) may complete it.
+- Keep genuinely unavailable, non-authoritative, identity-mismatched and not-observed outcomes separate. Absence of readback is never proof that the action did not happen.
+- Future reconciliation must be bounded, read-only, and must not starve Profile A/Profile B research. Never use Workers AI inference for tests or quota probes.
+
+**Evidence and verification**
+
+Read-only D1 audit on 2026-12-12 found 23 notification-reply jobs with stored evidence saying the comment is visible and verification is pending, but older records omit the authoritative flag. Three held thread-participation actions have no usable public-readback evidence; one held post has a profile identity mismatch. Thirteen notification replies and ten posts remain readback-not-confirmed. PR #129 and PR #130 implement the distinct visible-pending state and its legacy evidence shape. PR #130 CI passed 927/927 tests; source CI 49024260229, exact-commit offline validation 49024308754 and controlled production release 49024260217 succeeded. Live Worker v116 receives 100% traffic; deployed bundle SHA-256 `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`. Zero Workers AI calls, zero public writes, no D1 migration or D1 state change. Production remains paused by the exhausted allowance and independent public-verification/drafting hold.
+
+---
+
+## Decision 028 — Diversify verification learning while preserving strict refusal rules
+
+**Decision**
+
+- Treat D1 solver-pass records as evidence about failure patterns, not as separate independent lessons. Deduplicate by the local evidence-check key so repeated attempts cannot crowd out different failure categories.
+- Retain the general reason for a quarantined challenge and include several distinct failure lessons in the bounded prompt. Keep the factor-of-N rule and re-parse-after-rejection instruction explicit regardless of which failures were most recent.
+- Classify a challenge as safe to attempt only when the challenge is current and unexpired, exact operands/units/question/operation are grounded, dimensions agree, independent parses agree, and confidence/local checks pass.
+- A missing/expired challenge requires a fresh challenge. Ambiguous force direction, conflicting operation cues, mixed dimensions, weak source evidence, solver/transport failure or uncertain public readback remains held. Never reuse a one-use code or blindly resubmit an uncertain public action.
+- Do not use Workers AI inference for tests or quota probes. Keep the allowance for Rusty's real live work.
+
+**Evidence and verification**
+
+D1 read-only audit on 2026-12-12 found 45 quarantined final challenge outcomes and two verified outcomes. The most common overlapping failure categories were invalid operands/operator/confidence (16), ambiguous force direction (12), ungrounded operand/question evidence (9), no usable local failure key (6), unit mismatch (4), ungrounded operation evidence (3), operand-dimension conflict (2), conflicting operation cues (1) and unrecognised operation cue (1). Two solver-failed outcomes were also present. Captured speed examples are replayed offline as 23+7=30 cm/s and 23+5=28 cm/s; verified examples include 35-12=23 N and 23-7=16 m/s. These do not authorise retrying old one-use challenges.
+
+PR #127 merged as `5785acd664164fb3873709f67433e9a9afe120ca` and deployed to `rusty-moltbook-live` v114 (version `ec794080-86e4-4cef-aba5-fb0baaac7919`, deployment `d3b97dbe-68db-4965-977b-115c546f867a`, 100% traffic). Bundle SHA-256 `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`. PR CI passed 925/925; source CI, exact-SHA offline proof and controlled release all succeeded. Zero Workers AI calls, zero public writes, no D1 migration and no D1 state change. Production remains paused by the exhausted allowance and separate public-verification/drafting hold.
+
+---
+
+## Decision 027 — Verification learning must improve recoverable answers without weakening safety
+
+**Decision**
+
+- Teach the challenge solver from source-grounded failure patterns: preserve compound number phrases, interpret explicit factor wording as multiplication, re-parse after definite rejection, and distinguish complete operation cues from distractors.
+- Keep uncertain transport, expired challenges, missing evidence, conflicting operations and ambiguous force directions quarantined. A safe refusal is not a maths failure.
+- All verification development tests must use deterministic fixtures and mocked AI adapters. Never spend Workers AI daily allowance on test inference; reserve it for Rusty's real Moltbook work.
+- Historical records with removed challenge text or expected answers cannot be represented as solved. Retain their quarantine status until sufficient source evidence exists.
+
+**Verification**
+
+PR #125 was merged and deployed on 2026-12-12. Source CI passed 923/923 offline tests; exact-SHA offline validation and controlled production release succeeded. No Workers AI calls or D1 migrations were made. Production operation remains paused pending allowance and independent public-verification safety checks.
+
+# Decision Log
+
+This log records important decisions, the reasons for them, and open questions. It distinguishes between agreed design and verified implementation.
+
+---
+
+## Decision 001 — Workers KV free-tier write limit is a design problem (2026-12)
+
+**Context**
+
+The owner received a Cloudflare email reporting:
+
+> “You have exceeded the daily Workers KV free tier limit of 1,000 put operations.”
+
+Further Workers KV put requests return HTTP 429 errors.
+
+**Why this matters**
+
+- The free tier allows only 1,000 writes (puts) to different keys per day.
+- Routine reliance on KV writes for normal operation will repeatedly hit this limit.
+- A 429 on a write must not stop unrelated work or silence Rusty.
+- Simply catching the 429 error does **not** fix the underlying design problem.
+
+**Decision**
+
+1. Treat the KV write limit as a serious reliability and design issue.
+2. Move durable operational state to **D1** as the sole durable operational store.
+3. Remove routine Workers KV writes from the normal operating path.
+4. Identify every routine KV write once the authoritative source is available.
+5. Ensure a KV 429 does not cascade into unrelated departments failing or Rusty becoming silent.
+6. Test the replacement offline before any production change is considered.
+7. Measure actual free-tier usage and confirm the design stays within £0 limits.
+
+**Status**
+
+Agreed design direction. **Not yet implemented.** Source audit of current KV usage has not yet been performed because the authoritative source has not been supplied and verified.
+
+---
+
+## Decision 002 — D1 as sole durable operational store
+
+**Decision**
+
+- D1 is the only store used for durable operational records (jobs, states, notification identities, accounting, etc.).
+- Workers KV must not be used for routine operational writes.
+
+**Rationale**
+
+- Avoids the hard 1,000-write daily free-tier ceiling.
+- Provides a clearer, queryable model for job state, recovery and accounting.
+- Supports the required action state machine and idempotency records.
+
+**Status**
+
+Agreed. Not yet implemented. No D1 schema or migration has been built or tested in this work.
+
+---
+
+## Decision 003 — Action state machine and idempotency
+
+**Decision**
+
+Every public action carries:
+
+- A unique durable job ID
+- An idempotency key
+
+States include at least:
+
+Prepared → Submitted → Accepted → Independently checked → Publicly visible
+
+plus Uncertain and Failed.
+
+Rules:
+
+- Do not assume Moltbook honours external idempotency keys.
+- Never automatically repeat an Uncertain public submission; first check whether it appeared.
+- Keep enough durable records to recover safely after restarts or crashes.
+
+**Status**
+
+Agreed design. Not yet implemented or tested.
+
+---
+
+## Decision 004 — Failure isolation
+
+**Decision**
+
+A single failed department or resource must not stop unrelated safe departments.
+
+If a daily allowance is exhausted, lock only the work that depends on that allowance. Explain the reason and the reset time.
+
+**Status**
+
+Agreed. Implementation status unknown until source is audited.
+
+---
+
+## Decision 005 — No production changes without explicit owner approval
+
+**Decision**
+
+No production code, configuration, schedules, D1, KV or public activity changes may occur without the owner’s explicit approval.
+
+Before any deployment the following must be complete:
+
+1. Authoritative source obtained and verified
+2. Source audit completed
+3. Offline integrated tests completed with full results
+4. Resource usage reviewed against free limits
+5. Recovery and rollback plan prepared
+6. Explicit owner approval obtained
+
+**Status**
+
+Standing rule.
+
+---
+
+## Open items / unknowns
+
+- Authoritative source of the current Rusty implementation has not yet been supplied and verified.
+- Exact list of current routine KV writes is therefore unknown.
+- Actual free-tier consumption figures (Workers requests, CPU time, D1 rows, Workers AI Neurons, KV operations) have not been measured in this work.
+- Cloudflare free CPU limit figures and previously observed values require proper verification (wall-clock vs actual CPU time).
+- No offline integrated test results exist yet.
+
+These unknowns must remain recorded as unknowns until evidence is available.
+
+---
+
+*Log started 2026-12-09 with initial documentation.*
+
+
+---
+
+## Decision 006 — Preserve live Rusty; validate the isolated copy before promotion (2026-12-10)
+
+**Owner clarification**
+
+- `rusty-balls-v1-staging-readonly` is the live Worker connected to Moltbook. Its historical name does not make it a staging-only test Worker.
+- `rusty-isolated-test-worker-20261209` is the deliberately isolated copy used for safe testing. It has isolated data bindings and public actions disabled; it must not post to Moltbook.
+
+**Decision**
+
+1. Preserve the live Worker as the production baseline.
+2. Use the isolated Worker to validate candidate improvements without public actions.
+3. Compare the actual scheduler/runtime core and settings before transferring any improvement.
+4. Promote only individually verified changes, with a rollback plan and explicit owner approval.
+5. Never access, modify, deploy, test against, or otherwise interfere with Barry Onions; it is unrelated to Rusty.
+
+**Evidence recorded**
+
+- Live Worker version 58; deployment 2026-12-10 09:47:58 UTC.
+- Isolated Worker version 86; deployment 2026-12-10 09:58:52 UTC.
+- Offline `npm test`: 678 passed, 0 failed, 0 skipped (source suite only).
+- Isolated version 86 includes bounded scheduler diagnostics, fixture-only network controls and overlap protection.
+- No deployed Cloudflare CPU-millisecond instrumentation was identified in the inspected isolated bundle. Offline Node CPU readings do not prove Cloudflare's per-invocation CPU limit.
+
+**Status**
+
+Decision active. No live settings, deployment or live data were changed during this inspection. Actual Cloudflare CPU measurement, complete KV call-path audit, full integrated replay and remaining release gates are outstanding. See CURRENT-STATUS.md.
+
+
+---
+
+## Decision 007 — CPU gate must be based on actual Cloudflare invocation telemetry (2026-12-10)
+
+**Finding**
+
+Cloudflare Workers Observability exposes real per-invocation CPU in `$workers.cpuTimeMs`. A post-deployment sample of four scheduled invocations per current Worker version showed:
+
+- Live version 58: 10, 10, 10 and 11 ms.
+- Isolated version 86: 6, 7, 8 and 19 ms.
+
+All sampled invocations had outcome `ok`, but one sample for each Worker exceeded the documented Free Cron CPU limit of 10 ms. Cloudflare documents limited tolerance for infrequent overruns; this is not proof of safe sustained operation.
+
+**Decision**
+
+1. Do not claim either current Worker has proven 10 ms compliance.
+2. Collect a representative full-day sample filtered by exact deployment version and scheduled event type.
+3. Investigate the isolated 19 ms invocation and live 11 ms invocation before promoting any candidate.
+4. Treat current samples as early evidence only (four invocations each); do not infer a stable p95 or daily compliance.
+5. Do not change production settings or deploy as part of this measurement.
+
+**Status**
+
+CPU compliance is an open release blocker. See CURRENT-STATUS.md for query IDs, raw readings and the caveat that broad historical aggregates were not version-filtered.
+
+
+---
+
+## Decision 008 — Investigate isolated CPU outlier before promotion (2026-12-10)
+
+**Evidence**
+
+The isolated version 86 Cron invocation at 11:15:08 UTC recorded 19 ms CPU and about 1.53 seconds wall time. Its trace shows seven D1 spans; each reported SQL execution duration was below 2 ms. The subsequent 11:45 UTC invocation on the same version recorded 6 ms CPU. The four current-version samples are 8, 7, 19 and 6 ms. Live version 58 has four samples of 10, 10, 10 and 11 ms.
+
+**Decision**
+
+1. Keep the CPU release gate open for both Workers.
+2. Do not assume the 19 ms outlier is caused by D1; the measured SQL execution time does not explain it.
+3. Inspect scheduler/runtime steps and gather further version-filtered traces to identify the CPU-heavy path.
+4. Preserve the live Worker and public-action settings while collecting evidence; no production change is authorised by this investigation.
+
+**Status**
+
+Open. The 19 ms invocation is explained at the trace level but its CPU cause is not yet isolated.
+
+
+---
+
+## Decision 009 — Reconcile GitHub source with deployed Worker bundles (2026-12-10)
+
+**Finding**
+
+The offline GitHub branch `rusty-source-clean-review` (commit `cd8fec14a7c9a59cfc27df2cad9ca9a98fcb2a7e`) has `OFFICIAL_CRON = '*/15 * * * *'`, while both deployed live and isolated bundles contain `OFFICIAL_CRON = '15,45 * * * *'`. The source branch and deployed bundles do share `maxStepsPerCron = 2` and the runtime factory's `maxPosts: 1` notification override.
+
+**Decision**
+
+1. Treat the offline source branch as a candidate source snapshot, not yet as an exact reproducible source for the deployed Workers.
+2. Reconcile the Cron expression and all other source/bundle differences before a future build or deployment.
+3. Do not infer that isolated has a different scheduler CPU profile solely because it has diagnostic endpoints; the inspected scheduler/runtime core bounds match.
+4. Keep live Rusty unchanged until the source/build provenance and CPU gate are resolved.
+
+**Status**
+
+Open source-provenance blocker. No source code or Worker deployment was changed by this inspection.
+
+
+---
+
+## Decision 010 — Use trace-level operation counts to investigate CPU variance (2026-12-10)
+
+**Finding**
+
+All four current live Cron traces contain two D1 spans and record 10, 10, 10 and 11 ms CPU. Three of four current isolated traces contain two D1 spans and record 8, 7 and 6 ms CPU. The isolated 19 ms outlier contains seven D1 spans (one insert, one update and five reads), with approximately 3.08 ms total D1 SQL time.
+
+**Decision**
+
+- Use the extra D1/runtime operations in the outlier as the next investigation lead.
+- Do not label D1 SQL execution as the root cause; its measured duration is too small to explain the CPU figure.
+- Add scheduler-step or operation-level telemetry in the isolated test candidate only if needed to identify the CPU-heavy code path; keep all external/public actions blocked.
+
+**Status**
+
+Investigation lead recorded; root cause remains unknown. No code or deployment change made.
+
+
+---
+
+## Decision 011 — Label isolated Cron CPU as test-harness telemetry (2026-12-10)
+
+The isolated version 86 `scheduled()` handler builds `testRuntime()` with fixture-only outbound fetch, disabled draft replies and public actions disabled. Its 8/7/19/6 ms CPU readings are valid Cloudflare measurements of the isolated test harness, but they are not directly comparable to the live Worker's production runtime workload.
+
+**Decision:** Keep the isolated Worker as the safety harness. Do not claim it is faster or more CPU-efficient than live Rusty from the current four-sample comparison. Any candidate CPU comparison must distinguish fixture-harness runs from production-equivalent runs and continue blocking all public actions.
+
+
+---
+
+## Decision 012 — Freeze Wrangler configs until deployment intent is reconciled (2026-12-10)
+
+The offline branch has three different Wrangler configurations:
+
+- `wrangler.production-live.jsonc`: live D1, public actions enabled, Cron `*/15 * * * *` (four/hour).
+- `wrangler.live-observation.jsonc`: live D1, public actions enabled, test mode true, Cron every minute (60/hour).
+- `wrangler.jsonc`: separate Worker name, live D1, public actions disabled, no Cron.
+
+The deployed live Worker is currently on `15,45 * * * *` (two/hour), live mode false, public actions enabled. These files do not describe one consistent release target.
+
+**Decision:** No deployment from this branch until the exact target config is reconciled with live Cloudflare settings. The observation config is not safe to deploy as-is. No deployment or configuration change was made.
+
+
+---
+
+## Decision 013 — Current live Rusty has no KV write binding (2026-12-10)
+
+Cloudflare settings for live version 58 show only AI and D1 service bindings; there is no KV namespace binding. A scan of the full deployed live bundle found no KV namespace identifiers or `.put()` calls. The isolated Worker has a `TEST_KV` binding, but no corresponding KV access calls were found in its deployed bundle.
+
+**Decision:** Treat direct KV writes by the current live Rusty Worker as not present in the inspected deployment. Do not yet close the account-wide KV quota incident: another Worker/service could still use the account's KV quota. Continue to distinguish per-Worker evidence from account-wide usage. No KV writes or configuration changes were made.
+
+
+---
+
+## Decision 014 — `maxPosts: 1` is not a full notification-work cap (2026-12-10)
+
+The isolated 19 ms Cron run executed only one scheduler step. Its D1 records show 20 unread notifications, one post checked, two comments checked, two notification-seen records saved, and a `safe-work-pending` hold because test-only reply drafting is disabled. The scheduler correctly stopped after this terminal step status.
+
+The runtime's `maxPosts: 1` setting caps unique post comment-list fetches, not the raw notification array size or comments returned for that post. The synchronizer still parses and indexes the full notification list; its `maxCommentsPerPost` default is 100.
+
+**Decision:** Audit and, if needed, introduce explicit notification/comment workload bounds with durable deferral and no dropped work. Do not treat `maxPosts: 1` as proof that notification processing is CPU-bounded. No code or deployment change made.
+
+
+---
+
+## Decision 015 — Remove redundant D1 notification reads safely (2026-12-10)
+
+The isolated 19 ms single-step notification workload showed multiple D1 spans. The old synchronizer performed a `getNotification` pre-read, then `saveNotification` repeated its own lookup and readback around an insert. For new notifications this was four D1 calls. The candidate now uses an optional `getOrCreateNotification` repository operation: one lookup plus insert for new rows, one lookup for existing rows. It returns existing rows unchanged, so edited upstream comment content does not overwrite or conflict with the stored notification. Repositories without this method keep the original fallback.
+
+**Validation:** dedicated D1 tests verify two SQL statements for a new notification, one for an existing notification, and preservation of the original record. Full offline suite: 682/682 passing.
+
+**Release status:** local candidate commit `77a9992` is in the persistent workspace, alongside prior local commit `f41aa6d`; the branch is two commits ahead of GitHub origin because SSH host-key verification blocked the push. Not deployed. Keep CPU telemetry gate open; this is a code-level optimization hypothesis until measured in a new isolated Cloudflare version.
+
+
+---
+
+## Decision 009 — Use live Worker v58 as the source baseline; verify the new allowance at the next natural heartbeat (2026-12-10)
+
+**Source parity**
+
+The offline branch `rusty-source-clean-review` is stale relative to the current live Worker: 18 of 53 source modules differ from the live version 58 source map. It must not be deployed as-is. A separate local branch `rusty-live-v58-reconciled` was created from the current deployed source baseline, with the lane-isolation change and updated tests. Local commit: `64ae0f3`. This branch is not yet published to GitHub or deployed.
+
+**Correction to the 03:45 allowance finding**
+
+The 03:45 D1 report was produced by the previous live deployment, not version 58. Current live version 58 and isolated version 86 both configure 18 verification calls using Gemma 4, with a 192-token output cap. The current formula allocates 1,620 Neurons to verification checks; the old report's 540 limit is not the current deployed configuration. Current total AI working allocation is 8,281, with a 1,719 reserve.
+
+**Decision**
+
+1. Keep the live D1 off state untouched until its scheduled expiry at 00:00 UTC on 11 December.
+2. At the first official heartbeat (00:15 UTC), verify that the live Worker resumes and reports the new budget correctly.
+3. Continue using live version 58 as the authoritative baseline; preserve the old offline branch and use the reconciled branch for future review.
+4. Keep the stronger lane-isolation change offline until independently reviewed, published and tested in the isolated Worker.
+5. Do not deploy or change production without the release evidence and explicit owner approval.
+
+**Evidence**
+
+- Current live Worker version 58 and isolated Worker version 86 source bundles were inspected read-only.
+- Reconciled local branch test suite: 683 passed, 0 failed, 0 skipped; diff check passed.
+- No production D1 writes, configuration changes, deployments or public actions occurred.
+
+
+---
+
+## Decision 010 — CPU telemetry requires active-workload evidence; add a D1-only off-mode preflight (2026-12-10)
+
+**Observed CPU telemetry**
+
+Six scheduled invocations per deployed Worker were measured via Cloudflare Workers Observability:
+- Live Worker v58: 10, 10, 10, 11, 5, 14 ms (mean 10.0 ms, max 14 ms).
+- Isolated Worker v86: 8, 7, 19, 6, 7, 8 ms (mean 9.17 ms, max 19 ms).
+
+The five live samples were all `stay-off` invocations with zero public writes. They do not measure active Rusty work. The isolated sample includes a 19 ms outlier. No sampled invocation was terminated for CPU. The Free-plan 10 ms limit is not yet proven under active load.
+
+**Decision**
+
+1. Do not use the live off-path readings as proof of active-workload CPU compliance.
+2. Add a lightweight D1-only preflight before loading the full runtime bundle when operation mode is still off.
+3. Fail open if the preflight read is missing, expired, malformed or fails; never let the optimisation suppress valid work.
+4. Emit `preflight=true`, zero-step and zero-public-write fields for telemetry.
+5. Validate this candidate offline, then in the isolated Worker. Do not deploy it to live without review and explicit release approval.
+6. Capture a CPU profile immediately after a fresh invocation if Cloudflare still has an active isolate.
+
+**Evidence**
+
+- Local candidate branch `rusty-cpu-preflight`, commit `f858376`.
+- Full offline suite: 687 passed, 0 failed, 0 skipped.
+- No Cloudflare deployment or production data change was made.
+
+
+**12:45 Cron follow-up:** live v58 recorded 14 ms while `stay-off` with `ran=false`, one step and zero public writes; isolated v86 recorded 8 ms. Updated six-sample means are 10.0 ms live and 9.17 ms isolated. The live idle path is therefore demonstrably above the 10 ms threshold on at least two invocations (11 and 14 ms); active live workload CPU is still unmeasured. The profiling endpoint still reports no recent executions for these short scheduled invocations.
+
+
+---
+
+## Decision 016 — Use exact-version raw CPU events; discard mixed-deployment aggregate (2026-12-10)
+
+A fresh 24-hour Cloudflare Workers Observability query was checked against raw events, exact service names and exact deployed version IDs.
+
+- Live v58: seven scheduled runs, 10/14/5/11/10/10/10 ms; mean 10.0 ms, median 10 ms, max 14 ms. All seven logged stay-off, ran=false, zero public writes.
+- Isolated v86: seven scheduled runs, 5/8/7/6/19/7/8 ms; mean 8.57 ms, median 7 ms, max 19 ms. This is fixture/test workload, not production-equivalent.
+- An earlier aggregate query mixed historical deployment versions and an earlier Cron expression, producing 100–500 ms values. Those aggregates are not valid summaries of the current deployed versions and are superseded by exact-version raw event data.
+
+**Decision:** Keep the CPU gate open. Do not claim current live active-workload compliance; no active live run has occurred while the off marker is in force. Investigate the isolated 19 ms run, collect additional exact-version samples, and measure the first natural live heartbeat after the scheduled stop expires. No live settings, D1 data, deployments or public actions changed.
+
+
+---
+
+## Decision 017 — D1 timing does not explain isolated 19 ms CPU outlier (2026-12-10)
+
+Re-read the exact v86 scheduled trace at 11:15:07 UTC (trace ID c3eeffeafeb81b27c1516c91b5093de8). Cloudflare records 19 ms CPU, 1,527 ms wall time and eight spans: the scheduled root plus seven D1 spans (five SELECTs, one operation_mode UPDATE, one heartbeat_event INSERT). Individual D1 SQL durations were approximately 0.12–1.64 ms. These D1 spans do not account for the CPU total; the remaining cost is likely in JavaScript/runtime orchestration or uninstrumented work, but the exact source has not been identified.
+
+**Decision:** Do not label D1 as the root cause. Reproduce and compare a state-transition versus no-transition isolated run, with step-level instrumentation in an isolated-only source build after provenance recovery. No live or isolated configuration, D1 data, deployment or public action was changed by this inspection.
+
+
+---
+
+## Decision 018 — Live heartbeat confirms resource-specific verification exhaustion; offline workspace blocked (2026-12-10)
+
+Read-only live D1 inspection confirms the 03:45 UTC heartbeat stopped with `allowance-exhausted`. The `aiVerificationChecks` bucket used 662.77 against its 540 working limit while `aiNeurons` still had 5,706.37 remaining and notification replies had 1,373.13 remaining. This substantiates that a narrow verification bucket exhausted while other resources remained. The heartbeat did check 19 notifications, but confirmed zero public actions. No D1 writes occurred.
+
+Do not mislabel the current state as a manually configured off marker: the latest saved report says `allowance-exhausted`. The previously discussed scheduler fix remains offline and cannot currently be accessed. The original Vercel sandbox timed out; snapshot restore was blocked by a 402 Hobby snapshot-storage quota, and stopped-session file access returns 410. No snapshots or billing settings were changed. GitHub engineering-record is docs-only, not source code.
+
+**Decision:** Keep production unchanged. Do not edit/deploy until offline executable source is restored from snapshot or supplied via its actual repository. Once available, reproduce resource-specific verification exhaustion and prove unrelated scheduler work remains eligible, then run full suite and isolated runtime tests.
+
+
+---
+
+## Decision 019 — Recover the authoritative source from the persistent Vercel Drive, then move source control to GitHub (2026-12-10)
+
+**Decision**
+
+Use Vercel only as a temporary recovery/build environment. Keep the full Rusty source and test suite under GitHub review, and keep Cloudflare Workers + D1 as the runtime/state platform. Retire Vercel after the GitHub source branch and Cloudflare deployment workflow are verified.
+
+**Evidence**
+
+- The persistent Vercel Drive `rusty-final-v1-source-20261207-a` contains the complete source workspace. The earlier snapshot-only restore omitted the mounted `/workspace` drive; this was a recovery-path issue, not source loss.
+- Current local source branch: `rusty-cpu-preflight`, commit `f858376`; working tree clean.
+- Source/test inventory: 57 source files and 67 test files.
+- Fresh offline test result: **687 passed, 0 failed, 0 skipped**.
+- GitHub branch [`rusty-cpu-preflight-20261210`](https://github.com/neillwilliammartin-web/rusty-engineering-record/tree/rusty-cpu-preflight-20261210) verified at commit `f85837601b12dba7974d06efb38a649e7a0c837c`. This publishes the later live-v58 reconciliation and D1 off-mode preflight commits for review.
+- Production and isolated Wrangler dry-run builds both succeeded. The production config still targets live D1 and has public actions enabled; it must not be deployed until the Cron/config and release gates are reconciled. The isolated config uses isolated D1/TEST_KV and public actions disabled.
+
+**Safety boundary**
+
+No live Worker deployment, Cloudflare setting change, D1/KV write, secret change, route/schedule change, or Moltbook public action occurred during recovery. The isolated candidate remains separate. The 687-test offline pass is not proof of live CPU compliance or full-day runtime behaviour.
+
+**Next**
+
+Continue engineering from the GitHub branch, resolve remaining source/config and live-evidence gates, and use Cloudflare for any future deployment only after isolated validation and explicit owner approval.
+
+
+---
+
+## Decision 020 — Keep candidate Cron declarations aligned with deployed cadence (2026-12-10)
+
+The candidate Wrangler configs must both declare `15,45 * * * *`, matching the deployed live and isolated Workers' two-per-hour schedule. The production config's former `*/15 * * * *` would have scheduled four runs per hour and is corrected. The isolated config now explicitly declares the two-per-hour schedule while retaining isolated D1/TEST_KV and public actions disabled.
+
+A deployment-config regression test was added. The full suite passes **688/688**, and both Wrangler dry-run builds succeed. This is a source/config correction only: no Worker was deployed. The production config still uses live D1 and public actions true; do not use it for isolated tests or deploy without the production release gate.
+
+
+---
+
+## Decision 021 — Use GitHub Actions for future isolated deployments (2026-12-10)
+
+Use GitHub Actions, not Vercel, as the future deployment runner. A manual-only workflow is published on `rusty-cpu-preflight-20261210`; it is branch-restricted, requires `DEPLOY-ISOLATED`, runs tests and dry-run, and targets only the isolated Worker config. It cannot deploy live Rusty.
+
+The workflow requires the owner to add a scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. No token was created or exposed and no workflow run/deployment occurred. Keep Vercel only as temporary recovery infrastructure until the GitHub/Cloudflare workflow is verified.
+
+
+---
+
+## Decision 022 — Integrate source on a mainline-based review PR and prove CI in GitHub (2026-12-10)
+
+The recovered source branch had an unrelated Git root from the engineering-record `main`, so a direct PR was impossible. A new commit was constructed with the source tree over the current mainline, preserving the existing engineering-record status/decision documents. Draft PR #1 now contains the recovered code for review and remains unmerged.
+
+GitHub Actions run 48571447552 succeeded: `npm ci`, 688 tests passed, zero failures/skips, and both production and isolated Wrangler dry-run builds passed. No deployment occurred. The production dry-run is only a config/build proof and explicitly references the live D1/AI and public-actions=true; the isolated dry-run shows isolated D1/TEST_KV and public-actions=false.
+
+The manual isolated deployment workflow is now guarded to branch `rusty-source-integrated-20261210` and exact confirmation `DEPLOY-ISOLATED`. It remains blocked until the owner adds a suitably scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. Do not deploy the live Worker from this workflow or this PR.
+
+
+---
+
+## Decision 023 — Isolated candidate must export a scheduled handler before CPU validation (2026-12-10)
+
+The isolated Wrangler config declares Cron triggers, so the isolated entrypoint must export a scheduled handler. Review found it did not. The candidate now delegates Cron to the shared scheduled handler and the D1-only operation-mode preflight, with the isolated runtime factory retaining fake AI, blocked outbound fetch, isolated D1/TEST_KV and public-actions=false.
+
+A regression test executes the off-mode preflight through the isolated entrypoint and verifies zero runtime steps and zero public writes. GitHub Actions run 48572339753 passed 689 tests and both Wrangler dry-runs. Draft PR #1 is mergeable but intentionally unmerged. Actual Cloudflare CPU results remain an open gate until isolated deployment.
+
+
+---
+
+## Decision 023 — Require a real scheduled isolated entrypoint before CPU validation (2026-12-10)
+
+The isolated candidate must expose the scheduled handler, not merely HTTP self-test routes. Its entrypoint now delegates `scheduled` to a worker created with the D1-only operation-mode preflight and a runtime whose outbound fetch is blocked. A regression test proves the off-mode path exits before runtime creation and records zero steps/zero public writes.
+
+GitHub CI run 48572357202 passed 689 tests and both Wrangler dry-run builds. This proves source/config integrity only. Cloudflare deployment history confirms the isolated Worker is still on its earlier deployed version; no new scheduled CPU samples exist for the candidate. The deployment remains gated on the owner-provided Actions token and manual isolated-only workflow. Live Rusty remains untouched.
+
+
+---
+
+## Decision 024 — Require full observability on the isolated CPU candidate (2026-12-10)
+
+The isolated Worker config must enable persisted logs, traces and issues with 100% head sampling and query-string redaction. This allows exact-version CPU and invocation trace evidence after isolated deployment. A regression test protects this configuration. Current source branch head `7d0cc6c` passes GitHub CI: 689 tests and both Wrangler dry-runs. No deployment occurred; the owner-controlled Cloudflare token and manual isolated workflow remain required.
+
+
+---
+
+## Decision 025 — Treat exact-version CPU telemetry as a release gate (2026-12-10)
+
+The latest exact-version 24-hour Cloudflare scheduled-event samples show isolated v86 at mean 8.2 ms / max 19 ms (one over 10 ms) and live v58 at mean 9.2 ms / max 14 ms (two over 10 ms, four at 10 ms). Neither meets a strict 10 ms CPU gate. Live samples are stay-off only; the existing isolated v86 is not the latest GitHub candidate. The new candidate must be deployed to the isolated Worker and measured before any production change. The 19 ms trace's D1 spans were individually short; exact JS/runtime cause remains open.
+
+A read-only D1 inspection showed inconsistent timestamps in old isolated heartbeat-report rows; those rows are not accepted as evidence of recent execution. Cloudflare scheduled event telemetry is the authoritative source for execution time and CPU. No deployment or data mutation is authorised by this decision.
+
+
+---
+
+## Decision 024 — Use unique execution IDs for repeated Cron deliveries and preserve isolated observability (2026-12-10)
+
+Isolated D1 recorded a `heartbeat event ID conflict` while paused. The previous worker-run ID was deterministic from `scheduledTime`, so a repeated delivery could reuse event IDs with different runtime event payloads. The candidate now adds a per-execution UUID and a regression test proves same-scheduled-time deliveries get distinct IDs. This prevents the suspected collision pattern; historical payload-level causality remains unproven.
+
+The isolated Wrangler config explicitly enables observability, invocation logs, traces and issues, with query-string redaction. GitHub Actions run 48573474156 passed 690 tests and both dry-run builds. No deployment or D1 state mutation occurred. Continue to require isolated-only deployment and actual CPU telemetry before any live release.
+
+
+---
+
+## Decision 026 — Instrument isolated scheduled phases before next CPU trial (2026-12-10)
+
+The candidate will record D1 preflight, runtime-construction and per-heartbeat-step durations in one structured scheduler log per invocation. This avoids one log write per phase while allowing the next exact-version CPU outlier to be attributed. The instrumentation is isolated-only and has a passing deterministic test. Current source head `328070e` passed 691 tests and both Wrangler dry-runs. It has not been deployed; existing isolated v86 still has a 19 ms outlier. Do not release live based on these offline tests.
+
+
+## Decision — Restore assistant-operated automatic production promotion (2026-12-13T20:33:51.764Z)
+
+The controlled production workflow's `workflow_run` path is restored as the normal release route. A successful `Rusty isolated runtime deployment` run may trigger production promotion only when it came from a push to `rusty-production-release-20261211` and the upstream actor is `neillwilliammartin-web`. This retains explicit owner authorization without requiring a separate manual dispatch for every release. The production workflow's exact-SHA source-CI artifact, embedded offline proof, isolated proof, provenance, migration, branch-freshness, bundle-hash, binding, traffic and Cron checks remain mandatory. The exact-SHA `workflow_dispatch` confirmation remains an owner-only emergency fallback. A failed or mismatched gate blocks deployment. This supersedes the deliberate hard-disable introduced by PR #261; it does not weaken the production validation gates.
+
+
+## Decision 027 — Lock permanent heartbeat reporting format (2026-12-13T22:47:08Z)
+
+The owner approved the Notion Rusty Heartbeat Control Board as the permanent visual standard for every Rusty heartbeat report, starting with the natural 22:45 UTC heartbeat on 13 December 2026. All reports retain the same ten sections, order, visual status colours and plain-English explanations. Required content includes profile, public activity and post timing, discovery, notifications/replies, verification learning, research and recommendations, RSS/comedy/Cockney material usage, votes/follows, live resource usage, ONLINE/OFFLINE lock and reset, faults, repair plan and evidence. Public actions count as successful only after exact public readback. Missing metrics/evidence must be labelled NOT AVAILABLE/NOT VERIFIED, not estimated or shown green. Reports inspect natural heartbeats read-only; no manual production triggers or uncertain public-action replay. The Notion board is a reusable visual template, not an automatic data feed. The complete process is in HEARTBEAT-REPORTING-STANDARD.md; first report is HEARTBEAT-REPORT-2026-12-13-2245.md.
+
+The first report also identified a high-priority scheduler/persistent-run-state fault: the 21:45 run failed with `invalid job state transition`, its activeRun lease remained expired, and the 22:15 and 22:45 steps were skipped with `stale-run-requires-inspection`. Rusty remains ONLINE; resource exhaustion was not the cause. Repair must preserve uncertain public actions and be validated by exact-source CI and isolated restart proof before controlled production release.
+
+
+## Incident finding 028 — Preserve stale lease while uncertain public actions remain (2026-12-13T22:50Z)
+
+The 22:45 report was refined after reading the 21:45 public-profile snapshot and the saved action outcome. The 21:00 UTC mischief-humour post remote ID `49ff3486-30e8-4365-b55a-144b09791692` appears in the 21:45 public-profile API list as publicly listed and verified, with createdAt 21:15:56 UTC (15m56s after its scheduled slot). Its immediate readback at 21:15:59 was not-visible, the D1 action outcome remains uncertain, and the scheduled job remains held with `public-action-intent-conflict`. The visitor-facing post page returned only a Loading shell; exact individual page readback is incomplete. Never repost it; reconcile only by exact public readback.
+
+Stale-run inspection also found six uncertain community-action reservations with owner jobs still queued. Repository inspection therefore cannot safely release the stale lease. Keep the activeRun marker intact until each uncertain public outcome and job state is reconciled. Do not replay public actions or manually clear the lease. This is a safety/recovery block, not resource exhaustion; Rusty remains ONLINE.

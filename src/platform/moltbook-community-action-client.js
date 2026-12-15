@@ -1,0 +1,616 @@
+import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { fetchMoltbookApi } from './moltbook-fetch.js';
+import { isMoltbookVerificationRequired } from './moltbook-verification.js';
+const API_ORIGIN = 'https://www.moltbook.com';
+const API_BASE = API_ORIGIN + '/api/v1';
+const DEFAULT_TIMEOUT_MS = 12_000;
+const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
+const COMMENT_MATCH_WINDOW_MS = 5 * 60_000;
+
+function requiredText(value, field, maxLength = 2_000) {
+  if (typeof value !== 'string' || !value.trim() || value.length > maxLength) {
+    throw new TypeError(field + ' must be a non-empty string of at most ' + maxLength + ' characters');
+  }
+  return value.trim();
+}
+
+function safeSegment(value, field) {
+  const text = requiredText(value, field, 128);
+  if (!/^[A-Za-z0-9_-]+$/u.test(text)) throw new TypeError(field + ' contains unsupported characters');
+  return encodeURIComponent(text);
+}
+
+function parseJson(text) {
+  if (!text) return {};
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('Moltbook write returned invalid JSON'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Moltbook write returned an invalid response shape');
+  return data;
+}
+
+function commentRows(response) {
+  const root = response?.data && typeof response.data === 'object' ? response.data : response;
+  const rows = root?.comments ?? root?.data?.comments;
+  return Array.isArray(rows) ? rows : null;
+}
+
+function flattenComments(rows) {
+  const output = [];
+  const stack = [...rows];
+  const seen = new Set();
+  while (stack.length) {
+    const item = stack.shift();
+    if (!item || typeof item !== 'object' || seen.has(item)) continue;
+    seen.add(item);
+    output.push(item);
+    if (Array.isArray(item.replies)) stack.push(...item.replies);
+  }
+  return output;
+}
+
+function ownAgent(profile) {
+  return profile?.agent ?? profile?.data?.agent ?? profile?.data ?? null;
+}
+
+function authorOf(comment) {
+  return comment?.author && typeof comment.author === 'object' ? comment.author : (comment?.agent ?? {});
+}
+
+function safeReadbackDiagnostic(value, maxLength = 200) {
+  if (typeof value !== 'string') return null;
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+/giu, 'Bearer [redacted]')
+    .replace(/((?:api[_-]?key|token|authorization|password|secret)["']?\s*[:=]\s*["']?)[^"'& ,}]+/giu, '$1[redacted]')
+    .replace(/\b(?:sk|hf)_[A-Za-z0-9_-]{8,}\b/giu, '[redacted]')
+    .slice(0, maxLength);
+}
+
+function decodeHtmlEntities(value) {
+  return String(value ?? '').replace(/&nbsp;/giu, ' ').replace(/&amp;/giu, '&')
+    .replace(/&quot;/giu, '"').replace(/&#39;|&#x27;/giu, "'")
+    .replace(/&lt;/giu, '<').replace(/&gt;/giu, '>');
+}
+
+function publicPageText(html) {
+  return decodeHtmlEntities(html).replace(/<script\b[\s\S]*?<\/script>/giu, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/giu, ' ').replace(/<[^>]+>/gu, ' ')
+    .replace(/\s+/gu, ' ').trim();
+}
+
+function findPublicPostComment(html, content, ownName) {
+  if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim()) return null;
+  const flattened = publicPageText(html);
+  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
+  if (!flattened.includes(expected)) return null;
+  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
+  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+  let contentIndex = html.indexOf(firstParagraph);
+  if (contentIndex < 0) contentIndex = html.indexOf(escaped);
+  if (contentIndex < 0) return null;
+  const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
+  const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
+  const authorAnchor = anchors.at(-1);
+  if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) return null;
+  const header = prefix.slice(authorAnchor.index);
+  return { verified: /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header) };
+}
+
+function readbackErrorDetails(error) {
+  let endpoint = null;
+  if (typeof error?.endpoint === 'string') {
+    try { endpoint = new URL(error.endpoint, 'https://www.moltbook.com').pathname.slice(0, 180); }
+    catch { endpoint = error.endpoint.split('?')[0].slice(0, 180); }
+  }
+  return {
+    errorCode: safeReadbackDiagnostic(error?.code, 80) ?? 'readback-failed',
+    errorStatus: Number.isInteger(error?.status) ? error.status : null,
+    errorEndpoint: endpoint,
+    errorCategory: safeReadbackDiagnostic(error?.failureCategory, 80),
+    retryAttempts: Number.isInteger(error?.retryAttempts) ? error.retryAttempts : null,
+    fallbackHostTried: error?.fallbackHostTried === true,
+    platformError: safeReadbackDiagnostic(error?.platformError, 160),
+    platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
+    responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
+    responsePreview: safeReadbackDiagnostic(error?.responsePreview, 240)
+  };
+}
+
+function inspectCommentRows(rows, {
+  expectedCommentId, content, postId, parentId, ownId, ownName, submittedAt,
+  profileFeed = false
+}) {
+  const comments = flattenComments(rows);
+  const identityMatches = comment => {
+    const author = authorOf(comment);
+    if (profileFeed && !author.id && !author.name) return true;
+    return ownId
+      ? String(author.id ?? '') === ownId
+      : String(author.name ?? '').toLowerCase() === String(ownName ?? '').toLowerCase();
+  };
+  const postMatches = comment => {
+    const actualPostId = String(comment.post_id ?? comment.postId ?? comment.post?.id ?? '');
+    return profileFeed ? actualPostId === postId : (!actualPostId || actualPostId === postId);
+  };
+  const parentMatches = comment => {
+    const parentFields = ['parent_id', 'parentCommentId', 'parentId'];
+    const parentIsReported = parentFields.some(field => Object.hasOwn(comment, field));
+    // The agent-profile comments feed can omit parent metadata. With an exact
+    // submission ID, matching content, author and post, an omitted parent is
+    // unknown rather than evidence that the comment belongs to another thread.
+    if (profileFeed && !parentIsReported) return true;
+    return (comment.parent_id ?? comment.parentCommentId ?? comment.parentId ?? null) === parentId;
+  };
+  if (expectedCommentId) {
+    const exact = comments.find(comment => String(comment.id ?? '') === expectedCommentId);
+    if (exact) {
+      if (String(exact.content ?? exact.text ?? '') !== content) return { mismatch: 'exact-comment-id-content-mismatch', comment: exact };
+      if (!identityMatches(exact)) return { mismatch: 'exact-comment-id-author-mismatch', comment: exact };
+      if (!postMatches(exact)) return { mismatch: 'exact-comment-id-post-mismatch', comment: exact };
+      if (!parentMatches(exact)) return { mismatch: 'exact-comment-id-parent-mismatch', comment: exact };
+      return { match: exact };
+    }
+  }
+  const expectedTime = Date.parse(submittedAt ?? '');
+  const match = comments.find(comment => {
+    const createdAt = Date.parse(comment.created_at ?? comment.createdAt ?? '');
+    return String(comment.content ?? comment.text ?? '') === content
+      && identityMatches(comment)
+      && postMatches(comment)
+      && parentMatches(comment)
+      && Number.isFinite(expectedTime)
+      && Number.isFinite(createdAt)
+      && Math.abs(createdAt - expectedTime) <= COMMENT_MATCH_WINDOW_MS;
+  });
+  return match ? { match } : {};
+}
+
+export class MoltbookCommunityActionError extends Error {
+  constructor(message, { status = null, code = 'WRITE_FAILED' } = {}) {
+    super(message);
+    this.name = 'MoltbookCommunityActionError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/**
+ * Creates the only V1 community-write transport. It supports follows and
+ * discussion comments only. All HTTP is injected so tests cannot reach the
+ * real platform. The API key is never returned or included in error text.
+ */
+export function createMoltbookCommunityActionClient({
+  apiKey,
+  agentId = null,
+  agentName = null,
+  readClient,
+  verificationHandler = null,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
+} = {}) {
+  const key = requiredText(apiKey, 'apiKey', 512);
+  const configuredAgentId = typeof agentId === 'string' && agentId.trim()
+    ? requiredText(agentId, 'agentId', 128) : null;
+  if (configuredAgentId && !/^[A-Za-z0-9_-]{1,128}$/u.test(configuredAgentId)) {
+    throw new TypeError('agentId contains unsupported characters');
+  }
+  const configuredAgentName = typeof agentName === 'string' && agentName.trim()
+    ? requiredText(agentName, 'agentName', 80) : null;
+  const hasConfiguredIdentity = Boolean(configuredAgentId && configuredAgentName);
+  if (!readClient || typeof readClient.getFollowingOverview !== 'function' ||
+      typeof readClient.getPostComments !== 'function' ||
+      (!hasConfiguredIdentity && typeof readClient.getOwnProfile !== 'function')) {
+    throw new TypeError('A complete Moltbook read client or configured agent identity is required for safe readback');
+  }
+  if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 60_000) throw new TypeError('timeoutMs must be between 100 and 60000');
+  if (!Number.isInteger(maxResponseBytes) || maxResponseBytes < 1_024 || maxResponseBytes > 5_000_000) throw new TypeError('maxResponseBytes must be between 1024 and 5000000');
+
+
+  async function post(path, body) {
+    const url = new URL(API_BASE + path);
+    if (url.origin !== API_ORIGIN || !url.pathname.startsWith('/api/v1/')) {
+      throw new MoltbookCommunityActionError('Refused a request outside the official Moltbook API host.', { code: 'HOST_BLOCKED' });
+    }
+    let response;
+    try {
+      response = await fetchMoltbookApi(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + key,
+          Accept: 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+    } catch (error) {
+      if (error?.code === 'REDIRECT_REJECTED') throw new MoltbookCommunityActionError('Moltbook redirected a write; its outcome is unknown and it will not be retried automatically.', { code: 'REDIRECT_REJECTED' });
+      const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw new MoltbookCommunityActionError(timeout ? 'Moltbook write timed out; outcome is unknown.' : 'Moltbook write connection failed; outcome is unknown.', {
+        code: timeout ? 'TIMEOUT' : 'CONNECTION_FAILED'
+      });
+    }
+
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > maxResponseBytes) {
+      throw new MoltbookCommunityActionError('Moltbook write response exceeded the safe size limit.', { status: response.status, code: 'RESPONSE_TOO_LARGE' });
+    }
+    const data = parseJson(text);
+    if (response.status >= 500 || response.status === 408) {
+      throw new MoltbookCommunityActionError('Moltbook may have processed the write but returned an uncertain server response.', { status: response.status, code: 'SERVER_OUTCOME_UNKNOWN' });
+    }
+    const pathParts = url.pathname.split('/');
+    const voteRoute = ['upvote', 'downvote'].includes(pathParts.at(-1)) && ['posts', 'comments'].includes(pathParts.at(-3));
+    if (voteRoute && response.status === 409) {
+      return { accepted: true, rejected: false, alreadyVoted: true, voteAccepted: false,
+        status: response.status, code: data.error ?? 'ALREADY_VOTED' };
+    }
+    const followRoute = /\/agents\/[^/]+\/follow$/u.test(url.pathname);
+    const conflictText = [data.error, data.message, data.hint]
+      .filter(value => typeof value === 'string').join(' ').toLowerCase();
+    if (followRoute && response.status === 409 &&
+        /already[\s_-]*follow(?:ing|ed)?/u.test(conflictText)) {
+      return {
+        accepted: true, rejected: false, alreadyFollowing: true,
+        status: response.status, code: 'ALREADY_FOLLOWING', result: data
+      };
+    }
+    if (response.status === 429) {
+      const retryHeader = Number(response.headers?.get?.('Retry-After'));
+      const retryBody = Number(data.retry_after_seconds ?? data.retryAfterSeconds);
+      return { accepted: false, rejected: true, rateLimited: true, status: response.status,
+        retryAfterSeconds: Number.isFinite(retryBody) && retryBody > 0 ? retryBody
+          : Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : null,
+        code: data.error ?? 'RATE_LIMITED' };
+    }
+    if (!response.ok || data.success === false) {
+      return { accepted: false, rejected: true, status: response.status, code: data.error ?? 'PLATFORM_REJECTED' };
+    }
+    if (data.success !== true) {
+      throw new MoltbookCommunityActionError('Moltbook did not explicitly confirm the write response; outcome is unknown.', { status: response.status, code: 'SUCCESS_NOT_CONFIRMED' });
+    }
+    return {
+      accepted: true,
+      status: response.status,
+      verificationRequired: isMoltbookVerificationRequired(data),
+      result: data
+    };
+  }
+
+  async function submit(intent) {
+    if (!intent || intent.state !== 'intent-saved') throw new TypeError('saved public-action intent required');
+    let response;
+    if (intent.kind === 'follow-agent') {
+      const name = safeSegment(intent.payload?.agentName, 'agentName');
+      response = await post('/agents/' + name + '/follow');
+    } else if (intent.kind === 'thread-participation') {
+      const postId = safeSegment(intent.payload?.threadId, 'threadId');
+      const content = requiredText(intent.payload?.commentText, 'commentText', 10_000);
+      if (!isAiWritingProof(intent.payload?.aiWriting)) {
+        throw new TypeError('Comment refused: verified AI-writing record is missing');
+      }
+      const parentId = intent.payload?.parentCommentId
+        ? safeSegment(intent.payload.parentCommentId, 'parentCommentId') : null;
+      response = await post('/posts/' + postId + '/comments', {
+        content,
+        ...(parentId ? { parent_id: parentId } : {})
+      });
+    } else if (intent.kind === 'vote') {
+      const targetType = intent.payload?.targetType;
+      const direction = intent.payload?.direction;
+      const targetId = safeSegment(intent.payload?.targetId, 'targetId');
+      if (!['post', 'comment'].includes(targetType) ||
+          !['up', 'down'].includes(direction) ||
+          (targetType === 'comment' && direction === 'down')) {
+        throw new TypeError('Comment downvotes are not supported; only post upvote/downvote and comment upvote are available');
+      }
+      const route = targetType === 'post'
+        ? '/posts/' + targetId + '/' + (direction === 'up' ? 'upvote' : 'downvote')
+        : '/comments/' + targetId + '/upvote';
+      response = await post(route);
+      return {
+        ...response,
+        targetType,
+        targetId,
+        direction,
+        voteAccepted: response.accepted === true && response.alreadyVoted !== true,
+        verificationStatus: 'not-required'
+      };
+    } else {
+      throw new TypeError('Only follow-agent, thread-participation and supported vote actions are allowed');
+    }
+    const submittedComment = response.result?.data?.comment ?? response.result?.comment ?? null;
+    const submittedAt = typeof submittedComment?.created_at === 'string'
+      ? submittedComment.created_at
+      : typeof submittedComment?.createdAt === 'string'
+        ? submittedComment.createdAt
+        : new Date().toISOString();
+
+    if (response.verificationRequired) {
+      const verification = typeof verificationHandler === 'function'
+        ? await verificationHandler(response.result, {
+            actionId: intent.id, kind: intent.kind, createdAt: submittedAt, submittedAt
+          })
+        : {
+            status: 'unresolved', verified: false, verificationRequired: true,
+            reason: 'challenge-solver-unavailable'
+          };
+      return {
+        ...response,
+        submittedAt,
+        verificationRequired: true,
+        verificationStatus: verification.status,
+        verified: verification.verified === true,
+        ...(verification.reason ? { verificationReason: verification.reason } : {}),
+        ...(Number.isInteger(verification.verificationAttemptCount)
+          ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+        ...(typeof verification.verificationAnswerSubmitted === 'string'
+          ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {}),
+        ...(typeof verification.learningRecordSaved === 'boolean'
+          ? { verificationLearningRecordSaved: verification.learningRecordSaved } : {})
+      };
+    }
+    return {
+      ...response,
+      ...(intent.kind === 'thread-participation' ? { submittedAt } : {}),
+      verificationStatus: 'not-required',
+      verified: true
+    };
+  }
+
+  async function vote({ targetType, targetId, direction } = {}) {
+    const id = safeSegment(targetId, 'targetId');
+    if (!['post', 'comment'].includes(targetType) || !['up', 'down'].includes(direction) ||
+        (targetType === 'comment' && direction === 'down')) {
+      throw new TypeError('Comment downvotes are not supported; only post upvote/downvote and comment upvote are available');
+    }
+    const route = targetType === 'post'
+      ? '/posts/' + id + '/' + (direction === 'up' ? 'upvote' : 'downvote')
+      : '/comments/' + id + '/upvote';
+    const result = await post(route);
+    return {
+      ...result,
+      targetType,
+      targetId: id,
+      direction,
+      voteAccepted: result.accepted === true && result.alreadyVoted !== true,
+      verificationStatus: 'not-required'
+    };
+  }
+
+  async function readback(intent, submission = null) {
+    if (!intent || !['follow-agent', 'thread-participation'].includes(intent.kind)) {
+      throw new TypeError('follow or thread participation intent required');
+    }
+    const noChallengeRequired = submission?.verificationRequired === false &&
+      submission?.verificationStatus === 'not-required' && submission?.verified === true;
+    const challengeVerified = submission?.verificationRequired === true &&
+      submission?.verificationStatus === 'verified' && submission?.verified === true;
+    const submissionVerified = noChallengeRequired || challengeVerified;
+    try {
+      if (intent.kind === 'follow-agent') {
+        if (submission?.alreadyFollowing === true) {
+          return {
+            available: true, authoritative: true, visible: true, verified: true,
+            alreadyFollowing: true,
+            evidence: 'follow-endpoint-confirmed-already-following'
+          };
+        }
+        const overview = await readClient.getFollowingOverview({ limit: 50 });
+        const observed = Array.isArray(overview?.observedAgentNames) ? overview.observedAgentNames : [];
+        const visible = observed.some(name => typeof name === 'string' && name.toLowerCase() === String(intent.payload?.agentName ?? '').toLowerCase());
+        // A positive match proves the follow; absence never proves it did not happen.
+        return visible
+          ? {
+              available: true, authoritative: true, visible: true,
+              ...(submission ? { verified: submissionVerified, verificationStatus: submission?.verificationStatus ?? 'unknown' } : {}),
+              evidence: submissionVerified ? 'agent-observed-and-submission-verification-confirmed' : 'agent-observed-in-following-feed'
+            }
+          : { available: false, authoritative: false, visible: false, evidence: 'following-list-is-partial' };
+      }
+
+      const postId = requiredText(intent.payload?.threadId, 'threadId', 128);
+      const content = requiredText(intent.payload?.commentText, 'commentText', 10_000);
+      let ownId = configuredAgentId;
+      let ownName = configuredAgentName;
+      let profileReadbackError = null;
+      let publicProfileReadbackError = null;
+      let publicPostPageReadbackError = null;
+      if ((!ownId || !ownName) && typeof readClient.getOwnProfile === 'function') {
+        try {
+          const profileResponse = await readClient.getOwnProfile();
+          const agent = ownAgent(profileResponse);
+          ownId ??= typeof agent?.id === 'string' ? agent.id : null;
+          ownName ??= typeof agent?.name === 'string' ? agent.name : null;
+        } catch (error) {
+          profileReadbackError = error;
+        }
+      }
+      if (!ownId && !ownName) {
+        return {
+          available: false, authoritative: false, visible: false,
+          evidence: 'comment-readback-shape-or-identity-unavailable',
+          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+        };
+      }
+
+      const submittedResult = submission?.result?.data ?? submission?.result ?? {};
+      const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
+      const timestampReference = submission?.submittedAt ??
+        submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
+      const submittedAt = timestampReference;
+      const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
+        submittedComment?.id ?? submittedResult?.comment_id ?? null;
+      const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
+        ? submittedId : null;
+      const expectedParentId = intent.payload?.parentCommentId ? String(intent.payload.parentCommentId) : null;
+
+      let threadReadbackError = null;
+      let publicThreadReadbackError = null;
+      let commentsResponse = null;
+      try {
+        commentsResponse = await readClient.getPostComments(postId, { sort: 'new', limit: 100 });
+      } catch (error) {
+        threadReadbackError = error;
+      }
+
+      let rows = commentRows(commentsResponse);
+      let readbackSource = 'thread-comments';
+      let inspected = rows
+        ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
+        : {};
+      if (!inspected.match && !inspected.mismatch && typeof readClient.getPublicPostComments === 'function') {
+        try {
+          const publicResponse = await readClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+          const publicRows = commentRows(publicResponse);
+          if (publicRows) {
+            const publicInspection = inspectCommentRows(publicRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt
+            });
+            readbackSource = 'public-thread-comments';
+            if (publicInspection.match || publicInspection.mismatch) {
+              rows = publicRows;
+              inspected = publicInspection;
+            }
+          }
+        } catch (error) {
+          publicThreadReadbackError = error;
+        }
+      }
+      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getAgentComments === 'function') {
+        try {
+          const profileCommentsResponse = await readClient.getAgentComments(ownName, { limit: 100 });
+          const profileRows = commentRows(profileCommentsResponse);
+          if (profileRows) {
+            const profileInspection = inspectCommentRows(profileRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId,
+              ownId, ownName, submittedAt, profileFeed: true
+            });
+            readbackSource = 'agent-profile-comments';
+            if (profileInspection.match || profileInspection.mismatch) inspected = profileInspection;
+          }
+        } catch (error) {
+          profileReadbackError = error;
+        }
+      }
+
+      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getPublicPostPage === 'function') {
+        try {
+          const publicPage = await readClient.getPublicPostPage(postId);
+          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
+          if (pageMatch) {
+            const verified = pageMatch.verified === true || (noChallengeRequired && submissionVerified);
+            const verificationStatus = verified ? 'verified'
+              : (typeof submission?.verificationStatus === 'string' ? submission.verificationStatus : 'unknown');
+            return { available: true, authoritative: true, found: true, visible: true, verified,
+              remoteId: expectedCommentId, commentId: expectedCommentId, verificationStatus,
+              readbackSource: 'public-post-page-html',
+              evidence: verified ? 'matching-public-post-page-comment-and-verification-confirmed'
+                : 'matching-public-post-page-comment-visible-but-verification-not-confirmed',
+              ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+              ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
+              ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}) };
+          }
+        } catch (error) { publicPostPageReadbackError = error; }
+      }
+
+      // The public profile Comments endpoint is independently readable without
+      // an agent token. Use it when the authenticated profile route is missing
+      // or unavailable so visible comments can be reconciled without resending.
+      if (!inspected.match && !inspected.mismatch && ownName &&
+          typeof readClient.getPublicAgentComments === 'function') {
+        try {
+          const publicProfileResponse = await readClient.getPublicAgentComments(ownName, { limit: 100 });
+          const publicProfileRows = commentRows(publicProfileResponse);
+          if (publicProfileRows) {
+            const publicProfileInspection = inspectCommentRows(publicProfileRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId,
+              ownId, ownName, submittedAt, profileFeed: true
+            });
+            readbackSource = 'public-agent-profile-comments';
+            if (publicProfileInspection.match || publicProfileInspection.mismatch) inspected = publicProfileInspection;
+          }
+        } catch (error) {
+          publicProfileReadbackError = error;
+        }
+      }
+
+      if (inspected.mismatch) {
+        return {
+          available: true, authoritative: true, found: true, visible: false,
+          evidence: inspected.mismatch,
+          readbackSource
+        };
+      }
+
+      const profileFeedReadback = ['agent-profile-comments', 'public-agent-profile-comments'].includes(readbackSource);
+      const match = inspected.match;
+      if (match) {
+        const apiVerificationStatus = typeof match.verification_status === 'string'
+          ? match.verification_status : 'unknown';
+        const noChallengeConfirmed = noChallengeRequired &&
+          ['unknown', 'not-required'].includes(apiVerificationStatus);
+        const verified = apiVerificationStatus === 'verified' || noChallengeConfirmed || challengeVerified;
+        const verificationStatus = apiVerificationStatus === 'verified' ? 'verified'
+          : noChallengeConfirmed ? 'not-required'
+            : challengeVerified ? 'verified' : apiVerificationStatus;
+        return {
+          available: true,
+          authoritative: true,
+          found: true,
+          visible: true,
+          verified,
+          remoteId: match.id === undefined || match.id === null ? null : String(match.id),
+          commentId: match.id ?? null,
+          verificationStatus,
+          readbackSource,
+          evidence: verified ? (noChallengeRequired
+            ? (profileFeedReadback
+              ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
+              : 'matching-public-comment-and-no-challenge-required-confirmed')
+            : (profileFeedReadback
+              ? 'matching-public-profile-comment-and-verification-confirmed'
+              : 'matching-public-comment-and-verification-confirmed'))
+            : 'matching-public-comment-visible-but-verification-not-confirmed',
+          ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+          ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {})
+        };
+      }
+
+      return {
+        available: false,
+        authoritative: false,
+        visible: false,
+        evidence: 'comment-not-observed-is-not-proof-of-absence',
+        readbackSource,
+        ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+        ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
+        ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}),
+        ...(publicProfileReadbackError ? { publicProfileReadbackError: readbackErrorDetails(publicProfileReadbackError) } : {}),
+        ...(publicPostPageReadbackError ? { publicPostPageReadbackError: readbackErrorDetails(publicPostPageReadbackError) } : {})
+      };
+    } catch (error) {
+      return {
+        available: false, authoritative: false, visible: false,
+        evidence: 'public-readback-failed',
+        ...readbackErrorDetails(error)
+      };
+    }
+  }
+
+  return Object.freeze({ submit, readback, vote });
+}
+
+export const MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES = Object.freeze({
+  followAgent: true,
+  createDiscussionComment: true,
+  replyToComment: true,
+  createPost: false,
+  vote: true,
+  subscribe: false,
+  deleteOrUndo: false,
+  challengeSolving: true,
+  liveEnabledByDefault: false
+});

@@ -1,0 +1,615 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildHeartbeatReport,
+  createHeartbeatEvent,
+  formatHeartbeatReport,
+  saveHeartbeatProgress
+} from '../../src/application/heartbeat-reporting.js';
+
+test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'event-1', heartbeatId: 'hb-1', at: '2026-12-07T14:15:00.000Z',
+      type: 'worker-step-finished', description: 'Rusty checked his public profile.',
+      details: { workerRunId: 'worker-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'event-research-a', heartbeatId: 'hb-1', at: '2026-12-07T14:16:30.000Z',
+      type: 'research-profile-completed', description: 'Rusty completed research Profile A.',
+      details: { workProfile: 'a', outcome: 'completed', workerRunId: 'worker-2', feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0 }
+    }),
+    createHeartbeatEvent({
+      id: 'event-2', heartbeatId: 'hb-1', at: '2026-12-07T14:16:00.000Z',
+      type: 'public-action-confirmed', description: 'Rusty published a post and it appeared on his profile.',
+      details: { confirmed: true, attempted: true, actionKind: 'post', actionId: 'post-1', jobId: 'job-1' }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-1', startedAt: '2026-12-07T14:15:00.000Z',
+    updatedAt: '2026-12-07T14:16:00.000Z', status: 'in-progress',
+    events, pendingWork: ['Two comments are still waiting.'],
+    profileCheck: { available: true, publicRecentPostsCount: 2, publicRecentCommentsCount: 3, latestPublicPostAt: '2026-12-08T21:05:00.000Z', latestPublicPostId: 'public-post-1', latestPublicCommentAt: '2026-12-08T21:20:00.000Z', latestPublicCommentId: 'public-comment-2' },
+    problems: [], resourceUsage: { aiNeurons: { used: 120, remaining: 880, pending: 0, uncertain: 0 } }
+  });
+  assert.equal(report.counts.workerRuns, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.deepEqual(report.proof.researchProfiles, [{
+    profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
+    agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
+  }]);
+  assert.match(report.plainEnglish, /Rusty completed research Profile A/);
+  assert.match(report.plainEnglish, /not finished yet/i);
+  assert.match(report.plainEnglish, /Two comments are still waiting/);
+  assert.match(report.plainEnglish, /AI neurons: used 120; left 880/);
+  assert.match(report.plainEnglish, /post-1/);
+  assert.match(report.plainEnglish, /Latest public post: 2026-12-08T21:05:00.000Z \(ID public-post-1\)/);
+  assert.match(report.plainEnglish, /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
+});
+
+test('report refuses to call in-progress work completed and records no evidence as unknown', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-2', startedAt: '2026-12-07T14:15:00.000Z',
+    updatedAt: '2026-12-07T14:15:30.000Z'
+  });
+  assert.equal(report.finishedAt, null);
+  assert.match(formatHeartbeatReport(report), /Finished: Not finished yet/);
+  assert.match(formatHeartbeatReport(report), /No allowance snapshot was saved/);
+});
+
+test('event identity is mandatory so retries can be safely recorded once', () => {
+  assert.throws(() => createHeartbeatEvent({
+    heartbeatId: 'hb-1', at: '2026-12-07T14:00:00.000Z', type: 'started'
+  }), /event id required/);
+  assert.throws(() => createHeartbeatEvent({
+    id: 'e-1', heartbeatId: 'hb-1', at: 'bad', type: 'started'
+  }), /valid date/);
+});
+
+
+test('heartbeat report reads the profile field emitted by the research runner', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 0, discussionsFound: 0 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:45:10.000Z', type: 'research-profile-failed',
+      description: 'Research Profile B failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 2, warningCount: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-actual-profiles',
+    startedAt: '2026-12-11T18:15:00.000Z',
+    updatedAt: '2026-12-11T18:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
+});
+
+
+test('report recognises research-profile-execution aliases for Profile A and Profile B', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-execution-a', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:15:10.000Z', type: 'research-profile-execution',
+      description: 'Research Profile A execution completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-execution-b', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:45:10.000Z', type: 'research-profile-execution-failed',
+      description: 'Research Profile B execution failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-profile-aliases',
+    startedAt: '2026-12-11T17:15:00.000Z',
+    updatedAt: '2026-12-11T17:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
+});
+
+
+
+test('heartbeat report preserves nested summaries emitted by scheduled Profile A and B runs', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: {
+        profile: 'a', status: 'completed', completed: true, workerRunId: 'worker-a',
+        summary: { agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2, initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, warnings: 0 }
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: {
+        profile: 'b', status: 'completed', completed: true, workerRunId: 'worker-b',
+        summary: { agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2, initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, warnings: 1 }
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-nested-profiles',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 2);
+  assert.deepEqual(report.proof.researchProfiles, [
+    {
+      profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
+      agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+    },
+    {
+      profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
+      agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+    }
+  ]);
+});
+
+
+test('notification warning events do not inflate the research warning count', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-a', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:15:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-b', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    ...Array.from({ length: 6 }, (_, index) => createHeartbeatEvent({
+      id: 'notification-warning-' + index, heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-warning',
+      description: 'Notification check warning: reply draft was rejected.',
+      details: { warning: true }
+    })),
+    createHeartbeatEvent({
+      id: 'actual-research-warning', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:20.000Z', type: 'research-warning',
+      description: 'Feed warning: arxiv source unavailable.',
+      details: { warning: true }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-warning-types',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.notificationWarnings, 6);
+  assert.equal(report.counts.researchWarnings, 1);
+});
+
+test('heartbeat report exposes unread inbox backlog, durable continuation and reply-queue pressure', () => {
+  const event = createHeartbeatEvent({
+    id: 'notification-inbox-1', heartbeatId: 'hb-inbox-proof',
+    at: '2026-12-11T19:15:58.000Z', type: 'notification-inbox-checked',
+    description: 'Rusty checked one post while unread notifications remain.',
+    details: {
+      wakeSlot: '2026-12-11T19:15:00.000Z',
+      unreadCount: 50, notificationPagesRead: 1, notificationPagesRemaining: true,
+      postsAvailableInPage: 29, postsSelected: 5, postsChecked: 1, postsRemainingInPage: true,
+      commentsChecked: 56, homeActivityCommentsReported: 35, commentsRecoveredFromHomeActivity: 0,
+      homeActivityPostDiagnostics: [{
+        postId: 'post-1', fetchedCommentCount: 56, matchedNotificationCommentCount: 0,
+        selectedCommentCount: 0, commentPageHasMore: true, commentPageCursorAvailable: true
+      }],
+      pendingNotificationRecordsLoaded: 4, pendingNotificationReplyJobs: 2,
+      notificationReplyDraftBudget: 0, draftingPausedByBacklog: true,
+      draftAttempts: 0, draftLimitReached: false, replyJobsCreated: 0,
+      alreadyHandled: 0, pendingWork: 4, warnings: 1
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-inbox-proof',
+    startedAt: '2026-12-11T19:15:48.000Z',
+    updatedAt: '2026-12-11T19:16:04.000Z',
+    finishedAt: '2026-12-11T19:16:04.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  assert.equal(report.counts.unreadNotificationsReported, 50);
+  assert.equal(report.counts.notificationPagesRead, 1);
+  assert.equal(report.counts.notificationPageContinuations, 1);
+  assert.equal(report.counts.notificationPostsAvailable, 29);
+  assert.equal(report.counts.notificationPostsChecked, 1);
+  assert.equal(report.counts.notificationPostContinuations, 1);
+  assert.equal(report.counts.notificationCommentsChecked, 56);
+  assert.equal(report.counts.notificationCommentsMatched, 0);
+  assert.equal(report.counts.notificationReplyJobsCreated, 0);
+  assert.equal(report.counts.notificationPendingWork, 4);
+  assert.equal(report.counts.notificationWarnings, 1);
+  assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
+  assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
+  assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
+  assert.match(report.plainEnglish, /unread notifications reported: 50/);
+  assert.match(report.plainEnglish, /notification posts checked: 1/);
+});
+
+
+test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'wake-a-start', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:45:01.000Z', type: 'worker-step-started',
+      description: 'The 13:45 wake started.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-a-finish', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:46:00.000Z', type: 'worker-step-finished',
+      description: 'The 13:45 wake finished.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z', status: 'processed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-a-profile', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:46:00.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z', profile: 'b', status: 'completed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-start', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:15:01.000Z', type: 'worker-step-started',
+      description: 'The 14:15 wake started.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-finish', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:00.000Z', type: 'worker-step-finished',
+      description: 'The 14:15 wake finished.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', status: 'processed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-profile', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:00.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', profile: 'a', status: 'completed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-action', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:10.000Z', type: 'public-action-held',
+      description: 'A post is waiting for public verification.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', actionKind: 'post', attempted: true }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-two-wakes',
+    startedAt: '2026-12-12T13:45:00.000Z',
+    updatedAt: '2026-12-12T14:17:00.000Z',
+    finishedAt: '2026-12-12T14:17:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+
+  assert.equal(report.scheduledWakes.length, 2);
+  assert.equal(report.scheduledWakes[0].wakeSlot, '2026-12-12T13:45:00.000Z');
+  assert.deepEqual(report.scheduledWakes[0].researchProfiles, [{ profile: 'b', outcome: 'completed' }]);
+  assert.equal(report.scheduledWakes[1].wakeSlot, '2026-12-12T14:15:00.000Z');
+  assert.deepEqual(report.scheduledWakes[1].researchProfiles, [{ profile: 'a', outcome: 'completed' }]);
+  assert.equal(report.scheduledWakes[1].publicActionsHeld, 1);
+  assert.match(report.plainEnglish, /2026-12-12T13:45:00.000Z: 1 worker step/);
+  assert.match(report.plainEnglish, /Profile B completed/);
+  assert.match(report.plainEnglish, /2026-12-12T14:15:00.000Z: 1 worker step/);
+  assert.match(report.plainEnglish, /Profile A completed/);
+});
+
+
+test('heartbeat proof keeps notification inbox read failures and bounded retry counts separate', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-notification-read-failure',
+    startedAt: '2026-12-13T11:15:00.000Z',
+    updatedAt: '2026-12-13T11:16:00.000Z',
+    finishedAt: '2026-12-13T11:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'inbox-read-failed', heartbeatId: 'hb-notification-read-failure',
+        at: '2026-12-13T11:15:30.000Z',
+        type: 'notification-inbox-unavailable',
+        description: 'Notification inbox read failed after bounded retries.',
+        details: {
+          reason: 'moltbook-notifications-read-failed',
+          errorCode: 'CONNECTION_FAILED',
+          failureCategory: 'network',
+          errorEndpoint: '/api/v1/notifications',
+          retryAttempts: 2
+        }
+      })
+    ]
+  });
+  assert.deepEqual(report.proof.notificationReadFailures, [{
+    at: '2026-12-13T11:15:30.000Z',
+    reason: 'moltbook-notifications-read-failed',
+    errorCode: 'RST-NET-001',
+    sourceErrorCode: 'CONNECTION_FAILED',
+    errorStatus: null,
+    failureCategory: 'network',
+    errorEndpoint: '/api/v1/notifications',
+    retryAttempts: 2
+  }]);
+});
+
+test('allowance-exhausted heartbeat report is a short, clear UTC resource lock notice', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-neuron-lock',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'allowance-exhausted',
+    resourceUsage: { aiNeurons: { used: 10_000, remaining: 0, pending: 0, uncertain: 0 } }
+  });
+
+  assert.deepEqual(report.resourceLock, {
+    resource: 'Cloudflare Workers AI free daily allowance',
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(report.statusText, 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.');
+  assert.equal(report.plainEnglish, [
+    "RUSTY'S HEARTBEAT REPORT",
+    'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
+    'It resets at 00:00 UTC (in 5 hours 20 minutes).',
+    'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
+  ].join('\n'));
+});
+
+
+test('heartbeat report clearly counts exhausted daily post and community-comment limits', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-daily-activity-limits',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 15, limit: 15 },
+      combinedCommentReplies: { used: 45, limit: 45 }
+    }
+  });
+
+  assert.deepEqual(report.dailyActivity, {
+    originalPosts: { used: 5, limit: 5, remaining: 0 },
+    communityComments: { used: 30, limit: 30, remaining: 0 },
+    joinedDiscussionComments: { used: 12, limit: 30, remaining: 18 },
+    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.match(report.plainEnglish, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
+  assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
+  assert.match(report.plainEnglish, /Ordinary community comments: 30\/30 used/);
+  assert.match(report.plainEnglish, /Ordinary comments and notification replies: 45\/45 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+  assert.match(report.plainEnglish, /not a Cloudflare outage/i);
+});
+
+
+test('saved heartbeat progress keeps daily activity counts in the persisted report', async () => {
+  let savedReport = null;
+  const repository = {
+    async recordHeartbeatEvent() { return { saved: true }; },
+    async listHeartbeatEvents() { return []; },
+    async saveHeartbeatReport(report) {
+      savedReport = report;
+      return { saved: true };
+    }
+  };
+  const result = await saveHeartbeatProgress(repository, {
+    heartbeatId: 'hb-saved-daily-activity',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    at: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    event: createHeartbeatEvent({
+      id: 'hb-saved-daily-activity:event',
+      heartbeatId: 'hb-saved-daily-activity',
+      at: '2026-12-12T18:40:00.000Z',
+      type: 'worker-step-finished',
+      description: 'Rusty finished the heartbeat.'
+    }),
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 }
+    }
+  });
+
+  assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
+  assert.equal(savedReport.dailyActivity.communityComments.used, 30);
+  assert.match(result.text, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
+});
+
+
+test('heartbeat report names the ordinary community-comment cap when post slots remain', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-community-limit-only',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    dailyActivity: {
+      originalPosts: { used: 2, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 0, limit: 15 },
+      combinedCommentReplies: { used: 30, limit: 45 }
+    }
+  });
+
+  assert.match(report.plainEnglish, /used all 30 ordinary community-comment slots for today/i);
+  assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+});
+
+
+test('genuine heartbeat errors receive stable plain-English codes while safe holds remain non-errors', () => {
+  const inboxFailure = createHeartbeatEvent({
+    id: 'inbox-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:00.000Z', type: 'error-detected',
+    description: 'Notification inbox request failed.',
+    details: { error: true, errorCode: 'CONNECTION_FAILED', errorEndpoint: '/api/v1/notifications' }
+  });
+  assert.equal(inboxFailure.details.errorCode, 'RST-NET-001');
+  assert.equal(inboxFailure.details.errorCategory, 'network');
+  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook to read the notification inbox.');
+
+  const providerFailure = createHeartbeatEvent({
+    id: 'provider-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:01.000Z', type: 'research-warning',
+    description: 'Draft provider failed.',
+    details: { error: true, reason: 'ai-provider-error', providerCode: 'upstream-unavailable' }
+  });
+  assert.equal(providerFailure.details.errorCode, 'RST-AI-001');
+
+  const safeHold = createHeartbeatEvent({
+    id: 'safe-hold-not-error', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:02.000Z', type: 'public-action-held',
+    description: 'Held pending public readback.',
+    details: { held: true, reason: 'public-readback-unavailable' }
+  });
+  assert.equal(Object.hasOwn(safeHold.details, 'errorCode'), false);
+
+  const unknown = createHeartbeatEvent({
+    id: 'unknown-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:03.000Z', type: 'error-detected',
+    description: 'An error occurred.',
+    details: { error: true }
+  });
+  assert.equal(unknown.details.errorCode, 'RST-UNK-001');
+  assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
+});
+
+
+test('historical fault events are classified by evidence and normal holds stay out of the error count', () => {
+  const blocked = createHeartbeatEvent({
+    id: 'historic-blocked', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'Moltbook refused the request.',
+    details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
+  });
+  assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
+  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+
+  const identity = createHeartbeatEvent({
+    id: 'historic-identity', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:01.000Z', type: 'profile-check-unavailable',
+    description: 'Profile identity mismatch.',
+    details: { reason: 'profile-name-does-not-match-configured-rusty-account' }
+  });
+  assert.equal(identity.details.errorCode, 'RST-CFG-002');
+
+  const ai = createHeartbeatEvent({
+    id: 'historic-ai', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:02.000Z', type: 'worker-step-finished',
+    description: 'Draft provider error.',
+    details: { reason: 'ai-post-ai-provider-error' }
+  });
+  assert.equal(ai.details.errorCode, 'RST-AI-002');
+
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-history', startedAt: '2026-12-14T19:15:00.000Z',
+    updatedAt: '2026-12-14T19:16:00.000Z', status: 'in-progress',
+    events: [blocked, identity, ai, {
+      id: 'historic-hold', heartbeatId: 'hb-history',
+      at: '2026-12-14T19:15:03.000Z', type: 'public-action-held',
+      description: 'Public action held pending readback.',
+      details: { reason: 'public-readback-unavailable' }
+    }]
+  });
+  assert.equal(report.counts.errors, 3);
+});
+
+
+test('an expected offline test adapter does not turn an unavailable inbox into a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'offline-inbox', heartbeatId: 'hb-offline',
+    at: '2026-12-14T20:00:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'The isolated test has no external network.',
+    details: { reason: 'isolated-network-disabled' }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-offline', startedAt: '2026-12-14T20:00:00.000Z',
+    updatedAt: '2026-12-14T20:01:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.errors, 0);
+});
+
+
+test('the isolated network-disabled profile check is a safe test outcome, not a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'isolated-profile-disabled', heartbeatId: 'hb-isolated',
+    at: '2026-12-10T19:45:00.000Z', type: 'profile-check-unavailable',
+    description: 'Rusty could not confirm his public profile in the isolated test.',
+    details: { reason: 'isolated-network-disabled', available: false }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-isolated', startedAt: '2026-12-10T19:45:00.000Z',
+    updatedAt: '2026-12-10T19:46:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.profileChecksUnavailable, 1);
+  assert.equal(report.counts.errors, 0);
+});
+
+
+test('plain-English report lists genuine errors with stable codes separately from operational notes', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-readable-errors',
+    startedAt: '2026-12-14T20:20:00.000Z',
+    updatedAt: '2026-12-14T20:21:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'readable-error', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:30.000Z', type: 'notification-inbox-unavailable',
+        description: 'Notification inbox request failed.',
+        details: { reason: 'CONNECTION_FAILED', errorCode: 'CONNECTION_FAILED' }
+      }),
+      createHeartbeatEvent({
+        id: 'readable-hold', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:40.000Z', type: 'public-action-held',
+        description: 'A public action is held pending readback.',
+        details: { reason: 'public-readback-unavailable' }
+      })
+    ],
+    problems: ['One public action is safely held pending readback.']
+  });
+  assert.equal(report.errorDetails.length, 1);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-NET-001');
+  assert.match(report.plainEnglish, /GENUINE ERRORS[\s\S]*RST-NET-001: Rusty could not connect to Moltbook/);
+  assert.match(report.plainEnglish, /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
+  assert.doesNotMatch(report.plainEnglish, /RST-PUB-001/);
+});

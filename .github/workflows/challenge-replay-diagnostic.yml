@@ -1,0 +1,80 @@
+name: Offline verification regression checks
+
+on:
+  pull_request:
+    branches:
+      - rusty-production-release-20261211
+    paths:
+      - src/platform/moltbook-verification.js
+      - src/content/ai-writing-service.js
+      - src/content/moltbook-comment-draft.js
+      - src/content/moltbook-performance-guidance.js
+      - src/content/writing-quality-spec.js
+      - src/research/research-cycle.js
+      - src/worker/runtime-factory.js
+      - tests/platform/moltbook-verification.test.js
+      - tests/content/moltbook-comment-draft.test.js
+      - tests/content/writing-quality-spec.test.js
+      - tests/worker/runtime-factory.test.js
+      - .github/workflows/challenge-replay-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  offline-cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run captured challenge fixtures independently
+        shell: bash
+        run: |
+          set +e
+          cases=(
+            "two-claw multiplier"
+            "distinct dominant"
+            "OCR acceleration"
+            "captured noisy gains challenge without"
+            "force-by-velocity product"
+            "two-claw force sum"
+            "force multiplied by four"
+            "added claw force"
+            "noisy speed increase"
+            "original centimetre-per-second evidence"
+            "mixed speed-change wording"
+          )
+          failures=0
+          echo "::group::Complete Moltbook verification test file"
+          timeout 120s node --test tests/platform/moltbook-verification.test.js
+          whole_file_result=$?
+          echo "::endgroup::"
+          if [ "$whole_file_result" -ne 0 ]; then
+            echo "::error::Complete Moltbook verification test file failed or exceeded 120 seconds (exit $whole_file_result)."
+            failures=$((failures + 1))
+          fi
+          for case_name in "${cases[@]}"; do
+            echo "::group::Challenge case: $case_name"
+            timeout 20s node --test --test-name-pattern="$case_name" tests/platform/moltbook-verification.test.js
+            result=$?
+            echo "::endgroup::"
+            if [ "$result" -ne 0 ]; then
+              echo "::error::Challenge case '$case_name' failed or exceeded 20 seconds (exit $result)."
+              failures=$((failures + 1))
+            fi
+          done
+          if [ "$failures" -ne 0 ]; then
+            echo "$failures captured challenge case(s) failed."
+            exit 1
+          fi
+
+      - name: Run comment-opening variety tests offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 30s node --test tests/content/moltbook-comment-draft.test.js
+          timeout 30s node --test tests/content/writing-quality-spec.test.js
+          timeout 45s node --test --test-name-pattern="accepted comment openings are saved and repeated two-word starts are repaired before submission" tests/worker/runtime-factory.test.js
