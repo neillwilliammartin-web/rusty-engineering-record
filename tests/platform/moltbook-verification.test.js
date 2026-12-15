@@ -672,6 +672,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloPass, true);
   assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
@@ -679,6 +680,36 @@ test('challenge solver verifies only an explicitly repeated identical force sour
     assert.ok(prompt.includes('Keep compound numbers whole; Factor of N multiplies; “total” alone is no cue; quote “thirty two”, not 32.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
+});
+
+test('a challenge repaired after its initial independent parse pair never counts as first-pass', async () => {
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const lowConfidence = { ...s, confidence: 0.90 };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? lowConfidence : s;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'post', content_id: 'repaired-challenge' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2, 3]);
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  const finalRecord = saved.findLast(record => record.learningEventId === 'final');
+  assert.ok(finalRecord);
+  assert.equal(finalRecord.challengeSloEligible, true);
+  assert.equal(finalRecord.challengeSloFirstPass, false);
+  assert.equal(finalRecord.challengeSloRepairedPass, true);
+  assert.equal(finalRecord.challengeSloFirstPassTargetPercent, 99);
 });
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
@@ -838,6 +869,7 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
   assert.equal(prompts.length, 2, 'both independent parses remain mandatory');
   assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
@@ -880,6 +912,7 @@ test('uses GPT-OSS numeric_confidence when the parallel confidence object carrie
   assert.equal(saved.at(-1).challengeSloEligible, true);
   assert.equal(saved.at(-1).challengeSloPass, true);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
 });
