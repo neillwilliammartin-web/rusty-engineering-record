@@ -205,6 +205,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           job.state IN ('queued','deferred')
           OR (
             job.state='held'
+            AND json_extract(job.payload_json,'$.reason')='ai-post-ai-provider-error'
+            AND json_extract(job.payload_json,'$.kind')='post'
+            AND json_extract(job.payload_json,'$.payload.postSlotKey') IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
+            )
+          )
+          OR (
+            job.state='held'
             AND json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
             AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
             AND EXISTS (
@@ -430,6 +440,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           (job.state='held' AND (
             json_extract(job.payload_json,'$.reason') IN
               ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
+            OR (
+              json_extract(job.payload_json,'$.reason')='ai-post-ai-provider-error'
+              AND json_extract(job.payload_json,'$.kind')='post'
+              AND json_extract(job.payload_json,'$.payload.postSlotKey') IS NOT NULL
+              AND job.next_attempt_at IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM rusty_runtime_records AS intent
+                WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
+              )
+            )
             OR (
               json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
               AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
