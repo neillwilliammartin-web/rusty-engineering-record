@@ -338,7 +338,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
   assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 2);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 9);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 10);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
   assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
