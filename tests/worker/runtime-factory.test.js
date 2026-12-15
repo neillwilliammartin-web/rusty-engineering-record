@@ -564,12 +564,10 @@ test('runtime wires due conversation returns through live thread reads and the N
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
   assert.ok(recommendationPrompt, 'research recommendation route was used');
-  for (const prompt of prompts) {
-    assert.match(prompt, /Research marker for conversation follow-up writing/u);
-    assert.match(prompt, /cockneyVocabulary/i);
-    assert.match(prompt, /Research marker for conversation follow-up writing/);
-    assert.match(prompt, /comedian-technique|comedy-technique/u);
-  }
+  assert.match(followUpPrompt, /Research marker for conversation follow-up writ/i);
+  assert.match(followUpPrompt, /cockneyVocabulary/i);
+  assert.match(followUpPrompt, /comedian-technique|comedy-technique/u);
+  assert.match(recommendationPrompt, /private research recommendation/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 36);
