@@ -551,16 +551,18 @@ function fitCompactWritingBrief(value, maxChars, {
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 1, 12),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
   }
   // Optional craft references never displace the task's required source text.
   // For the other compact routes, remove the example only as a last resort.
-  if (JSON.stringify(compact).length > maxChars) delete compact.successfulExamples;
+  if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt && !compactDiscussionPrompt) {
+    delete compact.successfulExamples;
+  }
   if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique) delete compact.inspiration;
   return compact;
 }
@@ -1251,7 +1253,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 96)
-                .map(item => ({ tier: item.tier, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
+                .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 55),
                 category: briefText(item?.category ?? item?.topicKey, 28),
