@@ -87,8 +87,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 302);
-  assert.equal(researchBudget.workingLimit, 302);
+  assert.equal(researchBudget.dailyLimit, 228);
+  assert.equal(researchBudget.workingLimit, 228);
   assert.equal(conversationBudget.dailyLimit, 426);
   assert.equal(conversationBudget.workingLimit, 426);
   // All 200 core calls plus two separately reserved private recommendations
@@ -167,7 +167,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comment') ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
+    return { response: /Moltbook comment|community comment|notification reply/i.test(String(input.messages?.[0]?.content ?? '')) ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -398,13 +398,13 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the lower-neuron Gemma writer and settles the real D1 repository', async () => {
+test('full runtime factory uses the configured GPT-OSS writer and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, '@cf/openai/gpt-oss-120b');
     assert.ok(Array.isArray(input.messages));
     return {
-      response: "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?",
+      response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
       usage: { neurons: 12.75 }
     };
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
@@ -413,7 +413,7 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     context: 'Write a short, useful post about fresh water and sensible brew time for tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?");
+  assert.equal(draft.text, "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.");
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
@@ -1042,7 +1042,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 151);
+  assert.equal(perRecommendation, 114);
 
   for (let index = 0; index < 2; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
