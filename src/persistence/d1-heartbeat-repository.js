@@ -320,7 +320,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const intentRows=await all(
         `WITH action_owners(record_id) AS (
            SELECT record_id FROM rusty_runtime_records
-            WHERE record_type='job' AND state IN ('queued','deferred','running')
+            WHERE record_type='job' AND state='running'
+           UNION
+           SELECT record_id FROM (
+             SELECT record_id FROM rusty_runtime_records
+              WHERE record_type='job' AND state IN ('queued','deferred')
+              ORDER BY created_at ASC,record_id ASC LIMIT 2000
+           )
            UNION
            SELECT job_id FROM rusty_usage_reservations
             WHERE status IN ('pending','unknown') AND job_id IS NOT NULL
