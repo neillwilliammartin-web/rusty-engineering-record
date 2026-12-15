@@ -145,7 +145,7 @@ The operating target is **at least 99%** for both challenge verification and fin
 ### Draft-check SLO
 - **First-pass pass** = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review on its first generated draft, with zero repair attempts. This is the primary 99% draft SLO.
 - **Eligible** = a candidate for which the first independent quality check completed. A completed editorial rejection, including a safety rejection, is a first-pass failure. A provider/resource/accounting failure before a quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this quality denominator.
-- A reason-code list alone is not evidence that a quality check completed. A truncated/output-limited response with no deterministic validator result or editorial review is a technical hold, not a quality rejection, and is excluded from the denominator.
+- A reason-code list alone is not evidence that the **first-attempt** quality check completed. First-pass eligibility requires first-attempt diagnostics/review, first-pass acceptance with no repair, or a known deterministic first-attempt validator/editorial failure. A later repair's editorial review cannot make an earlier output-limited first attempt eligible. Output-limited first attempts with no first-attempt review are technical holds, even if a later repair is reviewed or accepted. Explicit first-attempt editorial rejections and deterministic validator failures remain eligible misses.
 - An accepted draft after the one permitted repair is recorded as a repaired pass, never as a first-pass success. A failed repair remains a failed final outcome. Do not merge first-pass and repaired rates.
 - Report first-pass acceptance, repaired passes, final accepted outcomes, technical holds and deliberate skips separately. Report by lane (initial discussion comment, notification reply, scheduled post) as well as overall.
 
@@ -171,3 +171,10 @@ The operating target is **at least 99%** for both challenge verification and fin
 - Verification learning is bounded to the five most recent distinct failure lessons in the compact prompt. The complete base prompt continues to enforce every non-negotiable evidence and safety rule, so accumulated history cannot crowd out a live challenge or cause a solver call to be silently skipped.
 - The 99% writing and verification targets remain measured SLOs, not promises. Keep the 8/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
 
+
+
+## v186 live baseline and schema v7 correction
+
+- Recalculate the legacy v2 sample using first-attempt evidence, not the final repair review: 22/39 first-pass successes (56.4%) and 24/39 final accepted outcomes (61.5%). Lane first-pass: initial discussion 16/24, conversation follow-up 5/8, notification reply 0/6, scheduled post 1/1. Verification remains 0/15 first-pair passes.
+- Of 48 legacy v2 records, 9 first attempts were output-limited before any first-attempt quality review and are technical holds excluded from the denominator. Two notification replies failed deterministic first-attempt completeness validation and remain eligible misses. The 05:15 heartbeat added one explicit editorial rejection and two output-limited technical holds.
+- Schema v7 records `firstAttemptQualityCheckCompleted` separately from `finalQualityCheckCompleted`. A repair cannot retroactively qualify an output-limited first attempt. An accepted repair after a technical hold is `technical-recovery`, not an SLO pass.
