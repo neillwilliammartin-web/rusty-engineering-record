@@ -652,7 +652,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
-  assert.match(repairPrompt, /Choose one fresh comic mechanism/i);
+  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1398,7 +1398,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
