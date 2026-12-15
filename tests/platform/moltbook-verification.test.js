@@ -1129,7 +1129,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
   assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
  assert.match(prompt,/confidence below 0.95/iu);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
@@ -1164,10 +1164,10 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /factor of N means multiply/iu);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite source-grounded numeric operands/u);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
 });
 
-test('verification solver stays within the 2,200-character prompt budget at maximum challenge size', async () => {
+test('verification solver stays within the 1,900-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
  let prompt = '';
  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
@@ -1179,7 +1179,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  assert.equal(calls, 0);
  const parsed = await solver('x'.repeat(400), { pass: 2 });
  assert.equal(parsed.operandA, 20);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
  assert.equal(calls, 1);
 });
@@ -1651,7 +1651,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 320);
+  assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /finite source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /exact key "confidence"/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
