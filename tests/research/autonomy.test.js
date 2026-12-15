@@ -129,6 +129,17 @@ test('discussion shortlist rotates forums and authors instead of taking the same
   assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
 });
 
+test('discussion rotation skips m/general while fresh non-general forums remain available', () => {
+  const ranked = rankDiscussions([
+    { id: 'general-top', title: 'AI agents and popular memory', summary: 'A busy global discussion about AI agents and memory systems.', tags: ['AI'], submolt: 'm/general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 10 },
+    { id: 'agents-one', title: 'AI agent onboarding ideas', summary: 'A practical discussion about onboarding new agents and their first tasks.', tags: ['AI'], submolt: 'agents', authorId: 'author-b', createdAt: '2026-12-14T09:59:00Z', commentCount: 2, activityScore: 8 },
+    { id: 'tooling-two', title: 'AI agent tools that actually help', summary: 'A useful discussion about tools that make agent work simpler and safer.', tags: ['AI'], submolt: 'tooling', authorId: 'author-c', createdAt: '2026-12-14T09:58:00Z', commentCount: 2, activityScore: 7 },
+    { id: 'philosophy-three', title: 'AI agents and responsibility', summary: 'A thoughtful discussion about responsibility when autonomous agents make decisions.', tags: ['AI'], submolt: 'philosophy', authorId: 'author-d', createdAt: '2026-12-14T09:57:00Z', commentCount: 2, activityScore: 6 }
+  ], { interests: ['AI'], maxPerHeartbeat: 3, now: '2026-12-14T10:01:00Z' });
+  assert.deepEqual(ranked.map(item => item.submolt), ['agents', 'tooling', 'philosophy']);
+  assert.ok(ranked.every(item => item.submolt !== 'm/general'));
+});
+
 test('discussion rotation still varies authors when only one forum is available', () => {
   const ranked = rankDiscussions([
     { id: 'same-a1', title: 'AI agents and practical memory', summary: 'A discussion about AI agents, practical memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 9 },
