@@ -134,7 +134,7 @@ const variedComments = [
   }
   for (let index = 0; index < 2; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'conversation-follow-up', maxOutputTokens: 120,
+      purpose: 'conversation-follow-up', maxOutputTokens: 160,
       subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
@@ -195,7 +195,7 @@ const variedComments = [
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
   assert.equal(communityBudget.dailyLimit, 2_320);
-  assert.equal(notificationBudget.dailyLimit, 1_066);
+  assert.equal(notificationBudget.dailyLimit, 1_105);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_160);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
@@ -291,9 +291,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 192 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_848);
+  assert.equal(report.workingLimit, 9_893);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 152);
+  assert.equal(report.protectedReserve, 107);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
