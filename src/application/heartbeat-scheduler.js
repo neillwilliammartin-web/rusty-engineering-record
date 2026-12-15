@@ -384,24 +384,9 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
-  // A readback can discover a comment submitted in an earlier heartbeat.
-  // That proves visibility, but it must not satisfy this wake's fresh-comment
-  // requirement. Only a confirmed visible action that performed a public write
-  // during this worker step can mark the current wake as commented.
-  const commentConfirmedNow = Boolean(result?.job &&
-    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
-    result.resolution?.state === 'visible' &&
-    Number(result.publicWrites) > 0 &&
-    result.readbackOnlyRecovery !== true &&
-    result.reconciledExistingReservation !== true);
-  if (commentConfirmedNow && latest.activeLogicalHeartbeat?.id === heartbeat.id) {
-    const confirmedSlots = new Set(latest.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? []);
-    confirmedSlots.add(wakeSlot);
-    latest = { ...latest, activeLogicalHeartbeat: {
-      ...latest.activeLogicalHeartbeat,
-      commentConfirmedWakeSlots: [...confirmedSlots].slice(-48)
-    } };
-  }
+  // Public activity is evidence, not a mandatory heartbeat target. The engine
+  // checks discussions and notifications on every official wake; any public
+  // action it attempts must still pass its own exact visibility readback.
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
   // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
