@@ -714,7 +714,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 180 : compactDiscussionPrompt ? 180 : 110)).filter(Boolean)
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 180 : compactDiscussionPrompt ? 90 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)).filter(Boolean)
         : [];
