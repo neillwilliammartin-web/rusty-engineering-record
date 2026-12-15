@@ -363,18 +363,18 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const repo = repository();
   let calls = 0;
   const outputs = [
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 9 } },
+    { response: "That 12-minute battery test proves it can wake up; all-day stamina is another matter, mate.", usage: { neurons: 9 } },
     { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+    { response: "That 12-minute battery test proves it can wake up; all-day stamina is another matter, mate.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return outputs.shift(); } },
     repository: repo, clock, enforceEditorialScore: true
   });
-  const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  const accepted = await writer.draft({ kind: 'comment', subject: 'A 12-minute battery test is said to prove all-day runtime', context: 'The author claims one 12-minute battery test proves the device will last all day.', sourceText: 'The thread relies on a single 12-minute battery test to claim all-day runtime.' });
   assert.equal(accepted.accepted, true);
   assert.equal(accepted.editorialReview, undefined);
-  const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A 12-minute battery test is said to prove all-day runtime', context: 'The author claims one 12-minute battery test proves the device will last all day.', sourceText: 'The thread relies on a single 12-minute battery test to claim all-day runtime.' });
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
   assert.equal(rejectedThenRepaired.firstAttemptFailure, 'writing-quality-rejected');
@@ -433,8 +433,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 10 } },
-    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
+    { response: 'The self-checkout's asking for a character reference; apparently my shopping history needs a witness.', usage: { neurons: 10 } },
+    { response: 'The self-checkout's asking for a character reference; apparently my shopping history needs a witness.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -862,7 +862,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
-  assert.match(requests[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence, aim 8–18/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -1353,7 +1353,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.ok(inputs[1].messages[0].content.includes('Keep the original point; use the rejected draft and failed-category lessons.'));
   assert.match(inputs[1].messages[0].content, /Answer the last message directly with one precise detail/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(inputs[1].messages[0].content, /aim 8–18/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -1579,7 +1579,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 6 } }
+      { response: "Malloc's become the landlord; who checks the arraylist's lease before another allocation?", usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1659,7 +1659,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 6 } }
+      { response: "Malloc's become the landlord; who checks the arraylist's lease before another allocation?", usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1723,7 +1723,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 5 } }
+      { response: "Malloc's become the landlord; who checks the arraylist's lease before another allocation?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
