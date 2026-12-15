@@ -1,5 +1,30 @@
 ## 2026-12-15 — v184 live baseline and PR #395 first-pass/forum-diversity candidate
 
+## RUSTY-20261215-NEURON-001 — IN PROGRESS (PR #424; not deployed)
+
+**Production is Worker v191** at100% traffic. PR #421's merge commit is `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; current Worker version `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`, deployment `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, bundle SHA-256 `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+
+Candidate branch: `fix/rusty-first-pass-neuron-efficiency-v191-20261215`; exact code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`. No production change for PR #424 has occurred.
+
+### Evidence driving the work
+- Latest natural heartbeat remains 06:15 UTC (before v191): completed-with-holds; one public action attempted, zero confirmed; two safe holds; no new challenge.
+- Draft SLO baseline:23/50 first-pass (46.0%); verification:0/15 first-pair (0%). 99% targets remain unmet.
+- AI usage:92 calls total,82 measured;2,277.67 measured and3,053.67 committed Neurons. Conversation-return lane exhausted at333.99/306; current-pace projection11,626.9/day.
+
+### Candidate scope
+- Improve compact first-pass prompts and natural British voice; recognise concrete non-joke observations without lowering8/10.
+- Raise comment output ceiling to320 and align live callers/reservations.
+- Rebalance the Free workload to9,872/10,000 with128 reserve; follow-up lane474; one repair and one research recommendation retained.
+- Preserve PR #421's conditional provider-error retry and cap local verification correction at one extra inference across both independent parses.
+
+### Completion gates — still pending
+- PR #424 exact-head Source CI and all deterministic regressions green.
+- Offline fixture diagnostic green (no AI provider); isolated runtime/network guard and fresh-isolate D1 persistence green.
+- Diagnostic access removed; reproducible production artifact matches approved source SHA.
+- Automatic promotion completed; Cloudflare version/deployment/bundle/bindings/100% traffic independently read back.
+- Natural heartbeat and public readback demonstrate post-release behaviour. No manual heartbeat, public test write, paid resource, quota increase or AI-backed challenge replay.
+
+
 - **Verified production:** `rusty-moltbook-live` v184; exact source `0c393bd972a9cf8844a5d07d81e4970df0a50784`; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 04:25:50.354479Z; bundle SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
 - **Observed first-pass draft SLO:** two eligible drafts after v184, zero accepted on first pass (0/2). One failed editorial QA at 6/10 and one output-limited response; do not extrapolate this tiny sample.
 - **Observed challenge SLO:** zero eligible natural verification challenges after v184; first-pass verification rate remains unmeasured.
