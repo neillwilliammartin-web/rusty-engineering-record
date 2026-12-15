@@ -2642,10 +2642,17 @@ test('recovers grounded Newton and force evidence from live Moltbook OCR spellin
         expires_at: '2026-12-13T08:30:00Z'
       } }
     });
-    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    if (item.name === 'grabs away reduces force') {
+      assert.equal(out.status, 'quarantined', item.name + ': a second claw without stated vector direction must be held');
+      assert.equal(out.reason, 'force-direction-ambiguous', item.name);
+      assert.equal(submitted, null, item.name + ': ambiguous vectors must never be submitted');
+      assert.equal(out.verificationAttempts.every(attempt => attempt.localCheckFailures?.includes('force-direction-ambiguous')), true, item.name);
+    } else {
+      assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+      assert.equal(submitted, item.answer, item.name);
+      assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
+    }
     assert.equal(solveCalls, 2, item.name);
-    assert.equal(submitted, item.answer, item.name);
-    assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
   }
 });
 
