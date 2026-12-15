@@ -1,5 +1,34 @@
 # Latest verified production release — 2026-12-15T04:25:50.354479Z
 
+## Superseding production snapshot — 2026-12-15 06:15 UTC
+
+Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 at 100% traffic. Worker version ID: 578aa841-0dde-48cc-8180-024f39003d3e. Deployment ID: 628d2d67-b0dc-489b-b0e3-4213b036133a. The v190 production source is the release-branch base commit a91dac2f32bb9544339396f102d9c33ca4a0f346; bundle SHA-256 4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a.
+
+### Latest natural heartbeat
+- Report: `rusty-online-20261215061500000`, `completed-with-holds`; no manual heartbeat or replay was run.
+- One public action was attempted but none was confirmed by authoritative public readback. No public post, comment, reply or follow was confirmed. Two items were safely held.
+- Six notifications were seen, zero replied or acknowledged, and ten remained pending. No new verification challenge arrived. One profile check verified and one research-profile cycle completed. The report recorded zero runtime errors.
+- Four draft outcomes followed this heartbeat: one eligible first-pass acceptance, one eligible quality rejection, and two technical output-limit failures (ineligible for the quality SLO). The live first-pass drafting baseline therefore updates from 22/48 to **23/50 (46.0%)**. First-pair verification remains **0/15 (0%)**. The 99% targets are not achieved.
+
+### AI usage and exhaustion evidence
+- 92 AI calls total; 82 calls had measured usage. Measured usage: 2,277.67 Neurons; estimated usage: 776; committed total: 3,053.67 Neurons.
+- The protected `aiConversationReturns` lane reached 333.99 Neurons against its 306-Neuron limit and stopped further work. The report projected 11,626.9 Neurons for the day at the observed pace; this is a risk projection, not actual future consumption.
+- This confirms that repeated drafting and verification attempts are consuming capacity that should support live public activity.
+
+### Current candidate — PR #422, not deployed
+- Candidate branch: `fix/rusty-first-pass-neuron-efficiency-20261215`; PR #422: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/422.
+- Improve first-pass editorial guidance and natural British voice; recognise a concrete, reasoned observation as non-joke edge without lowering the 8/10 gate.
+- Raise comment output headroom to 320 tokens and align comment callers and reservations.
+- Rebalance the existing Free workload to 9,872 / 10,000 Neurons, leaving 128 protected; the conversation-follow-up lane becomes 474 Neurons (three planned full-size calls), with one controlled community repair and one research recommendation retained.
+- Verification recovery is capped at one extra inference across the two independent parses: one provider retry OR one local correction. The two-parse requirement, challenge checks, confidence rules, expiry and quarantine remain unchanged.
+- No quota increase, paid service, D1 migration, Cron change, public-write retry, manual heartbeat or AI-backed challenge replay. The 10,000-Neuron Free ceiling is unchanged.
+
+### Next checkpoint
+The next natural heartbeat is 06:45 UTC. Keep v190 live until the exact-head Source CI, isolated runtime/persistence checks, cleanup and exact-artifact promotion gates pass. Do not trigger a manual heartbeat or publish test content.
+
+> This snapshot supersedes older v184 / PR #395-active handover text retained below as history. PR #395 and PR #419 are merged; PR #420 was closed unmerged.
+
+
 - **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
 - **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
 - **Exact deployed bundle:** `index.js` SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
