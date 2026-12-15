@@ -821,12 +821,12 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   assert.equal(deferred.status, 'deferred');
   const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
   assert.equal(savedDeferred.state, 'deferred');
-  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:20:00.000Z');
+  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
   assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
   assert.equal(aiCalls.length, 0);
   assert.equal(h.platform.writes.length, 0);
 
-  h.clock.set('2026-12-09T00:45:01.000Z');
+  h.clock.set('2026-12-09T00:00:01.000Z');
   const runtimeAfterReset = createRustyWorkerRuntime(env({ DB: db, AI }), options);
   const recoveredJob = await runtimeAfterReset.repository.getJob(job.id);
   assert.equal(recoveredJob.state, 'deferred');
