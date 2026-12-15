@@ -252,7 +252,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
-  assert.match(postPrompt, /Choose one fresh mechanism.*make the final phrase land/u);
+  assert.match(postPrompt, /Choose one fresh comic mechanism.*make the final phrase land/u);
   assert.match(postPrompt, /Avoid stock explanatory frames/u);
   assert.match(postPrompt, /Words such as “daft”, “rubbish”, “nonsense” or “cheeky” are not punchlines/u);
   assert.equal(aiCalls[1].input.max_completion_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
@@ -897,7 +897,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Add one exact thread detail and a genuinely new observation, consequence or fair counterpoint/);
+  assert.match(prompt, /Answer one exact thread detail with a new observation, consequence or fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
