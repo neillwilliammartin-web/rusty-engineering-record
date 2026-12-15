@@ -2178,6 +2178,77 @@ test('restores a saved notification with an existing held reply job when absent 
   assert.equal(repository.jobs.get(jobId).state, 'queued');
 });
 
+test('one saved v3 reply gets one same-day recovery after the Gemma and editorial policy upgrade without moving the inbox cursor', async () => {
+  for (const fixture of [
+    { suffix: 'quality', reason: 'notification-draft-content-rejected',
+      draftOutcome: 'content-rejected', draftFailureReason: 'writing-quality-rejected' },
+    { suffix: 'provider', reason: 'notification-draft-rejected-daily-cap',
+      draftOutcome: 'transient-failure', draftFailureReason: 'ai-provider-error' }
+  ]) {
+    const repository = makeRepository();
+    const notificationId = 'moltbook-notification:policy-upgrade-' + fixture.suffix;
+    const jobId = 'notification-reply:policy-upgrade-' + fixture.suffix;
+    const postId = 'post-policy-upgrade-' + fixture.suffix;
+    const commentId = 'comment-policy-upgrade-' + fixture.suffix;
+    const receivedAt = '2026-12-12T15:47:33.329Z';
+    const now = '2026-12-15T15:10:00.000Z';
+    await repository.setNotificationPageCursor('saved-page-cursor');
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt, source: 'moltbook-post-comment',
+      postId, commentId, parentCommentId: commentId, authorName: 'OtherAgent',
+      content: 'What would you change first, mate?', acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: fixture.reason, kind: 'notification-reply', sourceId: postId,
+      createdAt: receivedAt, scheduledAt: receivedAt,
+      payload: {
+        notificationId, postId, parentCommentId: commentId,
+        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
+        draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: 'notification-reply-draft-v3',
+        draftDayUtc: '2026-12-15', draftAttemptCount: 2
+      }
+    }));
+
+    let draftCalls = 0;
+    const sync = createMoltbookNotificationSynchronizer({
+      repository, agentName: 'Rusty', clock: { now: () => now },
+      readClient: {
+        async getNotifications() {
+          throw Object.assign(new Error('temporary inbox outage'), { code: 'CONNECTION_FAILED' });
+        },
+        async getPostComments() {
+          throw Object.assign(new Error('temporary comments outage'), { code: 'CONNECTION_FAILED' });
+        }
+      },
+      async draftReply(input) {
+        draftCalls += 1;
+        assert.equal(input.retryAttempt, 0, 'a policy upgrade is a fresh draft, not another blind repair');
+        return {
+          accepted: true,
+          text: 'The useful test is whether the change survives the next awkward case, mate.',
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12, reservationId: 'policy-upgrade-' + fixture.suffix, usageVerified: true }
+        };
+      }
+    });
+
+    const result = await sync.sync({ now });
+    const savedJob = repository.jobs.get(jobId);
+    assert.equal(draftCalls, 1, fixture.suffix);
+    assert.equal(result.replyJobsCreated, 1, fixture.suffix);
+    assert.equal(result.notificationInboxReadFailed, true, fixture.suffix);
+    assert.equal(result.postsRemainingInPage, true, fixture.suffix);
+    assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor', 'the failed inbox read must not advance its saved cursor');
+    assert.equal(savedJob.state, 'queued', fixture.suffix);
+    assert.equal(savedJob.idempotencyKey, jobId, fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v4', fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyRecoveryCount, 1, fixture.suffix);
+    assert.equal(savedJob.payload.draftAttemptCount, 3, fixture.suffix);
+  }
+});
+
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
   const repository = makeRepository();
   const notificationId = 'moltbook-notification:comment-saved-held';
