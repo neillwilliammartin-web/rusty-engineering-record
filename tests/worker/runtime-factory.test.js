@@ -819,7 +819,7 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
 });
 
-test('a deferred scheduled post expires after its London slot day and cannot publish after restart', async () => {
+test('a post deferred to the UTC reset gets one London-date carry-over and never duplicates after restart', async () => {
   const db = createD1();
   const start = '2026-12-08T23:50:00.000Z';
   const h = createHarness({ now: start, visibleIds: ['post-retry-after-reset'] });
@@ -903,19 +903,21 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
     utcDateCount: 0
   }, afterResetPorts);
 
-  assert.equal(retried.status, 'idle');
-  const expiredJob = await runtimeAfterReset.repository.getJob(job.id);
-  assert.equal(expiredJob.state, 'held');
-  assert.equal(expiredJob.reason, 'scheduled-post-slot-expired');
-  assert.equal(expiredJob.nextAttemptAt, null);
-  assert.equal(expiredJob.idempotencyKey, job.idempotencyKey);
-  assert.equal(aiCalls.length, 0);
-  assert.equal(h.platform.writes.length, 0);
+  assert.equal(retried.status, 'processed');
+  assert.equal(retried.job.state, 'completed');
+  assert.equal(retried.job.id, job.id);
+  assert.equal(retried.job.idempotencyKey, job.idempotencyKey);
+  assert.equal(retried.job.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(retried.job.payload.postSlotRecoveryPending, false);
+  assert.equal(aiCalls.length, 1, 'the post receives one fresh draft after the UTC allowance reset');
+  assert.equal(h.platform.writes.length, 1, 'the carry-over is one public post, not a duplicate');
+  const afterResetState = await runtimeAfterReset.repository.getHeartbeatState();
+  assert.equal(afterResetState.postCountByUtcDate['2026-12-09'], 1,
+    'the recovered post consumes the new UTC day five-post allowance');
 
   const runtimeAfterRestart = createRustyWorkerRuntime(env({ DB: db, AI }), options);
   const recoveredAfterRestart = await runtimeAfterRestart.repository.getJob(job.id);
-  assert.equal(recoveredAfterRestart.state, 'held');
-  assert.equal(recoveredAfterRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(recoveredAfterRestart.state, 'completed');
   assert.equal(recoveredAfterRestart.idempotencyKey, job.idempotencyKey);
   const afterRestartPorts = {
     ...runtimeAfterRestart.ports,
@@ -935,8 +937,8 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
     utcDateCount: 1
   }, afterRestartPorts);
   assert.equal(afterRestart.status, 'idle');
-  assert.equal(h.platform.writes.length, 0);
-  assert.equal(aiCalls.length, 0);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(aiCalls.length, 1);
 });
 
 test('new discussion drafts reserve and measure AI Neurons before a first-comment job is queued', async () => {
