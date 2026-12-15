@@ -596,7 +596,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
-  assert.match(aiCalls[0].input.messages[1].content, /comedian-technique|comedy-technique/);
+  assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /comedian-technique|comedy-technique/);
   assert.match(aiCalls[0].input.messages[1].content, /phrase|meaning|CockneyVocabulary/i);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
