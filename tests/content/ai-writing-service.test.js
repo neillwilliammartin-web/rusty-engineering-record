@@ -303,6 +303,26 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
+test('Gemma TypeErrors retain a safe diagnostic class without storing provider text', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      assert.equal(input.max_completion_tokens, 256);
+      throw new TypeError('max_completion_tokens parameter is not accepted');
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    subject: 'A real discussion',
+    context: 'A specific point to answer.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.providerErrorClass, 'token-limit-parameter-typeerror');
+  assert.equal(JSON.stringify(result).includes('parameter is not accepted'), false);
+});
+
 test('writer refuses to call AI when durable reservation is denied and records the pre-inference reason', async () => {
   const repo = repository({ reservation: { ok: false, reason: 'exhausted' } });
   let calls = 0;
