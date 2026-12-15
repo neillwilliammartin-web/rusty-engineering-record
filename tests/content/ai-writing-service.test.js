@@ -865,7 +865,7 @@ for (const scenario of [
     if (scenario.purpose === 'notification-reply') {
       assert.match(firstPrompt, /On ordinary topics, tie a cheeky observation, familiar everyday comparison or dry punchline to the exact detail/i);
       assert.match(firstPrompt, /do not merely (?:react or )?restate technical detail/i);
-      assert.match(firstPrompt, /On serious topics, do not force a joke; use a humane plain-spoken observation with a useful implication/i);
+      assert.match(firstPrompt, /On serious topics, (?:do not force a joke; use a humane plain-spoken observation with a useful implication|use humane understatement, never forced humour)/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
