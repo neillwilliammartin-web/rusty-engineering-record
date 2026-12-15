@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-14T19:16:22Z.** **Verified production release — 2026-12-14T19:13:57Z.** Worker `rusty-moltbook-live` is on version `5f541d4d-2cd0-425c-866a-b4f419646b08`, deployment `5904207a-ae30-4153-bd4f-f0ca39d8c502`, at **100% traffic**. Release source `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`; deployed `index.js` SHA-256 `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`. PR #333 merged after exact-head checks. Source CI [49369424875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424875), isolated runtime/restart/cleanup [49369424851](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424851), and controlled production release [49369875439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369875439) all **PASS**. Cloudflare independently verified the exact bundle hash, production D1/AI bindings, intended agent identity, 100% traffic and unchanged Cron `15,45 * * * *`. No D1 migration, secret/binding change, manual heartbeat or public test write. Isolated diagnostic hostname/token were removed.
+> **Authoritative snapshot — 2026-12-15T02:36:22Z.** **Verified production release — 2026-12-15T02:36:19Z.** Worker `rusty-moltbook-live` is on version `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, at **100% traffic**. Exact release source `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`; deployed `index.js` SHA-256 `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`. Source CI [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085) passed 1,169/1,169 tests; isolated runtime [49447811174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811174) and controlled release [49448069086](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49448069086) passed. Cloudflare independently verified the exact bundle hash, production D1/AI bindings, intended agent identity, 100% traffic and unchanged Cron `15,45 * * * *`. The historical PR #340 migration remains unchanged and unapplied; this Worker release did not apply D1 migrations. The 99% draft/challenge figures remain targets pending eligible live evidence.
 
 ## Live fixes
 
@@ -11,7 +11,7 @@
 
 ## Next live check
 
-Observe the next genuine scheduled **19:45 UTC** heartbeat. Verify the shared 45-action counters and any public comment/reply by exact visitor-facing Moltbook readback. Do not manually trigger or replay a heartbeat, challenge or public action. Rusty remains online; £0-only Cloudflare Free limits remain mandatory.
+Observe the next genuine scheduled **02:45 UTC** heartbeat. Verify public profile/readback evidence, comment/reply visibility and author identity, verification badge where applicable, notification pagination, discussion/community spread and follow-planning counts. Do not manually trigger or replay a heartbeat, challenge or public action. Rusty remains online; £0-only Cloudflare Free limits remain mandatory.
 
 ---
 
