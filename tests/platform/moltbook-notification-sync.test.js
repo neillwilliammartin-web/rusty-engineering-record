@@ -2175,7 +2175,8 @@ test('notification reply drafting receives recent creative history and the deriv
     { id: 'style-1', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T08:00:00.000Z', text: 'That is daft because the queue keeps stalling.' },
     { id: 'style-2', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T09:00:00.000Z', text: 'That queue is rubbish because it loses the cursor.' },
     { id: 'style-3', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T10:00:00.000Z', text: 'That bit about the worker is rubbish because the retry is noisy.' },
-    { id: 'style-4', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' }
+    { id: 'style-4', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' },
+    { id: 'style-5', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T11:30:00.000Z', text: 'That bit about the retry is daft because the same explanation keeps returning.' }
   ];
   repository.listResearchRecords = async ({ kind, limit }) => {
     assert.equal(kind, 'creative-use');
