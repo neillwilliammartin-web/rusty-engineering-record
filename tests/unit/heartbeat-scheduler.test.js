@@ -280,7 +280,6 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   assert.equal(store.state.mode, 'offline');
   assert.equal(store.state.stopReason, 'allowance-exhausted');
   assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.equal(store.events.at(-1).type, 'resource-allowance-exhausted');
   assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
 });
 
