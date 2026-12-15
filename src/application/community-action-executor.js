@@ -347,7 +347,13 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     publicReadback = publicReadbackState(readback);
     submitResponse = submissionForReadback;
   }
-  const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
+  const resolution = publicReadback === 'visible-unverified' && intent.kind === 'thread-participation'
+    ? {
+        state: 'visible',
+        retryable: false,
+        reason: 'public-readback-confirmed-verification-pending'
+      }
+    : resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
   if (intent.kind === 'thread-participation' && resolution.state === 'visible') {
