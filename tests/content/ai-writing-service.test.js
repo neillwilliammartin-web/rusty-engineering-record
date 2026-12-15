@@ -272,7 +272,7 @@ test('the shared challenge AI runner also persists and honours the daily quota l
     } },
     repository: repo, clock, purpose: 'verification'
   });
-  const input = { messages: [{ role: 'user', content: 'Solve 1 plus 1.' }], max_tokens: 192 };
+  const input = { messages: [{ role: 'user', content: 'Solve 1 plus 1.' }], max_completion_tokens: 192 };
   const first = await runner.run('@cf/google/gemma-4-26b-a4b-it', input);
   assert.equal(first.error.code, 4006);
   assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted');
@@ -702,7 +702,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
-  const result = await runner.run('@cf/openai/gpt-oss-120b', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_tokens: 256 });
+  const result = await runner.run('@cf/openai/gpt-oss-120b', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_completion_tokens: 256 });
   assert.equal(inferenceStarted, true);
   assert.equal(result.usage.neurons, 7.25);
   assert.equal(repo.calls[0][0], 'reserve');
@@ -718,7 +718,7 @@ test('shared accounted AI runner refuses inference when the daily reservation is
   const runner = createAccountedAiRunner({
     ai: { async run() { calls += 1; } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
-  await assert.rejects(() => runner.run('@cf/openai/gpt-oss-120b', { messages: [{ content: 'Puzzle text' }], max_tokens: 256 }), /ai-neuron-budget-reservation-denied/u);
+  await assert.rejects(() => runner.run('@cf/openai/gpt-oss-120b', { messages: [{ content: 'Puzzle text' }], max_completion_tokens: 256 }), /ai-neuron-budget-reservation-denied/u);
   assert.equal(calls, 0);
   assert.equal(repo.calls.length, 1);
 });
@@ -728,7 +728,7 @@ test('shared accounted AI runner conservatively charges a lost response', async 
   const runner = createAccountedAiRunner({
     ai: { async run() { throw new Error('response lost'); } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
-  await assert.rejects(() => runner.run('@cf/openai/gpt-oss-120b', { messages: [{ content: 'Puzzle text' }], max_tokens: 256 }), /response lost/u);
+  await assert.rejects(() => runner.run('@cf/openai/gpt-oss-120b', { messages: [{ content: 'Puzzle text' }], max_completion_tokens: 256 }), /response lost/u);
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
@@ -742,7 +742,7 @@ test('shared accounted AI runner times out a stalled call and settles its reserv
     repository: repo, clock, purpose: 'verification', aiTimeoutMs: 5
   });
   await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', {
-    messages: [{ content: 'A short verification prompt.' }], max_tokens: 128
+    messages: [{ content: 'A short verification prompt.' }], max_completion_tokens: 128
   }), /timed out/u);
   assert.equal(calls, 1);
   assert.equal(repo.calls[1][0], 'settle');
