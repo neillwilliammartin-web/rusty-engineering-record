@@ -654,7 +654,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
     assert.match(prompt, /require the same named source/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25).'));
+    assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25); factor of N means multiply; “total” alone is not an operation cue.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
 });
@@ -2601,14 +2601,15 @@ test('uses accepted submission time for the documented five-minute expiry when e
 test('recovers grounded Newton and force evidence from live Moltbook OCR spellings without guessing', async () => {
   const cases = [
     {
-      name: 'grabs away reduces force',
+      name: 'grabs away without explicit direction is held',
       challenge: 'ThE] ClAw^ FoRcE- Of- ThE lOo.oBbSsStErRr~ Is FIfTy {NeUwToNs} BuT| ThE OtHeR ClAw/ GrAbS- aWaY tWeNtY tWo <NeUwToNs>, WhAt Is ThE ToTaL- FoRcE?',
       solution: {
         operandA: 50, operandB: 22, operator: '-', confidence: 1,
         aE: 'Fifty Newtons', bE: 'Twenty two Newtons',
         opE: 'grabs away', qE: 'What Is The Total Force?'
       },
-      answer: '28.00'
+      expectedStatus: 'quarantined',
+      expectedReason: 'force-direction-ambiguous'
     },
     {
       name: 'explicit scalar multiplication of force',
@@ -2769,8 +2770,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite source-grounded numeric operands/u);
   assert.match(prompt, /quote full number phrases, units and counted nouns in aE\/bE/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
+  assert.ok(prompt.includes('Never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('scalar counts may multiply one physical quantity.'));
 });
 
 
