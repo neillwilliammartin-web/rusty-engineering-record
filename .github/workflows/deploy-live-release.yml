@@ -1,6 +1,6 @@
 name: Rusty controlled production release
 # Sole owner-authorized production promotion path.
-# Production promotion is manual-dispatch only; isolated runtime success never triggers production.
+# Production promotion is owner-authorized: it runs automatically after a successful owner-initiated isolated runtime deployment, or through exact-SHA manual dispatch by the owner.
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-# Isolated runtime success is evidence only; it must never approve production promotion.
+# Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
     if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty isolated runtime deployment' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -164,7 +164,7 @@ jobs:
             echo "::error::Recovered source tree/build attestation does not match the exact v98 baseline."
             exit 1
           }
-          echo "Verified owner-only dispatch, exact release SHA, and recovered v98 source tree/build attestation."
+          echo "Verified owner-authorized release trigger, exact release SHA, and recovered v98 source tree/build attestation."
       - name: Wait for successful source CI and download the artifact for this exact commit
         shell: bash
         env:
