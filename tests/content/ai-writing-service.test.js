@@ -22,11 +22,11 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 515, 'the 12,000-character reservation uses the configured GPT-OSS 120B token-density estimate');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
-test('AI writer reads GPT-OSS Responses API output text and settles measured neurons', async () => {
+test('AI writer reads structured model output text and settles measured neurons', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({ ai: { async run() {
     return {
@@ -70,9 +70,9 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 256);
-    assert.equal(input.reasoning_effort, 'low');
+    assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
@@ -239,7 +239,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
     lockedAt: now,
     resetAt: '2026-12-09T00:00:00.000Z',
     reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: '@cf/openai/gpt-oss-120b'
+    model: '@cf/google/gemma-4-26b-a4b-it'
   });
 
   const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
@@ -648,7 +648,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   const runner = createAccountedAiRunner({
     ai: { async run(model, input) {
       inferenceStarted = true;
-      assert.equal(model, '@cf/openai/gpt-oss-120b');
+      assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
       assert.equal(input.max_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
@@ -660,7 +660,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   assert.match(repo.calls[0][3], /^ai-verification:/u);
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], 7.25);
-  assert.ok(repo.calls[0][2] < estimateWritingReservation());
+  assert.ok(repo.calls[0][2] < estimateWritingReservation({ model: '@cf/openai/gpt-oss-120b' }));
 });
 
 test('shared accounted AI runner refuses inference when the daily reservation is denied', async () => {

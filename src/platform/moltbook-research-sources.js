@@ -168,11 +168,16 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
-      const baseResponses = await Promise.all([
+      // Treat each feed as an independent source. A single flaky new/hot
+      // endpoint must not discard a healthy rising feed (or vice versa).
+      const baseFeedResults = await Promise.allSettled([
         client.getPosts({ sort: 'new', limit }),
         client.getPosts({ sort: 'hot', limit }),
-        Promise.resolve().then(() => client.getPosts({ sort: 'rising', limit })).catch(() => ({ posts: [] }))
+        client.getPosts({ sort: 'rising', limit })
       ]);
+      const baseResponses = baseFeedResults
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value);
       const interestsText = interests.join(' ').toLowerCase();
       const availableSearchTerms = [
         /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
