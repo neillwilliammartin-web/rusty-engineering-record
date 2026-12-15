@@ -71,6 +71,8 @@ test('confirmed daily allowance exhaustion is the only OFFLINE preflight', async
   assert.equal(result.result.action, 'stay-off');
   assert.equal(result.result.operationMode, 'offline');
   assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare Free daily resource allowance',
+    'legacy resource locks must not be guessed to be Workers AI exhaustion');
 });
 
 test('a persisted D1 row-read exhaustion lock remains labelled as D1 on later wakes', async () => {
