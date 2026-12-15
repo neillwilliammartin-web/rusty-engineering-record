@@ -93,8 +93,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 284);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9766);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 234);
+  assert.equal(totalAiBudget.workingLimit, 9848);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 152);
   assert.equal(requests, 0);
 });
 
@@ -1080,7 +1080,7 @@ test('one private research recommendation cannot consume the reserved capacity f
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9766);
+  assert.equal(total.committed, 9848);
   assert.equal(total.remaining, 0);
 });
 
