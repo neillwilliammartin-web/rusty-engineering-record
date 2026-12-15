@@ -194,18 +194,27 @@ const variedComments = [
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 2_178);
-  assert.equal(notificationBudget.dailyLimit, 1_023);
+  const communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', NOW);
+  const communityChildNames = ['aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments'];
+  const communityChildUsage = communityChildNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
+  assert.equal(communityWritingBudget.dailyLimit, 4_033);
+  assert.equal(communityWritingBudget.used, communityChildUsage);
+  assert.ok(communityWritingBudget.used <= communityWritingBudget.dailyLimit);
+  assert.equal(communityBudget.dailyLimit, null, 'ordinary community comments share the pooled allowance');
+  assert.equal(notificationBudget.dailyLimit, 1_023, 'notification replies keep their protected separate allowance');
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_210);
+  assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
+  assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
-  // Prompt refinements legitimately change measured usage. Test the budget
-  // contract rather than pinning incidental character-count totals.
+  // Prompt refinements legitimately change measured usage. Unlimited child lanes
+  // are still bounded by their shared community-writing parent.
   for (const [lane, snapshot] of Object.entries(laneUsage)) {
     assert.ok(snapshot.used >= 0, lane + ' usage must be non-negative');
-    assert.ok(snapshot.used <= snapshot.dailyLimit,
-      lane + ' must remain inside its allocated daily budget');
+    if (snapshot.dailyLimit !== null) {
+      assert.ok(snapshot.used <= snapshot.dailyLimit,
+        lane + ' must remain inside its allocated daily budget');
+    }
   }
   const totalLaneMeasured = laneNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
   assert.equal(totalLaneMeasured, report.measured - 1_000,
@@ -297,10 +306,12 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
+  let communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 2_178);
+  assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
+  assert.equal(communityWritingBudget.dailyLimit, 4_033);
+  assert.ok(communityWritingBudget.used > 0);
   assert.equal(notificationBudget.dailyLimit, 1_023);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 1_023);
@@ -334,9 +345,11 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.used, nextDayUsage);
   assert.equal(report.remaining, 9_735 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
+  communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);
   assert.equal(communityBudget.used, 0);
+  assert.equal(communityWritingBudget.used, 0);
   assert.equal(notificationBudget.used, 0);
   assert.equal(postBudget.used, nextDayUsage);
   assert.equal(report.pending, 0);
