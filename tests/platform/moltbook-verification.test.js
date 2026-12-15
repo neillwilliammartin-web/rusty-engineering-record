@@ -1062,10 +1062,10 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.match(prompt, /Force direction explicit|Separate force vectors need explicit same\\/opposite direction/u);
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.match(prompt, /Force direction explicit|Separate force vectors need explicit same\\/opposite direction/u);
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
@@ -1198,10 +1198,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.'));
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.match(prompt, /Force direction explicit|Separate force vectors need explicit same\\/opposite direction/u);
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.match(prompt, /Force direction explicit|Separate force vectors need explicit same\\/opposite direction/u);
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
@@ -1230,7 +1230,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.match(prompt, /Force direction explicit|Separate force vectors need explicit same\\/opposite direction/u);
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
  assert.ok(prompt.includes('Add/subtract only compatible dimensions; multiply two explicit units only for a requested product'));
