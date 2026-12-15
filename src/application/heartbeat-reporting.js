@@ -1,3 +1,5 @@
+import { D1_DAILY_ROW_READ_RESOURCE } from './operation-mode.js';
+
 const STATUS_TEXT = Object.freeze({
   'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
   completed: 'Rusty finished this heartbeat.',
@@ -5,7 +7,7 @@ const STATUS_TEXT = Object.freeze({
   paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
-  'allowance-exhausted': 'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.'
+  'allowance-exhausted': 'Cloudflare D1 daily row-read capacity is exhausted. Rusty remains offline until the UTC reset.'
 });
 
 function validTime(value, name) {
@@ -281,7 +283,7 @@ export function createHeartbeatEvent({ id, heartbeatId, at, type, description, d
 export function buildHeartbeatReport({
   heartbeatId, startedAt, updatedAt, finishedAt = null, stoppedAt = null,
   status = 'in-progress', scheduledSlot = null, events = [],
-  pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, profileCheck = null, evidence = {}
+  pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, profileCheck = null, resourceLock: resourceLockInput = null, evidence = {}
 }) {
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeatId required');
   const validStatuses = Object.keys(STATUS_TEXT);
@@ -348,11 +350,15 @@ export function buildHeartbeatReport({
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
+  if (status === 'allowance-exhausted' && resourceLockInput?.resource &&
+      cleanLine(resourceLockInput.resource) !== D1_DAILY_ROW_READ_RESOURCE) {
+    throw new TypeError('allowance-exhausted heartbeat reports must identify the account-wide D1 row-read limit');
+  }
   const resourceLock = status === 'allowance-exhausted' ? {
-    resource: resourceSnapshot.aiNeurons && typeof resourceSnapshot.aiNeurons === 'object'
-      ? 'Cloudflare Workers AI free daily allowance'
-      : 'Cloudflare free daily allowance',
-    resetAt: nextUtcMidnight(updated)
+    resource: D1_DAILY_ROW_READ_RESOURCE,
+    resetAt: resourceLockInput?.resetAt
+      ? validTime(resourceLockInput.resetAt, 'D1 row-read allowance reset time')
+      : nextUtcMidnight(updated)
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const proof = {
@@ -480,8 +486,7 @@ export function formatHeartbeatReport(report) {
     const resetAt = report.resourceLock?.resetAt
       ? validTime(report.resourceLock.resetAt, 'allowance reset time')
       : nextUtcMidnight(report.updatedAt);
-    const resource = cleanLine(report.resourceLock?.resource) ??
-      (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI free daily allowance' : 'Cloudflare free daily allowance');
+    const resource = cleanLine(report.resourceLock?.resource) ?? D1_DAILY_ROW_READ_RESOURCE;
     return [
       "RUSTY'S HEARTBEAT REPORT",
       `Rusty has run out of his ${resource}.`,
