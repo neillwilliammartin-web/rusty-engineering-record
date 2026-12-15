@@ -413,6 +413,28 @@ function fitCompactWritingBrief(value, maxChars, {
   return compact;
 }
 
+function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(item =>
+    item?.publicationConfirmed === true &&
+    item?.profileListed === true &&
+    item?.renderedListed === true &&
+    ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item?.profileReadbackSource) &&
+    ['verified', 'not-required'].includes(item?.verificationStatus) &&
+    ['gold', 'silver'].includes(item?.tier) &&
+    typeof item?.text === 'string' && item.text.trim()
+  ).slice(0, Math.max(0, maximum)).map(item => ({
+    tier: item.tier,
+    publicationConfirmed: true,
+    verificationStatus: item.verificationStatus,
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: item.profileReadbackSource,
+    text: briefText(item.text, textLimit),
+    instruction: 'Verified public example; study craft only. Never copy its wording, joke or distinctive phrasing.'
+  })).filter(item => item.text);
+}
+
 function compactWritingBrief(value, kind, { compactNotificationPrompt = false, compactDiscussionPrompt = false, compactCommunityRepairPrompt = false, compactScheduledPostPrompt = false, repairAttempt = 0, inputLimit = 12_000 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compactMode = compactNotificationPrompt || compactDiscussionPrompt || compactCommunityRepairPrompt || compactScheduledPostPrompt;
@@ -509,19 +531,12 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     })).filter(item => item.id || item.premise);
   }
 
-  if (!compactMode && Array.isArray(source.successfulExamples)) {
-    compact.successfulExamples = source.successfulExamples
-      .filter(item => item?.publicationConfirmed === true &&
-        item?.profileListed === true && item?.renderedListed !== false &&
-        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item?.profileReadbackSource) &&
-        ['verified', 'not-required'].includes(item?.verificationStatus))
-      .slice(0, 3).map(item => ({
-        tier: item?.tier === 'gold' ? 'gold' : 'silver',
-        publicationConfirmed: true,
-        verificationStatus: item.verificationStatus,
-        text: briefText(item?.text, 220),
-        instruction: 'This example was publicly read back and any required challenge was verified. Study craft only; never copy wording, jokes or distinctive phrasing.'
-      })).filter(item => item.text);
+  if (!compactCommunityRepairPrompt && Array.isArray(source.successfulExamples)) {
+    compact.successfulExamples = compactVerifiedWritingExamples(
+      source.successfulExamples,
+      compactScheduledPostPrompt ? 2 : compactMode ? 1 : 3,
+      compactScheduledPostPrompt ? 180 : compactMode ? 140 : 220
+    );
   }
 
   return compact;
@@ -731,6 +746,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         })).filter(item => item.category),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 2 : 3)
         .map(item => briefText(item, 180)).filter(Boolean),
+      successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_000 ? 2 : 4).map(item => ({
         text: briefText(item?.text, 110),
@@ -769,6 +785,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         })).filter(item => item.category),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
+      successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_500 ? 1 : 4).map(item => ({
         text: briefText(item?.text, 110),
@@ -781,6 +798,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? {
         ...sanitizeWritingBriefValue(writingBrief),
+        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180),
         subject: safeContext(subject, 120),
         context: safeContext(context, 180),
         sourceText: safeContext(sourceText, 280)
