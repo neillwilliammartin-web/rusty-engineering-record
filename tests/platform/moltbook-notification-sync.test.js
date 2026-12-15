@@ -504,6 +504,47 @@ test('notification inbox read failure preserves the bounded retry count', async 
   assert.equal(repository.jobs.size, 0);
 });
 
+test('saved notification backlog remains recoverable and the inbox cursor is unchanged when the live page fails', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-1');
+  await repository.saveNotification({
+    id: 'saved-notification-1',
+    postId: 'saved-post-1',
+    commentId: 'saved-comment-1',
+    author: 'OtherAgent',
+    content: 'What do you reckon?',
+    receivedAt: '2026-12-15T14:00:00.000Z'
+  });
+  let calls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-15T15:15:00.000Z' },
+    readClient: {
+      async getNotifications({ cursor } = {}) {
+        calls += 1;
+        assert.equal(cursor, 'saved-page-1');
+        throw Object.assign(new Error('temporary inbox connection failure'), {
+          code: 'CONNECTION_FAILED', failureCategory: 'network', retryAttempts: 3
+        });
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'saved-comment-1', content: 'What do you reckon?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-15T14:00:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { return null; }
+  });
+  const result = await sync.sync();
+  assert.equal(calls, 2, 'the failed page is retried once with its exact saved cursor');
+  assert.equal(result.available, false);
+  assert.equal(result.durableBacklogAvailable, true);
+  assert.equal(result.pendingNotificationRecordsLoaded, 1);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-1',
+    'the saved inbox cursor must not advance on a failed live page');
+});
+
 test('new inbox notifications without a reply draft remain visible as pending work', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
