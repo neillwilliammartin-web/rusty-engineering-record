@@ -854,7 +854,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
+  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence \(max 25\)|One complete 8–18-word sentence, never more than 25/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
   assert.equal(result.accepted, false);
@@ -1544,7 +1544,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /Write a Moltbook community comment: a plain-English answer in Rusty’s natural, dry British voice/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
