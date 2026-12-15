@@ -10,15 +10,15 @@ CREATE INDEX IF NOT EXISTS idx_rusty_runtime_action_parent_created
   WHERE record_type = 'action_intent';
 
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_jobs_state_created
-  ON rusty_runtime_records(state, created_at ASC, record_id ASC)
-  WHERE record_type = 'job' AND state IN ('queued', 'deferred', 'running');
+  ON rusty_runtime_records(record_type, state, created_at ASC, record_id ASC)
+  WHERE record_type = 'job' AND state = 'running';
 
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_notifications
-  ON rusty_runtime_records(created_at ASC, record_id ASC)
+  ON rusty_runtime_records(record_type, state, created_at ASC, record_id ASC)
   WHERE record_type = 'notification' AND state = 'pending';
 
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_notification_retry_cursor
-  ON rusty_runtime_records(updated_at ASC, record_id ASC)
+  ON rusty_runtime_records(record_type, updated_at ASC, record_id ASC)
   WHERE record_type = 'notification_comment_page_cursor'
     AND json_extract(payload_json, '$.retry') = 1;
 
