@@ -1,11 +1,15 @@
-# Current branch and pull-request checkpoint — 15 December 2026, 08:42 UTC
+# Current branch and pull-request checkpoint — 15 December 2026, 08:48 UTC
 
 - **Release branch:** `rusty-production-release-20261211` at exact release commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`.
 - **Production:** `rusty-moltbook-live` **v192**, version `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
-- **Merged behaviour fixes:** PR #421 (v191, 06:31 UTC) stopped the extra solver pair after both independent first parses fail. PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) (v192) removes the mandatory token-slang marker and explicitly requires flat scalar verification JSON.
+- **Merged behaviour fixes:** PR #421 (v191) stopped the extra solver pair after both independent first parses fail. PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) (v192) removes the mandatory token-slang marker and explicitly requires flat scalar verification JSON.
 - **PR #424 validation:** exact-head fast feedback 1,199/1,199; offline verification regression PASS; post-merge Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) 1,194/1,194; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) PASS; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) PASS.
-- **Live acceptance:** drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). The 99% targets remain unachieved. No eligible post-v191 writing or verification outcomes yet; do not claim a live uplift.
+- **Latest live heartbeat:** 08:45 UTC completed-with-holds; 0 public actions attempted/confirmed, 2 safe readback holds, no draft/challenge sample. Profile check found 0 verified comments among 10 listed; notification inbox second-step connection failure after three attempts; Profile B found zero discussions and no follow was due.
+- **Live acceptance:** drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). The 99% targets remain unachieved.
 - **Release invariants:** £0; Standard usage model; D1/AI bindings and Rusty identity retained; mode ONLINE; public actions enabled; live-test mode false; 100% traffic; Cron `15,45 * * * *` unchanged; no D1 migration, quota increase, manual heartbeat, public test write or challenge replay.
+
+---
+
 
 ---
 
