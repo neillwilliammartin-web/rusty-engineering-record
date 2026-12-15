@@ -838,7 +838,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
+  assert.match(requests[0].messages[0].content, /One 8–18-word sentence \(max 25\)/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the original point/u);
   assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence, aim 8–18/u);
   assert.equal(result.accepted, false);
@@ -899,7 +899,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
-    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
+    assert.match(firstPrompt, /follow recentStyleGuard without synonym swaps/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
@@ -967,7 +967,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
+  assert.match(prompt, /follow recentStyleGuard without synonym swaps/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1358,11 +1358,11 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply directly in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /Never merely agree or paraphrase/i);
+  assert.match(inputs[0].messages[0].content, /Add one precise thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening and sentence shape/i);
   assert.ok(inputs[1].messages[0].content.includes('Repair once; keep the original point and answer the last message directly.'));
-  assert.match(inputs[1].messages[0].content, /Never merely agree or paraphrase/i);
+  assert.match(inputs[1].messages[0].content, /Add one precise thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the original point/u);
   assert.match(inputs[1].messages[0].content, /aim 8–18/u);
@@ -1511,7 +1511,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening and structure/i);
-  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
+  assert.match(prompt, /follow recentStyleGuard without synonym swaps/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
   assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
   assert.match(prompt, /on serious topics, be useful and gentle/i);
