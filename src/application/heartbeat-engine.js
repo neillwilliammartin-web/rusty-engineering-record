@@ -1,4 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
@@ -477,6 +478,7 @@ async function runResearchCycleOnce(input, ports, now) {
     input.researchProfileStatus = summary.failed === true ? 'failed' :
       Array.isArray(summary.warnings) && summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed';
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
     input.researchProfileStatus = 'failed';
   }
@@ -787,6 +789,7 @@ export async function runHeartbeat(input, ports) {
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
       const errorCode = error?.code ?? error?.name ?? 'unknown';
       const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]').slice(0, 180);
       notificationSync = {
@@ -1036,7 +1039,8 @@ export async function runHeartbeat(input, ports) {
       try {
         savedIntent = await ports.storage.getPublicActionIntent(job.id);
         savedIntentRead = true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1045,7 +1049,8 @@ export async function runHeartbeat(input, ports) {
     if (typeof ports.storage.getPublicOutcome === 'function') {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(job.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1079,7 +1084,8 @@ export async function runHeartbeat(input, ports) {
         postSlotKey,
         selectedAt: now
       });
-    } catch {
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
       const held = transitionJob(job, 'held', { reason: 'idea-reservation-failed' });
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1128,7 +1134,10 @@ export async function runHeartbeat(input, ports) {
         if (typeof ports.researchRepository?.listResearchRecords === 'function') {
           researchRecords = await ports.researchRepository.listResearchRecords({ limit: 100 });
         }
-      } catch { researchRecords = []; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        researchRecords = [];
+      }
       const usedCreativeHistory = [
         ...draftHistory,
         ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')
@@ -1218,6 +1227,7 @@ export async function runHeartbeat(input, ports) {
           writingBrief
         });
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const providerCode = /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
           ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown';
         generated = {
