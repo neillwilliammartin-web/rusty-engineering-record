@@ -846,7 +846,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: brief.instruction,
           rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
           writingFeedbackRules: retainedWritingFeedbackRules,
-          ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+          ...(brief.recentStyleGuard ? { recentStyleGuard: { ...brief.recentStyleGuard, avoidInspirationIds: briefStrings(recentCommentStyleGuard?.avoidInspirationIds, compactNotificationPrompt ? 3 : 6, 64) } } : {}),
           ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 6) } : {}),
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
@@ -984,7 +984,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: { ...brief.recentStyleGuard, avoidInspirationIds: briefStrings(recentCommentStyleGuard?.avoidInspirationIds, compactNotificationPrompt ? 3 : 6, 64) } } : {}),
               ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
                 ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
@@ -1005,7 +1005,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: { ...brief.recentStyleGuard, avoidInspirationIds: briefStrings(recentCommentStyleGuard?.avoidInspirationIds, compactNotificationPrompt ? 3 : 6, 64) } } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 52),
@@ -1026,7 +1026,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: { ...brief.recentStyleGuard, avoidInspirationIds: briefStrings(recentCommentStyleGuard?.avoidInspirationIds, compactNotificationPrompt ? 3 : 6, 64) } } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 60),
