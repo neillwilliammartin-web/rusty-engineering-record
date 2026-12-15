@@ -1,3 +1,13 @@
+## 2026-12-15 — error-code coverage and whole-system improvement tracking
+
+- Created [docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md](docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md), covering writing/personality, verification, public readback, notifications, discovery/research, follows/votes, post slots, action budgets, Free resource accounting, persistence, heartbeat fairness, operation modes, error reporting, learning and release safety.
+- Opened [issue #481](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/481) to complete end-to-end error-code coverage, plain-English descriptions, durable event propagation, mapping tests and the 99% first-pass improvement programme.
+- **Important distinction:** the error catalogue and historical migration exist, but the standard remains marked proposed. Do not claim every future live error is already coded until every failure path has been audited and event persistence/reporting is proven.
+- **SLO truth:** last documented natural baseline remains 22/39 draft first-pass successes (56.4%) and 0/15 verification first-pair successes. Both targets are below 99%; repairs, technical holds and synthetic tests do not inflate first-pass rates.
+- No production D1 query/write, migration, deployment, heartbeat replay, challenge replay or Moltbook public write was performed for this tracking work.
+
+---
+
 ## 2026-12-15 — full runtime and operating-contract audit (PR #479; candidate only)
 
 - **Live production boundary:** Cloudflare read-back confirms `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
