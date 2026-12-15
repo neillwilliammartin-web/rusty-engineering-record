@@ -1656,3 +1656,55 @@ for (const historical of [
     }
   });
 }
+
+
+test('compact notification and conversation replies preserve source context within the 1,800-character limit', async () => {
+  for (const purpose of ['notification-reply', 'conversation-follow-up']) {
+    const repo = repository();
+    const requests = [];
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) {
+        requests.push(input);
+        return { response: 'That kettle loses heat before the meeting ends; put a lid on the daft thing.', usage: { neurons: 12 } };
+      } },
+      repository: repo, clock
+    });
+    const sourceText = 'SOURCE_DETAIL_45: the kettle loses heat before the meeting ends. ' + 'Extra source detail. '.repeat(30);
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose,
+      compactPrompt: true,
+      maxInputChars: 1_800,
+      subject: 'The tea goes cold before the meeting ends',
+      context: 'The author asks why the tea goes cold before the meeting ends. ' + 'Context detail. '.repeat(24),
+      sourceText,
+      writingBrief: {
+        instruction: 'Answer the exact comment with a specific useful point. '.repeat(4),
+        voice: ['Cheeky British voice; never force slang.'],
+        cockneyVocabulary: [{ phrase: 'daft', meaning: 'silly in context' }],
+        inspiration: [{ kind: 'British comedy', guidance: 'Use a fresh dry aside only when it fits. '.repeat(4) }],
+        research: [{ title: 'Kettle heat loss', summary: 'The source describes tea cooling before the meeting ends. '.repeat(4) }],
+        ideaPromptPool: [{ category: 'everyday absurdity', guidance: 'Use only if it fits.' }],
+        writingFeedbackRules: ['Make the point useful and natural. '.repeat(4)],
+        recentHistory: Array.from({ length: 8 }, (_, index) => ({
+          createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+          text: `HISTORY_${index}_` + 'A previous line about a kettle. '.repeat(4),
+          category: 'tea', jokeMechanism: 'dry aside',
+          structureKey: 'observation', openingKey: 'detail'
+        }))
+      }
+    });
+    assert.equal(result.accepted, true, JSON.stringify(result));
+    assert.equal(requests.length, 1);
+    const [systemMessage, userMessage] = requests[0].messages;
+    assert.ok(systemMessage.content.length < 1_400,
+      `compact system prompt was ${systemMessage.content.length} characters`);
+    assert.ok(systemMessage.content.length + userMessage.content.length <= 1_800,
+      `compact request exceeded 1,800 characters: ${systemMessage.content.length + userMessage.content.length}`);
+    const userData = JSON.parse(userMessage.content);
+    assert.match(userData.sourceText, /SOURCE_DETAIL_45/,
+      'the actual source comment must survive compaction');
+    assert.ok(userData.sourceText.length >= 50,
+      'useful source context must reach the model');
+  }
+});
