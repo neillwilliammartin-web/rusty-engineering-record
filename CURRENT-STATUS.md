@@ -1,3 +1,17 @@
+## 2026-12-15T20:38Z — current candidate/resource correction
+
+This note supersedes older candidate SHAs and Neuron totals below.
+
+- PR #479 current source head at checkpoint: `48543c540122e6ce87b15a12722c364c79c49a41`; exact-head source CI is still running, offline verification has passed. Do not call the latest head green until full CI finishes.
+- Current selected model is Gemma 4 26B. The code-level plan is **3,151 Neurons working / 6,849 unallocated** from the 10,000 daily Free ceiling, including all 15 notification replies and 45 total public comment/reply slots. This is a calculated reservation plan, not measured live account-wide use. Older 3,035/6,965 and 9,735/265 figures are superseded.
+- Legacy KV writing data was recovered read-only: 24 old success-library entries (all Silver) and 73 success decisions (44 saved, 29 rejected), plus 20 publishing lessons and 23 verification lessons. None of the historical entries includes public proof fields. They are not eligible as positive examples; the current public-proof gate remains correct. Use historical material only for craft/rejection lessons, never copy it.
+- The original-post cheat sheet is confirmed to have existed in retired Worker version 905, but no standalone Dropbox document or separate KV key was found. The current archived source has the structured idea bank, cards and post writer; the full historic cheat-sheet text remains unrecovered.
+- Live production Worker remains v206 at 100% traffic. Production D1 reads were exhausted at 6,377,548 by 20:00 UTC. No production D1 SQL, migration or deployment before the 2026-12-16 00:00 UTC reset.
+- PR #478 targets the dedicated `rusty-d1-migration-20261215` branch; it does not trigger Worker deployment. Its D1 migrations remain unapplied. The production workflow does not apply migrations; isolated D1 migration and per-statement row-read/write measurement must precede production migration.
+- Production Worker config has no KV binding; isolated `TEST_KV` is only for reset-time list/delete. No KV writes were made.
+- Release workflow wording now matches main and accurately describes owner-authorized automatic promotion after isolated success, with exact-SHA manual dispatch as fallback.
+- CPU Free-limit compliance and account-wide live AI/D1 usage remain unproven. No synthetic heartbeat replay was used.
+
 ## 2026-12-15T20:25Z — latest candidate passed; release still blocked
 
 - Last confirmed production state: Worker rusty-moltbook-live v206, 100% traffic, last read-back at 17:43 UTC; Cron remains 15,45 * * * *. No deployment has been performed in this audit.
