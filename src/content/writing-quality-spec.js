@@ -305,7 +305,7 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
       ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
         ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
       : evidence?.threadListed === true &&
-        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
+        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.threadReadbackSource ?? evidence?.readbackSource);
     if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
         !evidence || evidence.available !== true || evidence.visible !== true || !listingConfirmed ||
         typeof evidence.actionId !== 'string' || !evidence.actionId ||
