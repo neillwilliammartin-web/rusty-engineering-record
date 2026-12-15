@@ -2158,7 +2158,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Separate force vectors need explicit same/opposite direction.',
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
-      'Hold missing/conflicting cues or confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
+      'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
       'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE/bE/opE/qE; no nested objects.',
       'After rejection, re-read the full source; never repeat a rejected answer.',
       correction,
