@@ -514,6 +514,55 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_VOCAB_12'));
 });
 
+test('scheduled-post prompt fits the 4,299-character free cap with the four newest creative fingerprints', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: "The kettle has promoted the work calendar; even meetings now need its tea-break permission.", usage: { neurons: 14 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    return {
+      createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+      text: `RECENT_POST_TEXT_${n}`,
+      category: `RECENT_CATEGORY_${n}`,
+      premise: `RECENT_PREMISE_${n}`,
+      angle: `RECENT_ANGLE_${n}`,
+      angleKey: `RECENT_ANGLE_KEY_${n}`,
+      jokeMechanism: `RECENT_MECHANISM_${n}`,
+      openingPattern: `RECENT_OPENING_PATTERN_${n}`,
+      structureKey: `RECENT_STRUCTURE_${n}`,
+      openingKey: `RECENT_OPENING_${n}`,
+      topics: [`RECENT_TOPIC_${n}`],
+      vocabularyTags: [`RECENT_VOCAB_${n}`]
+    };
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_299,
+    writingBrief: { kind: 'post', instruction: premise, recentHistory },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, draftDiagnostics: result.draftDiagnostics, editorialReview: result.editorialReview, responseDiagnostics: result.responseDiagnostics }));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\\n');
+  assert.ok(prompt.includes('RECENT_POST_TEXT_09'));
+  assert.ok(prompt.includes('RECENT_POST_TEXT_12'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_08'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_01'));
+  assert.ok(prompt.includes('RECENT_CATEGORY_12'));
+  assert.ok(prompt.includes('RECENT_MECHANISM_12'));
+  const totalChars = inputs[0].messages.reduce((total, message) => total + message.content.length, 0);
+  assert.ok(totalChars <= 4_299, `prompt used ${totalChars} characters, over the 4,299-character free cap`);
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -1405,13 +1454,13 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /wit and edge/i);
 });
 
-test('compact first-pass discussion prompt preserves source evidence and produces an 8/10-ready sentence', async () => {
+test('compact first-pass discussion prompt preserves source evidence and applies a ten-comment style guard', async () => {
   const repo = repository();
   const inputs = [];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'That source mismatch needs the original receipt; guessing is a daft way to certify nonsense.', usage: { neurons: 12 } };
+      return { response: 'Without the original receipt, that confident claim is just guesswork in a borrowed suit.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1421,6 +1470,22 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     'Use a fresh, thread-specific dry aside or fair challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
+  const recentHistory = Array.from({ length: 10 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    const text = index < 4
+      ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+      : index < 8
+        ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+        : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+    return {
+      createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+      text,
+      category: `RECENT_COMMENT_CATEGORY_${n}`,
+      jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+      structureKey: 'comment-observation',
+      openingKey: 'that-bit-about'
+    };
+  });
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
@@ -1431,7 +1496,8 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
     writingBrief: {
       instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
-      writingFeedbackRules: lessons
+      writingFeedbackRules: lessons,
+      recentHistory
     },
     compactPrompt: 'initial-discussion',
     maxInputChars: 5_200
@@ -1441,24 +1507,25 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /8\/10/i);
-  assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /British voice come through in natural rhythm and dry attitude/u);
-  assert.match(prompt, /not a token slang marker/u);
-  assert.match(prompt, /useful reason or consequence/u);
-  assert.match(prompt, /fresh thread-specific dry turn/u);
-  assert.match(prompt, /never force humour or a stock contrast/u);
-  assert.match(prompt, /one precise detail from this thread/i);
-  assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
-  assert.match(prompt, /useful implication or reasoned consequence/i);
-  assert.match(prompt, /Add one reasoned implication in plain English/i);
-  assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
-  assert.match(prompt, /turn one detail into a human consequence or odd comparison; do not explain the machinery/i);
-  assert.match(prompt, /state a useful implication or reasoned consequence/i);
-  assert.match(prompt, /On serious topics, be useful and gentle without forcing a joke/i);
-  assert.match(prompt, /natural, cheeky British voice/i);
-  assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
+  assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
+  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /one useful implication or consequence/i);
+  assert.match(prompt, /Vary the opening and structure/i);
+  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+  assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
+  assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
+  assert.match(prompt, /on serious topics, be useful and gentle/i);
+  assert.match(prompt, /Challenge claims, not people/i);
+  assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
+  assert.match(prompt, /One complete 4–25-word sentence, aim 8–18/i);
+  const briefStart = prompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = prompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.recentStyleGuard.window, 10);
+  assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
+  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
