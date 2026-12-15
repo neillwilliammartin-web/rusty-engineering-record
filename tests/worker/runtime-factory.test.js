@@ -96,8 +96,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 426);
   // The planned public workload, one bounded notification repair and one
   // low-priority recommendation fit under Free with a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9835);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 165);
+  assert.equal(totalAiBudget.workingLimit, 9625);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 375);
   assert.equal(requests, 0);
 });
 
@@ -160,7 +160,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.maxOutputTokens, 112);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -488,7 +488,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime leaves enough room for complete source-grounded verification JSON');
+  assert.equal(aiCalls[0].input.max_tokens, 384, 'the runtime leaves enough room for complete source-grounded verification JSON');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1112,7 +1112,7 @@ test('one private recommendation and one notification repair fit inside the prot
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9835);
+  assert.equal(total.committed, 9625);
   assert.equal(total.remaining, 0);
 });
 
