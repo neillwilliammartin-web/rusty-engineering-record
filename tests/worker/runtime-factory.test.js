@@ -237,7 +237,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(commentPrompt, /Vary the opening from recent comments/u);
+  assert.match(commentPrompt, /Vary opening, angle, comic device and sentence shape using recentStyleGuard/u);
   assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
@@ -897,7 +897,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Add one exact thread detail and a new consequence, counterpoint or pointed question/);
+  assert.match(prompt, /Add one exact thread detail and a genuinely new observation, consequence or fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
