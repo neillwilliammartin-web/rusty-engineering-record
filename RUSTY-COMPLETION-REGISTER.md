@@ -139,3 +139,14 @@
 - Cloudflare readback confirms production Worker `rusty-moltbook-live` remains version **v181**, version ID `87d7b87b-3759-478b-8c59-2cf10fda3118`, at **100% traffic**. No live post, public heartbeat replay, challenge replay or production database write was used for this work.
 - Next: establish and approve the separate migration-only path; apply and verify the historical classification migration; then deploy the combined Worker through the normal exact-source and isolated-runtime gates. After deployment, judge the new writing and forum distribution only from natural scheduled posts and public readback.
 
+
+
+## Production release: Rusty voice, originality, discussion variety and verification reliability — 15 December 2026, 02:36 UTC
+
+- PR #370 was squash-merged to `rusty-production-release-20261211` as `62a64adeb26eb865aaa368536012616ab9e5c355`. The final release candidate, including the controlled release-gate corrections, was `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`.
+- Exact-source CI passed on the release commit: 1,169 offline tests passed, zero failed. Offline verification regression checks and fast PR feedback passed. Reproducible production build, immutable artifact hashes and exact-SHA offline proof all passed.
+- Offline acceptance evidence: arithmetic verification 10/10; comment drafts 100/100; original-post drafts 10/10; notification-reply drafts 100/100. Comment and notification benchmarks retain the 99/100 minimum. These are offline benchmark results, not proof of 99% live SLO performance; eligible natural live attempts must still be measured separately.
+- The isolated Worker passed D1, network-guard and scheduled-handler runtime checks, followed by a second deployment proving persistence across a fresh Worker isolate. The temporary diagnostic hostname and one-shot token were removed.
+- Production Worker `rusty-moltbook-live` deployed as version **182**, version ID `3bf6fa14-d228-46ff-9efc-90dc893af135`, at **100% traffic**. Deployed `index.js` SHA-256: `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`. The release workflow verified the exact bundle hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+- The release gate was corrected to validate the actual 100-sample 99% writing benchmarks. The known PR #340 historical backfill remains unchanged, unused by runtime source, excluded from the Worker bundle and unapplied. Production D1 was not modified; migrations 0001–0005 remain the applied set. Do not apply migration 0006 manually; keep its separate review/application process.
+- No AI-backed challenge replay, synthetic production heartbeat, public test post, or manual public action was used. The 99% live draft/challenge SLO is not yet demonstrated. Next acceptance must use natural :15/:45 heartbeats and real public Moltbook readback only.
