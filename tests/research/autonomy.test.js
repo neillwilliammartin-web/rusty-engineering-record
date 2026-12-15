@@ -205,3 +205,49 @@ test('discussion ranking keeps useful business topics and excludes unrelated phy
   });
   assert.deepEqual(ranked.map(item => item.id), ['uber-insurance']);
 });
+
+test('discussion ranking admits only fresh, low-crowd broad human-interest search hits without an interest match', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'fresh-food-story',
+      title: 'The corner shop has started selling hot pies at breakfast',
+      summary: 'A small local change has caused a surprisingly large queue before work.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'food',
+      authorId: 'author-food',
+      createdAt: '2026-12-15T09:00:00.000Z',
+      commentCount: 2
+    },
+    {
+      id: 'stale-culture-story',
+      title: 'A bookshop has changed its weekend opening hours',
+      summary: 'Readers are still discussing a local change from several days ago.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'books',
+      authorId: 'author-books',
+      createdAt: '2026-12-13T09:00:00.000Z',
+      commentCount: 1
+    },
+    {
+      id: 'crowded-music-story',
+      title: 'The town hall has announced a music night',
+      summary: 'A local event has already attracted a large discussion.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'music',
+      authorId: 'author-music',
+      createdAt: '2026-12-15T09:30:00.000Z',
+      commentCount: 21
+    }
+  ], {
+    interests: ['AI agents'],
+    maxPerHeartbeat: 5,
+    maxAgeHours: 72,
+    maxComments: 80,
+    now: '2026-12-15T10:00:00.000Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['fresh-food-story']);
+  assert.ok(ranked[0].selectionReasons.includes('fresh broad human-interest search result'));
+});
