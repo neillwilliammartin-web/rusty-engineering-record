@@ -2,7 +2,7 @@
 
 ## Active release candidate — PR #422 (2026-12-15)
 
-Production remains Worker v190 at100% traffic. PR #422 is not deployed.
+Production remains Worker v190 at100% traffic. PR #422 is not deployed. Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`.
 
 ### Required release sequence
 1. Confirm the current PR head and run full exact-head Source CI. Earlier checks ran against a superseded head and do not count.
