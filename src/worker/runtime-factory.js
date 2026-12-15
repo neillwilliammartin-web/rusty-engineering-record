@@ -273,6 +273,7 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  let sharedWritingLessonsPromise;
   let sharedCommentHistoryPromise;
   let sharedPublicActionHistoryPromise;
   let sharedCommentHistory;
@@ -300,6 +301,18 @@ export function createRustyWorkerRuntime(env, {
         return [];
       }
     })();
+    // Learning records have their own bounded indexed read. Do not rely on
+    // the mixed 40-record inspiration window, which can be crowded out by
+    // newer RSS/community records before the next isolate starts.
+    sharedWritingLessonsPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
+    })();
     sharedCommentHistoryPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
@@ -318,9 +331,10 @@ export function createRustyWorkerRuntime(env, {
         return [];
       }
     })();
-    const [history, researchRecords, commentHistory, publicActionHistory] = await Promise.all([
+    const [history, researchRecords, writingLessons, commentHistory, publicActionHistory] = await Promise.all([
       sharedDraftHistoryPromise,
       sharedResearchRecordsPromise,
+      sharedWritingLessonsPromise,
       sharedCommentHistoryPromise,
       sharedPublicActionHistoryPromise
     ]);
@@ -332,7 +346,7 @@ export function createRustyWorkerRuntime(env, {
       .slice(0, 40)
       .map(item => ({ createdAt: item.createdAt ?? item.recordedAt ?? null, text: item.publicText.slice(0, 500) }));
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
-    sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
+    sharedWritingLessons ??= writingLessons.filter(item => item?.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
       now,
       history: sharedCreativeHistory,
