@@ -118,16 +118,16 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 });
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
-const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
-const READER_VALUE_CUES = /\b(?:because|so|otherwise|that means|which means|which leaves|the point is|the problem is|the difference is|the catch is|the snag is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that is why|that’s why|the downside|the upside)\b/iu;
+const CONCRETE_CUES = /\b(?:for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|mate|muck|taking the mick|bollocks|muppet|fair play|gobsmacked|taking liberties|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const READER_VALUE_CUES = /\b(?:otherwise|which leaves|the problem is|the catch is|the snag is|the trade[- ]off|the consequence is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that prevents|that allows|that gives|the cost is|the downside|the upside)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege|wet biscuit|taking the mick|so much for|might as well|couldn['’]t make it up|you couldn['’]t make it up|who needs|the joke is|the irony is|what could go wrong|turned into|the only way)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -189,9 +189,10 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);\n  const sharpPostOpinion = /\\b(?:should|shouldn['’]t|ought to|need to|must|stop|start|the problem with|the worst part|the best part|I['’]d rather|I would rather|I['’]d sooner|no one should|we should|the real issue)\\b/iu.test(clean) && concrete >= 3;
+  const witty = /\b(?:absurd|ridiculous|madness|wet biscuit|taking the mick|bollocks|muppet|committee|kettle|mischief|couldn['’]t make it up)\b/iu.test(clean);
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|the problem|why|evidence|unless|except|should|ought to|must|the trade[- ]off|the consequence)\b/iu.test(clean);
+  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  const sharpPostOpinion = /\b(?:should|shouldn['’]t|ought to|need to|must|stop|start|the problem with|the worst part|the best part|I['’]d rather|I would rather|I['’]d sooner|no one should|we should|the real issue)\b/iu.test(clean) && concrete >= 3;
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
@@ -201,7 +202,7 @@ export function scoreMoltbookEditorialDraft(text, {
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : 0)
+      ? (hasComicTurn ? 2 : sharpPostOpinion ? 1 : 0)
       : (hasComicTurn ? 2 : witty && (hasContrast || argumentative || hasQuestion) ? 2
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
