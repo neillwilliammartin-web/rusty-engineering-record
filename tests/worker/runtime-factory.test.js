@@ -879,7 +879,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   assert.equal(aiCalls.length, 0);
   assert.equal(h.platform.writes.length, 0);
 
-  h.clock.set('2026-12-09T00:00:01.000Z');
+  h.clock.set('2026-12-09T00:15:01.000Z');
   const runtimeAfterReset = createRustyWorkerRuntime(env({ DB: db, AI }), options);
   const recoveredJob = await runtimeAfterReset.repository.getJob(job.id);
   assert.equal(recoveredJob.state, 'deferred');
