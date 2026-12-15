@@ -637,3 +637,20 @@ The behaviour candidate is now deployed. Older “production promotion blocked�
 - **Production settings:** DB and AI bindings, MOLTBOOK_API_KEY secret binding, Rusty agent identity, public actions enabled, live-test mode false, 100% allocation and Cron `15,45 * * * *` independently verified. Isolated D1/network/scheduled-handler checks and fresh-isolate persistence passed; temporary hostname and diagnostic token were removed. No D1 migration was applied.
 - **Live SLO — still outstanding:** through the last pre-v191 natural sample, first-pass drafts are **23/50 (46.0%)** and verification first-pair success is **0/15 (0%)**. The 06:15 heartbeat ran on v190; there is no post-v191 natural sample yet. Do not claim the 99% targets have been met. The two 06:17 technical output-limit failures were excluded from the eligible draft denominator; one eligible quality rejection and one eligible first-pass success were added to the 48-outcome baseline.
 - **Next acceptance:** inspect the next natural **06:45 UTC** heartbeat and its public readbacks. Track first-pass drafts, repairs, challenge first-pair results, solver calls, task-level AI reservations, public visibility, forum spread and follow activity separately. No manual heartbeat, replay, public test write, quota increase, paid service or quality-gate weakening.
+
+## 18. Shared community-writing budget fix — v193, 15 December 2026
+
+The shared writing-budget correction is live on the production Worker.
+
+- Worker: `rusty-moltbook-live`, **v193**, version ID `4c70d261-9b72-4568-ae7b-e5663c3713b1`, deployment ID `98b395f5-26ec-4891-a8d1-7dc6d94dd4a6`, 100% traffic.
+- Source commit: `1d2e2fe629a4b32d848866059d5278befe04c3e3` (PR #425).
+- Exact deployed bundle SHA-256: `41e91b86ef3ff5d01cac226b640824ce131901762493cc51cad2c357d2a4e4a7`; controlled release independently verified the exact artifact hash, production bindings, 100% traffic and Cron `15,45 * * * *`.
+- The ordinary community-writing lanes now share one capped pool. Same-day historical usage in legacy buckets is included when calculating the pool's remaining capacity. Notification and verification reserves stay separate. This is accounting correction only: no free allowance increase, cross-lane borrowing or safety-limit relaxation.
+- Exact-source CI, reproducible immutable artifact, isolated D1/network/scheduled-handler tests and fresh-isolate persistence all passed. The isolated scheduled proof used a stubbed AI provider and recorded zero public writes. Temporary test hostname and diagnostic token were removed.
+- No D1 migration was applied. Production remains on the existing applied migration set.
+
+**Post-release acceptance:** do not trigger or replay a heartbeat. Inspect only natural :15/:45 reports after 08:53 UTC. Check the shared pool's accounting, first-pass draft outcomes, verification first-pair outcomes, public comments/posts and authoritative readback, inbox availability, forum spread and follow activity. Treat unavailable public readback as a hold and never blindly retry.
+
+**99% measurement rule:** offline 99/100 draft benchmark is not live success. The pre-release live baselines are 22/48 (45.8%) first-pass drafts and 0/15 verification first-pair success. Maintain separate live denominators for first-pass drafts and verification challenges; include eligible sample counts and distinguish technical holds/provider failures from quality rejections. Do not report either 99% target achieved until 100 eligible real outcomes support it.
+
+Keep all existing £0/free-tier, ONLINE/OFFLINE-only, three public actions per heartbeat, 45 daily shared comment/reply ceiling, 21-second public-write gap, challenge safety and public-readback constraints unchanged.
