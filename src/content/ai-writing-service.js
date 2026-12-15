@@ -311,10 +311,13 @@ async function readRecentPublicCommentHistory(repository) {
 
 function fitCompactWritingBrief(value, maxChars, {
   instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
-  preserveFeedback = false, preserveHistory = false, compactHistory = false, compactNotificationPrompt = false,
-  compactDiscussionPrompt = false
+  preserveFeedback = false, preserveHistory = false, compactHistory = false,
+  compactNotificationPrompt = false, compactDiscussionPrompt = false, compactScheduledPostPrompt = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
+  const keepPostComedyTechnique = compactScheduledPostPrompt &&
+    Array.isArray(source.inspiration) &&
+    source.inspiration.some(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind));
   const verifiedExamples = compactVerifiedWritingExamples(
     source.successfulExamples,
     compactNotificationPrompt && maxChars <= 280 ? 0 : (compactNotificationPrompt || compactDiscussionPrompt ? 1 : 2),
@@ -391,7 +394,8 @@ function fitCompactWritingBrief(value, maxChars, {
   // Keep Rusty's distinctive vocabulary and anti-repetition fingerprints ahead of optional garnish.
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 72), summary: briefText(item.summary, 48) }));
-  if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt)) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars &&
+      !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
     const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
@@ -421,7 +425,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
   if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
-  if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
   if (compactNotificationPrompt && maxChars <= 300) {
@@ -488,9 +492,17 @@ function fitCompactWritingBrief(value, maxChars, {
       tier: item.tier, text: briefText(item.text, 36), instruction: 'Craft only; never copy.'
     }));
   }
+  if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique && compact.inspiration?.length) {
+    const technique = compact.inspiration.find(item => ['comedian-technique', 'comedy-technique'].includes(item.kind));
+    compact.inspiration = technique ? [{
+      kind: technique.kind,
+      guidance: briefText(technique.guidance, 44)
+    }] : [];
+  }
   // Optional craft references must never push an otherwise valid prompt over
-  // its reserved input ceiling. Drop the example before truncating hard rules.
+  // its reserved input ceiling. Drop the example before the selected technique.
   if (JSON.stringify(compact).length > maxChars) delete compact.successfulExamples;
+  if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique) delete compact.inspiration;
   return compact;
 }
 
@@ -959,7 +971,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
         compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
         compactNotificationPrompt,
-        compactDiscussionPrompt
+        compactDiscussionPrompt,
+        compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
       if (retainedWritingFeedbackRules.length && (repairAttempt === 0 || compactNotificationPrompt)) {
