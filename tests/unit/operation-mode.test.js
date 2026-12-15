@@ -48,6 +48,16 @@ test('observation and pause compatibility APIs cannot create a third mode or sto
   assert.equal(startOnlineMode(createOperationModeState(), '2026-12-13T02:15:00.000Z').mode, 'online');
 });
 
+test('an active daily resource lock uses resource-neutral wording', () => {
+  const offline = lockOperationModeUntilMidnight(
+    createOperationModeState(), '2026-12-15T15:50:00.000Z', 'allowance-exhausted'
+  );
+  assert.throws(
+    () => startOnlineMode(offline, '2026-12-15T16:00:00.000Z'),
+    /daily Cloudflare resource allowance remains locked until the next UTC reset/
+  );
+});
+
 test('only explicit daily resource exhaustion changes operation mode to offline', () => {
   const offline = lockOperationModeUntilMidnight(
     createOperationModeState(), '2026-12-13T02:20:00.000Z', 'allowance-exhausted'
