@@ -447,6 +447,40 @@ test('inbox endpoint or response shape failure is reported as unavailable', asyn
   assert.equal(repository.jobs.size, 0);
 });
 
+test('notification inbox retries one transient connection failure with the same saved cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-1');
+  const requests = [];
+  let calls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-15T13:45:00.000Z' },
+    readClient: {
+      async getNotifications({ limit, cursor } = {}) {
+        requests.push({ limit, cursor: cursor ?? null });
+        calls += 1;
+        if (calls === 1) {
+          throw Object.assign(new Error('temporary connection failure'), {
+            code: 'CONNECTION_FAILED', failureCategory: 'network', retryAttempts: 3
+          });
+        }
+        return { notifications: [], has_more: true, next_cursor: 'saved-page-2' };
+      },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, true);
+  assert.equal(result.notificationInboxRecoveryRetries, 1);
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.deepEqual(requests, [
+    { limit: 50, cursor: 'saved-page-1' },
+    { limit: 50, cursor: 'saved-page-1' }
+  ]);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-2');
+});
+
 test('notification inbox read failure preserves the bounded retry count', async () => {
   const repository = makeRepository();
   const failure = Object.assign(new Error('temporary network failure'), {
