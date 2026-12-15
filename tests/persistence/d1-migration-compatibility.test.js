@@ -161,10 +161,13 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_pending_notifications'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_notification_retry_cursor'));
   assert.ok(indexes.includes('idx_rusty_usage_pending_created'));
+  assert.ok(indexes.includes('idx_rusty_usage_day_status'));
+  assert.ok(indexes.includes('idx_rusty_usage_day_bucket_status'));
   const communityIndexes = database.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_community_action_reservations'"
   ).all().map((row) => row.name);
   assert.ok(communityIndexes.includes('idx_rusty_community_pending_created'));
+  assert.ok(communityIndexes.includes('idx_rusty_community_day_bucket_status'));
   const researchIndexes = database.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_research_records'"
   ).all().map((row) => row.name);
@@ -268,6 +271,34 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     'Pending or uncertain community reservations',
     "SELECT idempotency_key FROM rusty_community_action_reservations WHERE status IN ('pending','uncertain') ORDER BY created_at ASC,idempotency_key ASC LIMIT 50",
     'idx_rusty_community_pending_created'
+  );
+  assertUsesIndex(
+    database,
+    'Daily AI usage reservation aggregation',
+    `SELECT json_each.value AS bucket,status,
+            SUM(CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+       FROM rusty_usage_reservations,json_each(chain_json)
+       WHERE day_utc='2026-12-15'
+       GROUP BY json_each.value,status`,
+    'idx_rusty_usage_day_status'
+  );
+  assertUsesIndex(
+    database,
+    'Legacy AI community usage lookup',
+    `SELECT id FROM rusty_usage_reservations
+       WHERE day_utc='2026-12-15'
+         AND bucket IN ('aiCommunityComments','aiCommunityCommentRepairs',
+           'aiConversationReturns','aiInitialDiscussionComments')`,
+    'idx_rusty_usage_day_bucket_status'
+  );
+  assertUsesIndex(
+    database,
+    'Shared ordinary-comment daily budget',
+    `SELECT SUM(amount) FROM rusty_community_action_reservations
+       WHERE day_utc='2026-12-15' AND bucket='ordinary_comment'
+         AND status IN ('pending','uncertain','settled')`,
+    'idx_rusty_community_day_bucket_status'
   );
 
   const communityOwnerLookup = `SELECT r.idempotency_key,j.record_id AS owner_job_id
