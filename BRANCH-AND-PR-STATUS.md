@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-15 policy-harmony audit
+
+- Production release branch remains `rusty-production-release-20261211`; latest recorded production baseline is Worker v197, source `3d2b348ec591656c2b6e5fd97f0a89e242249add`, 100% traffic, read back at 10:11:21 UTC. This is the latest saved verification, not a fresh Cloudflare readback.
+- Current audit candidate: `fix/rusty-policy-harmony-20261215`, head `f95d821ebddcc43bc52b512c2f4f98106f8bc16b`, based directly on `rusty-production-release-20261211`. No PR has yet been opened for this audit branch.
+- Candidate changes: remove forced-comment heartbeat completion/reporting gate and retired live-observation config; align 8/10 post editorial threshold; retain exact OFFLINE resource identity and fix D1-vs-AI preflight wording; clarify Gemma compact voice and verification-call budget; harmonise current instructions and status documents.
+- Separate D1 efficiency candidate remains PR #479 (`fix/rusty-d1-budget-migrations-20261215`), open and unmerged. It contains migrations 0007/0008 and measured read-path reductions. Do not combine/merge it blindly with the policy audit.
+- Cloudflare confirmed account-wide D1 daily row-read allowance exhausted on 15 December. Do not query production D1, apply migrations, deploy, trigger heartbeat, replay challenge or write to Moltbook until reset and required isolated proof. Reset: 2026-12-16T00:00:00Z.
+- Candidate is not production. Await exact-SHA source CI, fast checks, isolated runtime/restart proof, review and the controlled release workflow.
+
+---
+
 # Branch / PR checkpoint — 2026-12-15T04:53:18Z
 
 - Production release branch baseline: `rusty-production-release-20261211` at `45a6f67b32d05be830414ca55cc70d2a95d6a715`; Cloudflare production is v184 (see current release snapshot).
