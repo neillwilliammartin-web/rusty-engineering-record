@@ -208,7 +208,18 @@ test('community executor propagates nested D1 exhaustion before any public actio
   );
   let publicSubmissions = 0;
   const storage = {
-    async getCommunityActionReservation() { throw error; }
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { return { ok: true, reservation: { idempotencyKey: 'd1-exhausted' } }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { throw error; },
+    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { buckets: { ordinary_comment: { committed: 0 } } };
+    }
   };
   const communityActions = {
     async submit() { publicSubmissions += 1; return { accepted: true }; },
