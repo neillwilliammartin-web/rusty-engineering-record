@@ -68,7 +68,7 @@ function dailyActivityLines(report) {
     ['Ordinary community comments', activity.communityComments],
     ['Joined-discussion comments', activity.joinedDiscussionComments],
     ['Notification replies', activity.notificationReplies],
-    ['Ordinary comments and notification replies', activity.combinedCommentReplies]
+    ['Shared comment/reply allowance', activity.combinedCommentReplies]
   ].filter(([, item]) => item);
   if (!entries.length) return [];
   const postsFull = activity.originalPosts?.remaining === 0;
@@ -81,11 +81,8 @@ function dailyActivityLines(report) {
     if (postsFull) lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots for today.`);
     if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} ordinary community-comment slots for today.`);
   }
-  if (activity.joinedDiscussionComments?.remaining === 0) {
-    lines.push(`Rusty has also used all ${activity.joinedDiscussionComments.limit} joined-discussion comment slots for today.`);
-  }
   if (activity.combinedCommentReplies?.remaining === 0) {
-    lines.push(`The daily limit of ${activity.combinedCommentReplies.limit} ordinary comments and notification replies has been reached.`);
+    lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
     const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
