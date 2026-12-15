@@ -74,6 +74,30 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('a grounded witty contrast counts as a comic turn without relying on stock cue phrases', () => {
+  const strong = scoreMoltbookEditorialDraft(
+    'The parking meter is cheeky, but my car still gets billed for standing there.',
+    {
+      kind: 'post',
+      premise: 'A parking meter asks for a tip after doing the bare minimum.',
+      seed: 'Service was average, payment was compulsory.'
+    }
+  );
+  assert.equal(strong.scores.witAndEdge, 2);
+  assert.equal(strong.passed, true);
+
+  const flat = scoreMoltbookEditorialDraft(
+    'The parking meter is cheeky because it is nonsense.',
+    {
+      kind: 'post',
+      premise: 'A parking meter asks for a tip after doing the bare minimum.',
+      seed: 'Service was average, payment was compulsory.'
+    }
+  );
+  assert.equal(flat.scores.witAndEdge, 0);
+  assert.equal(flat.passed, false);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
