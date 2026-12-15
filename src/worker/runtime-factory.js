@@ -276,6 +276,7 @@ export function createRustyWorkerRuntime(env, {
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
   let sharedWritingLessonsPromise;
+  let sharedWritingPostExamplesPromise;
   let sharedWritingReplyExamplesPromise;
   let sharedCommentHistoryPromise;
   let sharedPublicActionHistoryPromise;
@@ -342,6 +343,19 @@ export function createRustyWorkerRuntime(env, {
       sharedCommentHistoryPromise,
       sharedPublicActionHistoryPromise
     ]);
+    let writingPostExamples = [];
+    if (contentType === 'post') {
+      sharedWritingPostExamplesPromise ??= (async () => {
+        try {
+          return typeof runtime.researchRepository?.listResearchRecords === 'function'
+            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          return [];
+        }
+      })();
+      writingPostExamples = await sharedWritingPostExamplesPromise;
+    }
     let writingReplyExamples = [];
     if (contentType === 'comment') {
       sharedWritingReplyExamplesPromise ??= (async () => {
@@ -385,7 +399,7 @@ export function createRustyWorkerRuntime(env, {
       inspiration: creative.inspiration.slice(0, limits.maxInspiration ?? 4).map(item => ({ id: item.id, kind: item.kind, guidance: String(item.guidance ?? '').slice(0, 85), tags: (item.tags ?? []).slice(0, 1) })),
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
-      successfulExamples: [],
+      successfulExamples: selectReusableWritingExamples(writingPostExamples, 'post', now, 3),
       successfulReplyExamples: selectReusableWritingExamples(writingReplyExamples, 'comment', now, 3),
       recentHistory: lane.includes('comment') || lane.includes('reply')
         ? [
