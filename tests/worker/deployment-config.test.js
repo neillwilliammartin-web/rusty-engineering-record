@@ -5,7 +5,13 @@ import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createReleaseRuntime } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
 
-const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
+function readJsonc(path) {
+  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+  return JSON.parse(source.split('\n').filter(line => !line.trimStart().startsWith('//')).join('\n'));
+}
+
+const defaultConfig = readJsonc('../../wrangler.jsonc');
+const liveConfig = readJsonc('../../wrangler.production-live.jsonc');
 
 
 test('the live release runtime always enables independent editorial review', async () => {
@@ -22,34 +28,35 @@ test('the live release runtime always enables independent editorial review', asy
   assert.deepEqual(options, { enforceEditorialScore: true });
 });
 
-test('prepared production Worker config uses the V1 entry point and production D1 database', () => {
-  assert.equal(config.name, 'rusty-balls-v1-final');
-  assert.equal(config.main, 'src/worker/index.js');
-  assert.equal(config.compatibility_date, '2026-12-08');
-  assert.deepEqual(config.d1_databases, [{
+test('production Worker config uses the V1 entry point and production D1 database', () => {
+  assert.equal(liveConfig.name, 'rusty-moltbook-live');
+  assert.equal(liveConfig.main, 'src/worker/index.js');
+  assert.equal(liveConfig.compatibility_date, '2026-12-08');
+  assert.deepEqual(liveConfig.d1_databases, [{
     binding: 'DB',
     database_name: 'rusty-balls-v1-live',
     database_id: '7d3e71bd-77c5-4840-9e72-f38686a900b6',
     migrations_dir: 'migrations'
   }]);
-  assert.deepEqual(config.ai, { binding: 'AI' });
+  assert.deepEqual(liveConfig.ai, { binding: 'AI' });
 });
 
-test('prepared production Worker config cannot start public activity by itself', () => {
-  assert.equal(config.workers_dev, false);
-  assert.equal(config.preview_urls, false);
-  assert.equal(config.triggers, undefined);
-  assert.equal(config.vars.RUSTY_LIVE_TEST_MODE, 'false');
-  assert.equal(config.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
-  assert.equal(config.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined);
-  assert.equal(config.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
-  assert.equal(config.vars.MOLTBOOK_AGENT_ID, 'b682038d-a0c4-4db3-bda4-79bb7a103918');
-  assert.equal(config.vars.MOLTBOOK_DEFAULT_SUBMOLT, 'general');
-  assert.equal(config.vars.MOLTBOOK_API_KEY, undefined);
+test('default Wrangler config is inert and cannot touch production resources', () => {
+  assert.equal(defaultConfig.name, 'rusty-offline-default-config');
+  assert.equal(defaultConfig.main, 'src/worker/isolated-test-entry.js');
+  assert.equal(defaultConfig.workers_dev, false);
+  assert.equal(defaultConfig.preview_urls, false);
+  assert.equal(defaultConfig.triggers, undefined);
+  assert.equal(defaultConfig.ai, undefined);
+  assert.equal(defaultConfig.d1_databases, undefined);
+  assert.equal(defaultConfig.kv_namespaces, undefined);
+  assert.equal(defaultConfig.r2_buckets, undefined);
+  assert.equal(defaultConfig.durable_objects, undefined);
+  assert.equal(defaultConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(defaultConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
+  assert.equal(defaultConfig.vars.MOLTBOOK_API_KEY, undefined);
 });
 
-
-const liveConfig = JSON.parse(readFileSync(new URL('../../wrangler.production-live.jsonc', import.meta.url), 'utf8'));
 
 test('live V1 release keeps free Cloudflare monitoring enabled on every future deploy', () => {
   assert.deepEqual(liveConfig.observability, {
@@ -77,7 +84,7 @@ test('live V1 release keeps the deployed twice-hourly online schedule', () => {
 });
 
 
-const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
+const isolatedConfig = readJsonc('../../wrangler.isolated-test.jsonc');
 
 test('offline test harness config has no Cloudflare AI, database, storage or public Worker bindings', () => {
   assert.equal(isolatedConfig.name, 'rusty-offline-test-harness');
@@ -129,7 +136,7 @@ test('retired isolated AI self-test endpoint stays disabled and cannot consume W
 });
 
 
-const isolatedRuntimeConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-runtime.jsonc', import.meta.url), 'utf8'));
+const isolatedRuntimeConfig = readJsonc('../../wrangler.isolated-runtime.jsonc');
 
 test('isolated runtime proof config uses only isolated D1/KV and disables AI, Cron and public actions', () => {
   assert.equal(isolatedRuntimeConfig.name, 'rusty-isolated-test-worker-20261209');
