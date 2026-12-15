@@ -648,8 +648,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? repairedCommunityCommentOutputLimit
         : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
-    const recentTextsForQuality = ['comment', 'post'].includes(kind) && Array.isArray(writingBrief?.recentHistory)
-      ? selectRecentWritingHistory(writingBrief.recentHistory, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
+    const recentTextsForQuality = ['comment', 'post'].includes(kind)
+      ? selectRecentWritingHistory([
+          ...recentPublicCommentHistory,
+          ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
+        ], 40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
     const rawBrief = compactCommunityRepairPrompt ? {
       version: 'moltbook-community-comment-repair-compact-v1',
