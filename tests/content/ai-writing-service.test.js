@@ -589,10 +589,10 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
-  assert.match(prompt, /because, which means, the point is or the difference is/i);
+  assert.match(prompt, /Give one useful consequence, trade-off or recommendation/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /Choose one fresh comic mechanism/i);
+  assert.match(prompt, /avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -635,8 +635,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Give one useful consequence, trade-off or recommendation/i);
+  assert.match(repairPrompt, /Choose one fresh comic mechanism/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1556,7 +1556,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(readerValueAndWit, /one fresh mechanism such as a reversal, absurdly specific comparison, personification, mock bureaucracy or deadpan undercut/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1567,7 +1567,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(personalityReaderValueAndWit, /one fresh mechanism such as a reversal, absurdly specific comparison, personification, mock bureaucracy or deadpan undercut/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
