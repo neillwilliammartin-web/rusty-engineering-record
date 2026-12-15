@@ -16,6 +16,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
 
 function requiredBinding(value, name) {
@@ -274,6 +275,8 @@ export function createRustyWorkerRuntime(env, {
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
   let sharedWritingLessonsPromise;
+  let sharedWritingPostExamplesPromise;
+  let sharedWritingReplyExamplesPromise;
   let sharedCommentHistoryPromise;
   let sharedPublicActionHistoryPromise;
   let sharedCommentHistory;
@@ -313,6 +316,26 @@ export function createRustyWorkerRuntime(env, {
         return [];
       }
     })();
+    // Keep the two small, independently indexed example lanes separate. A busy
+    // RSS/community window must not crowd either post or reply craft examples out.
+    sharedWritingPostExamplesPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
+    })();
+    sharedWritingReplyExamplesPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
+    })();
     sharedCommentHistoryPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
@@ -331,10 +354,12 @@ export function createRustyWorkerRuntime(env, {
         return [];
       }
     })();
-    const [history, researchRecords, writingLessons, commentHistory, publicActionHistory] = await Promise.all([
+    const [history, researchRecords, writingLessons, writingPostExamples, writingReplyExamples, commentHistory, publicActionHistory] = await Promise.all([
       sharedDraftHistoryPromise,
       sharedResearchRecordsPromise,
       sharedWritingLessonsPromise,
+      sharedWritingPostExamplesPromise,
+      sharedWritingReplyExamplesPromise,
       sharedCommentHistoryPromise,
       sharedPublicActionHistoryPromise
     ]);
@@ -368,6 +393,8 @@ export function createRustyWorkerRuntime(env, {
       inspiration: creative.inspiration.slice(0, limits.maxInspiration ?? 4).map(item => ({ id: item.id, kind: item.kind, guidance: String(item.guidance ?? '').slice(0, 85), tags: (item.tags ?? []).slice(0, 1) })),
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
+      successfulExamples: selectReusableWritingExamples(writingPostExamples, 'post', now, 3),
+      successfulReplyExamples: selectReusableWritingExamples(writingReplyExamples, 'comment', now, 3),
       recentHistory: lane.includes('comment') || lane.includes('reply')
         ? [
             ...sharedRecentAcceptedComments,
@@ -595,6 +622,9 @@ export function createRustyWorkerRuntime(env, {
         cockneyVocabulary: sharedCreativeContext.cockneyVocabulary,
         ideaPromptPool: sharedCreativeContext.ideaPromptPool,
         writingFeedbackRules,
+        successfulExamples: kind === 'comment'
+          ? sharedCreativeContext.successfulReplyExamples
+          : sharedCreativeContext.successfulExamples,
         // Keep learned editorial feedback explicit for every compact writing lane.
         recentHistory: recentCommentHistoryForQuality,
         rules: [
@@ -678,6 +708,7 @@ export function createRustyWorkerRuntime(env, {
         cockneyVocabulary: creativeContext.cockneyVocabulary,
         ideaPromptPool: creativeContext.ideaPromptPool,
         writingFeedbackRules: creativeContext.writingFeedbackRules,
+        successfulExamples: creativeContext.successfulReplyExamples,
         recentHistory: (creativeContext.recentHistory ?? []).slice(0, 40),
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
