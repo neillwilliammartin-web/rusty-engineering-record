@@ -841,6 +841,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  assert.equal(aiCalls[0].input.max_tokens, 160, 'notification first generation must use the expanded output allowance');
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockneyVocabulary/i);
