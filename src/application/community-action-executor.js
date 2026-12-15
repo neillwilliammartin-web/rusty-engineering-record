@@ -97,7 +97,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
   let readback;
   try { readback = await communityActions.readback(intent, readbackSubmission); } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; readback = null; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          readback = null;
+        }
   const state = publicReadbackState(readback);
   const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
@@ -141,7 +143,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now, readback, storage }); }
     catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; conversationSaved = false; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          conversationSaved = false;
+        }
   }
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
@@ -242,7 +246,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       intentSaved = Boolean(await storage.saveIntent(intent));
     }
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; intentSaved = false; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          intentSaved = false;
+        }
   if (!intentSaved) {
     const held = transitionJob(job, 'held', { reason: 'community-action-intent-save-not-confirmed' });
     await saveJob(held, storage, jobs);
@@ -391,7 +397,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       submissionEvidence: submissionEvidenceOf(submitResponse, observedAt)
     });
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; outcomeSaved = false; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          outcomeSaved = false;
+        }
 
   const alreadyFollowingNoOp = job.kind === 'follow-agent' && submitResponse?.alreadyFollowing === true;
   let budgetSaved = true;
@@ -408,7 +416,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       await storage.markCommunityActionUncertain(reserved.reservation.idempotencyKey, observedAt);
     }
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; budgetSaved = false; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          budgetSaved = false;
+        }
 
   const attempted = !alreadyFollowingNoOp &&
     (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
