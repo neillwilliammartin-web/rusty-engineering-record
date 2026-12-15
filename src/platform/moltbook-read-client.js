@@ -268,13 +268,25 @@ export function createMoltbookReadClient({
   async function getPublicPostPage(postId) {
     const postUrl = new URL('/post/' + safeSegment(postId, 'postId'), API_ORIGIN);
     let response;
-    try {
-      response = await fetchImpl(postUrl, { method: 'GET', headers: { Accept: 'text/html' },
-        redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
-    } catch (error) {
-      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-      throw new MoltbookReadError(timedOut ? 'Public Moltbook post page read timed out.' : 'Public Moltbook post page could not be reached.',
-        { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname });
+    let retryAttempts = 0;
+    for (;;) {
+      try {
+        response = await fetchImpl(postUrl, { method: 'GET', headers: { Accept: 'text/html' },
+          redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+        break;
+      } catch (error) {
+        const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+        // Public post-page reads are idempotent. Retry transient network faults
+        // just like API GETs, without following redirects or changing hosts.
+        if (retryAttempts < connectionRetries) {
+          retryAttempts += 1;
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
+          if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        }
+        throw new MoltbookReadError(timedOut ? 'Public Moltbook post page read timed out.' : 'Public Moltbook post page could not be reached.',
+          { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts });
+      }
     }
     if (response.status >= 300 && response.status < 400) throw new MoltbookReadError(
       'Public post page redirected; the destination was not followed.', { status: response.status, code: 'REDIRECT_REJECTED', endpoint: postUrl.pathname });
