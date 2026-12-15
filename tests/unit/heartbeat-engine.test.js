@@ -2382,3 +2382,32 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
   assert.equal(result.profileCheck.errorStatus, 403);
   assert.equal(result.notificationSync.errorStatus, 403);
 });
+
+
+test('D1 daily read exhaustion from inbox storage aborts the heartbeat before public actions', async () => {
+  const now = '2026-12-15T18:15:00.000Z';
+  const h = createHarness({ now });
+  const error = Object.assign(
+    new Error('notification storage failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  h.ports.notifications = { async sync() { throw error; } };
+  const queued = job('d1-exhausted-before-comment', 'ordinary-comment', 2, now);
+
+  await assert.rejects(
+    engine.runHeartbeat({
+      runId: 'd1-exhausted-before-comment-run',
+      leaseMs: 60_000,
+      jobs: [queued],
+      heartbeatState: h.heartbeatState
+    }, h.ports),
+    caught => caught === error
+  );
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('submit'), false);
+});
