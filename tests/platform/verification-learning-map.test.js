@@ -93,6 +93,31 @@ test('solver receives five distinct recent failure lessons within its fixed prom
   assert.ok(capturedPrompt.length <= 2_200);
 });
 
+test('compact live solver prompt receives outcome-level rejection and safe-refusal lessons', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    {
+      pass: 1,
+      previousFailures: [
+        { status: 'failed', reason: 'moltbook-rejected-verification', solverAttempts: [] },
+        { status: 'quarantined', reason: 'force-direction-ambiguous', solverAttempts: [] }
+      ]
+    }
+  );
+  assert.match(capturedPrompt, /Platform rejected a previous answer: re-read the complete current challenge/u);
+  assert.match(capturedPrompt, /Force direction must be explicit/u);
+});
+
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
   const keys = [
     'invalid-operands-operator-or-confidence',
