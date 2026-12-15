@@ -337,7 +337,8 @@ function fitCompactWritingBrief(value, maxChars, {
           threadListed: true,
           readbackSource: item.readbackSource
         }),
-    text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120)
+    text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120),
+    instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.'
   }));
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
@@ -511,8 +512,24 @@ function fitCompactWritingBrief(value, maxChars, {
       guidance: briefText(technique.guidance, 44)
     }] : [];
   }
-  // Optional craft references must never push an otherwise valid prompt over
-  // its reserved input ceiling. Drop the example before the selected technique.
+  // On notification lanes the verified craft example and one learned lesson
+  // are protected. Strip optional garnish and cooldown detail before allowing
+  // the example to disappear from the model prompt.
+  if (compactNotificationPrompt && compact.successfulExamples?.length &&
+      JSON.stringify(compact).length > maxChars) {
+    compact.voice = [];
+    compact.rules = [];
+    compact.inspiration = [];
+    compact.research = [];
+    compact.cockneyVocabulary = [];
+    compact.ideaPromptPool = [];
+    compact.recentHistory = [];
+    delete compact.recentStyleGuard;
+    compact.instruction = briefText(source.instruction, 36);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 40);
+  }
+  // Optional craft references never displace the task's required source text.
+  // For the other compact routes, remove the example only as a last resort.
   if (JSON.stringify(compact).length > maxChars) delete compact.successfulExamples;
   if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique) delete compact.inspiration;
   return compact;
@@ -551,7 +568,7 @@ function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
           readbackSource: item.readbackSource
         }),
     text: briefText(item.text, textLimit),
-    instruction: 'Verified public example; study craft only. Never copy its wording, joke or distinctive phrasing.'
+    instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.'
   })).filter(item => item.text);
 }
 
