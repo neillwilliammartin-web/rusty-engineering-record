@@ -591,7 +591,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
   assert.match(prompt, /because, which means, the point is or the difference is/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(prompt, /distinct mechanism absent from recentHistory/i);
   assert.match(prompt, /personification, mock officialdom, role reversal/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
@@ -636,7 +636,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /distinct mechanism absent from recentHistory/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
