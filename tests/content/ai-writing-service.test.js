@@ -738,6 +738,8 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   assert.match(request.messages[0].content, /never more than 25/u);
   assert.doesNotMatch(request.messages[0].content, /26–70 words/u);
   assert.match(request.messages[0].content, /therapist/);
+  assert.match(request.messages[0].content, /because\/which-means or a clear consequence/i);
+  assert.match(request.messages[0].content, /fresh thread-specific dry turn or fair cheeky challenge/i);
 });
 
 
@@ -790,6 +792,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [320, 320]);
   assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
+  assert.match(requests[0].messages[0].content, /because\/which-means or a clear consequence/i);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -859,6 +862,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.match(firstPrompt, /because\/which-means or a clear consequence/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
@@ -868,6 +872,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /fresh dry turn or fair cheeky challenge when the topic permits/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
