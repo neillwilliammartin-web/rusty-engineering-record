@@ -636,7 +636,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
                     rules: moltbookWritingPlaybook.commentRules,
                     creativeIngredients: creativeContext.inspiration,
-                    recentHistory: [...creativeContext.recentHistory].reverse(),
+                    recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
                     researchContext: creativeContext.research,
                     cockneyVocabulary: creativeContext.cockneyVocabulary,
                     writingFeedbackRules: await getWritingFeedbackRules(),
@@ -861,6 +861,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
+      const recentDraftHistory = [];
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
@@ -999,6 +1000,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.initialCommentsSkipped += 1;
             continue;
           }
+          recentDraftHistory.unshift({
+            createdAt: observedAt,
+            text: commentText,
+            category: 'initial-discussion-comment',
+            structureKey: 'comment-draft-history',
+            openingKey: commentText.split(/\\s+/u).slice(0, 4).join(' ').toLowerCase()
+          });
+          if (recentDraftHistory.length > 5) recentDraftHistory.length = 5;
           const discussion = {
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
             authorId, authorName, relevanceScore: item.relevanceScore
