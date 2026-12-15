@@ -2669,19 +2669,32 @@ export function createMoltbookVerificationHandler({
           attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
           attempts[0].evidence?.question === attempts[1].evidence?.question));
 
-    // Rusty gets one bounded correction opportunity for correctable local
-    // failures. The failed checks are fed back as learning guidance; no answer
-    // is submitted unless both final parses pass and agree. Provider-call
-    // failures are not retried here, and this loop cannot repeat.
-    for (const index of [0, 1]) {
-      const current = index === 0 ? first : second;
-      if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
-      const failedAttempt = settled[index].attempt;
-      const repairPass = index === 0 ? 3 : 4;
+    // A provider retry already consumes the one recovery inference. Otherwise
+    // allow one local-check correction across both independent parses, never one
+    // correction per parse. If any provider call remains failed, hold immediately.
+    const recoveryInferenceUsed = retryableSolverIndices.length > 0;
+    const repairCandidates = recoveryInferenceUsed || settled.some(result => result.status === 'rejected')
+      ? []
+      : [0, 1].filter(index => {
+        const current = index === 0 ? first : second;
+        return !current && settled[index].status === 'fulfilled' && expiry > clock() + 5_000;
+      });
+    repairCandidates.sort((a, b) =>
+      (settled[a].attempt?.localCheckFailures?.length ?? 99) -
+      (settled[b].attempt?.localCheckFailures?.length ?? 99)
+    );
+    const repairIndex = repairCandidates[0];
+    if (repairIndex !== undefined && !repeatedGroundedUnitConflict && !repeatedGroundedOperationFailure) {
+      const failedAttempts = settled
+        .filter(result => !result.solution)
+        .map(result => result.attempt)
+        .filter(Boolean)
+        .slice(0, 2);
+      const repairPass = repairIndex === 0 ? 3 : 4;
       const repairLearning = [{
         status: 'failed',
         reason: 'challenge-solution-failed-local-checks',
-        solverAttempts: [failedAttempt]
+        solverAttempts: failedAttempts
       }, ...previousFailures].slice(0, 32);
       let repairOutput;
       try {
@@ -2701,6 +2714,7 @@ export function createMoltbookVerificationHandler({
       const repairedAttempt = summarizeSolverOutput(repaired, repairPass, challenge.challengeText);
       attempts.push(repairedAttempt);
       const repairedSolution = checkedSolution(repaired, challenge.challengeText);
+      if (repairOutput?._error || repairOutput?._parseFailed) solverFailed = true;
       if (!repairedSolution) {
         await saveFailureLearning(
           repairOutput?._error || repairOutput?._parseFailed
@@ -2708,7 +2722,7 @@ export function createMoltbookVerificationHandler({
           repairedAttempt
         );
       }
-      if (index === 0) {
+      if (repairIndex === 0) {
         first = repairedSolution;
         if (first) firstPass = repairPass;
       } else {
