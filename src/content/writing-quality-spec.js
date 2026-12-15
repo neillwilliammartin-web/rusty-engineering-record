@@ -301,7 +301,9 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
     const evidence = item.publicEvidence;
     const readbackAt = Date.parse(evidence?.readbackAt ?? '');
     if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
-        !evidence || typeof evidence.actionId !== 'string' || !evidence.actionId ||
+        !evidence || evidence.available !== true || evidence.visible !== true ||
+        evidence.profileListed !== true || evidence.renderedListed === false ||
+        typeof evidence.actionId !== 'string' || !evidence.actionId ||
         typeof evidence.remoteId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) ||
         !['verified', 'not-required'].includes(evidence.verificationStatus) ||
         !Number.isFinite(readbackAt) || readbackAt < cutoff || readbackAt > nowMs + 5 * 60_000 ||
