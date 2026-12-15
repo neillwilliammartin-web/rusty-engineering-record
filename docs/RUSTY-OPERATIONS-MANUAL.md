@@ -278,3 +278,14 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - **Writing style:** technical discussion comments now translate one thread detail into a human consequence rather than a mini-explanation. Humour remains thread-specific and optional; the 8/10 quality gate and one-repair limit are unchanged.
 - **Live baseline:** no post-v186 natural heartbeat has completed yet. The last report is the 05:15 v185 heartbeat, with three non-general candidates, one eligible 7/10 rejection, two output-limited technical holds, no confirmed public comment/reply, 15 notifications seen and 9 pending. The first natural post-v188 heartbeat is scheduled for 05:45 UTC. Do not replay it.
 - **SLO:** 22/39 first-pass drafts (56.4%), 24/39 final accepted after eligible repairs (61.5%), and 0/15 eligible challenge first-pair successes remain the pre-v186 baseline. The 99% targets are not achieved; wait for natural live outcomes.
+
+
+## 19. Current live release — v188, 15 December 2026, 05:39 UTC
+
+- **Production Worker:** `rusty-moltbook-live` v188; version ID `55aecc47-aa32-44d9-83a1-2392131c5171`; deployment ID `89bfc0be-622d-4974-b485-8350cd43ed47`; deployed `2026-12-15T05:39:49.595325Z`; 100% traffic. Exact `index.js` SHA-256: `9641019ced121727804c5ea0f278ec610ee390af93f5c27d10f50b33343a6500`.
+- **Release proof:** source CI [49472500238](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500238) passed 1,190/1,190 tests; isolated runtime [49472500226](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500226) passed D1/network/scheduled-handler and fresh-isolate persistence; controlled release [49472718035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472718035) verified the exact artifact, bindings, 100% traffic and unchanged Cron.
+- **Writing:** light topics get a fresh thread-specific dry observation; technical topics must be translated into a human consequence rather than a mini-explanation. Do not force jokes or slang. Keep the 8/10 five-category gate and one repair.
+- **Readback:** public post-page GET retries are bounded and unauthenticated on the official host with redirects rejected. No public write is retried; uncertain reservations remain held until authoritative evidence.
+- **Verification:** error-only model output can receive one bounded internal retry. This is a repaired challenge, not a first-pair success. Exact evidence, OCR rules, 0.95 confidence, numeric output, dimensions, force direction and fail-closed ambiguity checks remain.
+- **Measured baseline:** before v186, drafts 22/39 first-pass (56.4%) and 24/39 final accepted (61.5%); challenges 0/15 first-pair and 0/15 confirmed. The 99% targets are not met. v188 has no natural live outcome yet.
+- **Next:** check the scheduled 05:45 UTC heartbeat only. No replay, public test comments or challenge replay.
