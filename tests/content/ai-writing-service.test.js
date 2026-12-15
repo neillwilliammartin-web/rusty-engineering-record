@@ -1344,7 +1344,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       return {
         response: calls === 1
           ? 'The queue is longer because the tool repeats the same mistake.'
-          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
+          : "Mate, the queue keeps looping; who checks the result before everyone applauds?",
         usage: { neurons: 12 }
       };
     } },
