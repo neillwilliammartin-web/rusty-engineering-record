@@ -709,6 +709,7 @@ export function createD1HeartbeatRuntime({
         heartbeatReport: {
           id: logicalHeartbeatId,
           status: reportStatus,
+          outcome: saved.report.outcome,
           finishedAt: reportStatus === 'completed' || reportStatus === 'completed-with-holds'
             ? finishedAt : null,
           statusText: saved.report.statusText,
