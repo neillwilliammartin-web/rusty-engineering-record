@@ -1497,7 +1497,7 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
         }
       }
     });
-    assert.equal(parseCalls, 4, 'both independent parses get at most one bounded correction pass');
+    assert.equal(parseCalls, 3, 'both independent parses share at most one bounded correction pass');
     assert.equal(httpCalls, 0, 'a solution without evidence from this record must never be submitted');
     assert.equal(result.status, 'quarantined');
     assert.equal(result.verified, false);
@@ -1938,7 +1938,7 @@ test('Rusty recovers a unique source-grounded operand without an extra correctio
   assert.equal(submissions, 1);
 });
 
-test('Rusty never exceeds one correction pass per independent parse', async () => {
+test('Rusty uses at most one correction pass across both independent parses', async () => {
   const solverPasses = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
@@ -1955,8 +1955,10 @@ test('Rusty never exceeds one correction pass per independent parse', async () =
   });
   const out = await handler({ success: true, data: { verification: c } });
   assert.equal(out.status, 'quarantined');
-  assert.deepEqual(solverPasses, [1, 2, 3, 4]);
-  assert.equal(out.verificationAttemptCount, 4);
+  assert.deepEqual(solverPasses.slice(0, 2), [1, 2]);
+  assert.equal(solverPasses.length, 3);
+  assert.ok([3, 4].includes(solverPasses[2]));
+  assert.equal(out.verificationAttemptCount, 3);
   assert.equal(submissions, 0);
 });
 
