@@ -136,7 +136,7 @@ function createLimits() {
     aiResearchRecommendations: { dailyLimit: AI_DAILY_BUDGET.aiResearchRecommendations, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_RESERVED_PER_DAY, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: COMMENT_POLICY.PER_DAY }
   });
 }
