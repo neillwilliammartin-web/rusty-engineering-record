@@ -119,8 +119,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|bonkers|crackers|muppet|dodgy|piffle|what a state|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
-const READER_VALUE_CUES = /\b(?:because|which means|that means|that's why|the point is|the problem is|the difference is|the catch is|the snag is|the trade[- ]off is|the consequence is|what matters is|in practice|which leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
@@ -189,7 +189,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame|bonkers|crackers|muppet|dodgy|piffle|what a state|right old mess)\b/iu.test(clean);
+  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
   const scores = {
