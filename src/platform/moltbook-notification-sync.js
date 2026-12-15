@@ -1560,6 +1560,11 @@ export function createMoltbookNotificationSynchronizer({
           catch { summary.warnings.push('The notification post cursor could not be reset after completing its page.'); }
         }
       }
+      // A failed live inbox page can still leave a durable, safely recovered
+      // backlog. Permit only already-persisted reply jobs while retaining the
+      // exact saved inbox cursor for the next successful page.
+      summary.durableBacklogAvailable = notificationInboxReadFailed &&
+        pendingNotificationRecords.length > 0;
       return summary;
     }
   });
