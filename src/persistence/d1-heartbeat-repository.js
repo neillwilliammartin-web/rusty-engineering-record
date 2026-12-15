@@ -499,19 +499,29 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     getPublicOutcomeHistory,
     async listPublicActionHistory(limit = 50) {
       const bounded = positive(limit, 'limit', 200);
-      const allowedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent', 'comment', 'follow']);
-      const records = await rows('action_intent', 'created_at DESC,record_id DESC', 2000);
-      const history = [];
-      for (const record of records) {
+      // Filter and bound in D1, then join outcomes in the same query. The
+      // previous implementation scanned up to 2,000 intents and issued one
+      // additional D1 lookup per matching action on every history request.
+      const result = await all(`SELECT intent.payload_json AS intent_payload_json,
+          outcome.payload_json AS outcome_payload_json
+        FROM rusty_runtime_records AS intent
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND json_extract(intent.payload_json,'$.intent.kind') IN
+            ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
+        ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT ?`, bounded);
+      return result.map((row) => {
+        const record = parse({ payload_json: row.intent_payload_json });
         const intent = record?.intent;
-        if (!intent || !allowedKinds.has(intent.kind)) continue;
-        const outcome = await get('action_outcome', text(intent.id, 'actionId'));
+        const outcome = row.outcome_payload_json ? parse({ payload_json: row.outcome_payload_json }) : null;
+        if (!intent) throw new Error('public-action-history-intent-missing');
         const payload = intent.payload && typeof intent.payload === 'object' ? intent.payload : {};
         const readback = outcome?.publicReadbackEvidence ??
           (outcome?.publicReadback && typeof outcome.publicReadback === 'object' ? outcome.publicReadback : null);
         const submission = outcome?.submissionEvidence && typeof outcome.submissionEvidence === 'object'
           ? outcome.submissionEvidence : null;
-        history.push({
+        return {
           actionId: intent.id,
           jobId: record.jobId ?? null,
           attemptNumber: record.attemptNumber ?? 1,
@@ -550,10 +560,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           } : null,
           resolutionState: outcome?.resolution?.state ?? 'unresolved',
           resolutionReason: outcome?.resolution?.reason ?? null
-        });
-        if (history.length >= bounded) break;
-      }
-      return history;
+        };
+      });
     },
     async listRecentPublicComments(limit = 10) {
       const bounded = positive(limit, 'limit', 50);
