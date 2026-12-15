@@ -87,27 +87,41 @@ function seedQueryPlanData(database) {
     INSERT INTO rusty_usage_reservations
       (id, bucket, chain_json, estimate, actual, job_id, day_utc, status,
        created_at, updated_at, usage_source)
-    VALUES (?, 'ai-writing', '[]', 1, NULL, ?, '2026-12-15', ?, ?, ?, NULL)
+    VALUES (?, ?, ?, 1, NULL, ?, ?, ?, ?, ?, NULL)
   `);
   const communityInsert = database.prepare(`
     INSERT INTO rusty_community_action_reservations
       (idempotency_key, day_utc, bucket, action_type, amount, status,
        created_at, updated_at, settled_at)
-    VALUES (?, '2026-12-15', 'follow', 'follow-agent', 1, ?, ?, ?, NULL)
+    VALUES (?, ?, ?, 'comment', 1, ?, ?, ?, NULL)
   `);
   const usageStates = ['pending', 'unknown', 'settled', 'released'];
   const communityStates = ['pending', 'uncertain', 'settled', 'released'];
-  for (let i = 0; i < 400; i += 1) {
-    const createdAt = new Date(Date.UTC(2026, 11, 15, 0, i)).toISOString();
+  const usageBuckets = [
+    'aiCommunityComments',
+    'aiCommunityCommentRepairs',
+    'aiConversationReturns',
+    'aiInitialDiscussionComments'
+  ];
+  for (let i = 0; i < 12000; i += 1) {
+    const currentDay = i < 400;
+    const dayUtc = currentDay ? '2026-12-15' : '2026-12-14';
+    const day = currentDay ? 15 : 14;
+    const createdAt = new Date(Date.UTC(2026, 11, day, 0, i)).toISOString();
     usageInsert.run(
       `plan-usage-${i}`,
+      currentDay ? usageBuckets[i % usageBuckets.length] : 'ai-writing',
+      currentDay ? '[]' : '["aiCommunityWriting"]',
       `plan-job-${i}`,
+      dayUtc,
       usageStates[i % usageStates.length],
       createdAt,
       createdAt
     );
     communityInsert.run(
-      `plan-job-key-${i * 6}:community:follow`,
+      `plan-job-key-${i * 6}:community:${currentDay ? 'ordinary-comment' : 'follow'}`,
+      dayUtc,
+      currentDay ? 'ordinary_comment' : 'follow',
       communityStates[i % communityStates.length],
       createdAt,
       createdAt
