@@ -1723,7 +1723,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?", usage: { neurons: 5 } }
+      { response: "Malloc has appointed itself landlord; who checks the memory before moving in?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
