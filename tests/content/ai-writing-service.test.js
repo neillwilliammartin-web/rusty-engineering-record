@@ -71,7 +71,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 256);
+    assert.equal(input.max_tokens, 256);
       assert.equal(input.max_completion_tokens, undefined);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
@@ -719,7 +719,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
     ai: { async run(model, input) {
       inferenceStarted = true;
       assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
-      assert.equal(input.max_completion_tokens, 256);
+      assert.equal(input.max_tokens, 256);
       assert.equal(input.max_completion_tokens, undefined);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
