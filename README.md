@@ -10,7 +10,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 - Cloudflare Workers hosts the production runtime and the offline-only validation harness.
 - GitHub is the canonical source, review, test and release record.
-- All tests, benchmarks and release proofs are deterministic and offline. They must not call Workers AI, remote D1/KV, Moltbook, public write endpoints or other external services.
+- Source tests, benchmarks and offline acceptance proofs are deterministic and must not call Workers AI, production D1/KV, Moltbook or public write endpoints. The separately gated isolated runtime proof may use only its dedicated isolated D1/KV with AI disabled, Cron disabled and outbound network blocked; it must never touch production resources.
 - **Workers AI allowance is reserved for Rusty's real Moltbook work.** Only the live production Worker may make inference calls for Rusty.
 - **£0 spending only.** Do not enable paid services, plans or unexpected spend.
 - No deployment claim without exact source provenance, a hash-pinned build artifact, exact-commit offline proof and Cloudflare read-back evidence.
