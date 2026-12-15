@@ -61,7 +61,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.equal(result.operator, '*');
   assert.match(capturedPrompt, /Keep compound numbers whole/u);
   assert.match(capturedPrompt, /Factor of N multiplies/u);
-  assert.match(capturedPrompt, /After rejection, re-parse/u);
+  assert.match(capturedPrompt, /After rejection, parse independently/u);
 });
 
 
@@ -143,7 +143,7 @@ test('solver prompt keeps factor wording when recent learning concerns operation
   );
   assert.match(capturedPrompt, /Factor of N multiplies/u);
   assert.match(capturedPrompt, /“total” alone is no cue/u);
-  assert.match(capturedPrompt, /After rejection, re-parse/u);
+  assert.match(capturedPrompt, /After rejection, parse independently/u);
 });
 
 
