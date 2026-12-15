@@ -11,6 +11,7 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(firstPass.sloFirstPass, true);
   assert.equal(firstPass.sloRepairedPass, false);
   assert.equal(firstPass.sloTargetPercent, 99);
+  assert.equal(firstPass.sloFirstPassTargetPercent, 99);
 
   const repaired = classifyWritingDraftOutcome({
     accepted: true, text: 'A repaired comment.', repairAttempts: 1
@@ -19,6 +20,7 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(repaired.sloPass, true);
   assert.equal(repaired.sloFirstPass, false);
   assert.equal(repaired.sloRepairedPass, true);
+  assert.equal(repaired.sloFirstPassTargetPercent, 99);
 
   const rejected = classifyWritingDraftOutcome({
     accepted: false, reason: 'writing-quality-rejected',
@@ -48,4 +50,15 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   }, 'comment');
   assert.equal(providerFailure.sloEligible, false);
   assert.equal(providerFailure.outcomeClass, 'technical-failure');
+
+  const truncatedFirstPass = classifyWritingDraftOutcome({
+    accepted: false,
+    reason: 'ai-response-output-limited',
+    repairAttempts: 1,
+    firstAttemptDiagnostics: { reasons: ['output-limit'] },
+    responseDiagnostics: { failureClass: 'provider-error' }
+  }, 'comment');
+  assert.equal(truncatedFirstPass.sloEligible, false,
+    'a truncated response that never completed independent QA is technical, not an eligible draft-quality attempt');
+  assert.equal(truncatedFirstPass.outcomeClass, 'technical-failure');
 });
