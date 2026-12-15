@@ -1577,7 +1577,7 @@ for (const historical of [
     name: 'reader value and wit need improvement',
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
-    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.',
+    first: "Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.",
     reasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
@@ -1653,7 +1653,7 @@ for (const historical of [
     expectedAccepted: true,
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
-    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.',
+    first: "Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.",
     reasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
@@ -1731,7 +1731,7 @@ for (const historical of [
     name: '15:16 reader-value and wit failure',
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
-    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.'
+    first: "Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted."
   },
   {
     name: '15:16 personality, reader-value and wit failure',
