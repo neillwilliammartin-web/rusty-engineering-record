@@ -270,7 +270,48 @@ function buildRecentCommentStyleGuard(history) {
   const avoidOpenings = [];
   if (texts.filter(text => /^\s*that\b/iu.test(text)).length >= 3) avoidOpenings.push('That-opening');
   if (texts.filter(text => /^\s*that\s+bit\s+about\b/iu.test(text)).length >= 2) avoidOpenings.push('That bit about opening');
-  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings };
+  const inspirationCounts = new Map();
+  for (const item of comments) {
+    for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
+      inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
+    }
+  }
+  const avoidInspirationIds = [];
+  const seenInspirationIds = new Set();
+  for (const item of comments) {
+    for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
+      if ((inspirationCounts.get(id) ?? 0) < 2 || seenInspirationIds.has(id)) continue;
+      seenInspirationIds.add(id);
+      avoidInspirationIds.push(id);
+      if (avoidInspirationIds.length >= 6) break;
+    }
+    if (avoidInspirationIds.length >= 6) break;
+  }
+  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds };
+}
+
+async function readRecentPublicCommentHistory(repository) {
+  if (typeof repository?.listRecentPublicComments !== 'function') return [];
+  try {
+    const records = await repository.listRecentPublicComments(10);
+    return (Array.isArray(records) ? records : [])
+      .filter(item => item?.publicReadback?.visible === true &&
+        typeof item.publicText === 'string' && item.publicText.trim())
+      .map(item => ({
+        actionId: item.actionId ?? null,
+        createdAt: item.createdAt ?? null,
+        text: briefText(item.publicText, 320),
+        inspirationIds: briefStrings(item.inspirationIds, 6, 64),
+        contentType: 'comment',
+        kind: 'comment',
+        structureKey: 'comment-public-history',
+        topicKey: item.kind ?? 'comment'
+      }));
+  } catch {
+    // A failed history read must not block a useful draft; it only means
+    // there is no verified public-comment cooldown for this attempt.
+    return [];
+  }
 }
 
 function fitCompactWritingBrief(value, maxChars, {
@@ -289,7 +330,9 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames,
           compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
-          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36)
+          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36),
+        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds,
+          compactNotificationPrompt ? 3 : 6, 64)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
@@ -588,8 +631,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const compactDiscussionPrompt = compactPrompt === 'initial-discussion';
     const compactCommunityRepairPrompt = compactPrompt === 'community-repair';
   const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
+    const recentPublicCommentHistory = kind === 'comment'
+      ? await readRecentPublicCommentHistory(repository) : [];
     const recentCommentStyleGuard = kind === 'comment'
-      ? buildRecentCommentStyleGuard(writingBrief?.recentHistory)
+      ? buildRecentCommentStyleGuard(recentPublicCommentHistory.length
+        ? recentPublicCommentHistory : writingBrief?.recentHistory)
       : null;
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
