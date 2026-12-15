@@ -1,5 +1,34 @@
 # Latest verified production release — 2026-12-15T04:25:50.354479Z
 
+## Resume checkpoint — 2026-12-15 06:31 UTC
+
+Production after PR #421 promotion is Cloudflare Worker v191 at 100% traffic.
+- Release branch merge commit: `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; PR #421 merged at 2026-12-15T06:29:09Z.
+- Source CI run `49479635757` and isolated-runtime run `49479635816` passed; controlled production-release run `49479959168` succeeded.
+- Worker version ID: `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`.
+- Deployment ID: `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, created 2026-12-15T06:31:51.382089Z, 100% traffic.
+- Exact production bundle SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- The latest natural heartbeat report remains `rusty-online-20261215061500000`, which predates v191. No post-v191 heartbeat sample has been observed yet.
+
+**Current production is v191.** PR #424 is a v191-based candidate only; it has not been merged or deployed. Exact candidate code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`.
+
+### Immediate resume sequence
+1. Confirm PR #424 is opened from `fix/rusty-first-pass-neuron-efficiency-v191-20261215` against `rusty-production-release-20261211`. The release base must remain `847d64a994ece1aab0e9b43ffc3b1ce463b711a0` unless a newer production release is verified.
+2. Run full exact-head Source CI and all deterministic regressions. The offline verification diagnostic uses captured fixtures only and no AI provider.
+3. Require isolated runtime/network guard, fresh-isolate D1 persistence, scheduled-handler behaviour and diagnostic cleanup to pass.
+4. Rebuild the exact approved source SHA reproducibly; confirm the bundle hash and bindings match the candidate.
+5. Merge only after all gates pass. Let the normal exact-artifact promotion workflow run; independently read back the Worker version, deployment ID, bundle hash, bindings, Cron and100% traffic.
+6. Leave Rusty on natural :15/:45 heartbeats. The next natural checkpoint is 06:45 UTC; do not manually invoke a heartbeat, replay or public test write.
+
+### Non-negotiable constraints
+- £0 only; Cloudflare Free/Standard 10,000-Neuron ceiling; no upgrades, overages or quota increases.
+- ONLINE/OFFLINE only; OFFLINE only when resources are exhausted.
+- Keep 99% first-pass drafting and 99% first-pair verification as targets; never claim them achieved without sufficient live evidence.
+- Keep the 8/10 draft threshold, minimum per-category score, challenge validation, public readback, 21-second pacing, daily action caps and no-retry public-write policy.
+- Preserve PR #421's conditional provider-error retry: only retry one transient parse error when the independent parse is already valid. Do not combine that retry with a local correction.
+- No changes to Barry Onions.
+
+
 - **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
 - **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
 - **Exact deployed bundle:** `index.js` SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
