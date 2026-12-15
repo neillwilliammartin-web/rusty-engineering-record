@@ -137,7 +137,7 @@ export async function runScheduledHeartbeatStep({
     // The durable state cannot be read once D1's daily row-read quota is
     // exhausted. Fail closed in memory; every later wake repeats this gate
     // until midnight restores D1 access.
-    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now);
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', 'Cloudflare D1 daily row-read allowance');
     return {
       action: 'stay-off',
       ran: false,
@@ -307,7 +307,7 @@ export async function runScheduledHeartbeatStep({
           finishedAt: now,
           reason: 'd1-daily-row-read-limit'
         }
-      }, now);
+      }, now, 'allowance-exhausted', 'Cloudflare D1 daily row-read allowance');
       let saved = locked;
       // A best-effort CAS write may succeed even when reads are exhausted;
       // failure leaves this wake fail-closed and the next wake hits the read gate.
