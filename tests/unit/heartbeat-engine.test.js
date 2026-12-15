@@ -672,6 +672,18 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const draftHistoryLimits = [];
+  const draftSlotLookups = [];
+  const listDraftHistory = ideaRepository.listPostDraftHistory.bind(ideaRepository);
+  const getDraftBySlot = ideaRepository.getPostDraftBySlot.bind(ideaRepository);
+  ideaRepository.listPostDraftHistory = async (limit) => {
+    draftHistoryLimits.push(limit);
+    return listDraftHistory(limit);
+  };
+  ideaRepository.getPostDraftBySlot = async (slotKey) => {
+    draftSlotLookups.push(slotKey);
+    return getDraftBySlot(slotKey);
+  };
   const learnedDrafts = [{
     kind: 'writing-draft-learning', lane: 'writing-quality', contentType: 'post',
     status: 'rejected',
@@ -708,6 +720,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
+  assert.deepEqual(draftHistoryLimits, [40], 'post drafting reads only the recent 40-draft window');
+  assert.deepEqual(draftSlotLookups, [slot.key], 'the exact slot lookup preserves old saved-draft recovery');
   const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
   assert.equal(savedDraft.status, 'ready');
   assert.equal(savedDraft.aiGenerated, true);
