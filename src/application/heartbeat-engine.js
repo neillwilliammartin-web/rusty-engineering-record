@@ -1787,6 +1787,11 @@ export async function runHeartbeat(input, ports) {
       platformRejectionReason: safePlatformRejectionReason(submissionResult?.reason)
     } : {}),
     publicWrites: attempted ? 1 : 0,
+    verificationRequired: submissionResult?.verificationRequired === true,
+    ...(typeof submissionResult?.verificationStatus === 'string'
+      ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    ...(typeof submissionResult?.verificationReason === 'string'
+      ? { verificationReason: submissionResult.verificationReason } : {}),
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
     ...(ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved }),
     ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved })
