@@ -424,6 +424,11 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     ...(compactMode ? {} : { voice: briefStrings(source.voice, 3, 80) }),
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? (compactDiscussionPrompt ? 180 : 48) : 70),
+    ...(compactScheduledPostPrompt ? {
+      subject: briefText(source.subject, 120),
+      context: briefText(source.context, 180),
+      sourceText: briefText(source.sourceText, 280)
+    } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 260 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
@@ -734,7 +739,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       })),
       ...(recentCommentStyleGuard?.window ? { recentStyleGuard: recentCommentStyleGuard } : {})
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
-      ? sanitizeWritingBriefValue(writingBrief)
+      ? {
+        ...sanitizeWritingBriefValue(writingBrief),
+        subject: safeContext(subject, 120),
+        context: safeContext(context, 180),
+        sourceText: safeContext(sourceText, 280)
+      }
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
       kind,
