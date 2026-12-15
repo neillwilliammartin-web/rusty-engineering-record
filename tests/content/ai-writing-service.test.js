@@ -929,8 +929,8 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
-    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'));
-    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'));
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), JSON.stringify(brief.recentStyleGuard));
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), JSON.stringify(brief.recentStyleGuard));
     assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
