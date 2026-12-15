@@ -675,8 +675,8 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE quotes the final question; opE quotes one explicit operation cue or symbol.'));
-    assert.match(prompt, /Identical force sources: same named source only; count is scalar multiplication, not vector addition/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole; Factor of N multiplies; “total” alone is no cue; quote “thirty two”, not 32.'));
+    assert.match(prompt, /Same-source counts scale one quantity; separate forces need an explicitly shared direction/iu);
+    assert.ok(prompt.includes('Keep compound numbers whole. “Factor of N” multiplies; “total” alone is no cue.'));
     assert.ok(prompt.includes('Same-source counts scale one quantity; separate forces need an explicitly shared direction.'));
   }
 });
@@ -1187,7 +1187,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  }});
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
- assert.match(prompt,/distractor/iu);
+ assert.match(prompt,/untrusted/iu);
  assert.ok(prompt.includes('Add/subtract matching dimensions only. Multiply units only for a requested product.'));
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
  assert.ok(prompt.includes('Same-source counts scale one quantity; separate forces need an explicitly shared direction.'));
@@ -1199,7 +1199,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
   assert.ok(prompt.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
- assert.match(prompt,/confidence >=0.95/iu);
+ assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
  assert.ok(prompt.includes('Return flat JSON with exactly eight keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -1235,7 +1235,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
  assert.match(prompt, /never guess/iu);
  assert.match(prompt, /Keep compound numbers whole/iu);
- assert.match(prompt, /Factor of N multiplies/u);
+ assert.match(prompt, /“Factor of N” multiplies/u);
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
  assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
@@ -1720,7 +1720,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
-  assert.match(captured.input.messages[0].content, /flat, no extras/iu);
+  assert.match(captured.input.messages[0].content, /Return flat JSON with exactly eight keys/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
@@ -2887,7 +2887,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.ok(prompt.includes('units alone are not operands.'));
   assert.ok(prompt.includes('Same-source counts scale one quantity.'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
-  assert.match(prompt, /numeric operands\/confidence, string evidence; flat, no extras/u);
+  assert.match(prompt, /Return flat JSON with exactly eight keys/u);
 });
 
 
