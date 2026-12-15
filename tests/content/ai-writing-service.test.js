@@ -889,6 +889,51 @@ for (const scenario of [
   });
 }
 
+test('initial discussion comments apply a rolling ten-comment vocabulary and sentence-shape cooldown', async () => {
+  const repo = repository();
+  let prompt = '';
+  const recentHistory = [
+    'That bit about the retry is daft because it means the job can fire before the saved time.',
+    'That queue is rubbish because nobody checks the receipt, which means duplicates slip through.',
+    'That bit about the worker is daft; it means the same mistake gets repeated.',
+    'That plan is rubbish because the cursor never moved, which means the page is lost.',
+    'A useful point about queues and durable state.',
+    'The retry window needs a clear boundary.',
+    'A public readback should settle the uncertainty.',
+    'A saved cursor should only move after every page is read.',
+    'The worker needs a different recovery path.',
+    'A clean hand-off prevents duplicated work.'
+  ].map((text, index) => ({
+    createdAt: new Date(Date.parse('2026-12-15T10:00:00.000Z') + index * 60_000).toISOString(),
+    text,
+    structureKey: 'comment-observation'
+  }));
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages.map(message => message.content).join('\\n');
+      return { response: 'A saved cursor only moves once every page has been checked and safely stored.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Reliable notification pagination',
+    context: 'The inbox has multiple pages and must retain its cursor until the backlog is complete.',
+    sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000,
+    writingBrief: { instruction: 'Add one useful point.', recentHistory }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /Use recentStyleGuard as a rolling cooldown from the last ten comments/i);
+  assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
+  assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
+  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
+  assert.match(prompt, /do not swap in near-synonyms/i);
+  assert.match(prompt, /change the thought and sentence shape/i);
+});
+
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
   const repo = repository();
   let prompt = '';
