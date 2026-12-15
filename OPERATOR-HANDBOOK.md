@@ -667,3 +667,16 @@ The D1 repository explicitly counts same-day legacy reservations that predate th
 **Release proof:** PR #425; source CI **1,196/1,196**; exact artifact reproducibility; isolated D1/network/scheduled-handler checks; fresh-isolate persistence; controlled production promotion. Live Worker v193 is at 100% traffic with production DB/AI bindings and Cron `15,45 * * * *`.
 
 **Acceptance warning:** the current natural live baselines remain 23/50 first-pass drafts (46.0%) and 0/15 verification first-pair successes (0%). The 99% targets are not achieved. Continue measuring only eligible natural live outcomes; do not count offline benchmarks as production performance. A provider failure before a candidate exists is recorded separately from an editorial rejection. Public actions held for uncertain readback must not be blindly resubmitted.
+
+
+## Verification OCR recovery — v194, 15 December 2026
+
+The v194 release adds a narrowly scoped deterministic source parser for the live OCR challenge pattern where one lobster's stated Newton claw force explicitly gains an additional amount and asks for total force. It requires the exact one-lobster/one-claw/increase/question structure and the existing unique Newton force dimension. It does not guess from loose number mentions.
+
+The extracted result still passes the existing strict source-evidence, unit, physical-dimension, operation, arithmetic and two-interpretation checks before the one-use verification code can be submitted. Malformed model output remains rejected; ambiguous, expired or contradictory challenges remain held. No public challenge replay or live test write was run.
+
+**Release:** PR #426, commit `c4af390355aab24950ed6bf8d098c23af783efe7`; Worker v194, version ID `ea376da6-cd01-4881-88ab-4cb34bed3efc`, deployment ID `198a68dd-b826-45f2-a026-bca89bd0906b`, 100% traffic. Exact deployed `index.js` SHA-256 `2629e7f6ad3806c329eef253da8f89178ca449553385478ae511f3c965117b4a`. Controlled release [49503592143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49503592143) passed. Source CI 1,197/1,197 and isolated runtime/fresh-isolate persistence passed. Cron remains `15,45 * * * *`; production bindings verified; no D1 migration.
+
+**Offline regression only:** exact sanitised 03:46 challenge shape with error-shaped model output recovered 50 + 25 = 75.00, two local checks agreed and exactly one submission occurred in the offline harness. This does not count as live success. Await the next natural challenge after v194 and inspect public verified state. Do not replay quarantined challenges.
+
+**SLO:** live verification first-pair baseline remains 0/15 and draft first-pass baseline 22/48 (45.8%). The 99% goals remain targets, not achieved. Do not merge offline results or repaired outcomes into live first-pass denominators. Continue requiring 100 eligible natural outcomes before claiming 99%.
