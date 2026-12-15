@@ -30,13 +30,3 @@ CREATE INDEX IF NOT EXISTS idx_rusty_community_pending_created
   ON rusty_community_action_reservations(created_at ASC, idempotency_key ASC)
   WHERE status IN ('pending', 'uncertain');
 
--- Budget reservations are checked by UTC day before every new reservation.
--- These indexes prevent the guard from rescanning all historical reservations.
-CREATE INDEX IF NOT EXISTS idx_rusty_usage_day_status
-  ON rusty_usage_reservations(day_utc, status);
-
-CREATE INDEX IF NOT EXISTS idx_rusty_usage_day_bucket_status
-  ON rusty_usage_reservations(day_utc, bucket, status);
-
-CREATE INDEX IF NOT EXISTS idx_rusty_community_day_bucket_status
-  ON rusty_community_action_reservations(day_utc, bucket, status);
