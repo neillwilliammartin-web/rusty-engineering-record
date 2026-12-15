@@ -903,7 +903,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
     utcDateCount: 0
   }, afterResetPorts);
 
-  assert.equal(retried.status, 'processed');
+  assert.equal(retried.status, 'processed', 'carry-over should run; result=' + JSON.stringify(retried) + '; durableJob=' + JSON.stringify(await runtimeAfterReset.repository.getJob(job.id)));
   assert.equal(retried.job.state, 'completed');
   assert.equal(retried.job.id, job.id);
   assert.equal(retried.job.idempotencyKey, job.idempotencyKey);
