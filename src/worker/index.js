@@ -28,8 +28,14 @@ function activeDailyAllowanceLock(state, nowMs) {
   // explicit exhaustion marker has lost both timestamps.
   if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
+  const d1RowsExhausted = state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit';
   return {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resource: d1RowsExhausted
+      ? 'Cloudflare D1 daily row-read allowance'
+      : 'Cloudflare Workers AI daily Neuron allowance',
+    reason: d1RowsExhausted
+      ? 'Cloudflare D1 daily row-read allowance exhausted'
+      : 'Cloudflare Workers AI daily Neuron allowance exhausted',
     resetAt
   };
 }
@@ -101,7 +107,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         operationMode: 'offline',
         heartbeatStatus: 'allowance-exhausted',
         publicWrites: 0,
-        reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
+        reason: resourceLock.reason,
         offUntil: resourceLock.resetAt,
         resourceLock
       }
