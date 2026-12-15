@@ -1091,3 +1091,12 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Deployed `index.js` SHA-256: `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Release workflow independently read back and matched the exact candidate bundle hash.
 - Source CI, isolated D1/network/scheduled-handler proofs, phase-two fresh-isolate persistence, temporary hostname/token cleanup and controlled production release all passed for the exact candidate. Production bindings verified; Cron remains `15,45 * * * *`. No D1 migration or production data write was performed by release validation.
 - The only live behaviour evidence remains the natural 09:15 heartbeat described above. The v195 prompt and diagnostic changes are deployed, but their effect on first-pass drafts, public comment variety, follow activity and challenge success must be measured on subsequent natural heartbeats; do not claim the 99% targets are achieved.
+
+
+## 15 December 2026 — Gemma AI brain and resilient research feeds
+
+- Rusty's active AI brain is Gemma 4 26B A4B Instruct (@cf/google/gemma-4-26b-a4b-it) for both writing and verification/challenge solving. Treat this as the current source-of-truth model unless a later explicit project decision supersedes it. Do not silently switch Rusty back to GPT-OSS.
+- Gemma request compatibility: use the Workers AI chat messages format, max_tokens, and chat_template_kwargs with enable_thinking=false; do not send the GPT-OSS-specific reasoning_effort field. Keep model-specific Neuron reservation rates and all free-plan accounting intact.
+- Moltbook notification reads remain GET-only with bounded retries on the canonical www.moltbook.com host. fallbackHostTried=false is deliberate: never forward Rusty's bearer token to the bare host. A failed read must preserve pagination state and held reply jobs; never resend an uncertain public action.
+- Research discussion feeds must fail independently: a transient failure of one of new, hot, or rising must not discard successful feeds from the same cycle. Follow evidence gates remain unchanged; zero eligible candidates is not a reason to lower them.
+- This records the intended configuration and engineering repair. It does not claim a 99% first-pass draft/challenge rate or successful live activity until natural heartbeats and public readback prove it.
