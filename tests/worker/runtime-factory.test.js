@@ -45,16 +45,13 @@ function env(overrides = {}) {
   };
 }
 
-test('every live public-action runtime requires a visible comment per heartbeat without an extra environment switch', () => {
+test('public-action availability does not make a comment mandatory for heartbeat completion', () => {
   const live = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
-  assert.equal(live.ports.commentRequirementEnabled, true);
+  assert.equal(live.ports.platform.submit instanceof Function, true);
   const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
-  assert.equal(disabled.ports.commentRequirementEnabled, false);
-  const isolated = createRustyWorkerRuntime(env({
-    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
-    RUSTY_ISOLATED_NO_NETWORK: 'true'
-  }));
-  assert.equal(isolated.ports.commentRequirementEnabled, false);
+  assert.equal(disabled.ports.platform.submit instanceof Function, true);
+  assert.equal(disabled.ports.communityActions, null);
+  assert.equal(Object.hasOwn(live.ports, 'commentRequirementEnabled'), false);
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
