@@ -10,7 +10,7 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 
 async function loadCreativeHistory(repository) {
-  const creativeHistory = await loadCreativeHistory(repository);
+  const creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
   const publicComments = typeof repository.listRecentPublicComments === 'function'
     ? await repository.listRecentPublicComments(10) : [];
   const publicHistory = (Array.isArray(publicComments) ? publicComments : [])
