@@ -2233,6 +2233,36 @@ test('an unavailable durable retry queue preserves the scan cursor and blocks co
 });
 
 
+test('nested D1 daily read exhaustion escapes inbox fallback handling immediately', async () => {
+  const repository = makeRepository();
+  const error = Object.assign(
+    new Error('notification repository wrapper failed', {
+      cause: new Error('D1 adapter failed', {
+        cause: Object.assign(
+          new Error("Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        )
+      })
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  repository.listPendingNotificationCommentPageStates = async () => { throw error; };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-15T18:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() { return { notifications: [], has_more: false }; },
+      async getHome() { return { activity_on_your_posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { throw new Error('no AI draft should follow D1 exhaustion'); }
+  });
+
+  await assert.rejects(sync.sync(), caught => caught === error);
+});
+
 test('notification HTTP failures retain typed status, endpoint, platform error and hint', async () => {
   const repository = makeRepository();
   const readError = Object.assign(new Error('Moltbook returned HTTP 403.'), {
