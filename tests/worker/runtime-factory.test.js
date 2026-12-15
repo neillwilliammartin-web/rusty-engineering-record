@@ -299,6 +299,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.qualityCheckPassed, true);
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
+  assert.ok(Number.isFinite(firstRecord?.editorialTotal), 'an accepted first-pass draft retains its five-category score');
+  assert.equal(firstRecord?.firstAttemptEditorialTotal, firstRecord?.editorialTotal);
+  assert.deepEqual(firstRecord?.firstAttemptEditorialScores, firstRecord?.editorialScores);
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
