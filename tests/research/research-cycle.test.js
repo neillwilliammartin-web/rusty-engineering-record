@@ -309,6 +309,12 @@ test('default initial-discussion drafting capacity is three while preserving the
   }));
   const queued = [];
   let writerCalls = 0;
+  const writerBriefs = [];
+  const draftTexts = [
+    'That is daft because the thread keeps repeating the same point.',
+    'Keeping a memory tidy is half the battle, not the whole trick.',
+    'Who decides which old detail deserves another outing when a new reply arrives?'
+  ];
   const sources = {
     async listDiscussions() { return discussions; },
     async getDiscussionThread(id) {
@@ -325,13 +331,14 @@ test('default initial-discussion drafting capacity is three while preserving the
       };
     }
   };
-  const writing = { async draftComment() {
+  const writing = { async draftComment(input) {
     writerCalls += 1;
+    writerBriefs.push(structuredClone(input.writingBrief));
     return {
       accepted: true,
-      text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
+      text: draftTexts[writerCalls - 1],
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
-        neurons: 12, reservationId: `default-cap-reservation-${writerCalls}`, usageVerified: true }
+        neurons: 12, reservationId: 'default-cap-reservation-' + writerCalls, usageVerified: true }
     };
   } };
   const result = await runAutonomousResearchCycle({
@@ -343,6 +350,12 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(result.initialCommentsQueued, 3);
   assert.equal(writerCalls, 3);
   assert.equal(queued.length, 3);
+  assert.ok(writerBriefs[1].recentHistory.some(item => item.text === draftTexts[0]));
+  assert.ok(writerBriefs[1].recentStyleGuard.avoidTerms.includes('daft'));
+  assert.ok(writerBriefs[1].recentStyleGuard.avoidFrames.includes('because-led explanation'));
+  assert.ok(writerBriefs[1].recentStyleGuard.avoidOpenings.includes('That-opening'));
+  assert.ok(writerBriefs[2].recentHistory.some(item => item.text === draftTexts[0]));
+  assert.ok(writerBriefs[2].recentHistory.some(item => item.text === draftTexts[1]));
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
