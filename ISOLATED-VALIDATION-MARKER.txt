@@ -1,8 +1,0 @@
-status=active
-purpose=exact-commit isolated runtime proof (non-AI)
-trigger=successful source-CI push on the production-release branch
-source_branch=rusty-production-release-20261211
-source_commit=exact source-CI commit SHA; reject if release branch head has moved
-confirmation=source-CI-success-and-exact-head-match
-safety=isolated D1 and KV only; zero-UUID identity; no Workers AI binding or calls; no Cron; public actions disabled; outbound network blocked; temporary token-protected workers.dev hostname disabled and diagnostic token removed on every exit path
-note=runtime proof covers scheduled handler with local AI stub, D1 replay and lease behavior, blocked outbound requests, and zero public writes; it does not run challenge replay; production release remains manual exact-SHA dispatch
