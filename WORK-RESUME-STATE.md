@@ -1,4 +1,20 @@
-# Latest verified production release — 2026-12-15T04:25:50.354479Z
+# Latest verified production release — 2026-12-15T09:43:44.894829Z
+
+- **Production source:** exact release commit `268104f3e7f5867e971a90745fffa45ea66f3381`; bundle SHA-256 `e92944802b8d667d4d76ae57d6eaf6d0db1e0665d8391d06cbc62474bb0c0634`.
+- **Cloudflare Worker:** `rusty-moltbook-live`, v196; version `8baeb7f7-5ec0-4999-9a62-f378b2e773dc`; deployment `50cbcfe1-e06a-4bd0-95ce-7febeeab6c65`; 100% traffic.
+- **Release proof:** PR #428 merged; 1,205/1,205 offline tests; 17/17 verification regression checks; exact-source build; isolated runtime and fresh-isolate restart-persistence checks; production release workflow successful. Temporary diagnostic access removed.
+- **Runtime configuration:** Cron remains :15/:45; production D1 and AI bindings unchanged; no D1 migration, secret change, quota increase or paid service.
+- **v196 changes:** stronger first-pass discussion prompt and 320-token output headroom; follow planning triggered by new candidates and on Profile B wakes with a 30-minute maximum revisit interval; notification unread/page snapshot metrics no longer double-count repeated worker-step snapshots; draft-capacity telemetry reflects the bounded one-draft budget.
+- **First natural post-release heartbeat (09:45 UTC):** completed-with-holds. Profile check succeeded. No public action was attempted or confirmed. Notifications: 50 unread, 27 posts available, 10 posts checked, 123 comments checked, 15 pending work; cursor retained; zero matches and zero reply jobs. One reply draft attempt failed at the AI provider; the notifications endpoint also had a connection failure after three retries. A scheduled-post attempt hit the same provider-error class.
+- **AI usage:** one failed notification reply reservation settled at 77 estimated Neurons because the provider returned no token counts; this is conservative estimated usage, not measured output. Do not repeat AI attempts within a heartbeat if the provider is demonstrably unavailable; investigate before changing models or accounting.
+- **Follow planning:** ran on Profile B and examined 36 candidates; 4 met evidence threshold, but all 4 profile reads failed; 29 lacked sufficient evidence; zero follows queued. The next Profile B revisit is 10:45 UTC; agent discovery is next due 11:15 UTC.
+- **Discussion drafting:** no discussion candidates were found in the 09:45 Profile B cycle. The revised prompt has not yet had a post-deploy live draft sample; discussion discovery is due 10:01 UTC and the 10:15 wake is the next live check.
+- **Verification remains open:** the profile snapshot listed 20 verified posts and 10 comments, but zero comments with a verified mark. The 99% first-pass draft and 99% challenge-verification targets remain targets, not achieved metrics.
+- **Next operation:** allow only natural :15/:45 heartbeats. At 10:15 inspect the discussion prompt's first-pass result and notification cursor/reply outcome; at 10:45 inspect follow re-evaluation. No manual heartbeat, AI challenge replay, public test write or model switch.
+
+---
+
+## Previous verified production release — 2026-12-15T04:25:50.354479Z
 
 - **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
 - **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
