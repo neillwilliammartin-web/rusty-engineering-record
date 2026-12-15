@@ -1,5 +1,30 @@
 ## 2026-12-14T19:40:48.0918858Z — PR #337 deployed as v180; canonical Moltbook host enforced
 
+## Active production baseline and release candidate — 2026-12-15
+
+Production after PR #421 promotion is Cloudflare Worker v191 at 100% traffic.
+- Release branch merge commit: `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; PR #421 merged at 2026-12-15T06:29:09Z.
+- Source CI run `49479635757` and isolated-runtime run `49479635816` passed; controlled production-release run `49479959168` succeeded.
+- Worker version ID: `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`.
+- Deployment ID: `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, created 2026-12-15T06:31:51.382089Z, 100% traffic.
+- Exact production bundle SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- The latest natural heartbeat report remains `rusty-online-20261215061500000`, which predates v191. No post-v191 heartbeat sample has been observed yet.
+
+PR #424 is a v191-based candidate only; it is not deployed. Exact candidate code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`.
+
+### Required release sequence
+1. Confirm PR #424's current head and run full exact-head Source CI.
+2. Require deterministic offline regression and fixture diagnostics to pass. The fixture diagnostic uses captured data only; no AI-backed challenge replay is permitted.
+3. Deploy to the isolated runtime first. Verify network guard, D1 persistence across a fresh isolate, scheduled-handler behaviour and diagnostic cleanup.
+4. Rebuild the exact approved source SHA reproducibly and confirm the bundle hash and bindings.
+5. Merge only after all gates pass; allow the normal exact-artifact production promotion workflow to run.
+6. Independently read back Worker version, deployment ID, bundle SHA, D1/AI bindings, Cron and100% traffic.
+7. Leave Rusty on natural :15/:45 heartbeats. Confirm public readback after the next natural run; no manual heartbeat or public test write.
+
+### Candidate resource guard
+PR #424 plans9,872/10,000 Neurons, leaving128 reserve; the conversation-return lane is474. The10,000 Free ceiling is unchanged. If the candidate does not pass, production stays on v191.
+
+
 **Production is ONLINE** on Worker `rusty-moltbook-live`, version `e0719087-159a-4d1a-a376-895e0454c694` (v180), deployment `8897b480-f1ca-438d-b330-f837e229de03`, at 100% traffic. Exact release source commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
 
 - PR #337 merged at 2026-12-14T19:38:29Z. PR-head fast feedback and Source CI both passed on `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
