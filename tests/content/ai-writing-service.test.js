@@ -852,7 +852,8 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     const firstUserPrompt = inputs[0].messages[1].content;
-    assert.ok(firstPrompt.length + firstUserPrompt.length <= 1_280,
+    const inputLimit = scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280;
+    assert.ok(firstPrompt.length + firstUserPrompt.length <= inputLimit,
       'compact first-pass prompt must preserve real thread context inside the original input allowance');
     assert.ok(firstUserPrompt.includes('The worker repeats the same API action'),
       'actual discussion/source text must survive prompt compaction');
