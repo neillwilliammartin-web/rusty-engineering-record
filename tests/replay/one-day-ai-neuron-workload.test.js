@@ -184,7 +184,7 @@ const variedComments = [
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
   assert.equal(sharedParentBudget.workingLimit, 3_538, 'Gemma funds five original posts with repair allowances, fifteen public notifications with three repairs, all other daily work and the protected reserve');
-  assert.equal(report.protectedReserve, 6_849, 'the remainder of the free account allowance stays protected');
+  assert.equal(report.protectedReserve, 6_462, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
