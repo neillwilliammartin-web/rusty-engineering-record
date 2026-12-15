@@ -931,7 +931,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), JSON.stringify(brief.recentStyleGuard));
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), JSON.stringify(brief.recentStyleGuard));
-    assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
+    assert.match(firstPrompt, /avoid listed inspiration IDs and choose a different comic device/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
