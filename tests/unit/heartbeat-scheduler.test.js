@@ -258,6 +258,7 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   let modeReads = 0;
   const store = {
     ...base,
+    get state() { return base.state; },
     async getOperationModeState() {
       modeReads += 1;
       if (modeReads > 1) {
