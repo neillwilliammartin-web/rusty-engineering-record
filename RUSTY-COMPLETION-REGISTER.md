@@ -1,3 +1,13 @@
+## 2026-12-15T20:24Z — source validation green; isolated runtime and D1 migration gates outstanding
+
+- **PR #479 candidate:** exact head `01f4a0e11ba2f7576d42756b431fe210db1341f4`; full Source CI [49638548567](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49638548567) passed **1,288/1,288** offline tests, exact-SHA acceptance proof, reproducible production build, artifact/archive hashing, exact prebuilt upload dry-run and isolated D1/KV build dry-run. Fast feedback [49638548636](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49638548636) and offline verification [49638548634](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49638548634) passed. Candidate remains open/unmerged.
+- **PR #478 migration candidate:** exact head `0951b5a3addbec8ce8e0b0ada45edf3859bbd81c`; full Source CI [49636816276](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816276) and fast feedback [49636816424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816424) passed. Migration 0007/0008 SQLite compatibility and query-plan tests pass. This is not proof of remote D1 application. Candidate remains open/unmerged.
+- **Release remains BLOCKED:** actual isolated Worker deployment/restart proof has not run for PR #479. Release workflow's migration guard rejects 0007/0008 and Worker promotion must not apply migrations. A separate migration validation/application path and exact remote applied-state check are required. Do not merge either PR or promote production before this is reconciled.
+- **Free resources:** production D1 daily row-read allowance exhausted until `2026-12-16T00:00:00Z`; no production D1 reads or migration before reset. Production Worker remains last verified v206 at 100% traffic. Candidate AI plan 9,735 + 265 reserve is planned, not measured; active CPU remains unproven. No claim of daily sustainability or 99% natural-live performance.
+- **No production changes:** no Worker deployment, D1 migration/query, AI inference, KV operation, public Moltbook action or heartbeat replay during this validation stage.
+
+---
+
 ## 2026-12-15T19:55Z — five-priority audit checkpoint; release blocked
 
 - **Priority 1 — writing knowledge:** Candidate has proof-gated public examples, distinct post/reply rejected-draft lessons and bounded one-repair logic. It is not accepted yet: compact post/reply prompts still fail exact-head tests by dropping required no-copy/example/research context.
