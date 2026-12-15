@@ -1250,6 +1250,44 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
 });
 
 
+test('durable saved notification replies remain runnable during a live inbox outage without advancing its cursor', async () => {
+  const now = '2026-12-09T14:15:30.000Z';
+  const reply = job('durable-saved-notification-reply', 'notification-reply', 3, now, now);
+  const h = createHarness({ now, visibleIds: [reply.id] });
+  let syncCalls = 0;
+  h.ports.notifications = {
+    async sync() {
+      syncCalls += 1;
+      return {
+        available: false,
+        durableBacklogAvailable: true,
+        pendingNotificationRecordsLoaded: 2,
+        replyJobsResumed: 1,
+        pendingWork: ['The live inbox page remains queued; saved notification replies are safe to process.']
+      };
+    }
+  };
+  h.ports.storage.listOpenJobs = async () => [reply];
+
+  const result = await engine.runHeartbeat({
+    runId: 'worker-durable-notification-backlog',
+    logicalHeartbeatId: 'rusty-normal-20261209141500000',
+    wakeSlot: '2026-12-09T14:15:00.000Z',
+    leaseMs: 60_000,
+    jobs: [reply],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(syncCalls, 1);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, reply.id);
+  assert.equal(h.platform.writes.length, 1);
+  assert.deepEqual(result.pendingNotificationWork, [
+    'The live inbox page remains queued; saved notification replies are safe to process.'
+  ]);
+});
+
 test('environment-disabled public action is a confirmed no-send and never becomes uncertain', async () => {
   const now = '2026-12-10T19:45:00.000Z';
   const h = createHarness({ now });
