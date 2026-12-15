@@ -1408,7 +1408,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
   assert.match(prompt, /fresh, thread-specific dry aside/i);
   assert.match(prompt, /state a useful implication or reasoned consequence/i);
-  assert.match(prompt, /natural but\/yet\/instead\/however contrast/i);
+  assert.match(prompt, /humour is optional on serious topics and never needs a stock contrast/i);
   assert.match(prompt, /natural, cheeky British voice/i);
   assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
