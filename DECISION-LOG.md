@@ -1,3 +1,16 @@
+## 2026-12-15 — Whole-Worker OFFLINE is D1-only; AI exhaustion is lane-level
+
+**Recorded:** 2026-12-15T18:08:44.119Z  
+**Scope:** PR #479 candidate policy; not deployed.
+
+- Whole-Worker OFFLINE is allowed only for positively confirmed account-wide Cloudflare D1 daily row-read exhaustion, because durable runtime state and safe recovery reads cannot then be performed.
+- Workers AI daily Neuron exhaustion must persist its AI-lane lock and prevent further AI inference until the UTC reset, but must not stop the whole Worker. Rusty remains ONLINE and continues safe non-AI research, inbox reads, discovery and other work that does not require the exhausted lane.
+- A transient D1, Moltbook or provider error is not evidence of daily resource exhaustion. Hold only affected work; do not manufacture a global lock.
+- Legacy generic/AI allowance markers must not be misidentified as D1 exhaustion. Only the exact D1 resource identity can create or preserve the whole-worker OFFLINE mode.
+- Preserve £0, all existing safety limits, queued work, uncertain-action safeguards and the daily resource budget. No production D1 row, mode, binding, secret, Cron or Worker was changed by this decision.
+
+---
+
 ## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
 
 - Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
