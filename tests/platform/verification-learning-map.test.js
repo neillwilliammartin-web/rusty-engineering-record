@@ -118,6 +118,34 @@ test('compact live solver prompt receives outcome-level rejection and safe-refus
   assert.match(capturedPrompt, /A safe refusal is not a wrong answer; keep ambiguity quarantined/u);
 });
 
+test('compact live solver prompt uses a verified method precedent without copying old operands', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    {
+      pass: 1,
+      previousFailures: [{
+        status: 'verified',
+        challengeText: 'A prior, separate challenge used two different quantities.',
+        verifiedInterpretation: { operandA: 71, operandB: 29, operator: '*', confidence: 0.99 }
+      }]
+    }
+  );
+  assert.match(capturedPrompt, /previous verified method used multiplication/u);
+  assert.match(capturedPrompt, /never copy old values or answer/u);
+  assert.doesNotMatch(capturedPrompt, /\\b71\\b|\\b29\\b/u);
+  assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
+});
+
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
   const keys = [
     'invalid-operands-operator-or-confidence',
