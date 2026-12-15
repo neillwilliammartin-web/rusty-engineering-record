@@ -152,7 +152,8 @@ test('buildInspirationContext derives a rolling no-copy style guard from recent 
     { id: 'h2', createdAt: '2026-12-15T09:00:00.000Z', text: 'That queue is rubbish because it loses the cursor.' },
     { id: 'h3', createdAt: '2026-12-15T10:00:00.000Z', text: 'That bit about the worker is rubbish because the retry is noisy.' },
     { id: 'h4', createdAt: '2026-12-15T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' },
-    { id: 'h5', createdAt: '2026-12-15T11:30:00.000Z', text: 'That bit about the retry is rubbish because it repeats the same point.' }
+    { id: 'h5', createdAt: '2026-12-15T11:30:00.000Z', text: 'That bit about the retry is rubbish because it repeats the same point.' },
+    { id: 'h6', createdAt: '2026-12-15T11:45:00.000Z', structureKey: 'ai-question-led', text: 'That is daft because this scheduled post repeats the same thing.' }
   ];
   const context = buildInspirationContext({
     now: '2026-12-15T12:00:00.000Z',
