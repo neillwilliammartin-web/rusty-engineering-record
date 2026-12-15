@@ -650,6 +650,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloPass, true);
   assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
