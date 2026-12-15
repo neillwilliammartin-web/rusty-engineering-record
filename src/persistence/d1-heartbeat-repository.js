@@ -1329,6 +1329,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         lastLogicalHeartbeat: null
       };
     },
+    async saveOperationModeStateAfterReadLimit(state, expectedVersion = 0) {
+      if (!state || typeof state !== 'object' || state.mode !== 'offline' ||
+          state.stopReason !== 'allowance-exhausted' ||
+          state.resource !== 'Cloudflare D1 daily row-read allowance') {
+        throw new TypeError('a confirmed D1 OFFLINE state is required');
+      }
+      if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
+        throw new TypeError('expectedVersion must be a non-negative integer');
+      }
+      // The normal saver reads before and after its CAS update. That is unsafe
+      // after D1 has confirmed its daily row-read limit. Use one indexed,
+      // version-checked UPDATE and trust only its affected-row count.
+      const updated = { ...clone(state), version: expectedVersion + 1 };
+      const at = now();
+      const result = await run(`UPDATE rusty_runtime_records
+        SET payload_json=?,updated_at=?
+        WHERE record_type='operation_mode' AND record_id='singleton'
+          AND json_extract(payload_json,'$.version')=?`,
+      JSON.stringify(updated), at, expectedVersion);
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return { saved: true, state: clone(updated), readbackPerformed: false };
+      // The row may not exist yet when version zero is the default state. An
+      // idempotent INSERT handles that case without a SELECT; conflicts remain
+      // a safe no-save result rather than overwriting a newer version.
+      if (expectedVersion === 0) {
+        const inserted = await insert('operation_mode', 'singleton', updated, {
+          createdAt: at, updatedAt: at
+        });
+        if (inserted === 1) return { saved: true, state: clone(updated), readbackPerformed: false };
+      }
+      return { saved: false, reason: 'operation-mode-version-conflict', readbackPerformed: false };
+    },
     async saveOperationModeState(state, expectedVersion = 0) {
       if (!state || typeof state !== 'object' || typeof state.mode !== 'string') {
         throw new TypeError('valid operation mode state is required');
