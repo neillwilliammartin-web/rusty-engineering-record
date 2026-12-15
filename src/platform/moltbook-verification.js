@@ -1695,7 +1695,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (normalizeEvidence(challengeText).includes('pushtogether') && !countedForceScaleEvidence) {
     return fail('force-source-count-not-grounded');
   }
-  if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
+  if (detectedOperations.length > 1) return fail('multiple-or-conflicting-operation-cues');
+  if (detectedOperations.length === 1 && detectedOperations[0] !== value.operator) {
+    return fail('operation-evidence-not-recognised');
+  }
   // "Total force" is a source-grounded request for a resultant, but it
   // does not establish vector direction. Recognise it as operation evidence
   // so the dedicated direction guard below reports the correct safe hold.
