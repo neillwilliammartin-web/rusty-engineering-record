@@ -751,9 +751,12 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     opE: 'slows by',
     qE: 'new speed'
   };
+  const structuredText = JSON.stringify(structured);
   for (const message of [
     { parsed: structured, content: structured },
-    { content: structured }
+    { content: structured },
+    { content: { type: 'text', text: structuredText } },
+    { content: { content: { type: 'output_text', text: structuredText } } }
   ]) {
     const solver = createWorkersAiChallengeSolver({
       async run() {
@@ -775,7 +778,17 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     assert.equal(parsed.qE, 'new speed');
     assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
     assert.equal(parsed._responseDiagnostics.messageContentType, 'object');
+    assert.ok(parsed._responseDiagnostics.messageContentKeys.length > 0);
   }
+  const ambiguousSolver = createWorkersAiChallengeSolver({
+    async run() {
+      return { choices: [{ message: { content: {
+        type: 'text', text: structuredText, output_text: JSON.stringify({ ...structured, operandA: 21 })
+      } } }] };
+    }
+  });
+  const ambiguous = await ambiguousSolver(c.challenge_text, { pass: 1 });
+  assert.equal(ambiguous._parseFailed, true, 'conflicting object text envelopes are not selected by convenience');
 });
 
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
@@ -2812,7 +2825,7 @@ test('normalizes the Workers AI numeric_confidence alias without relaxing confid
     operandA: 32,
     operandB: 7,
     operator: '+',
-    numeric_confidence: 0.99,
+    numeric_confidence: { score: 0.99 },
     aE: 'ThIrTy TwO',
     bE: 'SeVeN',
     opE: 'AdDs',
@@ -2831,7 +2844,7 @@ test('uses the numeric confidence alias when the generic confidence object is am
   const answer = {
     operandA: 32, operandB: 7, operator: '+',
     confidence: { label: 'high', source: 'model estimate' },
-    numeric_confidence: 0.99,
+    numeric_confidence: { value: 0.99 },
     aE: 'thirty two newtons', bE: 'seven newtons',
     opE: 'adds', qE: 'What is total force?'
   };
