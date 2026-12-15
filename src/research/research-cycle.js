@@ -138,6 +138,7 @@ async function planDiscoveredFollowJobs({
   const blockedIds = new Set((settings.blockedAgentIds ?? []).map(String));
   const stats = {
     status: 'checked',
+    checkedAt: new Date(now).toISOString(),
     candidatesSeen: records.length,
     followingNamesObserved: followedNames.size,
     scoreQualified: 0,
