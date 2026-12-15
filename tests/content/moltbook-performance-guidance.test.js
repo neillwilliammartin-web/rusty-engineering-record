@@ -63,6 +63,6 @@ test('ordinary community comment guidance preserves the retired one-sentence 8�
   assert.match(rules, /8–18 words/u);
   assert.match(rules, /never more than 25/u);
   assert.doesNotMatch(rules, /26–70 words/u);
-  assert.match(rules, /When the thread suits humour, use a fresh, thread-specific dry aside/u);
+  assert.match(rules, /When humour fits, use a distinctive observation/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });

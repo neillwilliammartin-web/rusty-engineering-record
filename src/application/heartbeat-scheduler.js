@@ -52,6 +52,13 @@ function logicalHeartbeatAgeLimit() { return MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS
 function logicalHeartbeatDeadlineReason() { return 'logical-heartbeat-slot-window-ended'; }
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
+function isD1DailyReadLimitError(error) {
+  const code = Number(error?.code ?? error?.cause?.code);
+  const message = String(error?.message ?? error ?? '');
+  return code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message);
+}
+
+
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
   const note = reason === 'logical-heartbeat-start-time-unknown'
     ? 'This heartbeat had no readable start time, so it was closed safely. Unfinished work remains queued or held.'
@@ -122,7 +129,26 @@ export async function runScheduledHeartbeatStep({
   const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
   const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
-  let original = normalizeOperationModeState(await repository.getOperationModeState(), now);
+  let original;
+  try {
+    original = normalizeOperationModeState(await repository.getOperationModeState(), now);
+  } catch (error) {
+    if (!isD1DailyReadLimitError(error)) throw error;
+    // The durable state cannot be read once D1's daily row-read quota is
+    // exhausted. Fail closed in memory; every later wake repeats this gate
+    // until midnight restores D1 access.
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now);
+    return {
+      action: 'stay-off',
+      ran: false,
+      operationMode: 'offline',
+      reason: 'daily-resource-allowance-exhausted',
+      detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+      retryAt: offline.offUntil,
+      state: offline,
+      errorName: String(error?.name ?? 'Error').slice(0, 80)
+    };
+  }
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
   let logicalHeartbeatCloseReason = null;
@@ -271,9 +297,37 @@ export async function runScheduledHeartbeatStep({
   } catch (error) {
     const reason = String(error?.message ?? 'unknown error').slice(0, 240);
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
+    if (isD1DailyReadLimitError(error)) {
+      // Use the state already loaded before the failed work step. Do not issue
+      // another D1 read after the platform has confirmed daily exhaustion.
+      const locked = lockOperationModeUntilMidnight({
+        ...persisted,
+        activeLogicalHeartbeat: null,
+        lastLogicalHeartbeat: {
+          ...(persisted.activeLogicalHeartbeat ?? heartbeat),
+          status: 'allowance-exhausted',
+          finishedAt: now,
+          reason: 'd1-daily-row-read-limit'
+        }
+      }, now);
+      let saved = locked;
+      // A best-effort CAS write may succeed even when reads are exhausted;
+      // failure leaves this wake fail-closed and the next wake hits the read gate.
+      try { saved = await persist(repository, persisted, locked); } catch { /* D1 may reject all further requests today. */ }
+      return {
+        action: 'stay-off',
+        ran: false,
+        logicalHeartbeatId: heartbeat.id,
+        operationMode: 'offline',
+        reason: 'daily-resource-allowance-exhausted',
+        detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+        retryAt: saved.offUntil,
+        state: saved,
+        errorName
+      };
+    }
     // An unexpected step failure must be visible in the durable heartbeat
-    // history. Previously the whole agent paused but the actual cause vanished
-    // from the report, making the next recovery guesswork.
+    // history. Ordinary platform/network errors do not take Rusty offline.
     if (typeof repository.recordHeartbeatEvent === 'function') {
       try {
         await repository.recordHeartbeatEvent({

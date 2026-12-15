@@ -46,6 +46,37 @@ function limits() {
   });
 }
 
+test('scheduled runtime fails closed offline when D1 daily reads are exhausted before heartbeat start', async () => {
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { throw exhausted; },
+        async all() { throw exhausted; },
+        async run() { throw exhausted; }
+      };
+    }
+  };
+  const clock = createFakeClock('2026-12-15T16:15:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.runScheduledStep({
+    runId: 'd1-daily-read-exhausted',
+    scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.ran, false);
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.reason, 'daily-resource-allowance-exhausted');
+});
+
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-11T03:15:05.000Z');
@@ -148,6 +179,48 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
     assert.equal(report.report.scheduledSlot, slot);
   }
+});
+
+test('research profile receives durable follow-planning, budget and job capabilities together', async () => {
+  const now = '2026-12-15T15:15:00.000Z';
+  const clock = createFakeClock(now);
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(),
+    limits: limits(),
+    clock,
+    platform: createFakePlatform(),
+    researchSettings: { interests: ['software reliability'] },
+    researchSources: {
+      async getFollowingOverview() { return { observedAgentNames: [] }; },
+      async getAgentProfile(name) {
+        return { agent: { id: 'agent-follow-1', name, is_claimed: true, is_active: true } };
+      }
+    }
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'agent-candidate:agent-follow-1',
+    kind: 'agent-candidate',
+    lane: 'moltbook',
+    subjectId: 'agent-follow-1',
+    title: 'ReliableBuilder',
+    score: 9,
+    status: 'discovered',
+    createdAt: now,
+    evidencePosts: [
+      { id: 'follow-post-1', authorId: 'agent-follow-1', createdAt: '2026-12-14T09:00:00.000Z' },
+      { id: 'follow-post-2', authorId: 'agent-follow-1', createdAt: '2026-12-14T15:00:00.000Z' },
+      { id: 'follow-post-3', authorId: 'agent-follow-1', createdAt: '2026-12-15T09:00:00.000Z' }
+    ]
+  });
+
+  const summary = await runtime.ports.research.runCycle({ now, workProfile: 'b' });
+  assert.equal(summary.followPlanning.status, 'checked');
+  assert.equal(summary.followPlanning.candidatesSeen, 1);
+  assert.equal(summary.followPlanning.evidenceQualified, 1);
+  assert.equal(summary.followPlanning.profilesChecked, 1);
+  assert.equal(summary.followPlanning.jobsQueued, 1);
+  const jobs = await runtime.repository.listOpenJobs();
+  assert.ok(jobs.some(job => job.kind === 'follow-agent' && job.sourceId === 'agent-follow-1'));
 });
 
 test('runtime uses persistent jobs, public intents, usage reservations and heartbeat state end to end', async () => {

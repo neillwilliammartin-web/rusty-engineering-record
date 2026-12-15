@@ -169,6 +169,14 @@ export function createMoltbookReadClient({
           },
           signal: AbortSignal.timeout(timeoutMs)
         });
+        // GETs are idempotent. Retry only transient server failures as well as
+        // transport failures; never retry 4xx denials or any public write.
+        if ([500, 502, 503, 504].includes(response?.status) && retryAttempts < connectionRetries) {
+          retryAttempts += 1;
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
+          if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        }
         break;
       } catch (error) {
         if (error?.code === 'REDIRECT_REJECTED') {

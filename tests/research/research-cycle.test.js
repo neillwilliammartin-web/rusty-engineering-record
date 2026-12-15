@@ -715,11 +715,53 @@ test('agent discovery keeps more candidates than the daily follow limit and skip
   assert.equal(result.followPlanning.candidatesEligible, 4);
 });
 
+test('D1 daily row-read exhaustion is not retried during follow planning', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  let dailyLimitReads = 0;
+  const repository = {
+    ...baseRepository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'agent-candidate') {
+        dailyLimitReads += 1;
+        throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+      }
+      return baseRepository.listResearchRecords(query);
+    },
+    async saveJob(job) { return baseRepository.saveJob(job); },
+    async listOpenJobs() { return baseRepository.listOpenJobs(); },
+    async getCommunityActionBudgetSnapshot(at) {
+      return { dayUtc: at.slice(0, 10), buckets: { follow: { remaining: 3 }, ordinary_comment: { remaining: 45 } } };
+    }
+  };
+  const sources = {
+    async listAgents() { return []; },
+    async getAgentProfile() { return null; },
+    async getFollowingOverview() { return { complete: true, observedAgentNames: [] }; }
+  };
+  await assert.rejects(
+    runAutonomousResearchCycle({
+      now: '2026-12-15T15:15:00.000Z',
+      settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+      sources, repository, ownAgentName: 'Rusty', workProfile: 'b'
+    }),
+    /exceeded D1's free tier daily row read limit/
+  );
+  assert.equal(dailyLimitReads, 1, 'a confirmed free-tier limit must not trigger a second D1 read');
+});
+
 test('research queues a selective follow from repeated evidence without requiring a comment-side following signal', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
+  let transientFollowStateReadFailures = 0;
   const repository = {
     ...researchRepository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'follow-state' && transientFollowStateReadFailures === 0) {
+        transientFollowStateReadFailures += 1;
+        throw Object.assign(new Error('temporary D1 read interruption'), { code: 'D1_ERROR' });
+      }
+      return researchRepository.listResearchRecords(query);
+    },
     async saveJob(job) { jobs.push(job); return job; },
     async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
     async getBudgetSnapshot(bucket, at) {
@@ -767,6 +809,8 @@ test('research queues a selective follow from repeated evidence without requirin
   assert.deepEqual([...jobs[0].payload.evidencePostIds].sort(), ['post-1', 'post-2', 'post-3']);
   assert.equal(jobs[0].payload.eligibilityObservedAt, '2026-12-08T12:00:00.000Z');
   assert.equal(profileReads, 1);
+  assert.equal(transientFollowStateReadFailures, 1,
+    'a transient read-only D1 failure must be retried once before abandoning follow planning');
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-08T18:01:00.000Z',

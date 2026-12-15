@@ -253,6 +253,55 @@ test('daily resource exhaustion is the only event that takes Rusty offline until
   assert.equal(reset.state.mode, 'online');
 });
 
+test('confirmed D1 daily row-read exhaustion takes Rusty offline without another D1 read', async () => {
+  const base = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  let modeReads = 0;
+  const store = {
+    ...base,
+    get state() { return base.state; },
+    async getOperationModeState() {
+      modeReads += 1;
+      if (modeReads > 1) {
+        throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+      }
+      return base.getOperationModeState();
+    }
+  };
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T18:15:00.000Z', runId: 'worker-d1-row-read-limit',
+    runStep: async () => {
+      throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+    }
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.reason, 'daily-resource-allowance-exhausted');
+  assert.equal(result.retryAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(store.state.mode, 'offline');
+  assert.equal(store.state.stopReason, 'allowance-exhausted');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
+});
+
+test('D1 daily row-read exhaustion on the initial state read prevents the heartbeat from starting', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  let runCalls = 0;
+  const exhaustedRepository = {
+    ...store,
+    async getOperationModeState() {
+      throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+    }
+  };
+  const result = await runScheduledHeartbeatStep({
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { runCalls += 1; return {}; }
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.retryAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(runCalls, 0, 'no public work may begin when the durable safety state cannot be read');
+});
+
 test('an unexpected online exception is recorded without pausing or taking Rusty offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
   const result = await runScheduledHeartbeatStep({

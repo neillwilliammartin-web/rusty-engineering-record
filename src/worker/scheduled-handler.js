@@ -5,6 +5,39 @@ export const FIFTEEN_MINUTE_CRON = '*/15 * * * *';
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
+function isD1DailyRowReadLimitError(error) {
+  const seen = new Set();
+  let current = error;
+  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
+    seen.add(current);
+    if (Number(current.code ?? current.cause?.code) === 7500) return true;
+    const message = String(current.message ?? '');
+    if (/exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
+    current = current.cause;
+  }
+  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
+}
+
+function d1DailyRowReadLimitResult(scheduledTime) {
+  const current = new Date(scheduledTime);
+  const resetAt = new Date(Date.UTC(
+    current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
+  )).toISOString();
+  return {
+    ran: false,
+    action: 'stay-off',
+    operationMode: 'offline',
+    heartbeatStatus: 'allowance-exhausted',
+    publicWrites: 0,
+    reason: 'Cloudflare D1 daily row-read allowance exhausted',
+    offUntil: resetAt,
+    resourceLock: {
+      resource: 'Cloudflare D1 daily row-read allowance',
+      resetAt
+    }
+  };
+}
+
 function validateController(controller) {
   if (!controller || typeof controller !== 'object') {
     throw new TypeError('scheduled controller is required');
@@ -72,9 +105,12 @@ export function createScheduledHandler({
       let early = null;
       try {
         early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs });
-      } catch {
-        // A failed optimisation must never prevent the normal runtime from running.
-        early = null;
+      } catch (error) {
+        // A D1 daily row-read limit is a real resource lock, not a failed
+        // optimisation. Do not construct the runtime after error 7500.
+        early = isD1DailyRowReadLimitError(error)
+          ? { skip: true, result: d1DailyRowReadLimitResult(scheduledTime) }
+          : null;
       }
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
@@ -108,7 +144,38 @@ export function createScheduledHandler({
       }
     }
 
-    const runtime = await createRuntime(env);
+    let runtime;
+    try {
+      runtime = await createRuntime(env);
+    } catch (error) {
+      if (!isD1DailyRowReadLimitError(error)) throw error;
+      const last = d1DailyRowReadLimitResult(scheduledTime);
+      const batch = {
+        stepCount: 0,
+        publicWrites: 0,
+        maxStepsPerCron,
+        publicWriteGapMs,
+        finished: false
+      };
+      if (typeof logger?.info === 'function') {
+        logger.info({
+          event: 'rusty-worker-step-batch-finished',
+          cron: controller.cron,
+          scheduledTime,
+          stepCount: 0,
+          publicWrites: 0,
+          maxStepsPerCron,
+          action: last.action,
+          ran: false,
+          operationMode: last.operationMode,
+          status: last.heartbeatStatus,
+          reason: last.reason,
+          heartbeatId: null,
+          preflight: false
+        });
+      }
+      return { ...last, stepBatch: batch, steps: [] };
+    }
     if (!runtime || typeof runtime.runScheduledStep !== 'function') {
       throw new TypeError('runtime must expose runScheduledStep');
     }
@@ -118,11 +185,21 @@ export function createScheduledHandler({
     let waitBeforeNextStep = false;
     for (let stepIndex = 0; stepIndex < maxStepsPerCron; stepIndex += 1) {
       if (waitBeforeNextStep) await sleep(publicWriteGapMs);
-      const result = await runtime.runScheduledStep({
-        runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
-        stepIndex,
-        scheduledTime
-      });
+      let result;
+      try {
+        result = await runtime.runScheduledStep({
+          runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
+          stepIndex,
+          scheduledTime
+        });
+      } catch (error) {
+        // The preflight can consume the final available D1 read successfully;
+        // a later runtime read may then be the one that receives error 7500.
+        // Catch it here too, stop this Cron batch and expose a clean OFFLINE
+        // resource lock rather than letting the scheduled invocation crash.
+        if (!isD1DailyRowReadLimitError(error)) throw error;
+        result = d1DailyRowReadLimitResult(scheduledTime);
+      }
       steps.push(result);
       if (isTerminalStep(result)) break;
       waitBeforeNextStep = mayHaveWrittenPublicly(result);

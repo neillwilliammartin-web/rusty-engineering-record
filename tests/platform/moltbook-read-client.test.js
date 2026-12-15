@@ -301,6 +301,20 @@ test('transient connection failures retry up to three times with bounded recover
 
 
 
+test('transient Moltbook 5xx responses retry up to three times on idempotent GETs', async () => {
+  const fake = fakeFetch([
+    response({ error: 'temporary upstream failure' }, { status: 500 }),
+    response({ error: 'temporary upstream failure' }, { status: 502 }),
+    response({ success: true, data: { notifications: [] } })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
+  const result = await client.getNotifications();
+  assert.equal(result.success, true);
+  assert.equal(fake.calls.length, 3);
+  assert.ok(fake.calls.every(call => call.options.method === 'GET'));
+  assert.ok(fake.calls.every(call => call.url.origin === 'https://www.moltbook.com'));
+});
+
 test('profile reads reject redirects to the bare hostname without forwarding the bearer key', async () => {
   const calls = [];
   const fetchImpl = async (url, options) => {
