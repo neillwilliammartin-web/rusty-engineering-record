@@ -738,14 +738,13 @@ test('D1 daily row-read exhaustion is not retried during follow planning', async
     async getAgentProfile() { return null; },
     async getFollowingOverview() { return { complete: true, observedAgentNames: [] }; }
   };
-  await assert.rejects(
-    runAutonomousResearchCycle({
-      now: '2026-12-15T15:15:00.000Z',
-      settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
-      sources, repository, ownAgentName: 'Rusty'
-    }),
-    /exceeded D1's free tier daily row read limit/
-  );
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-15T15:15:00.000Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources, repository, ownAgentName: 'Rusty', workProfile: 'b'
+  });
+  assert.equal(result.followPlanning.status, 'failed');
+  assert.match(result.followPlanning.detail, /exceeded D1's free tier daily row read limit/);
   assert.equal(dailyLimitReads, 1, 'a confirmed free-tier limit must not trigger a second D1 read');
 });
 
