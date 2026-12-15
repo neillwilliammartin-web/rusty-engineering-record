@@ -232,11 +232,15 @@ function normalizeWorkersAiInterpretation(value) {
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
   const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'confidence_estimate'];
   const confidenceValue = record.confidence ?? record.numeric_confidence ?? record.numericConfidence;
-  const operandAShape = solverValueShape(record.operandA, operandKeys);
-  const operandBShape = solverValueShape(record.operandB, operandKeys);
+  const evidenceA = strictModelEvidence(record.aE ?? record.operandAEvidence);
+  const evidenceB = strictModelEvidence(record.bE ?? record.operandBEvidence);
+  const operandAShape = solverValueShape(record.operandA, operandKeys) ?? solverValueShape(evidenceA, []);
+  const operandBShape = solverValueShape(record.operandB, operandKeys) ?? solverValueShape(evidenceB, []);
   const confidenceShape = solverValueShape(confidenceValue, confidenceKeys);
-  const operandA = strictModelScalar(record.operandA, operandKeys);
-  const operandB = strictModelScalar(record.operandB, operandKeys);
+  const operandA = strictModelScalar(record.operandA, operandKeys) ??
+    (evidenceA ? parseLeadingNumberEvidence(evidenceA) : null);
+  const operandB = strictModelScalar(record.operandB, operandKeys) ??
+    (evidenceB ? parseLeadingNumberEvidence(evidenceB) : null);
   const confidence = strictModelScalar(confidenceValue, confidenceKeys, { percentage: true });
   return {
     ...record,
@@ -1278,8 +1282,8 @@ function normalizeChallengeSolverOutput(value) {
     ? operatorText
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
-  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidence_estimate'];
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'confidence_estimate'];
   const rawConfidence = item.confidence ?? item.numeric_confidence ?? item.numericConfidence;
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
@@ -2127,15 +2131,12 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Those phrases still pass the strict local evidence parser before use.
   const hasEvidenceA = ['aE', 'operandAEvidence'].some(key => strictModelEvidence(record[key]) !== null);
   const hasEvidenceB = ['bE', 'operandBEvidence'].some(key => strictModelEvidence(record[key]) !== null);
-  const hasConfidence = ['confidence', 'numeric_confidence', 'numericConfidence'].some(key =>
-    Object.hasOwn(record, key)
-  );
   const hasOperator = ['operator', 'op'].some(key =>
     typeof record[key] === 'string' && Boolean(record[key].trim())
   );
   // Stop only at a complete payload with two grounded operands (or exact
   // source phrases), an explicit operation and a confidence field.
-  if ((hasOperandA && hasOperandB || hasEvidenceA && hasEvidenceB) && hasOperator && hasConfidence) return record;
+  if ((hasOperandA && hasOperandB || hasEvidenceA && hasEvidenceB) && hasOperator) return record;
   const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
@@ -2168,19 +2169,19 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
-      'One compact JSON object, one line: aE/bE/opE/qE exact source strings; operator + - * /; numeric_confidence as a number from 0.95 to 1. No prose, reasoning or extra keys.',
+      'One compact JSON object, one line: finite, source-grounded numeric operands derived from exact aE/bE strings; opE/qE exact source strings; operator + - * /; numeric_confidence as a JSON number from 0.95 to 1. No prose, reasoning or extra keys.',
       'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 1_900) return null;
-    const lessonBudget = Math.max(0, 1_900 - basePrompt.length - 1);
+    if (basePrompt.length > 2_000) return null;
+    const lessonBudget = Math.max(0, 2_000 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 1_900) return null;
+    if (prompt.length > 2_000) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
