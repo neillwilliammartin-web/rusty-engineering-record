@@ -1410,7 +1410,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /one precise detail from this thread/i);
   assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /one fresh point in plain, everyday English/i);
+  assert.match(prompt, /Make the reader value explicit: state a reason, consequence or useful distinction/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
   assert.match(prompt, /one small, thread-specific dry turn or fair contrast/i);
   assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
@@ -1647,7 +1647,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /dry contrast or playful turn/u);
+    assert.match(repairPrompt, /dry turn or fair contrast/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
