@@ -532,7 +532,7 @@ function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
     }
     if (item.contentType === 'comment') {
       return item.threadListed === true &&
-        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(item.readbackSource);
+        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(item.threadReadbackSource ?? item.readbackSource);
     }
     return false;
   }).slice(0, Math.max(0, maximum)).map(item => ({
