@@ -1763,6 +1763,12 @@ test('readback-only recovery promotes a scheduled post example only after later 
       verified: true,
       remoteId: 'remote-post-recovered',
       verificationStatus: 'verified',
+      profileListed: true,
+      renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      profileVerificationStatus: 'verified',
+      apiVerificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
       evidence: 'author-profile-listing-matched-exact-post-and-challenge'
     };
   };
