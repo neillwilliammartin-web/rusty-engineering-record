@@ -8,7 +8,7 @@ import { createD1 } from '../helpers/d1.js';
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
 
 
-test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
+test('the live release runtime always enables independent editorial review', async () => {
   let options = null;
   const runtime = {
     repository: { async getOperationModeState() { return { mode: 'online' }; } }
@@ -68,7 +68,7 @@ test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
-  assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, 'true');
+  assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined, 'comment publication is not a mandatory per-heartbeat deployment switch');
   assert.equal(liveConfig.vars.RUSTY_ISOLATED_NO_NETWORK, undefined, 'the isolated network kill switch must never leak into production config');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(liveConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');
