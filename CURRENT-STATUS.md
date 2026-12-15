@@ -1,3 +1,15 @@
+## Live follow-up — 2026-12-15T12:22Z (12:15 heartbeat still in progress)
+
+- Heartbeat `rusty-online-20261215121500000` remains `in-progress`; do not report PASS. Two worker steps completed. One public discussion reply was confirmed visible; one error remains.
+- **12:00 scheduled post:** Gemma request failed before text with `RST-AI-002` / provider `TypeError`. No post was published; `scheduled-post:2026-12-15:provocative-opinion` remains queued for the next natural retry. The scheduled-post AI bucket shows zero usage for this failed call; no AI allowance was consumed. Investigate the TypeError before claiming repaired.
+- **Notifications recovered at 12:15:** two inbox checks saw 13 notifications; unread count 50; 11 pending records loaded; 169 comments checked; zero replies or acknowledgements. More pages remain, so the saved cursor was not advanced. One notification reply failed editorial review (first attempt 6/10, one repair 7/10; wit/edge remained 0 and reader value 1); it was held, not published. Cooldown retry recorded for 13:16. Notification Neuron reserve now 79.96.
+- **Research diversity:** Profile A found five discussions and two feed items, queued three initial comments. Follow planning was not due. One comment was publicly visible in m/technology; the other queued jobs remain waiting.
+- **Verification live proof:** v199 preflight quarantined the m/technology challenge as `force-direction-ambiguous` with zero Gemma solver calls, zero verification attempts and zero verification submissions. It was correctly recorded as `safe-quarantine` and SLO-ineligible. The comment is visible but unverified. Public profile check: zero verified comments among the latest ten. The earlier m/introductions comment also remains pending; the uncertain m/trading action remains absent from two public reads and must not be replayed.
+- **Draft voice:** the three 12:16 initial-discussion drafts again used the same “X means Y / daft” construction despite passing quality checks. PR #432 is being expanded to fix both discussion and notification reply prompt guidance; CI is rerunning. It is not deployed.
+- **Next check:** natural 12:45 heartbeat only. Reconcile the still-queued 12:00 post, notification page continuation, pending reply cooldown and public verification state. No manual heartbeat, challenge replay, cursor reset or duplicate public action.
+
+---
+
 ## Latest verified production snapshot — 15 December 2026, 12:05 UTC
 
 - **Release:** PR [#431](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/431) merged as exact release commit `88b176f444b5aaaf0f44d032e5c9b435bcb4bf2a`.
