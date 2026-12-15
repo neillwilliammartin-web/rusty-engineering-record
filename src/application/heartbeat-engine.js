@@ -372,6 +372,64 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
+async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
+  // Only recover a same-day scheduled post that failed before producing any
+  // draft text. This is one bounded slot-recovery attempt, separate from the
+  // original technical retry. A second provider failure remains held.
+  if (typeof ports.storage.listHeldJobs !== 'function' ||
+      typeof ports.storage.getPublicActionIntent !== 'function') return;
+  let heldJobs;
+  try {
+    heldJobs = await ports.storage.listHeldJobs(200);
+  } catch {
+    // If the durable held-job list cannot be read, fail closed.
+    return;
+  }
+  const todayLondon = getLondonDate(now);
+  for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
+    const payload = candidate?.payload ?? {};
+    if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
+        candidate.reason !== 'ai-post-ai-provider-error' ||
+        !payload.postSlotKey ||
+        payload.postDraftTechnicalRetryCount !== 1 ||
+        payload.postDraftAttemptCount !== 0 ||
+        (payload.postSlotRecoveryAttemptCount ?? 0) >= 1 ||
+        !candidate.nextAttemptAt ||
+        !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
+    let scheduledLondonDate;
+    try {
+      scheduledLondonDate = getLondonDate(candidate.scheduledAt);
+    } catch {
+      continue;
+    }
+    if (scheduledLondonDate !== todayLondon) continue;
+
+    let savedIntent;
+    try {
+      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+    } catch {
+      // An unreadable intent is not proof that no public action was started.
+      continue;
+    }
+    if (savedIntent) continue;
+
+    if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
+    const transitioned = transitionJob(candidate, 'queued', {
+      reason: 'scheduled-post-provider-recovery-ready',
+      nextAttemptAt: null
+    });
+    const recovered = createJob({
+      ...transitioned,
+      payload: {
+        ...payload,
+        postSlotRecoveryAttemptCount: 1,
+        postSlotRecoveryAttemptedAt: now
+      }
+    });
+    await replaceAndSave(input, ports, candidate, recovered);
+  }
+}
+
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -625,6 +683,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
   await expireStaleScheduledPosts(input, ports, now);
+  await releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
