@@ -1,8 +1,8 @@
 ## 2026-12-15 — v184 live baseline and PR #395 first-pass/forum-diversity candidate
 
-## RUSTY-20261215-NEURON-001 — IN PROGRESS (PR #422; not deployed)
+## RUSTY-20261215-NEURON-001 — IN PROGRESS (PR #423; not deployed)
 
-**Production remains Worker v190** at 100% traffic; the candidate branch is `fix/rusty-first-pass-neuron-efficiency-20261215`, PR #422. Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`. No production change has occurred.
+**Production remains Worker v190** at 100% traffic; the candidate branch is `fix/rusty-first-pass-neuron-efficiency-20261215`, PR #423. Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`. No production change has occurred.
 
 ### Evidence driving the work
 - Natural 06:15 heartbeat: completed-with-holds; one public action attempted, zero confirmed; two safe holds; no challenge arrived.
