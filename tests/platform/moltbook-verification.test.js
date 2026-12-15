@@ -702,7 +702,7 @@ test('challenge solver extracts structured text responses and records bounded re
     }
   });
   const parsed = await solver(c.challenge_text, { pass: 1 });
-  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandA, 20, JSON.stringify(parsed._responseDiagnostics ?? parsed));
   assert.equal(parsed._responseDiagnostics.messageContentType, 'array');
   assert.equal(parsed._responseDiagnostics.rawResponseLength, raw.length);
   assert.equal(parsed._responseDiagnostics.parseFailed, false);
