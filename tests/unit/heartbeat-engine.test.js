@@ -592,7 +592,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
-    'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
+    'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question.',
     'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
