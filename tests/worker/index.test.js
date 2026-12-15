@@ -119,6 +119,35 @@ test('a persisted Workers AI Neuron exhaustion lock puts Rusty OFFLINE until UTC
   assert.match(env.calls[0], /LEFT JOIN rusty_runtime_records AS ai_quota_lock/u);
 });
 
+test('a current AI lock remains active when the prior D1 lock has expired', async () => {
+  const env = d1Row(
+    {
+      mode: 'offline',
+      stopReason: 'allowance-exhausted',
+      stoppedAt: '2026-12-14T16:20:00.000Z',
+      offUntil: '2026-12-15T00:00:00.000Z',
+      lastLogicalHeartbeat: {
+        status: 'allowance-exhausted',
+        reason: 'd1-daily-row-read-limit'
+      }
+    },
+    {
+      dayUtc: '2026-12-15',
+      lockedAt: '2026-12-15T16:20:00.000Z',
+      resetAt: '2026-12-16T00:00:00.000Z',
+      reason: 'cloudflare-daily-neuron-quota-exhausted',
+      model: '@cf/google/gemma-4-26b-a4b-it'
+    }
+  );
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T17:30:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.reason, 'Cloudflare Workers AI daily Neuron allowance exhausted');
+  assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+});
+
 test('an expired or malformed Workers AI lock does not keep Rusty OFFLINE', async () => {
   for (const lock of [
     {
