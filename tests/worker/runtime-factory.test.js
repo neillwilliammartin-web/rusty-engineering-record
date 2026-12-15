@@ -1400,7 +1400,9 @@ test('a due scheduled post held after a pre-text provider error is released with
   const result = await runHeartbeat({
     runId: 'held-scheduled-post-provider-retry',
     leaseMs: 60_000,
-    jobs: [job],
+    // Held jobs are absent from listOpenJobs; the recovery routine must
+    // discover this one through the durable held-job listing.
+    jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
