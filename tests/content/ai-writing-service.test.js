@@ -612,10 +612,10 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
-  assert.match(prompt, /because, which means, the point is or the difference is/i);
+  assert.match(prompt, /practical point clear without an explanatory stock signpost/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry (?:comic )?turn/i);
-  assert.match(prompt, /daft, shame, cheeky or nonsense/i);
+  assert.match(prompt, /fresh comic mechanism such as reversal, mock-authority, personification, absurd comparison or dry understatement/i);
+  assert.match(prompt, /do not rely on stock catchwords such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
