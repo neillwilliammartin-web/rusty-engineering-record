@@ -620,6 +620,8 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'post-incomplete-or-unpunctuated');
+  assert.equal(result.firstAttemptDiagnostics.valid, false);
+  assert.ok(result.firstAttemptDiagnostics.reasons.includes('missing-terminal-punctuation'));
   assert.match(result.text, /What would you trust\?/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
