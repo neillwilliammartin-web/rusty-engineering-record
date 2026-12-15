@@ -158,7 +158,6 @@ test('scheduled heartbeat slots select the correct alternating research profile 
       limits: limits(),
       clock,
       platform: createFakePlatform(),
-      commentRequirementEnabled: true,
       research: {
         async runCycle({ now, workProfile }) {
           profiles.push({ now, workProfile });
@@ -173,11 +172,11 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
-    assert.equal(result.result.heartbeatReport.status, 'completed-with-holds');
-    assert.match(result.result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
+    assert.equal(result.result.heartbeatReport.status, 'completed');
     assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 10_000).toISOString(), workProfile: expectedProfile }]);
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
     assert.equal(report.report.scheduledSlot, slot);
+    assert.ok(!report.report.problems.includes('comment-required-not-publicly-confirmed'));
   }
 });
 
@@ -2540,7 +2539,7 @@ test('expired notifications are durably removed from the pending inbox', async (
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 });
 
-test('an official heartbeat without a publicly confirmed comment cannot be reported as completed', async () => {
+test('an official heartbeat may complete when no suitable comment exists', async () => {
   const clock = createFakeClock('2026-12-11T03:15:10.000Z');
   const runtime = createD1HeartbeatRuntime({
     db: createD1(),
@@ -2548,7 +2547,6 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
     clock,
     platform: createFakePlatform(),
     communityActions: {},
-    commentRequirementEnabled: true,
     research: { async runCycle() { return { discussionsFound: 0, warnings: [] }; } }
   });
   const result = await runtime.run({
@@ -2557,14 +2555,13 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
     scheduledSlot: '2026-12-11T03:15:00.000Z',
     wakeSlot: '2026-12-11T03:15:00.000Z',
     workProfile: 'a',
-    requireCommentPerHeartbeat: true
   });
-  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
+  assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.getHeartbeatReport('rusty-online-20261211031500000');
-  assert.ok(report.report.problems.includes('comment-required-not-publicly-confirmed'));
+  assert.ok(!report.report.problems.includes('comment-required-not-publicly-confirmed'));
 });
 
-test('a heartbeat cannot report PASS without a publicly visible comment', async () => {
+test('an idle heartbeat can PASS without manufacturing a public comment', async () => {
   const clock = createFakeClock('2026-12-11T04:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), commentRequirementEnabled: true
@@ -2573,19 +2570,18 @@ test('a heartbeat cannot report PASS without a publicly visible comment', async 
     runId: 'comment-required-no-comment',
     leaseMs: 60000,
     wakeSlot: '2026-12-11T04:15:00.000Z',
-    requireCommentPerHeartbeat: true
   });
   assert.equal(result.status, 'idle');
-  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
-  assert.match(result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
+  assert.equal(result.heartbeatReport.status, 'completed');
+  assert.doesNotMatch(result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
 });
 
-test('a heartbeat satisfies its comment requirement only after exact public readback', async () => {
+test('a public comment is counted only after exact public readback', async () => {
   const clock = createFakeClock('2026-12-11T04:45:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('visible-comment');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform, commentRequirementEnabled: true
+    db: createD1(), limits: limits(), clock, platform
   });
   await runtime.repository.saveJob(createJob({
     id: 'visible-comment', idempotencyKey: 'visible-comment-key', priority: 1,
@@ -2597,7 +2593,6 @@ test('a heartbeat satisfies its comment requirement only after exact public read
     runId: 'comment-required-visible',
     leaseMs: 60000,
     wakeSlot: '2026-12-11T04:45:00.000Z',
-    requireCommentPerHeartbeat: true
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.resolution.state, 'visible');
