@@ -293,6 +293,7 @@ function normalizeWorkersAiInterpretation(value) {
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
   const confidenceShape = solverValueShape(confidenceSelection.raw, MODEL_CONFIDENCE_KEYS);
+  const numericConfidenceShape = solverValueShape(record.numeric_confidence ?? record.numericConfidence, MODEL_CONFIDENCE_KEYS);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
   const confidence = confidenceSelection.value;
@@ -305,6 +306,7 @@ function normalizeWorkersAiInterpretation(value) {
       operandA: operandAShape,
       operandB: operandBShape,
       confidence: confidenceShape,
+      numericConfidence: numericConfidenceShape,
       confidenceSource: confidenceSelection.source,
       confidenceConflict: confidenceSelection.conflict
     },
