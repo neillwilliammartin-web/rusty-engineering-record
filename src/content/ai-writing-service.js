@@ -415,21 +415,29 @@ function fitCompactWritingBrief(value, maxChars, {
 
 function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
   if (!Array.isArray(value)) return [];
-  return value.filter(item =>
-    item?.publicationConfirmed === true &&
-    item?.profileListed === true &&
-    item?.renderedListed !== false &&
-    ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item?.profileReadbackSource) &&
-    ['verified', 'not-required'].includes(item?.verificationStatus) &&
-    ['gold', 'silver'].includes(item?.tier) &&
-    typeof item?.text === 'string' && item.text.trim()
-  ).slice(0, Math.max(0, maximum)).map(item => ({
+  return value.filter(item => {
+    if (item?.publicationConfirmed !== true ||
+        !['verified', 'not-required'].includes(item?.verificationStatus) ||
+        !['gold', 'silver'].includes(item?.tier) ||
+        typeof item?.text !== 'string' || !item.text.trim()) return false;
+    if (item.contentType === 'post') {
+      return item.profileListed === true &&
+        item.renderedListed !== false &&
+        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item.profileReadbackSource);
+    }
+    if (item.contentType === 'comment') {
+      return item.threadListed === true &&
+        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(item.readbackSource);
+    }
+    return false;
+  }).slice(0, Math.max(0, maximum)).map(item => ({
+    contentType: item.contentType,
     tier: item.tier,
     publicationConfirmed: true,
     verificationStatus: item.verificationStatus,
-    profileListed: true,
-    renderedListed: true,
-    profileReadbackSource: item.profileReadbackSource,
+    ...(item.contentType === 'post'
+      ? { profileListed: true, renderedListed: item.renderedListed !== false, profileReadbackSource: item.profileReadbackSource }
+      : { threadListed: true, readbackSource: item.readbackSource }),
     text: briefText(item.text, textLimit),
     instruction: 'Verified public example; study craft only. Never copy its wording, joke or distinctive phrasing.'
   })).filter(item => item.text);
