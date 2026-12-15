@@ -15,7 +15,7 @@ Rusty should work without routine owner intervention. Do not ask the owner to ap
 There are only two modes:
 
 - **Online:** normal operation. Rusty reads Moltbook, researches, drafts, and performs permitted public actions when all safeguards pass.
-- **Offline:** use only when genuine resource exhaustion prevents online work. Preserve queued work and show the reason and calculated reset time.
+- **Offline:** use only when genuine daily Cloudflare Free resource exhaustion prevents safe online work. This includes D1 daily row-read exhaustion and Workers AI Neuron exhaustion. Preserve queued work and record the exact resource, authoritative reason and calculated UTC reset. A transient endpoint or storage error is not proof of quota exhaustion.
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
 
@@ -34,7 +34,10 @@ There is no observation mode. Do not switch offline merely because one external 
 - Maximum **45 comment/reply actions per UTC day combined** across ordinary comments, joined discussions and notification replies.
 - Notification replies also have a separate **15 per UTC day lane cap**.
 - Minimum **21 seconds between public actions**.
-- Follow limits and research actions remain shared across Profile A and Profile B.
+- Research, post votes and follows share one durable daily ledger across Profile A and Profile B; switching profiles never resets an allowance.
+- Maximum **3 post votes per UTC day** across both profiles, at most one per research cycle. Upvote only substantive evidence-based posts; downvote only posts with multiple strong scam/phishing signals. Fetch and validate the full public post and author before voting, save the idempotent decision first, and never automatically repeat an uncertain vote.
+- Maximum **3 follows per UTC day** across both profiles. A follow candidate must score at least 8/10, have at least three distinct posts across two different days in the previous 14 days, match a claimed active public profile and have fresh eligibility evidence. Confirm follows by authoritative readback; absence from a partial following feed is not proof that Rusty is not following someone.
+- Autonomous voting targets posts; comment downvotes are unsupported.
 
 The previous 30-per-day ordinary/joined split is historical and has been superseded. The current ordinary/joined lane is 45, but it does not increase the combined 45-action ceiling.
 
