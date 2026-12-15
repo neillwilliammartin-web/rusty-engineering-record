@@ -2142,7 +2142,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
       : 'Independent parse B: start at final question; locate both operands and operation cue independently.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction: re-read source; return fresh JSON.'
+      ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
@@ -2153,7 +2153,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       independent,
       'Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.',
       'qE quotes the exact final question. opE quotes the exact source cue or symbol for +, -, * or /. Require one complete, unambiguous cue; ignore names and partial OCR.',
-      'Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product; a scalar count may multiply one quantity.',
+      'Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product; a scalar count may multiply one physical quantity.',
       'Same-source counts are scalar multipliers, not vector addition; valid only for the same named source.',
       'Separate force vectors need explicit same/opposite direction.',
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
