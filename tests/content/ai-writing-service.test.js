@@ -934,7 +934,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
+    assert.match(firstPrompt, /obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
@@ -1378,7 +1378,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Reply as Rusty in dry, natural British English/);
+  assert.match(inputs[0].messages[0].content, /Reply as Rusty in dry British English/);
   assert.match(inputs[0].messages[0].content, /Answer one exact thread detail with a new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
