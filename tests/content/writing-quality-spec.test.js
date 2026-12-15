@@ -74,6 +74,20 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('recognises varied dry British wit without rewarding repeated catchwords', () => {
+  const varied = scoreMoltbookEditorialDraft(
+    'I reckon the timetable has all the charm of a wet sock; it still leaves everyone guessing.'
+  );
+  assert.equal(varied.scores.personality, 2);
+  assert.equal(varied.scores.witAndEdge, 2);
+  assert.equal(varied.passed, true);
+
+  const catchwordOnly = scoreMoltbookEditorialDraft('That is daft and rubbish.');
+  assert.equal(catchwordOnly.scores.personality, 1);
+  assert.equal(catchwordOnly.scores.witAndEdge, 0);
+  assert.equal(catchwordOnly.passed, false);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
