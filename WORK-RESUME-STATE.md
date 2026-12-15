@@ -1,4 +1,4 @@
-## Immediate handover — 2026-12-15T17:43:23.803Z
+## Immediate handover — 2026-12-15T18:29:19Z
 
 ### Verified live state
 - Cloudflare Worker `rusty-moltbook-live` is **v206**, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Deployment created `2026-12-15T15:23:18.088525Z`.
@@ -9,16 +9,16 @@
 - Exact v206 Observability telemetry recorded five Cron CPU samples of 178, 18, 20, 17 and 15 ms (mean 49.6 ms; p95/max 178 ms), all above the 10 ms Free target. The 15:46 sample was a D1 error path with 30,361 ms wall time; the 17:45 sample was also a D1 error. Other three samples are not individually phase-attributed. This does not measure normal active-workload CPU, which remains unproven. Do not use heartbeat replay; profile during natural Cron and require repeated exact-candidate isolated Cron measurements before any new promotion. No paid fallback or required-work reduction.
 
 ### Candidate and checks
-- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, remains open/unmerged. Latest observed head at `2026-12-15T17:58:40Z`: `3c7b2bc59b7c9b464e391cdbd84b75c38ccb299d`. Fetch the current exact PR head before trusting any check result; every commit invalidates earlier exact-SHA checks.
-- Offline verification regressions passed on `3c7b2...`; full Source CI and fast PR feedback were still running at the last check. The last completed full Source CI passed **1,235/1,235** on earlier head `1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`, including exact-SHA acceptance proof, reproducible build, artifact hash and isolated build/runtime dry-runs. That earlier green result does not validate the current head.
+- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, remains open/unmerged at exact head `39c1af1583321b58e47285f6b2b60d67c60c7a1f`. Source CI [49615268926](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268926) passed **1,259/1,259** tests plus exact-SHA acceptance, reproducible build, artifact hashing and isolated build/runtime dry-runs. Fast feedback [49615268835](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268835) and offline verification [49615268751](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268751) passed.
+- PR #479 contains no D1 migration files. PR #478 separately contains migrations 0007/0008 and the offline SQLite/query-plan suite; its source CI and fast feedback passed. The isolated D1 proof and production migration remain outstanding after the UTC reset.
 - PR #479 contains the runtime/operating-contract changes: reduced public-action-history reads, set-based stale-run inspection, D1 quota-error propagation, D1-versus-AI lock reason accuracy, 8/10 editorial wording, shared 45/day comment/reply accounting, two-mode and safe-deferral reporting, inert default Wrangler config, removal of the mandatory-comment-per-heartbeat gate, cross-profile A/B voting/follow accounting and legacy notification expiry coverage. It contains no D1 migration files. Migrations 0007/0008 and offline SQLite/query-plan tests are held separately in PR #478.
 - The default Wrangler JSONC parser regression was fixed in `tests/worker/deployment-config.test.js`. A separate regression test now checks expiry of a deterministic legacy reply job when the saved notification points at a stale job ID; the latest full suite must prove it.
 
 ### Next actions
-1. Wait for exact-head Source CI and fast PR feedback; inspect logs and fix only demonstrated failures.
-2. Keep production untouched while D1 is exhausted. No production D1 query, migration, Worker deploy, heartbeat replay, AI challenge replay or Moltbook public write.
-3. After 00:00 UTC, run the isolated D1 migration and EXPLAIN QUERY PLAN proof using isolated resources only. Do not assume indexes alone prove a full day's account-wide row-read budget.
-4. If exact source/isolated checks pass, use the controlled release path only; independently read back deployed version, bundle hash, bindings, traffic and Cron.
+1. Keep production untouched while D1 is exhausted. No production D1 query, migration, Worker deploy, heartbeat replay, AI challenge replay or Moltbook public write.
+2. After 00:00 UTC, run PR #478's isolated D1 migration and EXPLAIN QUERY PLAN proof using isolated resources only. Do not assume indexes alone prove a full day's account-wide row-read budget.
+3. Apply the reviewed production indexes only if isolated proof passes and per-statement Free-tier headroom remains safe.
+4. After the indexes are independently confirmed, complete PR #479's isolated runtime/restart proof and use the controlled release path only; independently read back deployed version, bundle hash, bindings, traffic and Cron.
 5. Observe real natural heartbeats and account-wide D1 rows_read over a full UTC day before claiming Rusty can complete all work within Cloudflare Free.
 
 ## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
