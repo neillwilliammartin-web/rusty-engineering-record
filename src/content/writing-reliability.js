@@ -1,8 +1,16 @@
 /**
- * Keep editorial quality outcomes separate from provider/resource holds.
- * The draft SLO measures completed independent checks, not whether the model
- * provider was available to produce or repair a candidate.
+ * Separate first-attempt quality evidence from any later repair review.
+ * The draft SLO denominator contains only candidates whose first attempt
+ * completed the independent validator/editorial check.
  */
+const COMPLETED_FIRST_ATTEMPT_FAILURES = new Set([
+  'writing-quality-rejected',
+  'notification-reply-incomplete-or-too-long',
+  'comment-too-long',
+  'comment-incomplete-or-unpunctuated',
+  'post-incomplete-or-unpunctuated'
+]);
+
 export function classifyWritingDraftOutcome(result, kind) {
   const responseFailureClass = result?.responseDiagnostics?.failureClass ?? null;
   const skipped = result?.reason === 'no-worthy-contribution' ||
@@ -18,24 +26,31 @@ export function classifyWritingDraftOutcome(result, kind) {
     typeof result.firstAttemptDiagnostics === 'object' &&
     (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
       (result.firstAttemptDiagnostics.editorialReview && typeof result.firstAttemptDiagnostics.editorialReview === 'object'));
-  const qualityCheckCompleted = result?.accepted === true ||
-    Boolean(finalDraftDiagnostics) ||
-    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
+  const firstAttemptAccepted = result?.accepted === true &&
+    Number(result?.repairAttempts ?? 0) === 0;
+  const firstAttemptQualityCheckCompleted = firstAttemptAccepted ||
     Boolean(firstAttemptDraftDiagnostics) ||
-    Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object');
+    Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
+    COMPLETED_FIRST_ATTEMPT_FAILURES.has(result?.firstAttemptFailure);
+  const finalQualityCheckCompleted = result?.accepted === true ||
+    Boolean(finalDraftDiagnostics) ||
+    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
   const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
     Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
-  const outcomeClass = result?.accepted === true ? 'passed'
-    : skipped ? 'skipped'
-      : qualityCheckCompleted ? 'quality-failure'
-        : 'technical-failure';
-  const sloEligible = ['comment', 'post'].includes(kind) && qualityCheckCompleted && !skipped;
+  const outcomeClass = skipped ? 'skipped'
+    : firstAttemptQualityCheckCompleted
+      ? result?.accepted === true ? 'passed' : 'quality-failure'
+      : result?.accepted === true ? 'technical-recovery' : 'technical-failure';
+  const sloEligible = ['comment', 'post'].includes(kind) &&
+    firstAttemptQualityCheckCompleted && !skipped;
   return Object.freeze({
     candidateProduced,
     skipped,
-    qualityCheckCompleted,
+    qualityCheckCompleted: firstAttemptQualityCheckCompleted,
+    firstAttemptQualityCheckCompleted,
+    finalQualityCheckCompleted,
     qualityCheckPassed: result?.accepted === true,
     outcomeClass,
     sloEligible,
@@ -44,6 +59,6 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
     sloFirstPassTargetPercent: 99,
-    sloVersion: 4
+    sloVersion: 7
   });
 }
