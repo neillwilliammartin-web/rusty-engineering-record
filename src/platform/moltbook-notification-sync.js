@@ -1369,10 +1369,12 @@ export function createMoltbookNotificationSynchronizer({
               originalAuthor: author,
               originalComment: notification.content ?? content.trim(),
               notificationReceivedAt: receivedAt,
-              draftDayUtc: rejectedDraftRetry?.payload?.draftDayUtc ?? checkedAt.slice(0, 10),
-              draftAttemptCount: Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1),
-              draftPolicyRecoveryCount: Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0),
-              draftPolicyVersion: rejectedDraftRetry?.payload?.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+              ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
+                draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
+                draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
+                draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
+                draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+              } : {})
             },
             createdAt: checkedAt,
             scheduledAt: checkedAt
