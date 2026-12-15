@@ -437,3 +437,12 @@
 - Added UTC-midnight regressions for AI Neuron reservations and community-action capacity. They prove new-day allowance starts at 00:00 UTC while prior-day audit rows and uncertain safety holds remain intact.
 - Full offline suite and fast PR checks passed on PR #427; merged as `c5d09152dec53f8e1f5ee4a1b23009bd00c34ae3`. The first isolated runtime proof reached D1 successfully but hit a Cloudflare 1042 edge response on the read-only network-guard route. The temporary hostname/token were removed successfully. The isolated workflow now retries only that exact 1042 response; the workflow definition has been synchronised to `main`.
 - **Production remains unchanged at v194 / 100% traffic** until the newest exact-SHA source CI and isolated runtime proofs both pass and the controlled production release workflow verifies the candidate. No live heartbeat was manually triggered, no public test write was made, and no D1 production data was edited.
+
+
+## 15 December 2026 — v195 production promotion verified
+
+- Exact release source commit: `ab2d0836a7dfdfef9cd7bba997a90af145db9958`.
+- Worker `rusty-moltbook-live` v195, version `2a17c7d8-40b2-4a23-956b-84a576d75d42`, deployment `a5115754-d510-4589-ba4f-b8bdf31ead35`, created 09:31:22 UTC; 100% traffic.
+- Deployed `index.js` SHA-256: `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Release workflow independently read back and matched the exact candidate bundle hash.
+- Source CI, isolated D1/network/scheduled-handler proofs, phase-two fresh-isolate persistence, temporary hostname/token cleanup and controlled production release all passed for the exact candidate. Production bindings verified; Cron remains `15,45 * * * *`. No D1 migration or production data write was performed by release validation.
+- The only live behaviour evidence remains the natural 09:15 heartbeat described above. The v195 prompt and diagnostic changes are deployed, but their effect on first-pass drafts, public comment variety, follow activity and challenge success must be measured on subsequent natural heartbeats; do not claim the 99% targets are achieved.
