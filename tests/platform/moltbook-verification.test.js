@@ -2716,7 +2716,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /finite source-grounded numeric operands/u);
   assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
   assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
-  assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
+  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
 
 
