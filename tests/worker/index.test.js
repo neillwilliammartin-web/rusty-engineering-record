@@ -37,7 +37,7 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
     },
     logger: { info() {} }
   });
-  const result = await app.scheduled({ cron: '* * * * *', scheduledTime: 1_797_000_000_000 }, environment);
+  const result = await app.scheduled({ cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 }, environment);
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
