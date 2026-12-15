@@ -2840,7 +2840,7 @@ test('uses the numeric confidence alias when the generic confidence object is am
   assert.equal(conflicting._solverValueShapes.confidenceConflict, true);
 });
 
-test('a grounded ambiguous force vector stays safely quarantined when the second parse is truncated', async () => {
+test('a grounded ambiguous force vector stays safely quarantined after one bounded correction to a truncated second parse', async () => {
   const challengeText = 'A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?';
   const passes = [];
   const saved = [];
@@ -2869,8 +2869,8 @@ test('a grounded ambiguous force vector stays safely quarantined when the second
   } } });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.deepEqual(passes, [1, 2]);
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.deepEqual(passes, [1, 2, 4]);
+  assert.equal(result.verificationAttemptCount, 3);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
   assert.equal(saved.at(-1)?.challengeSloEligible, false);
