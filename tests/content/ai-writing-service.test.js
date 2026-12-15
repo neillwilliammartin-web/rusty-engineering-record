@@ -905,7 +905,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /each category/i);
+    assert.match(firstPrompt, /every category must score at least one/i);
     assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the (?:angle|thought)/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -1361,7 +1361,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
     maxOutputTokens: 192
   });
   assert.equal(calls, 2);
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, false, 'the strict editorial gate must still reject a repair that does not reach 8/10');
+  assert.equal(result.reason, 'writing-quality-rejected');
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
   assert.match(prompts[1], /fresh, specific dry aside/u);
