@@ -1067,8 +1067,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The compact discussion writer builds its own brief from the caller's
     // source, so attach the derived rolling cooldown after that projection.
     if (recentCommentStyleGuard?.window && (compactDiscussionPrompt || compactNotificationPrompt)) {
-      compactBrief.recentStyleGuard = recentCommentStyleGuard;
-      brief.recentStyleGuard = recentCommentStyleGuard;
+      // Bound persisted ten-comment signals so notification replies fit their
+      // reserved Neuron input lane without dropping the rolling cooldown.
+      const boundedStyleGuard = {
+        window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 2, 16),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 2, 20),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 20),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 2, 48)
+      };
+      compactBrief.recentStyleGuard = boundedStyleGuard;
+      brief.recentStyleGuard = boundedStyleGuard;
     }
     // Scheduled posts must keep their newest fingerprints even when the
     // small generic brief fitter drops optional history to meet a tight cap.
