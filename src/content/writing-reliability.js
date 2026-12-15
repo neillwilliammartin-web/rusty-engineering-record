@@ -25,7 +25,7 @@ export function classifyWritingDraftOutcome(result, kind) {
   const firstAttemptDraftDiagnostics = result?.firstAttemptDiagnostics &&
     typeof result.firstAttemptDiagnostics === 'object' &&
     (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
-      Array.isArray(result.firstAttemptDiagnostics.reasons));
+      Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object'));
   const qualityCheckCompleted = result?.accepted === true ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
