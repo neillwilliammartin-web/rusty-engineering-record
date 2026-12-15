@@ -300,6 +300,17 @@ function isVerifiedCommentOutcome(job, outcome) {
     ['verified', 'not-required'].includes(evidence.verificationStatus);
 }
 
+function deferWritingExampleCapture(job, nowMs) {
+  const attempts = Math.max(0, Number(job.payload?.writingExampleCaptureAttempts ?? 0)) + 1;
+  const exhausted = attempts >= 6;
+  return recreateJob(job, {
+    state: exhausted ? 'held' : 'deferred',
+    reason: exhausted ? 'writing-example-capture-exhausted' : 'writing-example-capture-pending',
+    nextAttemptAt: exhausted ? null : new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString(),
+    payload: { ...(job.payload ?? {}), writingExampleCaptureAttempts: attempts }
+  });
+}
+
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
@@ -400,7 +411,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     : null;
 
   let updated;
-  if (outcomeSaved && resolution.state === 'visible') {
+  if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
+    updated = deferWritingExampleCapture(running, nowMs);
+  } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
   } else {
     const reason = hasMoreChecks
@@ -430,7 +443,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
     ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved }),
-    ...(nextAttemptAt ? { nextAttemptAt } : {})
+    ...(updated.nextAttemptAt ? { nextAttemptAt: updated.nextAttemptAt } : {})
   };
 }
 
@@ -1646,22 +1659,40 @@ export async function runHeartbeat(input, ports) {
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' &&
-      job.kind === 'post' && !isVerifiedPostOutcome(job, previousOutcome)) {
-    // Older releases treated a visible-but-pending post as complete. Reclassify
-    // it as uncertain so the next step is readback-only, never a second POST.
+  const supportedPublicKind = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind);
+  const previousOutcomeIsVerified = job.kind === 'post'
+    ? isVerifiedPostOutcome(job, previousOutcome)
+    : isVerifiedCommentOutcome(job, previousOutcome);
+
+  if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
+      !previousOutcomeIsVerified) {
+    // Older releases could treat a retrievable-but-unlisted or challenge-pending
+    // item as complete. Re-read it only; never submit it a second time.
     previousOutcome = {
       ...previousOutcome,
       publicReadback: 'visible-unverified',
-      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-proof-incomplete' }
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' && isVerifiedPostOutcome(job, previousOutcome)) {
+  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsVerified) {
+    const writingQualityExampleSaved = await persistVerifiedWritingExample(
+      ports, job, intent, previousOutcome.publicReadback,
+      previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
+    );
+    if (writingQualityExampleSaved === false) {
+      const deferred = deferWritingExampleCapture(job, nowMs);
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, deferred.state, {
+        job: deferred, reason: deferred.reason, publicWrites: 0,
+        writingQualityExampleSaved: false, nextAttemptAt: deferred.nextAttemptAt ?? null
+      });
+    }
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
     return finish(input, ports, now, 'processed', {
-      job: completed, resolution: previousOutcome.resolution, publicWrites: 0
+      job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
+      ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
     });
   }
 
@@ -1938,7 +1969,12 @@ export async function runHeartbeat(input, ports) {
 
   let state = 'held';
   let nextAttemptAt = null;
-  if (resolution.state === 'visible') state = 'completed';
+  let captureDeferredJob = null;
+  if (resolution.state === 'visible' && writingQualityExampleSaved === false) {
+    captureDeferredJob = deferWritingExampleCapture(running, nowMs);
+    state = captureDeferredJob.state;
+    nextAttemptAt = captureDeferredJob.nextAttemptAt;
+  } else if (resolution.state === 'visible') state = 'completed';
   else if (resolution.state === 'not-visible' && resolution.retryable) {
     state = 'deferred';
     const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1000;
@@ -1949,10 +1985,13 @@ export async function runHeartbeat(input, ports) {
     // Do not retry the write. Schedule a later read-only verification pass.
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
   }
-  const updated = transitionJob(running, state, { reason: resolution.reason, nextAttemptAt });
+  const updated = captureDeferredJob ?? transitionJob(running, state, {
+    reason: captureDeferredJob ? captureDeferredJob.reason : resolution.reason,
+    nextAttemptAt
+  });
   await replaceAndSave(input, ports, running, updated);
 
-  return finish(input, ports, now, 'processed', {
+  return finish(input, ports, now, state === 'completed' ? 'processed' : state, {
     job: updated,
     resolution,
     transportOutcome,
