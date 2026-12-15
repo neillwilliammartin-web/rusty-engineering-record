@@ -1200,7 +1200,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
- assert.ok(prompt.includes('Return flat JSON with exactly eight keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence.'));
+ assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1720,7 +1720,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
-  assert.match(captured.input.messages[0].content, /Return flat JSON with exactly eight keys/iu);
+  assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
@@ -2887,7 +2887,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /units alone are not operands/i);
   assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
-  assert.match(prompt, /Return flat JSON with exactly eight keys/u);
+  assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
 });
 
 
@@ -3047,4 +3047,28 @@ test('error response with empty operand placeholders is a model failure and not 
   assert.equal(result._error, 'model-returned-error');
   assert.equal(result._parseFailed, undefined);
   assert.equal(result._responseDiagnostics.modelReturnedError, true);
+});
+
+
+test('challenge solver prompt requires flat scalar fields and forbids error envelopes', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 50, operandB: 25, operator: '+', confidence: 0.99,
+        aE: 'fifty newtons', bE: 'twenty five more newtons',
+        opE: 'gains', qE: 'what is the total force'
+      }) };
+    }
+  });
+  const result = await solver(
+    'A lobster exerts fifty newtons and gains twenty five more newtons. What is the total force?',
+    { pass: 1 }
+  );
+  assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
+  assert.match(prompt, /Numeric fields are bare numbers; evidence fields are plain strings/u);
+  assert.match(prompt, /No wrappers, error keys or prose/u);
+  assert.equal(result.operandA, 50);
+  assert.equal(result.operandB, 25);
 });
