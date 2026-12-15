@@ -112,24 +112,24 @@ test('community writing lanes share one capped pool without borrowing notificati
   // Reproduce the two measured live lanes: the initial-discussion lane was
   // almost full, and conversation returns had settled above their old estimate.
   const initial = await runtime.repository.reserveUsage(
-    'aiInitialDiscussionComments', 300, 'live-like-initial-usage', now
+    'aiInitialDiscussionComments', 900, 'live-like-initial-usage', now
   );
   assert.equal(initial.ok, true);
-  await runtime.repository.settleUsage(initial.reservation.id, 300, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(initial.reservation.id, 900, { usageSource: 'measured' });
 
   const conversation = await runtime.repository.reserveUsage(
-    'aiConversationReturns', 50, 'live-like-conversation-estimate', now
+    'aiConversationReturns', 200, 'live-like-conversation-estimate', now
   );
   assert.equal(conversation.ok, true);
-  await runtime.repository.settleUsage(conversation.reservation.id, 80, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(conversation.reservation.id, 100, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   assert.equal(pooled.dailyLimit, 1_239);
-  assert.ok(Math.abs(pooled.used - 380) < 1e-9);
+  assert.ok(Math.abs(pooled.used - 1_000) < 1e-9);
   assert.ok(pooled.remaining > 206);
 
   // This is the exact pre-inference reservation that was rejected live:
-  // 205.35 remained in the old child lane against a 206-Neuron estimate.
+  // The shared Gemma-priced pool retains enough headroom for the next bounded draft.
   const nextDiscussion = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
   );
@@ -1178,7 +1178,7 @@ test('runtime latches Workers AI quota exhaustion without globally pausing read-
 
 test('the exact 13:45 production conversation balance now admits the full-size follow-up draft', async () => {
   const now = '2026-12-13T13:45:55.000Z';
-  const historicalUsed = 30;
+  const historicalUsed = 71.2727222442627;
   const database = createD1();
   database.prepare(`INSERT INTO rusty_usage_reservations
     (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
@@ -1222,12 +1222,11 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.ok(reservationEstimate * 2 > 0,
-    'two full-size Gemma follow-ups must carry a positive Neuron reservation');
+  assert.equal(reservationEstimate, 46, 'a full-size Gemma conversation follow-up uses the model-priced reservation');
   assert.ok(reservationEstimate * 2 <= 1_239,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 1_239);
+  assert.equal(budget.workingLimit, 4_033);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');

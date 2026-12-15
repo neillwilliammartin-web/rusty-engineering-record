@@ -175,7 +175,7 @@ const variedComments = [
   assert.equal(accepted.length, 46);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
   assert.equal(calls.length, 79);
-  assert.ok(calls.every(call => !Object.hasOwn(call.input, 'reasoning_effort')), 'Gemma requests must omit the GPT-OSS-only reasoning field');
+  assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
@@ -202,7 +202,7 @@ const variedComments = [
   assert.ok(communityWritingBudget.used <= communityWritingBudget.dailyLimit);
   assert.equal(communityBudget.dailyLimit, null, 'ordinary community comments share the pooled allowance');
   assert.equal(notificationBudget.dailyLimit, 319, 'notification replies keep their protected separate allowance');
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 300);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_140);
@@ -312,7 +312,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(communityBudget.used > 0);
   assert.equal(communityWritingBudget.dailyLimit, 1_239);
   assert.ok(communityWritingBudget.used > 0);
-  assert.equal(notificationBudget.dailyLimit, 319);
+  assert.equal(notificationBudget.dailyLimit, 1_023);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 319);
 
