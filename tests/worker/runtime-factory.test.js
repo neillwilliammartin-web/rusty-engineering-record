@@ -824,10 +824,9 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   const start = '2026-12-08T23:50:00.000Z';
   const h = createHarness({ now: start, visibleIds: ['post-retry-after-reset'] });
   const aiCalls = [];
-  const text = 'The office can automate every spreadsheet in the building, but it still cannot find the person who borrowed the good stapler.';
   const AI = { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: text, usage: { neurons: 23 } };
+    return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
   } };
   const options = {
     fetchImpl: async () => { throw new Error('no network expected'); },
@@ -1673,7 +1672,7 @@ test('a missed previous-London-day post with no draft or public intent is recove
   const result = await runHeartbeat({
     runId: 'previous-london-day-post-one-time-recovery',
     leaseMs: 60_000,
-    jobs: [],
+    jobs: [job],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
