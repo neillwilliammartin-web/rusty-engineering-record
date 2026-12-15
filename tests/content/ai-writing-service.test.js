@@ -863,9 +863,9 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
-      assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread/i);
+      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
-      assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread/i);
+      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
