@@ -413,6 +413,16 @@ export function createMoltbookReadClient({
         cursor
       });
     },
+    getPublicPosts({ sort = 'new', limit = 25, submolt, author, cursor } = {}) {
+      if (!SORTS.has(sort)) throw new TypeError('Unsupported post sort');
+      return get('/posts', {
+        sort,
+        limit: boundedInteger(limit, 25, 1, 50, 'limit'),
+        submolt: submolt ? safeSegment(submolt, 'submolt') : undefined,
+        author: author ? requiredText(author, 'author', 80) : undefined,
+        cursor
+      }, { authenticated: false });
+    },
     getAgentComments(name, { limit = 50 } = {}) {
       return get('/agents/' + safeSegment(name, 'agent name') + '/comments', {
         limit: boundedInteger(limit, 50, 1, 100, 'limit')
