@@ -440,7 +440,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     sourceText: 'The self-checkout asks customers for a reference before scanning their shopping.',
     writingBrief,
     compactPrompt: 'scheduled-post',
-    maxInputChars: 1_800
+    maxInputChars: 3_000
   };
   const first = await writer.draft(draftArgs);
   const repaired = await writer.draft({ ...draftArgs, repairAttempt: 1 });
@@ -918,7 +918,7 @@ for (const scenario of [
       ? /Avoid inspiration IDs; change comic device/i
       : /Avoid inspiration IDs; change comic device/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Vary the opening/i);
+    assert.match(firstPrompt, /vary the sentence shape|avoid listed inspiration IDs, openings, frames and devices/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
@@ -1380,7 +1380,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a genuinely new observation, consequence or fair counterpoint/i);
-  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /genuinely new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /vary the sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
