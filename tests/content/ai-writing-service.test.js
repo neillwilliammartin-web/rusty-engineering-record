@@ -1269,6 +1269,65 @@ test('successful writing examples enter the model prompt only as bounded craft r
 });
 
 
+
+for (const scenario of [
+  { name: 'notification reply', purpose: 'notification-reply', compactPrompt: true },
+  { name: 'initial discussion comment', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
+]) {
+  test(`${scenario.name} compact prompts receive only a publicly verified reply craft example`, async () => {
+    const repo = repository();
+    let prompt = '';
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) {
+        prompt = input.messages.map(message => message.content).join('\\n');
+        return { response: 'The evidence is useful; check the public record before trusting the headline.', usage: { neurons: 4 } };
+      } },
+      repository: repo, clock
+    });
+    await writer.draft({
+      kind: 'comment',
+      purpose: scenario.purpose,
+      compactPrompt: scenario.compactPrompt,
+      subject: 'A reply that needs a concrete point',
+      sourceText: 'The discussion asks whether a claim has been independently checked.',
+      writingBrief: {
+        kind: 'comment',
+        successfulExamples: [
+          {
+            tier: 'gold',
+            text: 'VERIFIED REPLY CRAFT EXAMPLE',
+            publicationConfirmed: true,
+            profileListed: true,
+            renderedListed: null,
+            profileReadbackSource: 'public-profile-api-only-fallback',
+            verificationStatus: 'verified'
+          },
+          {
+            tier: 'silver',
+            text: 'UNVERIFIED LEGACY REPLY EXAMPLE',
+            publicationConfirmed: false,
+            profileListed: false,
+            verificationStatus: 'pending'
+          },
+          {
+            tier: 'gold',
+            text: 'UNSUPPORTED PROFILE RECEIPT EXAMPLE',
+            publicationConfirmed: true,
+            profileListed: true,
+            renderedListed: false,
+            profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+            verificationStatus: 'verified'
+          }
+        ]
+      }
+    });
+    assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+    assert.match(prompt, /Verified public example; study craft only/u);
+    assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNSUPPORTED PROFILE RECEIPT EXAMPLE/u);
+  });
+}
+
 test('unrecognised provider labels are omitted rather than retained as possible credentials', async () => {
   const repo = repository();
   const suspicious = 'sk-proj-very-sensitive-provider-token-value';
