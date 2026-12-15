@@ -42,7 +42,7 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input, callNumber = 1) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  if (prompt.includes('final arithmetic question')) {
+  if (prompt.includes('final arithmetic only')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
   let payload = {};
@@ -165,7 +165,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   }));
   const community = Array.from({ length: 30 }, (_, index) => ({
     id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
-    kind: index < 20 ? 'ordinary-comment' : index < 23 ? 'conversation-follow-up' : 'initial-discussion-comment',
+    kind: index < 20 ? 'ordinary-comment' : index < 22 ? 'conversation-follow-up' : 'initial-discussion-comment',
     priority: 2,
     dueAt: triggerTimes[Math.floor(index * 96 / 30)]
   }));
@@ -337,8 +337,8 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(usage.calls, 57, '54 baseline Rusty AI calls plus two bounded quality repairs and the shared account reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
   assert.equal(usage.purposes['community-comments'].calls, 20);
-  assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 9);
+  assert.equal(usage.purposes['conversation-follow-ups'].calls, 2);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 10);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
   assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
