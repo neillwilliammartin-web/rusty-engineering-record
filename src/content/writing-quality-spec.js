@@ -119,7 +119,6 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|muck|taking the mick|taking the piss|bollocks|mate|honestly|I think|I reckon|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|so|otherwise|which leaves|that matters|instead|rather than|should|could|try|consider|what would|how would|why should|for example|that saves|without|unless|in practice|one reason|the practical test|a useful check)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
@@ -189,13 +188,13 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  // Catchwords alone are not comedy: they were rewarding repeated "daft",
-  // "rubbish" and "cheeky" filler. Score the mechanism, not the adjective.
-  const witty = /\b(?:wet biscuit|taking the mick|taking the piss)\b/iu.test(clean);
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
+  // Score the comic mechanism and the grounded stance, not stock adjectives.
+  // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except)\b/iu.test(clean);
+  const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except)\b/iu.test(clean);
   const lowStakesSubject = /\b(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|parking meter|pothole|bus|train|phone|app|website|notification|inbox|cursor|post|comment|toaster|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form)\b/iu.test(clean);
   const mockAuthority = /\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|council|board|hr|union|on strike|filed a complaint|formal complaint|tribunal|court|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|invoice|receipt|terms and conditions|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\b/iu.test(clean);
-  const personifyingAction = /\b(?:demanded|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|expects|wants|knows|decided|argued|asked for|deserves|sent a letter|called a meeting|went on strike)\b/iu.test(clean);
+  const personifyingAction = /\b(?:demanded|demands|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|expects|wants|knows|decided|argued|asked for|deserves|sent a letter|called a meeting|went on strike)\b/iu.test(clean);
   const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) ||
     (hasContrast && seedOverlap >= 0.18) ||
