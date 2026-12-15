@@ -2149,19 +2149,36 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'solver-output-not-object': 'JSON only.',
     'answer-out-of-range': 'Check answer range.'
   };
+  const compactReasonRules = Object.freeze({
+    'moltbook-rejected-verification': 'Platform rejected a previous answer: re-read the complete current challenge and re-check operands, units, operation and direction; never reuse the prior answer.',
+    'operation-not-recognised': 'Use only an operation explicitly supported by the current wording or symbol; never infer it from the total.',
+    'challenge-solutions-do-not-agree': 'Independent parses disagreed: keep the challenge held and submit nothing until two fresh parses agree exactly.',
+    'challenge-solver-failed': 'Re-read the complete number phrases and return every required JSON field; never fill missing evidence from the other pass.',
+    'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
+    'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
+    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
+    'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
+    'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
+    'challenge-solution-failed-local-checks': 'A local evidence check failed: re-read the source and correct the exact evidence mismatch; hold if it remains ambiguous.'
+  });
   const knownChecks = new Set([
     ...Object.keys(VERIFICATION_LESSON_GUIDANCE),
-    ...Object.keys(compactRules)
+    ...Object.keys(compactRules),
+    ...Object.keys(compactReasonRules)
   ]);
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
   const failedChecks = new Set(source
     .filter(record => record && record.status !== 'verified')
-    .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
-      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
+    .flatMap(record => [
+      ...(typeof record.reason === 'string' ? [record.reason] : []),
+      ...(Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+        .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
+    ])
     .filter(check => knownChecks.has(check)));
   // The core prompt carries every safety invariant; add only the five most recent distinct failure lessons to stay within the fixed prompt budget.
   const lessons = failedChecks.size
-    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' +
+        (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
         'Rule: Force direction explicit; counts need matching nouns.',
