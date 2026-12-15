@@ -844,6 +844,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
       await schedule('follow-planning', followRetryDelay);
     } catch (error) {
+      const errorCode = Number(error?.code ?? error?.cause?.code);
+      const errorMessage = String(error?.message ?? error ?? '');
+      if (errorCode === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(errorMessage)) {
+        // A confirmed free-tier exhaustion is a hard resource stop, not a
+        // recoverable research warning. Let the Worker switch Rusty OFFLINE.
+        throw error;
+      }
       summary.followPlanning = {
         ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
         status: 'failed',
