@@ -3048,3 +3048,27 @@ test('error response with empty operand placeholders is a model failure and not 
   assert.equal(result._parseFailed, undefined);
   assert.equal(result._responseDiagnostics.modelReturnedError, true);
 });
+
+
+test('challenge solver prompt requires flat scalar fields and forbids error envelopes', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 50, operandB: 25, operator: '+', confidence: 0.99,
+        aE: 'fifty newtons', bE: 'twenty five more newtons',
+        opE: 'gains', qE: 'what is the total force'
+      }) };
+    }
+  });
+  const result = await solver(
+    'A lobster exerts fifty newtons and gains twenty five more newtons. What is the total force?',
+    { pass: 1 }
+  );
+  assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
+  assert.match(prompt, /Numeric fields are bare numbers; evidence fields are plain strings/u);
+  assert.match(prompt, /No wrappers, error keys or prose/u);
+  assert.equal(result.operandA, 50);
+  assert.equal(result.operandB, 25);
+});
