@@ -1004,7 +1004,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     phrase: briefText(item?.phrase, 12), meaning: briefText(item?.meaning, 14)
                   })) : [],
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
-                kind: briefText(item?.kind, 16), guidance: briefText(item?.guidance, 22)
+                kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 22)
               })) : [],
               research: repairAttempt > 0 ? [] : Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
                 title: briefText(item?.title, 32), summary: briefText(item?.summary, 24)
