@@ -373,7 +373,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
