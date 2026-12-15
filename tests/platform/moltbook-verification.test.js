@@ -1192,11 +1192,11 @@ test('AI solver prompt preserves OCR, operation, dimension and evidence safeguar
   assert.match(prompt, /TwEnTtY FiV e/iu);
   assert.match(prompt, /Choose exactly two distinct numeric source operands/iu);
   assert.match(prompt, /gains X more.*one baseline and one increase amount/iu);
-  assert.match(prompt, /Force vectors need explicit same\\/opposite direction/iu);
+  assert.match(prompt, /Force vectors need explicit same\/opposite direction/iu);
   assert.match(prompt, /Speed changes inherit units only when source-grounded/iu);
-  assert.match(prompt, /Confidence >=0\\.95 only when operands and one operation cue are unambiguous/iu);
+  assert.match(prompt, /Confidence >=0\.95 only when operands and one operation cue are unambiguous/iu);
   assert.match(prompt, /Return one flat JSON object with exactly 8 keys/iu);
-  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
+  assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
@@ -1221,15 +1221,15 @@ test('learned verification failures never remove invariant evidence and ambiguit
   assert.match(prompt, /Rule: Force direction explicit; otherwise hold/iu);
   assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.match(prompt, /Rule: Quote exact source phrases/iu);
-  assert.match(prompt, /Add\\/subtract only compatible dimensions/iu);
-  assert.match(prompt, /Force vectors need explicit same\\/opposite direction/iu);
-  assert.match(prompt, /qE is the exact final question; opE is the exact unique source operation cue\\/symbol/iu);
-  assert.match(prompt, /Confidence >=0\\.95/iu);
+  assert.match(prompt, /Add\/subtract only compatible dimensions/iu);
+  assert.match(prompt, /Force vectors need explicit same\/opposite direction/iu);
+  assert.match(prompt, /qE is the exact final question; opE is the exact unique source operation cue\/symbol/iu);
+  assert.match(prompt, /Confidence >=0\.95/iu);
   assert.match(prompt, /Never guess or mix dimensions/iu);
   assert.match(prompt, /Keep compound numbers whole/iu);
   assert.match(prompt, /Counts scale only when the source says so/iu);
   assert.match(prompt, /Speed changes inherit units only when source-grounded/iu);
-  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
+  assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
 });
 
 test('verification solver stays within the 1,800-character prompt budget at maximum challenge size', async () => {
@@ -1244,8 +1244,8 @@ test('verification solver stays within the 1,800-character prompt budget at maxi
   assert.equal(calls, 0);
   const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
   assert.equal(parsed.operandA, 20);
-  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
-  assert.equal(await solver('\\u0000'.repeat(400), { pass: 1 }), null);
+  assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
+  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
   assert.equal(calls, 1);
 });
 
