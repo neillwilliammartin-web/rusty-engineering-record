@@ -601,6 +601,35 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
+
+test('retains exact first-attempt editorial scores when a comment is repaired successfully', async () => {
+  const repo = repository();
+  const prompts = [];
+  const outputs = [
+    { response: 'That source mismatch needs checking.', usage: { neurons: 8 } },
+    { response: 'Blimey, check the original receipt, because guessing twice is a daft way to certify nonsense.', usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'community-comment',
+    subject: 'Check the original source receipt',
+    context: 'The thread says the source and the claim do not match; readers want to know what evidence settles it.',
+    sourceText: 'The source receipt is the detail the thread asks people to check before trusting the claim.'
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(prompts.length, 2);
+  assert.ok(result.firstAttemptDiagnostics?.editorialReview?.scores,
+    'the first review must survive the repair wrapper');
+  assert.equal(result.firstAttemptDiagnostics.editorialReview.scores.witAndEdge, 0);
+  assert.equal(result.firstAttemptDiagnostics.editorialReview.total, 6);
+  assert.ok(result.editorialReview?.passed);
+});
+
 test('AI writer repairs an incomplete post ending once before accepting it', async () => {
   const repo = repository();
   const outputs = [
