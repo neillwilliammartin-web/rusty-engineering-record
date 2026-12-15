@@ -441,9 +441,9 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
   if (compactNotificationPrompt && maxChars <= 300) {
-    // The 1,280-character notification lane needs a much smaller evidence
-    // bundle. Preserve one lesson and a short style guard; optional garnish
-    // yields before thread, safety or editorial instructions.
+    // The compact comment and notification lanes preserve up to three learned
+    // rules and a short style guard; optional garnish yields before thread,
+    // safety or editorial instructions.
     compact.instruction = briefText(source.instruction, 36);
     compact.voice = [];
     compact.rules = [];
@@ -452,7 +452,7 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 56);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 40);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -499,7 +499,7 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
       title: briefText(item.title, 48), summary: briefText(item.summary, 40)
     })) : [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 56);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 3, 48);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -1215,7 +1215,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: typeof brief.instruction === 'string'
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) : [],
+            ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
@@ -1236,7 +1236,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
-              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 32)) } : {}),
+              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 24),
@@ -1255,7 +1255,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 60)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 52),
