@@ -50,6 +50,7 @@ function seedQueryPlanData(database) {
       i % 10,
       createdAt,
       createdAt,
+      createdAt,
       payload
     );
   }
