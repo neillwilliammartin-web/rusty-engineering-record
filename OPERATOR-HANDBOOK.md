@@ -813,7 +813,7 @@ The normal path requires no manual dispatch or technical action from the owner. 
 - Keep the £0 rule: no paid fallback, upgrade, overage or quota bypass.
 - Isolated tests must not use production D1/KV, production AI or Moltbook public writes.
 - An uncertain public action remains held and is resolved by exact authoritative read-back; never blindly resubmit.
-- OFFLINE is reserved exclusively for positively confirmed daily Workers AI allowance exhaustion with a known UTC reset. Other faults leave Rusty ONLINE while affected work is held.
+- Whole-Worker OFFLINE is reserved exclusively for positively confirmed Cloudflare D1 daily row-read exhaustion with a known UTC reset. Workers AI Neuron exhaustion and other lane-specific resource limits hold only the affected work; safe non-AI work continues ONLINE.
 
 ## 10. How to remember where to pick up — and avoid repeating work
 
