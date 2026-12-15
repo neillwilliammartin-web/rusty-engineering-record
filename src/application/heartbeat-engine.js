@@ -100,6 +100,8 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
     scores: review.scores ?? null,
     text: job.payload.text.trim().slice(0, 220),
     publicEvidence: {
+      available: true,
+      visible: true,
       actionId: intent.id,
       remoteId,
       verificationStatus: evidence.verificationStatus,
@@ -1200,6 +1202,21 @@ export async function runHeartbeat(input, ports) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         researchRecords = [];
       }
+      // When the mixed research window is full, load the small writing-example
+      // shelf by kind so newer RSS/community rows cannot hide proven examples.
+      let writingExampleRecords = researchRecords;
+      if (researchRecords.length >= 100 &&
+          typeof ports.researchRepository?.listResearchRecords === 'function') {
+        try {
+          const approved = await ports.researchRepository.listResearchRecords({
+            kind: 'writing-quality-example', limit: 24
+          });
+          if (Array.isArray(approved)) writingExampleRecords = approved;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          writingExampleRecords = researchRecords;
+        }
+      }
       const usedCreativeHistory = [
         ...draftHistory,
         ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')
@@ -1237,13 +1254,23 @@ export async function runHeartbeat(input, ports) {
           text: String(item.text ?? '').slice(0, 160)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
-        successfulExamples: researchRecords
+        successfulExamples: writingExampleRecords
           .filter(item => {
             if (item.kind !== 'writing-quality-example' || item.status !== 'approved' ||
-                !['gold', 'silver'].includes(item.tier) || typeof item.text !== 'string' || !item.text.trim()) return false;
+                item.contentType !== 'post' || !['gold', 'silver'].includes(item.tier) ||
+                typeof item.text !== 'string' || !item.text.trim()) return false;
+            const createdAt = Date.parse(item.createdAt ?? '');
+            const ageMs = Date.parse(now) - createdAt;
+            if (!Number.isFinite(createdAt) || ageMs < 0 || ageMs > 90 * 24 * 60 * 60 * 1000) return false;
+            const scoreKeys = ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'];
+            const scores = item.scores;
+            if (!scores || !scoreKeys.every(key => Number.isInteger(scores[key]) && scores[key] >= 1 && scores[key] <= 2)) return false;
+            const total = scoreKeys.reduce((sum, key) => sum + scores[key], 0);
+            if (total < 8 || total > 10 || (item.tier === 'gold' ? total !== 10 : total >= 10)) return false;
             const evidence = item.publicEvidence;
             return Boolean(
-              evidence && typeof evidence.actionId === 'string' && evidence.actionId &&
+              evidence && evidence.available === true && evidence.visible === true &&
+              typeof evidence.actionId === 'string' && evidence.actionId &&
               typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
               ['verified', 'not-required'].includes(evidence.verificationStatus) &&
               Number.isFinite(Date.parse(evidence.readbackAt)) &&
