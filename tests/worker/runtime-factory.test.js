@@ -1626,6 +1626,67 @@ test('a due 09:00 scheduled post held after a pre-text provider error is recover
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
+test('a missed previous-London-day post with no draft or public intent is recovered once on the new day', async () => {
+  const now = '2026-12-16T00:15:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const h = createHarness({ now, visibleIds: ['scheduled-post:2026-12-15:participation'] });
+  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
+  assert.ok(slot, 'the previous London day participation slot must exist');
+  const job = createJob({
+    id: 'scheduled-post:2026-12-15:participation',
+    idempotencyKey: 'post-slot:2026-12-15:participation',
+    priority: 1,
+    state: 'deferred',
+    reason: 'ai-post-daily-neuron-quota-exhausted',
+    nextAttemptAt: '2026-12-16T00:00:00.000Z',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftTechnicalRetryCount: 0,
+      postDraftAttemptCount: 0,
+      postSlotRecoveryAttemptCount: 0
+    },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-15T00:15:52.538Z'
+  });
+  await runtime.repository.saveJob(job);
+  const ports = {
+    ...runtime.ports,
+    clock: h.clock,
+    platform: h.platform,
+    storage: runtime.repository,
+    ideaRepository: runtime.repository,
+    researchRepository: runtime.researchRepository,
+    notifications: null,
+    research: null
+  };
+
+  const result = await runHeartbeat({
+    runId: 'previous-london-day-post-one-time-recovery',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.id, job.id);
+  assert.equal(result.job.idempotencyKey, job.idempotencyKey);
+  assert.equal(result.job.payload.postSlotKey, slot.key);
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(result.job.payload.postSlotRecoveryPending, false);
+  assert.equal(aiCalls.length, 1, 'the missed slot receives one fresh draft');
+  assert.equal(h.platform.writes.length, 1, 'the recovered slot is submitted exactly once');
+  assert.equal(h.platform.writes[0].id, job.id);
+});
+
 test('a held scheduled post already given its one slot-recovery attempt remains held', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
