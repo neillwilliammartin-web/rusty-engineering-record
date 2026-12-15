@@ -707,6 +707,29 @@ test('an attempted comment without public visibility confirmation reports FAIL',
   assert.equal(report.outcome, 'FAIL');
 });
 
+test('an attempted comment with unavailable readback stays NOT VERIFIED without a false FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-readback-unavailable',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'comment-readback-unavailable', heartbeatId: 'hb-comment-readback-unavailable',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-held',
+      description: 'The comment is held because Moltbook readback was unavailable.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: true, confirmed: false,
+        resolution: 'uncertain', resolutionReason: 'public-readback-unavailable'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.commentActionsUnconfirmed, 1);
+  assert.equal(report.counts.commentActionsNotVisible, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
+
 test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-challenge-and-comment',
