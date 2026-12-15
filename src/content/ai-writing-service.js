@@ -489,7 +489,14 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.ideaPromptPool = Array.isArray(compact.ideaPromptPool) ? compact.ideaPromptPool.slice(0, 1).map(item => ({
       category: briefText(item.category, 16)
     })) : [];
-    compact.recentHistory = [];
+    compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
+      ? compact.recentHistory.slice(0, 2).map(item => ({
+          text: briefText(item.text, 56),
+          category: briefText(item.category, 18),
+          jokeMechanism: briefText(item.jokeMechanism, 18),
+          openingKey: briefText(item.openingKey, 18)
+        }))
+      : [];
     compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
       title: briefText(item.title, 48), summary: briefText(item.summary, 40)
     })) : [];
@@ -530,7 +537,11 @@ function fitCompactWritingBrief(value, maxChars, {
     // technique and a minimal ten-comment cooldown. Drop raw history first.
     compact.voice = [];
     compact.rules = [];
-    compact.recentHistory = [];
+    compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
+      ? compact.recentHistory.slice(0, 1).map(item => ({
+          text: briefText(item.text, 40), category: briefText(item.category, 16)
+        }))
+      : [];
     compact.instruction = briefText(source.instruction, 28);
     compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 28);
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
@@ -1332,7 +1343,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief, 620, {
         instructionLimit: 36, feedbackLimit: 40, feedbackItems: 1,
-        preserveFeedback: true, preserveHistory: false,
+        preserveFeedback: true, preserveHistory: inputLimit > 2_000,
+        compactHistory: inputLimit > 2_000,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
