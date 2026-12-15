@@ -110,11 +110,13 @@ test('compact live solver prompt receives outcome-level rejection and safe-refus
       pass: 1,
       previousFailures: [
         { status: 'failed', reason: 'moltbook-rejected-verification', solverAttempts: [] },
+        { status: 'failed', reason: 'platform-rejected-reason', solverAttempts: [] },
         { status: 'quarantined', reason: 'safe-refusal-needs-better-recognition', solverAttempts: [] }
       ]
     }
   );
   assert.match(capturedPrompt, /Platform rejected a previous answer: re-read the complete current challenge/u);
+  assert.match(capturedPrompt, /Definite platform rejection: re-read the current challenge/u);
   assert.match(capturedPrompt, /A safe refusal is not a wrong answer; keep ambiguity quarantined/u);
 });
 
@@ -136,13 +138,13 @@ test('compact live solver prompt uses a verified method precedent without copyin
       previousFailures: [{
         status: 'verified',
         challengeText: 'A prior, separate challenge used two different quantities.',
-        verifiedInterpretation: { operandA: 71, operandB: 29, operator: '*', confidence: 0.99 }
+        verifiedInterpretation: { operandA: 71, operandB: 29, operator: '*', answer: 2059, confidence: 0.99 }
       }]
     }
   );
   assert.match(capturedPrompt, /previous verified method used multiplication/u);
   assert.match(capturedPrompt, /never copy old values or answer/u);
-  assert.doesNotMatch(capturedPrompt, /\b71\b|\b29\b/u);
+  assert.doesNotMatch(capturedPrompt, /\b71\b|\b29\b|\b2059\b/u);
   assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
 });
 
