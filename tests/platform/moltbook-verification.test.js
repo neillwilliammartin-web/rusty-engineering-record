@@ -787,7 +787,7 @@ test('uses the only valid confidence alias and holds conflicting confidence alia
   const validAlias = await createWorkersAiChallengeSolver({
     async run() {
       return { response: JSON.stringify({
-        ...base, confidence: { scores: [0.90, 0.98] }, numeric_confidence: 0.99
+        ...base, confidence: { label: 'high' }, numeric_confidence: 0.99
       }) };
     }
   })(c.challenge_text, { pass: 1 });
@@ -1072,7 +1072,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Re-parse source; correct once; return fresh JSON/iu);
+  assert.match(prompt, /Correct once from source after re-parsing the full challenge; return fresh JSON/iu);
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
