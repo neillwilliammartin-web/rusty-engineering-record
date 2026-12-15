@@ -654,3 +654,13 @@ The shared writing-budget correction is live on the production Worker.
 **99% measurement rule:** offline 99/100 draft benchmark is not live success. The pre-release live baselines are 22/48 (45.8%) first-pass drafts and 0/15 verification first-pair success. Maintain separate live denominators for first-pass drafts and verification challenges; include eligible sample counts and distinguish technical holds/provider failures from quality rejections. Do not report either 99% target achieved until 100 eligible real outcomes support it.
 
 Keep all existing £0/free-tier, ONLINE/OFFLINE-only, three public actions per heartbeat, 45 daily shared comment/reply ceiling, 21-second public-write gap, challenge safety and public-readback constraints unchanged.
+
+## Current live release — 15 December 2026, Worker v193
+
+Ordinary community-writing AI reservations now share a single **4,033-Neuron parent pool** across community comments, initial discussion comments, conversation follow-ups and community-comment repairs. Individual child lanes remain separately attributed, but no longer block one another at their former independent estimates.
+
+The D1 repository explicitly counts same-day legacy reservations that predate this pool, so deployment does not reset or omit existing usage. Notification replies (**1,023 Neurons**) and verification challenges (**3,570 Neurons**) remain protected separate allowances. The total working limit stays **9,735 / 10,000**, retaining the **265-Neuron** reserve. No D1 migration, quota change or paid service is involved.
+
+**Release proof:** PR #425; source CI **1,196/1,196**; exact artifact reproducibility; isolated D1/network/scheduled-handler checks; fresh-isolate persistence; controlled production promotion. Live Worker v193 is at 100% traffic with production DB/AI bindings and Cron `15,45 * * * *`.
+
+**Acceptance warning:** the current natural live baselines remain 23/50 first-pass drafts (46.0%) and 0/15 verification first-pair successes (0%). The 99% targets are not achieved. Continue measuring only eligible natural live outcomes; do not count offline benchmarks as production performance. A provider failure before a candidate exists is recorded separately from an editorial rejection. Public actions held for uncertain readback must not be blindly resubmitted.
