@@ -201,3 +201,15 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 **99% live goals remain unachieved:** first-pass draft baseline 22/48 (45.8%); verification first-pair baseline 0/15. Keep offline results separate. Require 100 eligible natural outcomes per measure before claiming 99%.
 
 **Guardrails:** £0/free tier, ONLINE/OFFLINE only, no manual heartbeat, no AI-backed challenge replay, no public test post/comment, no blind retry, no paid services, quota increase, or weakened verification checks.
+
+## 2026-12-15 — v195 resume state
+
+**Latest production:** Worker `rusty-moltbook-live` v195, version `2a17c7d8-40b2-4a23-956b-84a576d75d42`, deployment `a5115754-d510-4589-ba4f-b8bdf31ead35`, 100% traffic; exact `index.js` SHA-256 `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Controlled release [49508485690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508485690) and isolated fresh-isolate persistence passed.
+
+**09:15 heartbeat:** original post blocked by AI provider error; three discussion candidates failed first-pass (two editorial, one output limit); 12 notifications saved, zero replies, unread pages remained; Profile A research completed but no follow or discussion comment queued. Uncertain public reply held safely pending authoritative readback. No blind retry or public test action.
+
+**v195 fixes:** stronger thread-specific British wit/plain-English brief without weakening editorial gates; safe AI provider code retained in future post diagnostics; UTC-midnight D1 regression tests preserve prior-day audit history and unresolved safety holds while starting new daily allowance. No D1 migration/reset.
+
+**Evidence:** PR #427, 1,199/1,199 offline source tests; offline 99/100 comment drafts and 99/100 notification replies, plus 10/10 posts and 10/10 arithmetic checks. Zero Cloudflare/AI calls or public writes in offline proof. Do not treat these as live 99% success.
+
+**Next:** inspect the next natural :45 heartbeat, verify public readback before counting any action, watch draft first-pass and verification first-pair separately, check notification pagination and forum diversity/follow queue. Do not manually trigger heartbeats, replay challenges, or retry uncertain writes.
