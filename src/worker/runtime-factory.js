@@ -285,28 +285,36 @@ export function createRustyWorkerRuntime(env, {
         return typeof runtime.repository.listPostDraftHistory === 'function'
           ? await runtime.repository.listPostDraftHistory(5000) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; return []; }
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; return []; }
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     sharedCommentHistoryPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; return []; }
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     sharedPublicActionHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPublicActionHistory === 'function'
           ? await runtime.repository.listPublicActionHistory(40) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; return []; }
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     const [history, researchRecords, commentHistory, publicActionHistory] = await Promise.all([
       sharedDraftHistoryPromise,
@@ -391,8 +399,12 @@ export function createRustyWorkerRuntime(env, {
       contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
-    try { await runtime.researchRepository.saveResearchRecord(record); } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; /* Learning storage must not turn a safe draft rejection into a public action. */ }
+    try {
+      await runtime.researchRepository.saveResearchRecord(record);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Learning storage must not turn a safe draft rejection into a public action. */
+    }
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
@@ -489,8 +501,12 @@ export function createRustyWorkerRuntime(env, {
       sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
-    try { await runtime.researchRepository.saveResearchRecord(record); } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; /* Metrics must never block a safe draft or public-action checks. */ }
+    try {
+      await runtime.researchRepository.saveResearchRecord(record);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Metrics must never block a safe draft or public-action checks. */
+    }
   };
 
   const purposeInputLimits = Object.freeze({
