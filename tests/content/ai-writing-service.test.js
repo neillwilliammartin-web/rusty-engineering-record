@@ -1402,10 +1402,13 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /one precise detail from this thread/i);
   assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
-  assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /one fresh point in plain, everyday English/i);
+  assert.match(prompt, /useful implication or reasoned consequence/i);
+  assert.match(prompt, /Add one reasoned implication in plain English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
   assert.match(prompt, /one small, thread-specific dry turn or fair contrast/i);
+  assert.match(prompt, /state a useful implication or reasoned consequence/i);
+  assert.match(prompt, /natural but\/yet\/instead\/however contrast/i);
+  assert.match(prompt, /natural, cheeky British voice/i);
   assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
