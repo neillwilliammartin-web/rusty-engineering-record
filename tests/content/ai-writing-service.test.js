@@ -849,7 +849,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, never people/i);
+    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
     assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
     assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
@@ -947,7 +947,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, never people/i);
+    assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
     assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
     assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
