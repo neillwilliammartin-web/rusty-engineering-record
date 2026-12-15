@@ -41,12 +41,14 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
     at: '2026-12-07T15:15:00.000Z',
     runId: 'worker-15',
     runStep: async (input) => ({
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:15:10.000Z' },
+      heartbeatReport: { status: 'completed', outcome: 'PASS', text: 'Result: PASS', finishedAt: '2026-12-07T15:15:10.000Z' },
       received: input
     })
   });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatReport.outcome, 'PASS');
+  assert.match(result.heartbeatReport.text, /Result: PASS/);
   assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
   const next = await runScheduledHeartbeatStep({
     repository: store,
@@ -197,6 +199,7 @@ test('an uncertain public action is held while Rusty remains online for the next
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
+  assert.equal(first.heartbeatReport.outcome, 'PASS');
   assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(store.state.lastLogicalHeartbeat, null);
 
