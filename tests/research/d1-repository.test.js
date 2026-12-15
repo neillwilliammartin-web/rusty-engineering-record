@@ -84,6 +84,31 @@ test('research cache incorporates local saves without another D1 history read', 
   assert.equal(historyReads(), 1, 'a local save should update the cached bounded view instead of rescanning D1');
 });
 
+test('research cache refills an incomplete top-N view when a saved record leaves its filter', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'rss-older', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:00:00.000Z', title: 'Older item'
+  });
+  await repo.saveResearchRecord({
+    id: 'rss-newer', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:30:00.000Z', title: 'Newer item'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 1 })).map(item => item.id), ['rss-newer']);
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.equal(historyReads(), 1);
+
+  await repo.saveResearchRecord({
+    id: 'rss-newer', kind: 'discussion-candidate', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:30:00.000Z', title: 'Reclassified item'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 1 })).map(item => item.id), ['rss-older']);
+  assert.equal(historyReads(), 2, 'an incomplete top-N cache must refill from D1 when its cached row leaves the filter');
+});
+
 test('D1 adapter stores schedules and prevents duplicate learning for one post', async () => {
   const repo = createD1ResearchRepository(fakeD1());
   await repo.setSchedule('rss', '2026-12-07T11:00:00Z');
