@@ -658,6 +658,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           const matchingBriefEntry = Array.isArray(writingBrief?.recentHistory)
             ? writingBrief.recentHistory.find(entry =>
                 (item.actionId && entry?.actionId === item.actionId) ||
+                (item.createdAt && entry?.createdAt === item.createdAt) ||
                 (typeof entry?.text === 'string' && entry.text === item.text))
             : null;
           return {
