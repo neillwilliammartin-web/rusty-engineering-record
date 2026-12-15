@@ -763,7 +763,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     } catch (error) { summary.warnings.push(`conversation-list:${error.message}`); }
   }
 
-  if (workProfile !== 'b' && await due('follow-planning')) {
+  // Following is account-wide, so the shared planner may run on either profile.
+  if (await due('follow-planning')) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       const followRetryDelay = summary.followPlanningRetryAt
