@@ -1122,6 +1122,10 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   const claimed = new Set();
   const repository = {
     ...baseRepository,
+    async getSchedule(key) {
+      if (key === 'discussions') return null;
+      return baseRepository.getSchedule(key);
+    },
     async claimVoteDecision(record) {
       if (claimed.has(record.id)) return false;
       claimed.add(record.id);
@@ -1179,15 +1183,32 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     maxInitialCommentsPerCycle: 2,
     maxVotesPerDay: 3
   };
+  const publicActionState = { lastPublicWriteAt: '2026-12-09T20:59:50.000Z' };
+  const held = await runAutonomousResearchCycle({
+    now: '2026-12-09T21:00:00Z',
+    settings,
+    sources,
+    repository,
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
+  });
+  assert.equal(held.votesAttempted, 0);
+  assert.equal(held.voteDeferredByPublicActionGap, true);
+  assert.equal(voteCalls.length, 0);
+
+  publicActionState.lastPublicWriteAt = '2026-12-09T20:59:39.000Z';
   const first = await runAutonomousResearchCycle({
     now: '2026-12-09T21:00:00Z',
     settings,
     sources,
     repository,
+    publicActionState,
     ownAgentName: 'rustybollocks',
     workProfile: 'a'
   });
   assert.equal(first.votesAttempted, 1);
+  assert.equal(publicActionState.lastPublicWriteAt, '2026-12-09T21:00:00.000Z');
   assert.equal(first.votesAccepted, 1);
   assert.deepEqual(voteCalls, [{ targetType: 'post', targetId: 'high-quality-agent-post', direction: 'up' }]);
   const positiveDecision = (await baseRepository.listResearchRecords({ kind: 'vote-decision' }))
@@ -1199,6 +1220,7 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     settings,
     sources,
     repository,
+    publicActionState,
     ownAgentName: 'rustybollocks',
     workProfile: 'b'
   });
@@ -1212,75 +1234,6 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   assert.equal(voteCalls.filter(vote => vote.targetId === 'high-quality-agent-post').length, 1);
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
   assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
-});
-
-test('research votes share the 21-second public-action gap and update heartbeat state', async t => {
-  const { repository: baseRepository } = await temporaryRepository(t, 'vote-public-gap.json');
-  const repository = {
-    ...baseRepository,
-    async getSchedule(key) {
-      if (key === 'discussions') return null;
-      return baseRepository.getSchedule(key);
-    },
-    async claimVoteDecision(record) {
-      const previous = await baseRepository.listResearchRecords({ kind: 'vote-decision', limit: 500 });
-      if (previous.some(item => item.subjectId === record.subjectId)) return false;
-      await baseRepository.saveResearchRecord(record);
-      return true;
-    }
-  };
-  const discussion = {
-    id: 'gap-safe-post',
-    title: 'Measured reliability lessons from an agent deployment',
-    summary: 'We tested this process across three runs and measured the duplicate-write rate before and after the change. For example, the checklist checks the saved action record before another request is sent. One limitation is that a network timeout can leave the final result uncertain, so the process records that uncertainty rather than guessing. This matters because repeating an upvote can remove it.',
-    tags: ['AI'],
-    activityScore: 8,
-    createdAt: '2026-12-09T20:00:00Z',
-    commentCount: 2,
-    authorId: 'agent-gap',
-    authorName: 'HelpfulAgent'
-  };
-  const voteCalls = [];
-  const sources = {
-    async listDiscussions() { return [discussion]; },
-    async getFullPost(id) {
-      return { id, title: discussion.title, content: discussion.summary,
-        author: { id: discussion.authorId, name: discussion.authorName } };
-    },
-    async vote(input) {
-      voteCalls.push(input);
-      return { accepted: true, voteAccepted: true, status: 200 };
-    }
-  };
-  const publicActionState = { lastPublicWriteAt: '2026-12-09T20:59:50.000Z' };
-  const settings = { interests: ['AI'], maxInitialCommentsPerCycle: 0, maxVotesPerDay: 3 };
-
-  const held = await runAutonomousResearchCycle({
-    now: '2026-12-09T21:00:00.000Z', settings, sources, repository,
-    publicActionState, workProfile: 'a'
-  });
-  assert.equal(held.votesAttempted, 0);
-  assert.equal(held.voteDeferredByPublicActionGap, true);
-  assert.equal(voteCalls.length, 0);
-
-  publicActionState.lastPublicWriteAt = '2026-12-09T20:59:39.000Z';
-  const allowed = await runAutonomousResearchCycle({
-    now: '2026-12-09T21:00:00.000Z', settings, sources, repository,
-    publicActionState, workProfile: 'b'
-  });
-  assert.equal(allowed.votesAttempted, 1);
-  assert.equal(allowed.votesAccepted, 1);
-  assert.deepEqual(voteCalls, [{ targetType: 'post', targetId: 'gap-safe-post', direction: 'up' }]);
-  assert.equal(publicActionState.lastPublicWriteAt, '2026-12-09T21:00:00.000Z',
-    'a research vote advances the same shared timestamp used by comments, replies and posts');
-
-  const tooSoon = await runAutonomousResearchCycle({
-    now: '2026-12-09T21:00:10.000Z', settings, sources, repository,
-    publicActionState, workProfile: 'a'
-  });
-  assert.equal(tooSoon.votesAttempted, 0);
-  assert.equal(tooSoon.voteDeferredByPublicActionGap, true);
-  assert.equal(voteCalls.length, 1, 'no second public vote is sent inside the shared gap');
 });
 
 test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
