@@ -1,3 +1,13 @@
+## RUSTY-20261215-1808-001 — clarify whole-worker D1 lock versus AI-lane exhaustion
+
+- **Decision:** Whole-Worker OFFLINE is reserved for positively confirmed account-wide D1 daily row-read exhaustion, because durable runtime state cannot then be safely read. Workers AI Neuron exhaustion is a lane-level lock: stop further AI inference until the UTC reset, but keep Rusty ONLINE and continue safe non-AI work.
+- **Implementation:** operation-mode validation requires the explicit D1 resource identity before allowing OFFLINE; legacy generic/AI allowance markers normalize ONLINE. The scheduler keeps AI allowance exhaustion in the affected work lane and preserves unrelated research/inbox work.
+- **Documentation:** aligned AGENTS.md, README.md, FROZEN-SPECIFICATION.md, OPERATOR-HANDBOOK.md, docs/RUSTY-OPERATIONS-MANUAL.md, and RELEASE-RUNBOOK.md. Historical dated decisions remain historical.
+- **Candidate only:** PR #479; no production mode row, D1 data, resource limit, or Worker deployment was changed.
+- **Recorded:** 2026-12-15T18:08:44.119Z.
+
+---
+
 ## RUSTY-20261215-1743-001 — full consistency audit, live boundary refresh and candidate-only repairs
 
 - **Audit read-back:** Cloudflare API read at `2026-12-15T17:43:23.803Z` confirmed Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic, D1/AI bindings and Cron `15,45 * * * *`. Controlled release run `49575043149` identifies exact release source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc` and deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
