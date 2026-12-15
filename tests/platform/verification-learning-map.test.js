@@ -144,7 +144,9 @@ test('compact live solver prompt uses a verified method precedent without copyin
   );
   assert.match(capturedPrompt, /previous verified method used multiplication/u);
   assert.match(capturedPrompt, /never copy old values or answer/u);
-  assert.doesNotMatch(capturedPrompt, /\b71\b|\b29\b|\b2059\b/u);
+  assert.equal(capturedPrompt.includes('71'), false);
+  assert.equal(capturedPrompt.includes('29'), false);
+  assert.equal(capturedPrompt.includes('2059'), false);
   assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
 });
 
