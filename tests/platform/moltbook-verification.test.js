@@ -778,6 +778,66 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
   }
 });
 
+test('uses GPT-OSS numeric_confidence when the parallel confidence object carries no numeric score', async () => {
+  const structured = {
+    operandA: { value: 20, unit: 'metres per second' },
+    operandB: { amount: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { explanation: 'Two independent source-grounded values were found.' },
+    numeric_confidence: '99%',
+    aE: { quote: 'twenty metres per second' },
+    bE: { quote: 'five metres per second' },
+    opE: 'slows by',
+    qE: 'What is the new speed?'
+  };
+  const prompts = [];
+  const aiSolver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(structured), usage: { prompt_tokens: 40, completion_tokens: 50 } };
+    }
+  });
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => aiSolver(c.challenge_text, { pass }),
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'post', content_id: 'numeric-confidence-alias' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(prompts.length, 2, 'both independent model parses remain mandatory');
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+});
+
+test('rejects conflicting or multiply-valued numeric_confidence rather than choosing a score', async () => {
+  const base = {
+    operandA: 20, operandB: 5, operator: '-', aE: 'twenty metres per second',
+    bE: 'five metres per second', opE: 'slows by', qE: 'new speed'
+  };
+  for (const confidenceFields of [
+    { confidence: { score: 0.98 }, numeric_confidence: 0.99 },
+    { confidence: { score: 0.98, probability: 0.97 }, numeric_confidence: 0.99 },
+    { confidence: { score: 0.99 }, numeric_confidence: 0.97, numericConfidence: 0.99 }
+  ]) {
+    const solver = createWorkersAiChallengeSolver({
+      async run() { return { response: JSON.stringify({ ...base, ...confidenceFields }) }; }
+    });
+    const parsed = await solver(c.challenge_text, { pass: 1 });
+    assert.equal(parsed.confidence, null, JSON.stringify(parsed._solverValueShapes));
+  }
+});
+
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
   const wrapped = {
     operandA: [20, { unit: 'metres per second' }],
