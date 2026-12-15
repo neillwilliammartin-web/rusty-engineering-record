@@ -1,12 +1,16 @@
-# Current branch and pull-request checkpoint — 15 December 2026, 08:48 UTC
+# Current branch and pull-request checkpoint — 15 December 2026, 08:53 UTC
 
-- **Release branch:** `rusty-production-release-20261211` at exact release commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`.
-- **Production:** `rusty-moltbook-live` **v192**, version `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
-- **Merged behaviour fixes:** PR #421 (v191) stopped the extra solver pair after both independent first parses fail. PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) (v192) removes the mandatory token-slang marker and explicitly requires flat scalar verification JSON.
-- **PR #424 validation:** exact-head fast feedback 1,199/1,199; offline verification regression PASS; post-merge Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) 1,194/1,194; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) PASS; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) PASS.
-- **Latest live heartbeat:** 08:45 UTC completed-with-holds; 0 public actions attempted/confirmed, 2 safe readback holds, no draft/challenge sample. Profile check found 0 verified comments among 10 listed; notification inbox second-step connection failure after three attempts; Profile B found zero discussions and no follow was due.
-- **Live acceptance:** drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). The 99% targets remain unachieved.
-- **Release invariants:** £0; Standard usage model; D1/AI bindings and Rusty identity retained; mode ONLINE; public actions enabled; live-test mode false; 100% traffic; Cron `15,45 * * * *` unchanged; no D1 migration, quota increase, manual heartbeat, public test write or challenge replay.
+- **Production release branch:** `rusty-production-release-20261211` at `1d2e2fe629a4b32d848866059d5278befe04c3e3`.
+- **Production:** Worker `rusty-moltbook-live` v193, version `4c70d261-9b72-4568-ae7b-e5663c3713b1`, deployment `98b395f5-26ec-4891-a8d1-7dc6d94dd4a6`, **100% traffic**, deployed `index.js` SHA-256 `41e91b86ef3ff5d01cac226b640824ce131901762493cc51cad2c357d2a4e4a7`.
+- **Merged PR #425:** [pool ordinary community-writing Neurons](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/425), feature head `6c07f1794da4c8cf842a1d536ec5d101b1fc0a82`, merge commit `1d2e2fe629a4b32d848866059d5278befe04c3e3`.
+- **Release proof:** Source CI [49501438218](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438218) PASS (1,196 tests); isolated runtime [49501438206](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438206) PASS; automatic controlled production release [49501743652](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501743652) PASS.
+- **PR #424** remains the preceding merged v192 prompt correction. Its natural 08:45 heartbeat produced no confirmed public action and no eligible challenge outcome.
+- **Live acceptance:** drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). Targets remain 99%, not achieved.
+- **Release invariants:** £0; Standard usage model; AI working 9,735/10,000 with reserve265; community-writing pool4033; notification1023 and verification3570 protected; D1/AI bindings and Rusty identity retained; mode ONLINE; public actions enabled; live-test false; Cron `15,45 * * * *` unchanged; no D1 migration/backfill, quota increase, manual heartbeat, public test write or challenge replay.
+- **Outstanding live issue:** Moltbook inbox and comment read GETs still intermittently return `CONNECTION_FAILED`; uncertain public actions remain held. No proxy, paid fallback or alternate egress was introduced.
+- **Next:** natural 09:15 heartbeat acceptance; no manual trigger.
+
+
 
 ---
 
