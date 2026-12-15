@@ -1,6 +1,6 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource-ledger.js';
@@ -16,7 +16,6 @@ import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
-const WRITE_GAP_MS = 21_000;
 const POST_COOLDOWN_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
@@ -729,7 +728,7 @@ export async function runHeartbeat(input, ports) {
   const publicWriteGapActive = (candidate) => {
     if (!PUBLIC_ACTION_KINDS.has(candidate.kind) || !input.heartbeatState.lastPublicWriteAt) return false;
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
-    return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
+    return !Number.isFinite(previous) || nowMs < previous + PUBLIC_ACTION_MIN_GAP_MS;
   };
   // A saved-intent action with an uncertain or missing outcome is a
   // readback-only reservation. Rebuild this set from the final durable job
@@ -1025,8 +1024,8 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
-    if (nowMs < last + WRITE_GAP_MS) {
-      const nextAttemptAt = new Date(last + WRITE_GAP_MS).toISOString();
+    if (nowMs < last + PUBLIC_ACTION_MIN_GAP_MS) {
+      const nextAttemptAt = new Date(last + PUBLIC_ACTION_MIN_GAP_MS).toISOString();
       const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
       const deferred = transitionJob(base, 'deferred', { reason: 'minimum-public-write-gap', nextAttemptAt });
       await replaceAndSave(input, ports, job, deferred);
@@ -1810,8 +1809,8 @@ export async function runHeartbeat(input, ports) {
   else if (resolution.state === 'not-visible' && resolution.retryable) {
     state = 'deferred';
     const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1000;
-    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > WRITE_GAP_MS
-      ? platformRetryMs : WRITE_GAP_MS;
+    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > PUBLIC_ACTION_MIN_GAP_MS
+      ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
     nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
   } else if (resolution.state === 'uncertain') {
     // Do not retry the write. Schedule a later read-only verification pass.
