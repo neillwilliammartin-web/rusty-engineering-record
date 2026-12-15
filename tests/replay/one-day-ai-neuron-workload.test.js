@@ -182,7 +182,7 @@ const variedComments = [
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
-  assert.ok(sharedParentBudget.used <= sharedParentBudget.limit);
+  assert.ok(sharedParentBudget.used <= sharedParentBudget.limit, JSON.stringify(sharedParentBudget));
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -303,7 +303,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
   assert.equal(notificationBudget.dailyLimit, 984);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 756);
+  assert.equal(notificationBudget.remaining, 984);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
