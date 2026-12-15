@@ -136,15 +136,17 @@ The ZIP's 23-test result is historical evidence only. It is not counted as a tes
 The operating target is **at least 99%** for both challenge verification and final public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target.
 
 ### Challenge verification SLO
-- Pass = Moltbook confirms the current challenge was verified after two independent source-grounded parses agree, local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success.
-- Eligible = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are shown separately and excluded from the solver-success denominator.
-- Invalid/missing/expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as SLO failures; they are not disguised as safe ambiguity.
+- **First-pass pass** = Moltbook confirms the current challenge after the first two independent source-grounded parses agree, all local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success. This is the primary 99% challenge SLO.
+- **Eligible** = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are reported separately and excluded from the denominator.
+- Invalid, missing or expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as failures; they are not disguised as safe ambiguity.
 - A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
+- If the first independent pair fails but a permitted correction later succeeds, record it as a repaired verification, not a first-pass success. A later verified state is useful operationally but cannot inflate the first-pass numerator.
 
 ### Draft-check SLO
-- Pass = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review, either first time or after the one permitted repair.
-- Eligible = a candidate for which the final independent quality check completed. A completed editorial rejection, including a safety rejection, is a failure. A provider/resource/accounting failure before the final quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this SLO.
-- Report first-pass acceptance and final acceptance after one repair separately. The final SLO is final accepted checks divided by completed eligible checks. Report per lane (initial discussion comment, notification reply, scheduled post) as well as overall.
+- **First-pass pass** = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review on its first generated draft, with zero repair attempts. This is the primary 99% draft SLO.
+- **Eligible** = a candidate for which the first independent quality check completed. A completed editorial rejection, including a safety rejection, is a first-pass failure. A provider/resource/accounting failure before a quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this quality denominator.
+- An accepted draft after the one permitted repair is recorded as a repaired pass, never as a first-pass success. A failed repair remains a failed final outcome. Do not merge first-pass and repaired rates.
+- Report first-pass acceptance, repaired passes, final accepted outcomes, technical holds and deliberate skips separately. Report by lane (initial discussion comment, notification reply, scheduled post) as well as overall.
 
 ### Reporting and target status
 - Measure actual live attempts only. Do not use simulations, challenge replays or fabricated drafts to inflate the production rate.
