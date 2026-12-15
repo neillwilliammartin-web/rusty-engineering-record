@@ -1,3 +1,17 @@
+## 2026-12-15T19:55Z — five-priority audit checkpoint; release blocked
+
+- **Priority 1 — writing knowledge:** Candidate has proof-gated public examples, distinct post/reply rejected-draft lessons and bounded one-repair logic. It is not accepted yet: compact post/reply prompts still fail exact-head tests by dropping required no-copy/example/research context.
+- **Priority 2 — verification:** Two independent parse passes, agreement checks, sanitised historical failure lessons, method-only positive precedent and ambiguity quarantine are present. Offline verification regression suite passed; full source CI is still failing.
+- **Priority 3 — Free resources:** Cloudflare D1 Insights measured 6,377,548 rows read by 20:00 UTC (5,000,000/day Free allowance), 11,145 rows written (100,000/day), 19,069 queries. D1 reads are exhausted until 00:00 UTC. PR #478 holds candidate indexes/migrations 0007/0008; no migration was applied. AI 9,735 + 265 is candidate budget planning only, not measured account usage. Current production Worker has no KV binding; KV usage not measured. Earlier CPU samples exceeded the Free 10 ms/invocation limit; fresh natural measurements remain required.
+- **Priority 4 — consistency:** Five London-local posts/day, max three public comments/replies per heartbeat, shared 45/day cap (15/day notification subset), 21-second public-write gap and bounded notification pagination/retries are present in candidate policy. A conflicting pending-verification contract remains between `resolvePublicAction` regression tests and older community-action completion tests. Saved-intent recovery for non-post work, delayed D1 readback, prompt material delivery and disabled-action accounting also remain under exact-suite investigation.
+- **Priority 5 — release:** BLOCKED. Latest code head checked was `3f1e9e0d76f37c25e28563dce3941d4700540e99`; exact Source CI [49632133470](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49632133470) failed at 1,273/1,288 (15 failures), build/dry-run stages skipped; offline verification regression [49632133601](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49632133601) passed. PR #479 remains open/unmerged; PR #480 overlaps it; PR #478 holds D1 indexes. Production remains Worker v206, 100% traffic; no production changes were made.
+- **Required next gate:** reconcile the strict pending-verification contract without weakening public proof; restore compact writing materials while respecting Neuron limits; fix action recovery and timestamp semantics; exact-head CI; isolated migration/query-plan and fresh-isolate restart proof; then controlled release and independent Cloudflare readback. Natural heartbeats only.
+- **99% objective:** target only. No department can be marked 99% until its own natural-live numerator/denominator supports it; do not use synthetic test/replay evidence.
+
+Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
+
+---
+
 ## 2026-12-15T18:32:41Z — exact-source audit validation and D1 fail-closed hardening
 
 - **Production remains unchanged:** Cloudflare Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Cloudflare has confirmed the Free daily D1 row-read allowance is exhausted. No production D1 query/migration before `2026-12-16T00:00:00Z`.
