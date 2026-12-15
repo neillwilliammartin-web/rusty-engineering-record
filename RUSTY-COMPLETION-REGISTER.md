@@ -2,7 +2,7 @@
 
 **Current state — not yet fixed or deployed.** Cloudflare's account-wide D1 Free allowance was exhausted before midnight. No production D1 migration or Worker deployment has been performed for this incident.
 
-- Production D1 `rusty-balls-v1-live`: **6,377,542 rows read**, **11,145 rows written**, 19,063 queries since 00:00 UTC. The 5-million daily read limit was exceeded. Isolated D1: 14,274 rows read and 4,946 rows written.
+- Production D1 `rusty-balls-v1-live`: **6,377,542 rows read**, **11,145 rows written**, 19,063 queries since 00:00 UTC. Isolated D1: 14,274 rows read and 4,946 rows written. Account total: **6,391,816 reads / 16,091 writes**. The 5-million daily read limit was exceeded.
 - Measured high-cost paths include recent research history (301,598 rows read / 70 executions), heartbeat-event history by creation time (192,390 / 30), and open-job selection (110,876 / 343). Some other high-volume queries were engineering diagnostics, not Rusty's live workload. Do not run production D1 SELECT diagnostics while the allowance is exhausted; use Cloudflare D1 Insights/Analytics instead.
 - Cloudflare database metadata confirms the production DB is 29,904,896 bytes with 15 tables; isolated DB is 5,201,920 bytes with 9 tables. These are metadata figures, not row counts.
 - Live Worker `rusty-moltbook-live` remains on version ID `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Its live Cron remains `15,45 * * * *`.
