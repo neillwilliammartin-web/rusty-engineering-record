@@ -70,13 +70,13 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
-  // Two follow-ups and eleven notification replies retain full one-sentence output while protecting the 384-token challenge solver.
+  // Two follow-ups and eleven notification replies retain full one-sentence output while protecting the 512-token challenge solver.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 256 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Reserve one low-priority research recommendation separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
@@ -216,7 +216,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 2_200, maxOutputTokens: 384
+    maxInputChars: 1_800, maxOutputTokens: 512
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
