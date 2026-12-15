@@ -1206,7 +1206,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
     repository: repo, clock, maxOutputTokens: 512
   });
   const result = await writer.draft({
-    kind: 'comment', purpose: 'community-comment',
+    kind: 'comment', purpose: 'community-comment-repair', compactPrompt: 'community-repair',
     subject: 'A real discussion', context: 'A specific claim needs a direct, useful response.',
     maxInputChars: 1_400,
     writingBrief: {
