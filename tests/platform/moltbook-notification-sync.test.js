@@ -632,6 +632,7 @@ test('an overlong queued notification draft is held and replaced with one short 
   assert.equal(repository.jobs.get(replacementId).state, 'queued');
   assert.ok(repository.jobs.get(replacementId).payload.text.split(/\s+/u).length <= 25);
   assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(linkedJobLookups, 0, 'the pending notification query supplies its linked job without an N+1 D1 lookup');
 });
 
 test('an incomplete queued short reply is held and replaced with a complete short reply', async () => {
@@ -2364,6 +2365,20 @@ test('revisits a pending notification linked to a held replacement job even when
       notificationReceivedAt: receivedAt, text: 'A previous overlong reply.'
     }
   }));
+  let linkedJobLookups = 0;
+  const originalGetJob = repository.getJob.bind(repository);
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
+  repository.getJob = async id => {
+    if (id === oldJobId) linkedJobLookups += 1;
+    return originalGetJob(id);
+  };
   let drafts = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
