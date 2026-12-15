@@ -2229,12 +2229,25 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
-    const contentText = value => {
+    const contentText = (value, depth = 0) => {
       if (typeof value === 'string') return value.trim();
-      if (!Array.isArray(value)) return '';
-      return value.filter(part => part && typeof part === 'object' &&
-        ['text', 'output_text'].includes(part.type) && typeof part.text === 'string')
-        .map(part => part.text.trim()).filter(Boolean).join('\n');
+      if (depth >= 4) return '';
+      if (Array.isArray(value)) {
+        const parts = value.map(part => contentText(part, depth + 1)).filter(Boolean);
+        const unique = [...new Set(parts)];
+        return unique.length === 1 ? unique[0] : '';
+      }
+      const record = obj(value);
+      if (!record) return '';
+      if (['text', 'output_text'].includes(record.type) && typeof record.text === 'string') {
+        return record.text.trim();
+      }
+      const candidates = ['text', 'output_text', 'content', 'message', 'response', 'result', 'json']
+        .filter(key => Object.hasOwn(record, key))
+        .map(key => contentText(record[key], depth + 1))
+        .filter(Boolean);
+      const unique = [...new Set(candidates)];
+      return unique.length === 1 ? unique[0] : '';
     };
     const outputText = Array.isArray(r?.output) ? r.output
       .filter(item => item && typeof item === 'object' &&
@@ -2264,6 +2277,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
+      messageContentKeys: Object.keys(obj(messageContent) ?? {}).slice(0, 12),
       messageParsedType: Array.isArray(message?.parsed) ? 'array' : typeof message?.parsed,
       rawResponseLength: raw.length,
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
