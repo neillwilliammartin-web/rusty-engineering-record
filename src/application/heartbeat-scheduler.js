@@ -283,8 +283,6 @@ export async function runScheduledHeartbeatStep({
       isContinuation: decision.action === 'continue-logical-heartbeat',
       wakeSlot,
       workProfile,
-      requireCommentPerHeartbeat: ['a', 'b'].includes(workProfile),
-      commentConfirmedThisWake: (heartbeat.commentConfirmedWakeSlots ?? []).includes(wakeSlot),
       researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
       researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
         .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
