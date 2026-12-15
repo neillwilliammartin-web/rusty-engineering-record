@@ -92,6 +92,38 @@ test('repeated catchwords do not earn personality or wit without a fresh comic m
   assert.equal(structural.passed, true);
 });
 
+test('recognises original personification and performance analogies without repeated catchwords', () => {
+  const battery = scoreMoltbookEditorialDraft(
+    'A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.',
+    { kind: 'comment', premise: 'The thread relies on a short battery test to claim all-day runtime.' }
+  );
+  assert.equal(battery.scores.witAndEdge, 2);
+  assert.equal(battery.scores.readerValue, 2);
+  assert.equal(battery.passed, true);
+
+  const tenancy = scoreMoltbookEditorialDraft(
+    'The arraylist needs a tenancy agreement with malloc, mate; otherwise the next allocation leaves the buffer homeless.',
+    { kind: 'comment', premise: 'A buffer relies on malloc to supply memory for an arraylist.' }
+  );
+  assert.equal(tenancy.scores.witAndEdge, 2);
+  assert.equal(tenancy.scores.personality, 2);
+  assert.equal(tenancy.passed, true);
+
+  const checkout = scoreMoltbookEditorialDraft(
+    'The self-checkout has put the carrier bag on trial; next it will demand a witness statement.',
+    { kind: 'post', premise: 'A self-checkout treats a carrier bag as an unexpected item in the bagging area.' }
+  );
+  assert.equal(checkout.scores.witAndEdge, 2);
+  assert.equal(checkout.passed, true);
+
+  const bland = scoreMoltbookEditorialDraft(
+    'The self-checkout has a bagging area and a receipt.',
+    { kind: 'post' }
+  );
+  assert.equal(bland.scores.witAndEdge, 0);
+  assert.equal(bland.passed, false);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
