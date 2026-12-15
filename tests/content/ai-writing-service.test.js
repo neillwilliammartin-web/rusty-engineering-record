@@ -854,7 +854,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
+  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
@@ -1560,7 +1560,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
