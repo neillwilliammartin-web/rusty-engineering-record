@@ -1751,7 +1751,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
   const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
   const effectiveUnitsB = speedDeltaUnitCompletion ? groundedSpeedUnit : unitsB;
-  const speedCueText = normalizeCueTokens(challengeText).join('');
+  const speedCueText = normalizeCueTokens(`${challengeText} ${source} ${rawEvidence.operandA} ${rawEvidence.operandB} ${rawEvidence.operation}`).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
     (!unitsA || unitsA === groundedSpeedUnit) &&
     (!effectiveUnitsB || effectiveUnitsB === groundedSpeedUnit) &&
