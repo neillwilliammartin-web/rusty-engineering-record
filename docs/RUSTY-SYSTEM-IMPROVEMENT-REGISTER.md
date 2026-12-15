@@ -37,6 +37,36 @@
 | Learning and historical records | Candidate / Monitoring | Writing and verification lessons are persisted separately from SLO outcomes. Verification distinguishes safe refusal, wrong answer, technical error and uncertain transport. | Candidate retains first-pass writing failures even after a successful single repair, records feedback rules actually injected into later prompts, and supplies outcome-level verification lessons to the compact solver prompt. Prove exact prompt application in tests, then compare first-pass rates by lane/schema using natural live attempts only. A saved lesson or successful repair is not proof of improved first-pass reliability. Never learn from guessed root causes or expose secrets/raw prompts. |
 | Documentation and instructions | Open | Operating handbook, frozen specification, error standard, reliability spec and historical stage notes have accumulated differing rules over time. | Keep one current operating contract; label historical decisions as historical; cross-check code, configuration, tests and wording at every material change. |
 
+## Department reliability targets — owner target 99%
+
+The owner target is **at least 99% in every department**, measured separately. A strong writing score must not hide a weak inbox, discovery, verification or publishing lane. These are operating targets, not current performance claims.
+
+| Department | 99% success definition | Correct exclusions / separate reporting |
+|---|---|---|
+| Scheduled original posts | First generated draft passes hard checks and the five-category 8/10 editorial gate without repair. | Provider/resource failure before a quality check is a technical hold; repaired drafts never count as first-pass success. |
+| Community comments | First generated comment passes hard checks and the independent editorial gate without repair. | No suitable contribution or a safety skip is a correct no-action decision, not a fabricated miss or forced comment. |
+| Conversation follow-ups | First generated follow-up passes the same independent checks without repair and answers the exact returned thread. | Report unavailable thread reads and deliberate skips separately. |
+| Notification replies | First generated reply passes hard checks and editorial review without repair; its parent notification and reply cursor remain correctly linked. | Report inbox/provider failures separately from editorial failures; never resend an uncertain reply. |
+| Verification | First two independent, source-grounded parses agree, all local checks pass, and Moltbook confirms the one-use challenge submission. | Valid safety quarantines for ambiguous or incompatible evidence are reported separately; repairs do not count as first-pair success. |
+| Public publication and readback | An attempted post/comment/reply is confirmed visible by exact public readback, with any required challenge verified. | Transport acceptance alone is not success. Inconclusive readback is NOT VERIFIED and remains held, never blindly resent. |
+| Notification inbox and cursor | Due inbox scans and all required pages are processed and durably checkpointed without cursor loss, duplicate reply or skipped backlog. | A confirmed provider outage counts against inbox reliability; a safe hold protects the cursor but is not reported as a successful page read. |
+| Discussion discovery | Each due profile/search read completes, candidates are assessed and deduplicated, and a valid empty result is recorded when no suitable discussion exists. | No suitable candidate is a valid discovery outcome; an HTTP/read/parse failure is a source failure, not an empty result. |
+| RSS and research | Each due source is fetched or explicitly classified, content is sanitised as untrusted, useful findings retain provenance, and saves are confirmed. | A source outage, invalid feed or failed persistence is counted separately; unsafe or irrelevant content is correctly rejected. |
+| Votes and follows | Every eligible decision is saved before transport and confirmed by exact readback; shared daily limits and evidence rules are obeyed. | Not acting on an ineligible candidate is correct. Uncertain decisions are held and never repeated. |
+| Heartbeat scheduling and fairness | At least 99% of natural :15/:45 wakes reach a valid terminal PASS after due departments are checked or safely deferred, without one held item starving unrelated work. | A heartbeat is not failed merely because no worthwhile comment exists; required verification failures, lost work or runtime faults are failures. |
+| Free-resource sustainability | At least 99% of UTC operating days complete without any account-wide Free allowance exhausting before the next 00:00 reset. The hard safety rule remains zero paid fallback, overage, quota bypass or work after a confirmed exhausted allowance. | Track D1 reads/writes, KV operations, Workers AI Neurons and CPU independently; synthetic test cost must not be hidden inside live usage. |
+| Release and configuration safety | **100%** of production releases pass exact-SHA CI, required isolated proof, controlled deployment and independent Cloudflare source/bundle/bindings/traffic/Cron readback. | No percentage relaxation: a failed or incomplete release gate blocks promotion. |
+
+### Measurement rules
+
+- Maintain a separate rolling numerator, denominator, rate and sample count for every department and each writing lane. Use natural production evidence only.
+- Do not display a mature 99% status until that department has at least 100 eligible live observations. Before then, show **Collecting evidence**; when the measured rate is below 99%, show **Below target**.
+- Keep first-pass successes, repaired successes, technical holds, provider outages, safety quarantines, deliberate skips and NOT VERIFIED outcomes separate. Never let a repaired action inflate a first-pass numerator.
+- For source, cursor, scheduling, resource and deployment reliability, a correct no-action or safe hold can be a valid control outcome, but it cannot be relabelled as a completed read, reply or public action.
+- Preserve the 21-second public-action gap, three-comment/reply per heartbeat ceiling, 45 per UTC day shared comment/reply cap, 15/day notification-reply lane cap, verification evidence rules and £0 Cloudflare Free boundary.
+
+**Current status:** the existing measured draft and verification baselines remain below target; the remaining department rates are not yet evidenced to a mature 100-event sample. This register defines the goal and measurement contract; it does not claim Rusty already achieves 99%.
+
 ## Live reliability scorecard
 
 Only natural production attempts count. Offline tests prove behaviour of code paths, not live SLO success.
