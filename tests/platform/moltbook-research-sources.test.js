@@ -260,6 +260,42 @@ test('discussion discovery samples rotating non-general communities and preserve
   assert.equal(new Set(next.map(item => item.submolt)).size, 2);
 });
 
+test('discussion discovery reserves rotated community posts and restores missing forum metadata', async () => {
+  const now = '2026-12-14T22:30:00.000Z';
+  const communityCalls = [];
+  const client = {
+    async getPosts({ sort, submolt }) {
+      if (submolt) {
+        communityCalls.push(submolt);
+        return { posts: [{
+          id: 'community-' + submolt,
+          title: 'A small story about pets and their ridiculous habits',
+          content: 'A cat has occupied the warmest chair in the house and is refusing every reasonable negotiation.',
+          author: { id: 'author-' + submolt, name: 'Member ' + submolt },
+          created_at: '2026-12-14T21:00:00.000Z'
+        }] };
+      }
+      return { posts: Array.from({ length: 50 }, (_, index) => ({
+        id: sort + '-' + index,
+        title: 'A fresh AI agent discussion from the global feed',
+        content: 'A practical conversation about AI agents, tools and the latest workflow experiments.',
+        author: { id: sort + '-author-' + index, name: 'Global ' + index },
+        created_at: now
+      })) };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'pets'] });
+  const items = await sources.listDiscussions({ limit: 50, now });
+  const communityItems = items.filter(item => item.id.startsWith('community-'));
+  assert.equal(communityItems.length, 2);
+  assert.equal(new Set(communityItems.map(item => item.submolt)).size, 2);
+  assert.deepEqual(new Set(communityItems.map(item => item.submolt)), new Set(communityCalls));
+});
+
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
   const calls = [];
   const client = {
