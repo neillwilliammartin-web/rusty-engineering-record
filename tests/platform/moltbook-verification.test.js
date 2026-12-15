@@ -2885,7 +2885,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
   assert.match(prompt, /quote numbers, units and counted nouns/u);
   assert.match(prompt, /units alone are not operands/i);
-  assert.ok(prompt.includes('Same-source counts scale one quantity.'));
+  assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
   assert.match(prompt, /Return flat JSON with exactly eight keys/u);
 });
