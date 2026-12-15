@@ -1587,9 +1587,11 @@ function deriveGroundedEvidence(value, challengeText) {
   }
   if (!candidateA || !candidateB ||
       (!candidateA.units || !candidateB.units) && !inheritedForceUnit) return item;
+  // Fill an omitted cue or canonicalise a recognised operator alias.
+  // An explicit unsupported quote remains a local-check failure; do not
+  // silently replace it with a source-derived cue.
   const operation = existingOperationGrounded ? existing.opE :
-    (!existing.opE || operationAlias ||
-      (uniqueExplicitSourceCue && groundedOperator === sourceOperator))
+    (!existing.opE || operationAlias)
       ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
       : null;
   const question = questionEvidence;
