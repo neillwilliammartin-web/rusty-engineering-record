@@ -54,6 +54,7 @@ test('only explicit daily resource exhaustion changes operation mode to offline'
   );
   assert.equal(offline.mode, 'offline');
   assert.equal(offline.stopReason, 'allowance-exhausted');
+  assert.equal(offline.resource, 'Cloudflare free daily resource allowance');
   assert.equal(offline.offUntil, '2026-12-14T00:00:00.000Z');
   assert.equal(decideWorkerSchedule(offline, '2026-12-13T23:45:00.000Z').action, 'stay-off');
   const restarted = decideWorkerSchedule(offline, '2026-12-14T00:00:00.000Z');
@@ -61,6 +62,21 @@ test('only explicit daily resource exhaustion changes operation mode to offline'
   assert.equal(restarted.action, 'wait-for-normal-slot');
   assert.equal(restarted.state.firstOfficialHeartbeatAt, '2026-12-14T00:15:00.000Z');
   assert.equal(decideWorkerSchedule(restarted.state, '2026-12-14T00:15:00.000Z').action, 'start-normal-heartbeat');
+});
+
+test('an offline lock preserves the exact exhausted resource through normalization', () => {
+  const offline = lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted',
+    'Cloudflare D1 daily row-read allowance'
+  );
+  const normalized = normalizeOperationModeState(offline, '2026-12-15T16:00:00.000Z');
+  assert.equal(normalized.mode, 'offline');
+  assert.equal(normalized.resource, 'Cloudflare D1 daily row-read allowance');
+  const online = normalizeOperationModeState(normalized, '2026-12-16T00:00:00.000Z');
+  assert.equal(online.mode, 'online');
+  assert.equal(online.resource, null);
 });
 
 test('a non-resource stop reason cannot take Rusty offline', () => {
