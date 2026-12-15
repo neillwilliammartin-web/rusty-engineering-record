@@ -1364,7 +1364,7 @@ for (const scenario of [
       }
     });
     assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-    assert.match(prompt, /Craft only; never copy/u);
+    assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
