@@ -71,8 +71,8 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
-  assert.equal(received.requireCommentPerHeartbeat, true);
-  assert.equal(received.commentConfirmedThisWake, false);
+  assert.equal(received.requireCommentPerHeartbeat, undefined);
+  assert.equal(received.commentConfirmedThisWake, undefined);
 
   const staleStore = repository();
   const stale = await runScheduledHeartbeatStep({
@@ -147,8 +147,8 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
-  assert.equal(seen.requireCommentPerHeartbeat, true);
-  assert.equal(seen.commentConfirmedThisWake, false);
+  assert.equal(seen.requireCommentPerHeartbeat, undefined);
+  assert.equal(seen.commentConfirmedThisWake, undefined);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
@@ -756,7 +756,7 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.notificationPagesRemaining, true);
 });
 
-test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
+test('confirmed comment is evidence but not a mandatory per-wake target', async () => {
   const store = repository();
   const slot = '2026-12-11T03:15:00.000Z';
   let firstInput;
@@ -776,10 +776,10 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
     }
   });
   assert.equal(firstInput.workProfile, 'a');
-  assert.equal(firstInput.requireCommentPerHeartbeat, true);
-  assert.equal(firstInput.commentConfirmedThisWake, false);
+  assert.equal(firstInput.requireCommentPerHeartbeat, undefined);
+  assert.equal(firstInput.commentConfirmedThisWake, undefined);
   assert.equal(first.operationMode, 'online');
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
+  assert.equal(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, undefined);
 
   let secondInput;
   await runScheduledHeartbeatStep({
@@ -793,11 +793,11 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
     }
   });
   assert.equal(secondInput.isContinuation, true);
-  assert.equal(secondInput.requireCommentPerHeartbeat, true);
-  assert.equal(secondInput.commentConfirmedThisWake, true);
+  assert.equal(secondInput.requireCommentPerHeartbeat, undefined);
+  assert.equal(secondInput.commentConfirmedThisWake, undefined);
 });
 
-test('readback of an older visible comment does not satisfy the current wake comment requirement', async () => {
+test('readback of an older visible comment does not create a new public-write event', async () => {
   const store = repository();
   const slot = '2026-12-11T03:45:00.000Z';
   let continuation;
@@ -817,11 +817,11 @@ test('readback of an older visible comment does not satisfy the current wake com
       };
     }
   });
-  assert.equal(continuation.commentConfirmedThisWake, false);
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? [], []);
+  assert.equal(continuation.commentConfirmedThisWake, undefined);
+  assert.equal(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, undefined);
 });
 
-test('both official research slots require a publicly confirmed comment before passing', async () => {
+test('both official research slots run without a mandatory-comment gate', async () => {
   for (const [slot, profile] of [
     ['2026-12-11T03:15:00.000Z', 'a'],
     ['2026-12-11T03:45:00.000Z', 'b']
@@ -839,7 +839,7 @@ test('both official research slots require a publicly confirmed comment before p
       }
     });
     assert.equal(seen.workProfile, profile);
-    assert.equal(seen.requireCommentPerHeartbeat, true);
-    assert.equal(seen.commentConfirmedThisWake, false);
+    assert.equal(seen.requireCommentPerHeartbeat, undefined);
+    assert.equal(seen.commentConfirmedThisWake, undefined);
   }
 });
