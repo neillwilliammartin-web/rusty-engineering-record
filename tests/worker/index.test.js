@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
+import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 
 function d1Row(payload) {
   const calls = [];
