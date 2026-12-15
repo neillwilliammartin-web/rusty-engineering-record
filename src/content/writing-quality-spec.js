@@ -88,7 +88,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-wit-and-edge-below-minimum': 'When the subject suits it, use a fresh, thread-specific dry aside, pointed understatement, absurdly precise comparison or fair cheeky challenge; never force a joke or stock contrast.',
+  'editorial-wit-and-edge-below-minimum': 'On a light post, choose exactly one fresh comic mechanism: reversal, absurdly specific comparison, personification, mock bureaucracy, deadpan undercut or exaggerated consequence. Make the final phrase land; do not merely label the idea daft, rubbish, nonsense or cheeky. If the premise is serious, use a clear, defensible opinion with a concrete consequence.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
@@ -97,7 +97,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-needs-improvement': 'When the thread suits it, give the point a distinctive dry observation, absurdly specific comparison or fair cheeky challenge; no forced punchline or stock contrast.',
+  'editorial-wit-and-edge-needs-improvement': 'On light topics, use one fresh mechanism such as a reversal, absurdly specific comparison, personification, mock bureaucracy or deadpan undercut; on serious topics, make one fair, specific challenge or consequence. Do not rely on catchwords as the joke.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -191,7 +191,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const shortReply = wordCount <= 25;
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);\n  const sharpPostOpinion = /\\b(?:should|shouldn['’]t|ought to|need to|must|stop|start|the problem with|the worst part|the best part|I['’]d rather|I would rather|I['’]d sooner|no one should|we should|the real issue)\\b/iu.test(clean) && concrete >= 3;
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
