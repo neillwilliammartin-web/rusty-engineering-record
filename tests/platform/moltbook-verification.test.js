@@ -1801,7 +1801,8 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(captured.input.max_tokens, 384);
+  assert.equal(captured.input.max_completion_tokens, 384);
+  assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, undefined);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
