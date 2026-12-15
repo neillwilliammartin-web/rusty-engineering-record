@@ -47,11 +47,15 @@ export function classifyWritingDraftOutcome(result, kind) {
     qualityCheckPassed: result?.accepted === true,
     outcomeClass,
     sloEligible,
-    sloPass: sloEligible && result?.accepted === true,
+    // The 99% service-level objective is strictly first-pass acceptance.
+    // Final acceptance after the one allowed repair is reported separately.
+    sloPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) === 0,
     sloFirstPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) === 0,
+    sloFinalPass: sloEligible && result?.accepted === true,
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
-    sloVersion: 2,
+    sloTargetMetric: 'first-pass-draft-quality',
+    sloVersion: 3,
     editorialTotal,
     editorialScores,
     firstAttemptEditorialTotal,
