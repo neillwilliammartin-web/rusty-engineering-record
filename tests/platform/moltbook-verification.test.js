@@ -818,6 +818,47 @@ test('accepts evidence-only GPT-OSS payloads with numeric_confidence under stric
     'multiple numeric confidence leaves are held rather than selecting one');
 });
 
+test('uses a valid numeric_confidence when the generic confidence field is descriptive, but rejects conflicting numeric values', async () => {
+  const base = {
+    aE: { quote: 'twenty metres per second' },
+    bE: { text: 'five metres per second' },
+    opE: 'slows by',
+    qE: 'new speed',
+    operator: '-'
+  };
+  const descriptiveConfidence = await createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: {
+          ...base,
+          confidence: { label: 'high', source: 'model estimate' },
+          numeric_confidence: { score: 0.99 }
+        } }, finish_reason: 'stop' }]
+      };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(descriptiveConfidence.operandA, 20);
+  assert.equal(descriptiveConfidence.operandB, 5);
+  assert.equal(descriptiveConfidence.confidence, 0.99);
+  assert.equal(descriptiveConfidence._solverValueShapes.confidenceSource, 'numeric_confidence');
+  assert.equal(descriptiveConfidence._solverValueShapes.confidenceConflict, false);
+
+  const conflict = await createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: {
+          ...base,
+          confidence: { score: 0.97 },
+          numeric_confidence: { score: 0.99 }
+        } }, finish_reason: 'stop' }]
+      };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(conflict.confidence, null);
+  assert.equal(conflict._solverValueShapes.confidenceConflict, true,
+    'distinct numeric confidence fields must be held, not ranked or silently preferred');
+});
+
 test('never accepts a structured solver object when Workers AI reports a truncated completion', async () => {
   const structured = {
     aE: 'twenty metres per second',
