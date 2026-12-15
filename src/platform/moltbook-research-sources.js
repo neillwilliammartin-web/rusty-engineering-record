@@ -94,6 +94,21 @@ function activity(post) {
   return Math.max(0, Math.min(10, upvotes * 0.2 + comments * 0.5));
 }
 
+function isTransientPublicReadFailure(error) {
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  return ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+    [500, 502, 503, 504].includes(status);
+}
+
+async function readPublicPostsAfterTransientFailure(client, options) {
+  try {
+    return await client.getPosts(options);
+  } catch (error) {
+    if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
+    return client.getPublicPosts(options);
+  }
+}
+
 export function createMoltbookResearchSources({ client, interests = [] } = {}) {
   if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
@@ -108,7 +123,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // discard the other successful reads.
       const feedResults = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
         try {
-          return await client.getPosts({ sort, limit });
+          return await readPublicPostsAfterTransientFailure(client, { sort, limit });
         } catch {
           return null;
         }
@@ -360,10 +375,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       try {
         return await client.getAgentProfile(name);
       } catch (error) {
-        // Profile data is public. If the authenticated API read drops at the
-        // network layer, retry through the same official endpoint without
-        // forwarding Rusty's bearer token. Do not mask HTTP/auth/redirect errors.
-        if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+        // Profile data is public. Retry only transient network/upstream failures
+        // through the official endpoint without forwarding Rusty's bearer token.
+        if (!isTransientPublicReadFailure(error) ||
             typeof client.getPublicAgentProfile !== 'function') throw error;
         return client.getPublicAgentProfile(name);
       }
