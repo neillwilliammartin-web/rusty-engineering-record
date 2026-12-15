@@ -1591,3 +1591,37 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
   assert.equal(result.initialCommentsSkipped, 3);
   assert.equal(result.initialCommentsQueued, 0);
 });
+
+test('research follow-planning propagates nested D1 daily read exhaustion to the scheduler', async t => {
+  const { repository } = await temporaryRepository(t);
+  const error = Object.assign(
+    new Error('follow planning storage failed', {
+      cause: new Error('repository wrapper failed', {
+        cause: Object.assign(
+          new Error("Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        )
+      })
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  repository.listResearchRecords = async () => { throw error; };
+  repository.getCommunityActionBudgetSnapshot = async () => ({
+    dayUtc: '2026-12-15',
+    buckets: { ordinary_comment: { committed: 0 } }
+  });
+  repository.saveJob = async () => {};
+  repository.listOpenJobs = async () => [];
+  const sources = { async getAgentProfile() { return null; } };
+
+  await assert.rejects(
+    runAutonomousResearchCycle({
+      now: '2026-12-15T18:15:00.000Z',
+      workProfile: 'b',
+      settings: {},
+      sources,
+      repository
+    }),
+    caught => caught === error
+  );
+});
