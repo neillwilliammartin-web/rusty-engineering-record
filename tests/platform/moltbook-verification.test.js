@@ -1598,8 +1598,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
-  assert.match(captured.input.messages[0].content, /JSON only, exactly 8 keys/iu);
- assert.match(captured.input.messages[0].content, /no prose or extra fields/iu);
+  assert.match(captured.input.messages[0].content, /JSON only:/iu);
+ assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
   assert.match(captured.input.messages[0].content, /Use two finite, source-grounded numeric operands/iu);
  assert.match(captured.input.messages[0].content, /OCR-noisy words, units and counted nouns/iu);
