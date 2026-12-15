@@ -2071,25 +2071,25 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
-  'solver-output-not-object': 'Return JSON only.',
+  'solver-output-not-object': 'JSON only.',
   'answer-out-of-range': 'Recalculate; check range.'
 });
 
 function buildCompactVerificationLearningGuidance(records = []) {
   const compactRules = {
-    'operand-or-question-evidence-not-grounded': 'Quote the exact noisy source spelling in aE/bE/qE.',
-    'numeric-operand-evidence-mismatch': 'Keep whole source numbers.',
+    'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
+    'numeric-operand-evidence-mismatch': 'Keep compound numbers whole.',
     'unit-evidence-mismatch': 'Match units.',
     'operand-dimensions-conflict': 'Never mix dimensions.',
-    'multiple-or-conflicting-operation-cues': 'One cue; conflicts and total-only wording hold.',
-    'operation-evidence-not-grounded': 'Quote the operation cue.',
-    'operation-evidence-not-recognised': 'Use a clear source operation cue; total force alone is not one.',
-    'force-source-count-not-grounded': 'Count only the same named force source; otherwise hold.',
-    'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
-    'same-operand-evidence-not-distinct': 'Use distinct source values.',
+    'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
+    'operation-evidence-not-grounded': 'Quote operation cue.',
+    'operation-evidence-not-recognised': 'No clear operation cue; hold.',
+    'force-source-count-not-grounded': 'Same named force source only.',
+    'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
+    'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
-    'solver-output-not-object': 'Return JSON only.',
+    'solver-output-not-object': 'JSON only.',
     'answer-out-of-range': 'Check answer range.'
   };
   const knownChecks = new Set([
@@ -2106,10 +2106,10 @@ function buildCompactVerificationLearningGuidance(records = []) {
   const lessons = failedChecks.size
     ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
-        'Rule: Quote source numbers, units and the exact question.',
-        'Rule: Force direction explicit; same-source counts need matching nouns.',
-        'Rule: One cue; conflicts and total-only wording hold.',
-        'Rule: Match dimensions; distinct operands; confidence >=0.95; never guess.'
+        'Rule: Quote source numbers and exact question.',
+        'Rule: Force direction explicit; counts need matching nouns.',
+        'Rule: One operation cue; conflicts hold.',
+        'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
   return lessons.join('\n');
 }
@@ -2230,18 +2230,18 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Only unitless speed-change amounts inherit a grounded speed unit; distance never becomes speed.',
       'Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.',
       'JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.',
-      'After rejection, re-parse; never reuse the answer.',
+      'After rejection, re-parse; never reuse answers.',
       'One controlled correction: fresh JSON from source.',
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_200) return null;
-    const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
+    if (basePrompt.length > 1_900) return null;
+    const lessonBudget = Math.max(0, 1_900 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_200) return null;
+    if (prompt.length > 1_900) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
