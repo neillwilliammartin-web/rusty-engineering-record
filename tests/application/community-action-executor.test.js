@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
@@ -179,3 +180,101 @@ test('community executor passes submission verification into readback and persis
   assert.equal(conversationRecords[0].submolt, 'technology');
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
+
+test('readback recovery saves a durable followed-agent record without resubmitting the follow', async () => {
+  const now = '2026-12-15T14:15:00.000Z';
+  const job = createJob({
+    id: 'follow-422ef54b-75cf-402c-bde1-c58168eb2c6a',
+    idempotencyKey: 'follow-agent:422ef54b-75cf-402c-bde1-c58168eb2c6a',
+    priority: 6,
+    state: 'held',
+    reason: 'followed-agent-record-save-not-confirmed',
+    nextAttemptAt: '2026-12-15T10:47:31.112Z',
+    kind: 'follow-agent',
+    sourceId: '422ef54b-75cf-402c-bde1-c58168eb2c6a',
+    payload: {
+      agentId: '422ef54b-75cf-402c-bde1-c58168eb2c6a',
+      agentName: 'milkfamiliar',
+      communityReservationKey: 'follow-agent:422ef54b-75cf-402c-bde1-c58168eb2c6a:community:2026-12-15:first-attempt',
+      eligibilityObservedAt: '2026-12-15T10:16:24.079Z',
+      evidencePostIds: ['p1', 'p2', 'p3'],
+      evidenceDays: ['2026-12-13', '2026-12-14'],
+      relevanceScore: 10,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: '2026-12-15T10:16:24.079Z',
+    createdAt: '2026-12-15T10:16:24.079Z'
+  });
+  const intent = createPublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: job.payload,
+    createdAt: job.createdAt
+  });
+  const previousOutcome = {
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: {
+      accepted: true,
+      verificationRequired: false,
+      verificationStatus: 'not-required',
+      verified: true,
+      submittedAt: '2026-12-15T10:17:31.112Z'
+    }
+  };
+  const records = [];
+  const outcomes = [];
+  const updatedJobs = [];
+  const settlements = [];
+  const storage = {
+    async getPublicActionIntent(id) { assert.equal(id, job.id); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, job.id); return previousOutcome; },
+    async getCommunityActionReservation(key) {
+      assert.equal(key, job.payload.communityReservationKey);
+      return { idempotencyKey: key, status: 'uncertain', actionType: 'follow-agent', dayUtc: '2026-12-15' };
+    },
+    async saveIntent() { throw new Error('an existing intent must be reconciled, never recreated'); },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction() { throw new Error('an existing reservation must be reused'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction(...args) { settlements.push(args); return true; },
+    async releaseCommunityAction() { throw new Error('accepted transport must never release its reservation'); },
+    async saveResearchRecord(record) { records.push(record); return true; }
+  };
+  const communityActions = {
+    async submit() { throw new Error('readback recovery must never resubmit the follow'); },
+    async readback(savedIntent, submission) {
+      assert.equal(savedIntent.id, job.id);
+      assert.deepEqual(submission, previousOutcome.submissionEvidence);
+      return {
+        available: true,
+        authoritative: true,
+        visible: true,
+        alreadyFollowing: true,
+        evidence: 'following-list-authoritatively-confirms-milkfamiliar'
+      };
+    }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.reconciledExistingReservation, true);
+  assert.equal(settlements.length, 1);
+  assert.equal(outcomes.length, 1);
+  assert.equal(records.some(record => record.kind === 'followed-agent' &&
+    record.subjectId === job.payload.agentId && record.status === 'confirmed'), true);
+  assert.equal(records.some(record => record.kind === 'follow-state' &&
+    record.subjectId === job.payload.agentId && record.status === 'already-following'), true);
+  assert.equal(updatedJobs.at(-1).state, 'completed');
+});
+
