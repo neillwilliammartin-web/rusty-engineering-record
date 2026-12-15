@@ -11,6 +11,7 @@ import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
+import { isD1DailyRowReadLimitError } from './d1-resource-errors.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -66,18 +67,6 @@ function publicActionDescription({ confirmed, actionName, publicWrites, job, res
     : 'Rusty recorded no confirmed public action; the outcome remains under review.';
 }
 
-function isD1DailyReadLimitError(error) {
-  const seen = new Set();
-  let current = error;
-  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
-    seen.add(current);
-    const code = Number(current.code);
-    const message = String(current.message ?? '');
-    if (code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
-    current = current.cause;
-  }
-  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
-}
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
   const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
@@ -717,7 +706,7 @@ export function createD1HeartbeatRuntime({
       try {
         staleRunRecovery = await this.recoverStaleRun(clock.now());
       } catch (error) {
-        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now());
+        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now());
         staleRunRecovery = {
           released: false,
           reason: 'stale-run-recovery-failed',
@@ -730,7 +719,7 @@ export function createD1HeartbeatRuntime({
       try {
         liveStartedAt = await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
       } catch (error) {
-        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
+        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
         throw error;
       }
       const result = await runScheduledHeartbeatStep({
