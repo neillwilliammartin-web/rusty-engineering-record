@@ -1119,7 +1119,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        max_tokens: outputTokenLimit,
+        ...(model === DEFAULT_WRITING_MODEL
+          ? { max_completion_tokens: outputTokenLimit }
+          : { max_tokens: outputTokenLimit }),
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
@@ -1289,9 +1291,16 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
       const inputChars = messages.reduce((total, message) => total +
         (typeof message?.content === 'string' ? message.content.length : 0), 0);
       if (inputChars < 1 || inputChars > maxInputChars) throw new Error('ai-input-outside-accounted-limit');
-      const outputTokens = Number.isInteger(input.max_tokens) && input.max_tokens > 0
-        ? Math.min(input.max_tokens, maxOutputTokens) : maxOutputTokens;
-      const estimate = estimateWritingReservation({ model: requestedModel || model, maxInputChars: inputChars, maxOutputTokens: outputTokens });
+      const resolvedModel = requestedModel || model;
+      const requestedOutputTokens = Number.isInteger(input.max_completion_tokens)
+        ? input.max_completion_tokens : input.max_tokens;
+      const outputTokens = Number.isInteger(requestedOutputTokens) && requestedOutputTokens > 0
+        ? Math.min(requestedOutputTokens, maxOutputTokens) : maxOutputTokens;
+      const estimate = estimateWritingReservation({ model: resolvedModel, maxInputChars: inputChars, maxOutputTokens: outputTokens });
+      const providerInput = resolvedModel === DEFAULT_WRITING_MODEL
+        ? { ...input, max_completion_tokens: outputTokens }
+        : input;
+      if (resolvedModel === DEFAULT_WRITING_MODEL) delete providerInput.max_tokens;
       const reservationId = `ai-${purpose}:${crypto.randomUUID()}`;
       const neuronBucket = purpose === 'notification-reply' ? 'aiNotificationReplies' : 'aiVerificationChecks';
       const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now());
@@ -1301,7 +1310,7 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
       const held = reservation.reservation;
       let result;
       try {
-        result = await runAiWithTimeout(ai, requestedModel || model, input, aiTimeoutMs);
+        result = await runAiWithTimeout(ai, resolvedModel, providerInput, aiTimeoutMs);
       } catch (error) {
         if (classifyProviderError(error).responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
           await persistDailyAiQuotaLock(repository, clock.now(), requestedModel || model);
