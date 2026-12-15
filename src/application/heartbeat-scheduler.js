@@ -316,8 +316,9 @@ export async function runScheduledHeartbeatStep({
           const result = await repository.saveOperationModeStateAfterReadLimit(locked, persisted.version ?? 0);
           if (result?.saved === true) saved = result.state ?? locked;
         }
-      } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* D1 may reject writes as well; never attempt a follow-up read. */ }
+      } catch {
+        /* D1 may reject writes as well; never attempt a follow-up read. */
+      }
       return {
         action: 'stay-off',
         ran: false,
