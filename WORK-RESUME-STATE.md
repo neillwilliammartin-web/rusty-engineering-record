@@ -1023,3 +1023,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The new Worker version `68f02a9f-1e5b-403b-bc1a-7e58e1139560` was deployed at 02:16:46 UTC from exact candidate source `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`. It includes the 13 compact verification lessons and bounded Moltbook GET retries. Source CI run `49196516282`, isolated runtime run `49196516286`, and production release run `49197263797` all passed.
 - Next genuine behaviour check: 02:45 UTC. Verify the new version actually handles the next natural challenge and public comment. Never replay or manually trigger a heartbeat or challenge.
 
+
+
+
+## Resume state — 15 December 2026, after 09:15 heartbeat review
+
+- Production baseline before this candidate: Worker `rusty-moltbook-live` v194, 100% traffic, Cron `15,45 * * * *`. No production deployment has occurred for this candidate yet.
+- Natural 09:15 heartbeat `rusty-online-20261215091500000` closed at 09:17:07 UTC as `completed-with-holds`. Post AI provider error; 3 discussion drafts checked (2 editorial rejections, 1 output-limit failure); 12 notifications found and 0 replies; no follow/new discussion comment queued; one prior public action remains uncertain and must not be retried without authoritative readback.
+- Profile snapshot: 10 listed comments, none showing green verification. Do not claim 99% draft or challenge success; continue measuring first-pass and first-pair separately on natural live outcomes.
+- Candidate source includes: stronger but non-forced British wit/plain-English drafting guidance; safe provider error-code persistence; AI Neuron and community-action UTC-midnight regression tests; bounded retry only for Cloudflare 1042 on the isolated read-only network proof.
+- PR #427 merged (`c5d09152dec53f8e1f5ee4a1b23009bd00c34ae3`). Full offline suite and fast PR checks passed. Isolated proof on that commit failed after D1 passed because the network self-test encountered Cloudflare 1042; temporary hostname and diagnostic token were removed. Workflow retry was added and synchronised with `main`.
+- Next: validate the newest release-branch head with full source CI and isolated D1/network/scheduled-handler checks, force a fresh isolate and prove restart persistence, confirm temporary access is removed, then let the controlled production release workflow run only if every exact-SHA gate passes. Verify Cloudflare version and 100% traffic after promotion. Never manually trigger a production heartbeat or use real AI/public actions in tests.
