@@ -22,7 +22,8 @@ export function classifyWritingDraftOutcome(result, kind) {
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
     Boolean(firstAttemptDraftDiagnostics) ||
-    Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object');
+    Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
+    result?.firstAttemptFailure === 'writing-quality-rejected';
   const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
     Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
     Boolean(finalDraftDiagnostics) ||
@@ -44,6 +45,6 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
     sloFirstPassTargetPercent: 99,
-    sloVersion: 4
+    sloVersion: 5
   });
 }
