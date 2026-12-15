@@ -69,7 +69,7 @@ async function persistPostDraftRecord(ports, record) {
     await ports.researchRepository.saveResearchRecord(record);
     return true;
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyRowReadLimitError(error)) throw error;
     return false;
   }
 }
@@ -265,7 +265,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       : savedSubmission;
     readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; readback = null; }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    readback = null;
+  }
   readbackAt = timestamp(ports.clock.now());
 
   const verified = readback?.visible === true &&
@@ -301,7 +303,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       resolution
     }) === true;
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; outcomeSaved = false; }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    outcomeSaved = false;
+  }
 
   const attemptCount = Math.max(0, Number(job.payload?.publicReadbackAttemptCount ?? 0)) + 1;
   const hasMoreChecks = attemptCount < MAX_PUBLIC_READBACK_RECOVERY_CHECKS;
@@ -1564,8 +1568,12 @@ export async function runHeartbeat(input, ports) {
   }
 
   let saved = false;
-  try { saved = await ports.storage.saveIntent(intent) === true; } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; saved = false; }
+  try {
+    saved = await ports.storage.saveIntent(intent) === true;
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    saved = false;
+  }
   if (!saved) {
     if (reservation) {
       if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
@@ -1756,7 +1764,9 @@ export async function runHeartbeat(input, ports) {
       await ports.storage.saveResearchRecord(creativeUse);
       creativeUseRecordSaved = true;
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; creativeUseRecordSaved = false; }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    creativeUseRecordSaved = false;
+  }
   }
 
   let ideaLearningRecordSaved = null;
@@ -1771,7 +1781,9 @@ export async function runHeartbeat(input, ports) {
       });
       ideaLearningRecordSaved = true;
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; ideaLearningRecordSaved = false; }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    ideaLearningRecordSaved = false;
+  }
   }
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
