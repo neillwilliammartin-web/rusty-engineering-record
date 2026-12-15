@@ -918,7 +918,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? {
         ...sanitizeWritingBriefValue(writingBrief),
-        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180).map(item => ({ tier: item.tier, text: briefText(item.text, 120), instruction: 'Craft only; never copy.' })),
+        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180),
         subject: safeContext(subject, 120),
         context: safeContext(context, 180),
         sourceText: safeContext(sourceText, 280)
