@@ -592,8 +592,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.'
+    'Make the useful point explicit with a reason, distinction, consequence or genuine question; do not merely react to the thread.',
+    'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
