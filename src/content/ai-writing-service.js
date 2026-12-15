@@ -822,14 +822,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: typeof brief.instruction === 'string'
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) : [],
+            ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 48)) : [],
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
               ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
-                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
+                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 48)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 32),
