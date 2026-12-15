@@ -2792,21 +2792,79 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.ok(prompt.includes('total alone is not an operation cue'));
 });
 
+test('normalizes the Workers AI numeric_confidence alias without relaxing confidence validation', async () => {
+  const answer = {
+    operandA: 32,
+    operandB: 7,
+    operator: '+',
+    numeric_confidence: 0.99,
+    aE: 'ThIrTy TwO',
+    bE: 'SeVeN',
+    opE: 'AdDs',
+    qE: 'WhAt Is ToTaL FoRcE?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(answer) }; }
+  });
+  const parsed = await solver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.operandA, 32);
+  assert.equal(parsed.operandB, 7);
+});
+
+test('a grounded ambiguous force vector stays safely quarantined when the second parse is truncated', async () => {
+  const challengeText = 'A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?';
+  const passes = [];
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-force-truncated-second-pass',
+    clock: () => Date.parse('2026-12-15T03:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? {
+        operandA: 32, operandB: 7, operator: '+', numeric_confidence: 0.99,
+        aE: 'thirty two newtons', bE: 'seven newtons', opE: 'adds',
+        qE: 'What is total force?'
+      } : {
+        operandA: null, operandB: null, operator: '+',
+        aE: null, bE: null, opE: null, qE: null
+      };
+    },
+    saveAttempt: async record => { saved.push(record); },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force vectors must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_force_truncated_second_pass',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1)?.challengeSloEligible, false);
+});
+
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
   const challengeText = "A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] umm] ~] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeOwOtOnS] {] -] WhAaT] IiS] ThE] ToTaAal] FoRrCe] < > ?";
   const interpretation = {
-    operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
+    operandA: 32, operandB: 17, operator: '+', numeric_confidence: 0.99,
     aE: 'ThIrTy] TwOo] NeOwOtOnS',
     bE: 'SeVeNtEeN] NeOwOtOnS',
     opE: 'ToTaAal] FoRrCe',
     qE: 'WhAaT] IiS] ThE] ToTaAal] FoRrCe'
   };
   const passes = [];
+  const saved = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-live-lobster-ocr-force',
     clock: () => Date.parse('2026-12-14T14:16:00.000Z'),
     solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    saveAttempt: async record => { saved.push(record); },
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'post', content_id: 'offline-live-lobster-ocr-force' });
@@ -2821,10 +2879,12 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
     }
   } });
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
+  assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1)?.challengeSloEligible, false);
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
