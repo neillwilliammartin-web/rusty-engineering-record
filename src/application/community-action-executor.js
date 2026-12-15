@@ -509,7 +509,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   await saveJob(updated, storage, jobs);
 
   return {
-    status: budgetSaved && outcomeSaved && conversationSaved ? 'processed' : 'partial',
+    // A durable outcome is not the same as a completed public action. Keep
+    // uncertain writes visibly held so the heartbeat can report a safe hold
+    // while later wakes perform readback-only reconciliation.
+    status: updated.state === 'completed' ? 'processed'
+      : updated.state === 'deferred' ? 'deferred'
+        : updated.state === 'held' ? 'held' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
