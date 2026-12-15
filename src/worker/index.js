@@ -29,7 +29,8 @@ function activeDailyAllowanceLock(state, nowMs) {
   if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
   return {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resource: typeof state.resource === 'string' && state.resource.trim()
+      ? state.resource.trim() : 'Cloudflare free daily resource allowance',
     resetAt
   };
 }
