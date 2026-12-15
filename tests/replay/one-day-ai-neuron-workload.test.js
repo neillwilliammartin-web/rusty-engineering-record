@@ -269,7 +269,7 @@ test('community work cannot consume the protected notification reserve and each 
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const isPost = input.messages?.some(message => String(message.content ?? '').includes('Retry the missed original post slot'));
-    return { response: isPost ? "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons: measuredNeurons(input, model) } };
+    return { response: isPost ? "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons: input.max_tokens === 192 ? 600 : measuredNeurons(input, model) } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
@@ -289,7 +289,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
   assert.equal(calls.length, accepted, 'held community work must not call AI');
   let report = await runtime.repository.getAiUsageReport(now);
-  const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 192 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9_692);
   assert.equal(report.dailyLimit, 10_000);
