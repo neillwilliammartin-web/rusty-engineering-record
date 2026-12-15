@@ -856,7 +856,7 @@ for (const scenario of [
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening from recent comments: observation, question, fair disagreement, concrete detail or dry joke/i);
+    assert.match(firstPrompt, /Vary the opening and comic mechanism from recent comments/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
