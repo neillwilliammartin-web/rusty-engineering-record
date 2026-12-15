@@ -3,6 +3,7 @@ import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
+import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 
 const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
 
@@ -1436,6 +1437,7 @@ export function createMoltbookNotificationSynchronizer({
             payload: {
               text: replyText.trim(),
               aiWriting,
+              commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
               creativeContext: draft && typeof draft === 'object' && draft.creativeContext
                 ? draft.creativeContext : null,
               postId: currentPostId,
