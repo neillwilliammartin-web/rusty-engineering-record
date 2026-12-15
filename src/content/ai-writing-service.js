@@ -79,7 +79,7 @@ const SAFE_RESPONSE_LABELS = Object.freeze({
   status: new Set(['completed', 'incomplete', 'error', 'failed', 'success', 'ok', 'cancelled']),
   finish: new Set(['stop', 'length', 'max_tokens', 'max_output_tokens', 'token_limit', 'content_filter', 'tool_calls', 'function_call']),
   incomplete: new Set(['max_output_tokens', 'max_tokens', 'content_filter', 'tool_calls']),
-  provider: new Set(['upstream_unavailable', 'rate_limit_exceeded', 'timeout', 'deadline_exceeded', 'internal_error', 'server_error', 'invalid_request_error', 'authentication_error'])
+  provider: new Set(['upstream_unavailable', 'rate_limit_exceeded', 'timeout', 'deadline_exceeded', 'internal_error', 'server_error', 'invalid_request_error', 'authentication_error', 'typeerror'])
 });
 
 function safeResponseLabel(value, kind) {

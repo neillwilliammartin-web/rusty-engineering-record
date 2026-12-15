@@ -1197,6 +1197,21 @@ test('explicit provider error responses are not classified as empty or poor-qual
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
 });
 
+test('Gemma TypeError provider failures retain a safe type label without raw error text', async () => {
+  const repo = repository();
+  const privateMessage = 'Cannot read properties of undefined (reading private provider detail)';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { throw new TypeError(privateMessage); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes(privateMessage), false);
+});
+
 test('successful response diagnostics retain provider usage metadata but never raw output', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({

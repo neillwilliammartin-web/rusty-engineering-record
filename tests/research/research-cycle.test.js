@@ -250,7 +250,11 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
     actionId: 'recent-public-comment-' + index,
     createdAt: new Date(Date.parse('2026-12-08T03:40:00Z') + index * 60_000).toISOString(),
-    publicText
+    publicText,
+    inspirationIds: ['creative-card-' + index],
+    researchIds: ['rss-item-' + index],
+    structureKey: 'structure-' + index,
+    openingKey: 'opening-' + index
   }));
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
@@ -282,7 +286,10 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
-  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest publicly listed comments must reach the writer');
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.inspirationIds?.includes('creative-card-9')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.researchIds?.includes('rss-item-9')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.structureKey === 'structure-9'));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That plan is rubbish')));
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('rubbish'));
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('daft'));

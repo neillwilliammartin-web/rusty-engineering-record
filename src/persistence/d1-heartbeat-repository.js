@@ -557,6 +557,65 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listRecentPublicComments(limit = 10) {
       const bounded = positive(limit, 'limit', 50);
+      const snapshots = await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='heartbeat_event'
+          AND json_extract(payload_json,'$.type')='profile-check-completed'
+          AND json_extract(payload_json,'$.details.available')=1
+          AND json_extract(payload_json,'$.details.publicActivitySnapshot.source')='public-profile-api-posts-and-comments'
+        ORDER BY created_at DESC,record_id DESC LIMIT 1`);
+      const snapshotRecord = snapshots.length ? parse(snapshots[0]) : null;
+      const snapshot = snapshotRecord?.details?.publicActivitySnapshot;
+      const profileComments = Array.isArray(snapshot?.comments) ? snapshot.comments : [];
+      const visibleComments = profileComments
+        .filter(item => item?.kind === 'comment' && item.authorConfirmed === true &&
+          item.publiclyListed === true && typeof item.text === 'string' && item.text.trim())
+        .sort((left, right) => String(right.createdAt ?? '').localeCompare(String(left.createdAt ?? '')))
+        .slice(0, bounded);
+
+      if (visibleComments.length) {
+        const intents = await all(`SELECT payload_json,created_at FROM rusty_runtime_records
+          WHERE record_type='action_intent'
+            AND json_extract(payload_json,'$.intent.kind')
+              IN ('ordinary-comment','notification-reply','thread-participation','comment')
+          ORDER BY created_at DESC,record_id DESC LIMIT 250`);
+        const intentByText = new Map();
+        for (const row of intents) {
+          const saved = parse({ payload_json: row.payload_json });
+          const intent = saved?.intent;
+          const payload = intent?.payload && typeof intent.payload === 'object' ? intent.payload : {};
+          const text = payload.text ?? payload.commentText ?? payload.content;
+          if (intent && typeof text === 'string' && text.trim() && !intentByText.has(text.trim())) {
+            intentByText.set(text.trim(), { intent, payload, createdAt: row.created_at });
+          }
+        }
+        return visibleComments.map(comment => {
+          const match = intentByText.get(comment.text.trim());
+          const intent = match?.intent;
+          const payload = match?.payload ?? {};
+          return {
+            actionId: intent?.id ?? comment.id,
+            kind: intent?.kind ?? 'public-profile-comment',
+            createdAt: comment.createdAt ?? intent?.createdAt ?? match?.createdAt ?? null,
+            publicText: comment.text.slice(0, 1000),
+            sourceId: intent?.sourceId ?? comment.postId ?? comment.parentCommentId ?? null,
+            inspirationIds: Array.isArray(payload.creativeInspirationIds)
+              ? payload.creativeInspirationIds.filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
+              : [],
+            researchIds: Array.isArray(payload.creativeResearchIds)
+              ? payload.creativeResearchIds.filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
+              : [],
+            structureKey: typeof payload.structureKey === 'string' ? payload.structureKey : null,
+            openingKey: typeof payload.openingKey === 'string' ? payload.openingKey : null,
+            publicReadback: {
+              visible: true,
+              source: snapshot.source,
+              verificationStatus: comment.verificationStatus ?? null
+            }
+          };
+        });
+      }
+
+      // Older verified action readbacks remain a safe fallback if no profile snapshot is available.
       const records = await all(`SELECT intent.payload_json AS intent_payload_json,
           intent.created_at AS intent_created_at
         FROM rusty_runtime_records AS intent
@@ -587,6 +646,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           inspirationIds: Array.isArray(payload.creativeInspirationIds)
             ? payload.creativeInspirationIds.filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
             : [],
+          researchIds: Array.isArray(payload.creativeResearchIds)
+            ? payload.creativeResearchIds.filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
+            : [],
+          structureKey: typeof payload.structureKey === 'string' ? payload.structureKey : null,
+          openingKey: typeof payload.openingKey === 'string' ? payload.openingKey : null,
           publicReadback: { visible: true }
         };
       }).filter(Boolean);

@@ -27,6 +27,10 @@ async function loadCreativeHistory(repository) {
       lane: 'public',
       createdAt: item.createdAt ?? null,
       text: item.publicText.slice(0, 1000),
+      inspirationIds: Array.isArray(item.inspirationIds) ? item.inspirationIds.slice(0, 9) : [],
+      researchIds: Array.isArray(item.researchIds) ? item.researchIds.slice(0, 9) : [],
+      structureKey: typeof item.structureKey === 'string' ? item.structureKey : null,
+      openingKey: typeof item.openingKey === 'string' ? item.openingKey : null,
       category: 'public-comment'
     }));
   return [...(Array.isArray(creativeHistory) ? creativeHistory : []), ...publicHistory];

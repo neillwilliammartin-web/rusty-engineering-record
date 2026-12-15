@@ -626,6 +626,77 @@ test('recent public comment history returns only verified visible comments, neve
   ]);
 });
 
+test('recent public comment history uses the latest profile-listed comments even while verification badges are pending', async () => {
+  const f = fixture();
+  const now = '2026-12-15T15:15:57.403Z';
+  const comments = Array.from({ length: 12 }, (_, index) => ({
+    kind: 'comment',
+    id: 'profile-comment-' + index,
+    postId: 'profile-post-' + index,
+    text: 'Publicly listed comment ' + index,
+    createdAt: new Date(Date.parse('2026-12-15T12:00:00.000Z') + index * 60_000).toISOString(),
+    authorConfirmed: true,
+    publiclyListed: true,
+    verificationStatus: index < 2 ? 'verified' : 'pending'
+  }));
+  comments.push({
+    kind: 'comment', id: 'not-author', postId: 'profile-post-x', text: 'Not Rusty’s comment',
+    createdAt: '2026-12-15T15:00:00.000Z', authorConfirmed: false,
+    publiclyListed: true, verificationStatus: 'verified'
+  });
+  comments.push({
+    kind: 'comment', id: 'not-public', postId: 'profile-post-y', text: 'Not publicly listed',
+    createdAt: '2026-12-15T15:01:00.000Z', authorConfirmed: true,
+    publiclyListed: false, verificationStatus: 'verified'
+  });
+  const event = {
+    id: 'profile-check-snapshot',
+    type: 'profile-check-completed',
+    details: {
+      available: true,
+      publicActivitySnapshot: {
+        source: 'public-profile-api-posts-and-comments',
+        comments
+      }
+    }
+  };
+  f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?)`).run('heartbeat_event', event.id, now, now, JSON.stringify(event));
+
+  const intent = {
+    intent: {
+      id: 'profile-comment-intent-11',
+      kind: 'ordinary-comment',
+      createdAt: comments[11].createdAt,
+      sourceId: comments[11].postId,
+      payload: {
+        commentText: comments[11].text,
+        creativeInspirationIds: ['comic-card-11'],
+        creativeResearchIds: ['rss-item-11'],
+        structureKey: 'mock-authority',
+        openingKey: 'The-opening'
+      }
+    },
+    savedAt: now
+  };
+  f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?)`).run('action_intent', intent.intent.id, comments[11].createdAt, now, JSON.stringify(intent));
+
+  const history = await f.repository.listRecentPublicComments(10);
+  assert.equal(history.length, 10);
+  assert.equal(history[0].publicText, 'Publicly listed comment 11');
+  assert.equal(history[0].inspirationIds[0], 'comic-card-11');
+  assert.equal(history[0].researchIds[0], 'rss-item-11');
+  assert.equal(history[0].structureKey, 'mock-authority');
+  assert.equal(history[0].openingKey, 'The-opening');
+  assert.equal(history[0].publicReadback.verificationStatus, 'pending');
+  assert.ok(history.every(item => item.publicReadback.visible === true));
+  assert.ok(history.every(item => !item.publicText.includes('Not Rusty')));
+  assert.ok(history.every(item => !item.publicText.includes('Not publicly listed')));
+});
+
 test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
   const f = fixture();
   const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);
