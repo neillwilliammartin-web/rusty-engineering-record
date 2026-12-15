@@ -2115,12 +2115,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // The core prompt carries every safety invariant; add only the five most recent distinct failure lessons to stay within the fixed prompt budget.
   const lessons = failedChecks.size
     ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
-    : [
-        'Rule: Quote source numbers, units and the exact question.',
-        'Rule: Force direction explicit; same-source counts need matching nouns.',
-        'Rule: One cue; conflicts and total-only wording hold.',
-        'Rule: Match dimensions; distinct operands; confidence >=0.95; never guess.'
-      ];
+    : [];
   return lessons.join('\n');
 }
 
@@ -2271,7 +2266,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       r?.output_text,
       outputText
     ];
-    const raw = candidates.map(contentText).find(value => value) ?? '';
+    const raw = candidates.map(value => contentText(value)).find(value => value) ?? '';
     // Some Workers AI adapters return structured JSON objects directly rather
     // than serialised text. Accept only a recognised solver payload beneath
     // known response-envelope keys; all values still pass strict normalisers
