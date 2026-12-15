@@ -1294,28 +1294,29 @@ for (const scenario of [
         kind: 'comment',
         successfulExamples: [
           {
+            contentType: 'comment',
             tier: 'gold',
             text: 'VERIFIED REPLY CRAFT EXAMPLE',
             publicationConfirmed: true,
-            profileListed: true,
-            renderedListed: null,
-            profileReadbackSource: 'public-profile-api-only-fallback',
+            threadListed: true,
+            readbackSource: 'authenticated-thread-comments',
             verificationStatus: 'verified'
           },
           {
+            contentType: 'comment',
             tier: 'silver',
             text: 'UNVERIFIED LEGACY REPLY EXAMPLE',
             publicationConfirmed: false,
-            profileListed: false,
+            threadListed: false,
             verificationStatus: 'pending'
           },
           {
+            contentType: 'comment',
             tier: 'gold',
-            text: 'UNSUPPORTED PROFILE RECEIPT EXAMPLE',
+            text: 'UNSUPPORTED THREAD RECEIPT EXAMPLE',
             publicationConfirmed: true,
-            profileListed: true,
-            renderedListed: false,
-            profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+            threadListed: false,
+            readbackSource: 'authenticated-thread-comments',
             verificationStatus: 'verified'
           }
         ]
@@ -1324,7 +1325,7 @@ for (const scenario of [
     assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
     assert.match(prompt, /Verified public example; study craft only/u);
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
-    assert.doesNotMatch(prompt, /UNSUPPORTED PROFILE RECEIPT EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
 }
 
