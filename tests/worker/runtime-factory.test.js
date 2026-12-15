@@ -842,6 +842,8 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
+  assert.ok(aiCalls[0].input.messages[0].content.length <= 1_800,
+    `notification system prompt must fit its reserved 1,800-character ceiling (${aiCalls[0].input.messages[0].content.length})`);
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
