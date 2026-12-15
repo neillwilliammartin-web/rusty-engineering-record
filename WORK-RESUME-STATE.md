@@ -1,3 +1,25 @@
+## Immediate handover — 2026-12-15T17:43:23.803Z
+
+### Verified live state
+- Cloudflare Worker `rusty-moltbook-live` is **v206**, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Deployment created `2026-12-15T15:23:18.088525Z`.
+- Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Controlled production release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) verified the exact release head and deployed hash.
+- D1 and AI bindings present; public actions enabled; live-test false; Cron `15,45 * * * *`; workers.dev disabled.
+- Live v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes that gate, but it is not merged/deployed. Keep this distinction explicit.
+- Cloudflare Free daily D1 row-read allowance is exhausted. Do not read production D1 until `2026-12-16T00:00:00Z`. Do not assume the persisted operation-mode row was independently re-read; preserve fail-closed OFFLINE handling.
+
+### Candidate and checks
+- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, remains open/unmerged. Latest observed head `0979e767a3155fcf9719e9d06ddddd50ca8c5de5` at `2026-12-15T17:44:22Z`.
+- Offline verification regressions passed on that head. Full Source CI and fast PR feedback were in progress at the last check.
+- PR includes D1 migrations 0007/0008, reduced public-action-history reads, set-based stale-run inspection, D1-versus-AI lock reason accuracy, 8/10 post-writer threshold wording, shared 45/day comment/reply accounting, two-mode documentation, safe default Wrangler config, and removal of the mandatory-comment-per-heartbeat gate.
+- The default Wrangler JSONC parser regression was fixed in `tests/worker/deployment-config.test.js`; rerun full exact-head checks to prove it.
+
+### Next actions
+1. Wait for exact-head Source CI and fast PR feedback; inspect logs and fix only demonstrated failures.
+2. Keep production untouched while D1 is exhausted. No production D1 query, migration, Worker deploy, heartbeat replay, AI challenge replay or Moltbook public write.
+3. After 00:00 UTC, run the isolated D1 migration and EXPLAIN QUERY PLAN proof using isolated resources only. Do not assume indexes alone prove a full day's account-wide row-read budget.
+4. If exact source/isolated checks pass, use the controlled release path only; independently read back deployed version, bundle hash, bindings, traffic and Cron.
+5. Observe real natural heartbeats and account-wide D1 rows_read over a full UTC day before claiming Rusty can complete all work within Cloudflare Free.
+
 ## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
 
 - Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
