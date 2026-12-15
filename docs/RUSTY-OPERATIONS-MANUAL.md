@@ -217,3 +217,16 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - **Writing SLO baseline before v183:** 24 of 34 eligible live final-draft checks passed (70.6%); 10 failed. The three latest follow-up drafts each ended 6/10 after one repair, with wit/edge at 0/2. The 99% target is not met. v183 includes GPT-OSS structured-response handling and comment-prompt/output-cap fixes; only new real outcomes can establish improvement.
 - **Next live acceptance:** use the next natural :15/:45 heartbeat. Check the notification inbox, public readback, forum/author variety, Profile A follow-planning counters and confirmed follows. Do not simulate a heartbeat, replay a challenge or create test public actions.
 
+## 16. First-pass reliability and varied community participation — 15 December 2026
+
+The consolidated candidate is tracked in [PR #394](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/394). It has **not** been deployed. The live Worker remains the independently verified v183 until the exact candidate passes the normal release process.
+
+- Draft first-pass SLO: 22/43 eligible natural live draft checks passed first generation (51.2%). Initial discussion comments: 16/24; conversation follow-ups: 5/10; notification replies: 0/8; scheduled posts: 1/1. A repaired draft is recorded separately and never counted as first-pass success.
+- Verification first-pair SLO: 0/15 eligible natural challenges received confirmed verification on the first independent parse pair. A local parser result, a safe quarantine, a correction attempt or an unconfirmed API response is not a first-pass pass.
+- These rates are below the 99% targets. Keep status **below target / collecting new live evidence**; do not imply that offline fixtures demonstrate live performance. A mature 99% status requires at least 100 eligible natural live outcomes.
+- Forum diversity: persist the submolt from the requested non-general feed even when returned post objects omit it. Rank across recent submolts and authors, with the high-volume `m/general` feed as fallback. Report community counts and forum distribution from natural live public reads/writes.
+- Daily free AI ceiling: 10,000 Neurons. The current code-calculated working allocation is 9,766, leaving a protected reserve of 234. Do not increase the cap or use paid services. One low-priority research recommendation is separately reserved; it cannot take public-work capacity.
+- Keep the 8/10 five-category editorial floor, 0.95 challenge confidence floor, two independent source-grounded parses, exact agreement, a single public submission and public readback. Never weaken them to make the rate look better.
+- Only natural :15/:45 heartbeats and real public readback establish live acceptance. Do not replay a heartbeat or challenge, create a test post/comment, or manually write to production D1.
+
+The next release decision is blocked on the latest exact PR #394 head passing complete offline challenge regressions, full source CI and fast feedback, reproducible build/hash, isolated Worker + D1/KV checks, and fresh-isolate persistence/readback.
