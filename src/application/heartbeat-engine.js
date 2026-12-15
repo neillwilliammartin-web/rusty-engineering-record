@@ -459,8 +459,76 @@ function replaceAndSave(input, ports, oldJob, newJob) {
   });
 }
 
+function previousLondonDate(value) {
+  const date = new Date(Date.parse(value + 'T12:00:00.000Z'));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+  const payload = candidate.payload ?? {};
+  let scheduledLondonDate;
+  try {
+    scheduledLondonDate = getLondonDate(candidate.scheduledAt);
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    return false;
+  }
+  if (scheduledLondonDate !== previousLondonDate(todayLondon) ||
+      !payload.postSlotKey ||
+      Number(payload.postDraftAttemptCount ?? 0) > 0 ||
+      typeof payload.text === 'string' || typeof payload.content === 'string' ||
+      typeof payload.postDraftId === 'string') return false;
+
+  const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+  const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
+  const retryableReason = candidate.state === 'queued' ||
+    candidate.reason === 'ai-post-daily-neuron-quota-exhausted' ||
+    candidate.reason === 'moltbook-post-cooldown' ||
+    candidate.reason === 'utc-daily-post-limit-reached' ||
+    Number(payload.postDraftTechnicalRetryCount ?? 0) === 1;
+  if (!alreadyPending && (recoveryCount !== 0 || !retryableReason)) return false;
+
+  const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
+  if (candidate.nextAttemptAt && !Number.isFinite(nextAttemptMs)) return false;
+  const due = !Number.isFinite(nextAttemptMs) || nextAttemptMs <= nowMs;
+  if (!due && getLondonDate(candidate.nextAttemptAt) !== todayLondon) return false;
+
+  if (!alreadyPending) {
+    if (typeof ports.storage.getPublicActionIntent !== 'function') return false;
+    try {
+      const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+      if (savedIntent) return false;
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      // An unreadable intent is not evidence that a public action was never sent.
+      return false;
+    }
+  }
+
+  const recoveredPayload = {
+    ...payload,
+    postSlotRecoveryAttemptCount: 1,
+    postSlotRecoveryPending: true,
+    postSlotRecoveryAttemptedAt: payload.postSlotRecoveryAttemptedAt ?? now
+  };
+  let recovered;
+  if (due && candidate.state === 'deferred') {
+    const queued = transitionJob(candidate, 'queued', {
+      reason: 'scheduled-post-next-day-recovery-ready',
+      nextAttemptAt: null
+    });
+    recovered = createJob({ ...queued, payload: recoveredPayload });
+  } else {
+    recovered = createJob({ ...candidate, payload: recoveredPayload });
+  }
+  await replaceAndSave(input, ports, candidate, recovered);
+  return true;
+}
+
 async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
+  const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         !['queued', 'deferred'].includes(candidate.state)) continue;
@@ -477,6 +545,10 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
+    // A UTC allowance reset can land exactly on the London date boundary.
+    // Preserve one no-draft/no-intent recovery on the new day; the post still
+    // consumes that day's five-post allowance and keeps its original key.
+    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
       nextAttemptAt: null
@@ -517,7 +589,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
-    if (scheduledLondonDate !== todayLondon) continue;
+    const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
+    if (scheduledLondonDate !== todayLondon && !previousDateRecovery) continue;
 
     let savedIntent;
     try {
@@ -539,6 +612,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       payload: {
         ...payload,
         postSlotRecoveryAttemptCount: 1,
+        postSlotRecoveryPending: previousDateRecovery,
         postSlotRecoveryAttemptedAt: now
       }
     });
@@ -1372,6 +1446,18 @@ export async function runHeartbeat(input, ports) {
         instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
+      if (job.payload?.postSlotRecoveryPending === true) {
+        const recoveryStarted = createJob({
+          ...job,
+          payload: {
+            ...job.payload,
+            postSlotRecoveryPending: false,
+            postSlotRecoveryStartedAt: now
+          }
+        });
+        await replaceAndSave(input, ports, job, recoveryStarted);
+        job = recoveryStarted;
+      }
       let generated;
       try {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
