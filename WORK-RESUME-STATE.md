@@ -1,3 +1,24 @@
+## Resume checkpoint — 2026-12-15T19:46Z
+
+### Work completed in this continuation
+- Rechecked the active PR #479 head: `41f64fe78c3b701ebf2d6c751a7fe94969c764dc`. It is the current exact head of `fix/rusty-d1-budget-migrations-20261215`; do not substitute an older green SHA.
+- Retrieved the failed full-suite job log for run [49630920766](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49630920766). The failure is reproducible source/test incompatibility, not a setup or dependency-install failure: **1,272/1,288 passed, 16 failed**. Failing areas include compact writing prompt expectations, public-readback outcome state transitions, D1 uncertain-action recovery, and shared AI-writer/context assertions. The failing test names and exact assertion excerpts were inspected.
+- Exact-head run [49631204395](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49631204395) is now running the full suite on `41f64fe...`; fast feedback [49631201533](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49631201533) is also running. Offline verification regression run [49631201638](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49631201638) passed. Poll these exact runs before making any pass/fail claim.
+- No production Worker, production D1, KV, secret, model, public Moltbook action or scheduled heartbeat was changed or triggered. Production D1 remains locked until the UTC reset as previously recorded.
+
+### Next actions
+1. Poll the exact-head Source CI and fast-feedback runs above; retrieve logs if they fail.
+2. Group the 16 failures by cause. Separate stale assertion wording from real contract regressions. Preserve strict public-readback/no-resubmit behaviour and D1 fail-closed semantics; update tests only where the new contract is intentional and documented. Fix source where actual behaviour violates the agreed contract.
+3. Re-run exact-head CI after every source/test correction; no partial green run is acceptance.
+4. Finish the independent learning-prompt route checks, then the isolated D1 migration proof and isolated runtime/restart proof after reset.
+5. Keep release blocked until exact-head CI, isolated proof, controlled release and independent Cloudflare readback all pass.
+
+### Known failure clusters from run 49630920766
+- Writing prompts: expected legacy prompt labels/wording and older compact context fields no longer match the current compact prompt shape. Verify intended prompt contract and restore required current context (including verified examples and creative/research data) without exceeding token/Neuron caps.
+- Public-action/readback tests: several fixtures expected `processed`/`completed`/`visible`, while the current code returned `held`/`deferred`/`uncertain`. Determine whether fixtures lack authoritative readback data or the state transition regressed; never loosen evidence requirements merely to satisfy old fixtures.
+- Shared AI writer/runtime: tests expected the old research marker and notification research context, while actual prompts had empty research arrays. Trace the common writer wiring and context construction; fix missing context without adding unnecessary model calls.
+- Full suite at failed SHA: 1,288 tests, 1,272 pass, 16 fail. Offline challenge/verification regression job passed on the same SHA.
+
 ## Immediate handover — 2026-12-15T18:56:38Z
 
 ### Verified live state
