@@ -290,7 +290,10 @@ export function createRustyWorkerRuntime(env, {
     sharedDraftHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPostDraftHistory === 'function'
-          ? await runtime.repository.listPostDraftHistory(5000) : [];
+          // Inspiration selection only examines the newest 40 history rows.
+          // Fetching 5,000 here multiplies D1 row reads without changing any
+          // recent-history, repetition or used-card decision.
+          ? await runtime.repository.listPostDraftHistory(40) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
