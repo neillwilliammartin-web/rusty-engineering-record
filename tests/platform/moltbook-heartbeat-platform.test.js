@@ -371,12 +371,17 @@ test('post readback falls back to the exact unauthenticated public post when aut
   });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-99' });
   assert.equal(result.available, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
+  assert.equal(result.visible, true,
+    'the exact individual record is retrievable even though the public profile listing is unavailable');
+  assert.equal(result.verified, false,
+    'a direct-link lookup alone must not prove profile-listing verification');
+  assert.equal(result.verificationStatus, 'unknown');
   assert.equal(result.remoteId, 'post-99');
   assert.equal(result.profileListed, false);
+  assert.equal(result.renderedListed, null);
+  assert.equal(result.profileReadbackSource, 'public-profile-unavailable');
   assert.equal(result.readbackSource, 'public-individual-post-api-fallback');
-  assert.equal(result.evidence, 'individual-post-confirmed-profile-list-lagging');
+  assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
 test('post readback only confirms exact content, Rusty author and matching time', async () => {
@@ -399,9 +404,10 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    renderedVerificationStatus: 'verified', profileListed: true,
+    renderedVerificationStatus: 'verified', profileListed: true, renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     readbackSource: 'authenticated-individual-post-api',
-    evidence: 'individual-post-and-public-profile-list-confirmed'
+    evidence: 'individual-post-public-profile-list-and-rendered-card-confirmed'
   });
 });
 
@@ -1287,7 +1293,10 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(readback.available, true);
   assert.equal(readback.visible, true);
   assert.equal(readback.verified, true);
-  assert.equal(readback.evidence, 'individual-post-and-public-profile-list-confirmed');
+  assert.equal(readback.evidence, 'individual-post-and-public-profile-api-list-confirmed');
+  assert.equal(readback.profileListed, true);
+  assert.equal(readback.renderedListed, null);
+  assert.equal(readback.profileReadbackSource, 'public-profile-api-only-fallback');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
