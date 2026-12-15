@@ -864,6 +864,8 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
       assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
+      assert.match(firstPrompt, /natural British touch such as daft, cheeky or rubbish/i);
+      assert.match(firstPrompt, /Make the consequence clear with because, so or which means/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
       assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
