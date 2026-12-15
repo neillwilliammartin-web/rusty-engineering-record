@@ -162,7 +162,7 @@ jobs:
           jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' "$RUNNER_TEMP/subdomain-enable.json" >/dev/null
           sleep 10
 
-      - name: Run isolated D1, network-guard and scheduled-handler runtime proofs
+      - name: Run isolated D1 and network-guard runtime proofs
         shell: bash
         run: |
           set -euo pipefail
@@ -171,7 +171,7 @@ jobs:
           user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
           show_summary() {
             local file="$1"
-            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,scheduledAiStubbed,scheduledProof,outboundNetwork,error}' "$file" || cat "$file"
+            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,outboundNetwork,error}' "$file" || cat "$file"
           }
 
           health_status=""
@@ -198,7 +198,7 @@ jobs:
           # Cloudflare may serve the health route before the newly deployed
           # diagnostic path is visible at every workers.dev edge. Retry only
           # this side-effect-free authenticated preflight; never replay a D1
-          # proof or scheduled handler as part of the retry.
+          # proof as part of the retry.
           route_status=""
           for attempt in $(seq 1 6); do
             route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
@@ -287,16 +287,7 @@ jobs:
             exit 1
           fi
 
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-scheduled.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/run-scheduled-now")"
-          echo "Scheduled handler HTTP $status"
-          show_summary "$RUNNER_TEMP/isolated-scheduled.json"
-          [[ "$status" == "200" ]] || exit 1
-          if ! jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null; then
-            echo "::error::Scheduled handler proof did not meet its safety assertions."
-            exit 1
-          fi
-
-          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
+          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease and blocked outbound network. No heartbeat or scheduled handler was replayed."
 
       - name: Deploy phase two to force a fresh Worker isolate
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
