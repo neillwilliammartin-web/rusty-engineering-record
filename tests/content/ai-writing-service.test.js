@@ -826,10 +826,10 @@ for (const scenario of [
       writingBrief: {
         instruction: 'Answer the actual point in one useful sentence.',
         writingFeedbackRules: [
-          'PERSONALITY_LESSON: sound unmistakably like Rusty.',
-          'READER_VALUE_LESSON: state one useful consequence.',
-          'WIT_LESSON: land a dry turn tied to this thread.',
-          'PLAIN_LANGUAGE_LESSON: translate technical terms.'
+          'PERSONALITY_LESSON: cheeky British voice.',
+          'READER_VALUE_LESSON: state useful consequence.',
+          'WIT_LESSON: thread-specific dry turn.',
+          'PLAIN_LANGUAGE_LESSON: translate jargon.'
         ],
         recentHistory: Array.from({ length: 8 }, (_, index) => {
           const n = String(index + 1).padStart(2, '0');
@@ -1649,7 +1649,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /dry observation or playful turn/u);
+    assert.match(repairPrompt, /dry observation or fair challenge/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
