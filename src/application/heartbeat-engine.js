@@ -74,9 +74,18 @@ async function persistPostDraftRecord(ports, record) {
 }
 
 async function persistVerifiedWritingExample(ports, job, intent, publicReadback, evidence, resolution, now) {
-  const review = job?.payload?.postDraftEditorialReview;
+  const isPost = job?.kind === 'post';
+  const isComment = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind);
+  const contentType = isPost ? 'post' : isComment ? 'comment' : null;
+  const review = isPost
+    ? job?.payload?.postDraftEditorialReview
+    : job?.payload?.commentDraftEditorialReview;
+  const text = isPost
+    ? job?.payload?.text
+    : job?.payload?.text ?? job?.payload?.commentText;
+  const stableDraftId = isPost ? job?.payload?.postDraftId : job?.id;
   const remoteId = evidence?.remoteId;
-  const exactPublicProof = job?.kind === 'post' &&
+  const exactPublicProof = Boolean(contentType) &&
     resolution?.state === 'visible' &&
     publicReadback === 'visible' &&
     evidence?.available === true &&
@@ -87,20 +96,21 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
   if (!exactPublicProof || review?.passed !== true ||
       !['gold', 'silver'].includes(review.tier) ||
-      typeof job.payload?.postDraftId !== 'string' || !job.payload.postDraftId ||
-      typeof job.payload?.text !== 'string' || !job.payload.text.trim()) return null;
+      typeof stableDraftId !== 'string' || !stableDraftId ||
+      typeof text !== 'string' || !text.trim()) return null;
 
+  const lane = contentType === 'post' ? 'writing-quality-post' : 'writing-quality-reply';
   return persistPostDraftRecord(ports, {
-    id: 'writing-quality-example:post:' + job.payload.postDraftId,
+    id: 'writing-quality-example:' + contentType + ':' + stableDraftId,
     kind: 'writing-quality-example',
-    lane: 'writing-quality',
+    lane,
     subjectId: job.id,
     createdAt: now,
     status: 'approved',
-    contentType: 'post',
+    contentType,
     tier: review.tier,
     scores: review.scores ?? null,
-    text: job.payload.text.trim().slice(0, 220),
+    text: text.trim().replace(/\\s+/gu, ' ').slice(0, 220),
     publicEvidence: {
       available: true,
       visible: true,
