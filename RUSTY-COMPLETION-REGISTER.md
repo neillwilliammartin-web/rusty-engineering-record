@@ -1,3 +1,21 @@
+## 2026-12-15T08:53:03Z — pooled community-writing budget deployed (Worker v193, PR #425)
+
+**Production release verified:** PR [#425](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/425) merged as `1d2e2fe629a4b32d848866059d5278befe04c3e3`. Worker `rusty-moltbook-live` is v193, version `4c70d261-9b72-4568-ae7b-e5663c3713b1`, deployment `98b395f5-26ec-4891-a8d1-7dc6d94dd4a6`, at **100% traffic**. Exact deployed `index.js` SHA-256: `41e91b86ef3ff5d01cac226b640824ce131901762493cc51cad2c357d2a4e4a7`.
+
+- Exact post-merge Source CI [49501438218](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438218): **1,196/1,196 tests passed**.
+- Isolated runtime [49501438206](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438206): **PASS** — isolated D1, blocked outbound network, scheduled handler, fresh-isolate restart/persistence and diagnostic cleanup.
+- Automatic controlled production release [49501743652](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501743652): **PASS** — exact artifact, bindings, traffic and Cron independently verified.
+- **Root cause from 08:15:** the ordinary community writer was split across small child budgets. The initial-discussion child had 205.35 Neurons left and rejected a 206-Neuron request; conversation returns had settled at 333.99 over their 306 child cap, while the overall AI working pool still had 6,527 Neurons available. Rusty therefore did not call the provider and made no public comment.
+- **Fix:** ordinary community comments, initial discussions, follow-ups and repairs now share their combined existing **4,033-Neuron** parent allowance. Child attribution remains separate. Notification replies (1,023), verification (3,570), scheduled posts (995) and research (114) remain separate. Global working allocation remains **9,735/10,000** with **265** reserved.
+- **Legacy D1 compatibility:** older same-day reservations whose chain did not yet include the new parent are included in pool totals by read-only queries. No production data backfill, D1 migration, new quota or paid resource.
+- **Regression tests:** reproduced the exact 08:15 remaining205.35/reservation206 case; verified legacy reservation accounting; verified the notification and verification budgets remain protected; reran the full-day AI workload and D1 restart/network isolation gates.
+- **08:45 post-v192 evidence:** one notification inference returned a provider error and no draft candidate; inbox GET failed after three attempts; two public actions were held for readback. This is not an editorial draft failure and no public write was attempted. These external Moltbook read/connectivity errors remain outstanding.
+- **Live SLO:** **23/50 first-pass drafts (46.0%)** and **0/15 first-pair challenges (0%)**. The 99% live targets remain unmet. Offline benchmarks do not count as live acceptance.
+- Runtime remains ONLINE; D1/AI bindings, Rusty identity, public actions, live-test false and Cron `15,45 * * * *` unchanged. No manual heartbeat, challenge replay or public test write.
+- Next live acceptance: natural **09:15 UTC** heartbeat; no manual trigger.
+
+---
+
 ## 2026-12-15T08:47:57Z — natural 08:45 heartbeat completed-with-holds on v192
 
 - Heartbeat `rusty-online-20261215084500000` completed at 08:47:57 UTC with holds. **0 public actions attempted or confirmed**; two existing thread actions were held because authoritative public readback was unavailable. Neither was resubmitted.
