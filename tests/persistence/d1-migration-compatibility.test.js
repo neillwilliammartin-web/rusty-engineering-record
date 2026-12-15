@@ -226,6 +226,71 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state IN ('queued','deferred') ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 50",
     'idx_rusty_runtime_job_open_due'
   );
+
+  const recoverableReasons = [
+    'reused-reservation-readback-unavailable-or-not-authoritative',
+    'reused-reservation-not-visible-after-accepted-or-unknown-transport',
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'conversation-record-save-not-confirmed',
+    'community-action-recovery-could-not-be-confirmed',
+    'public-action-outcome-uncertain',
+    'public-action-intent-conflict',
+    'public-readback-unavailable',
+    'public-readback-not-confirmed'
+  ].map(reason => "'" + reason + "'").join(',');
+  const actualOpenJobsQuery = `SELECT job.payload_json FROM rusty_runtime_records AS job
+    WHERE job.record_type='job' AND (
+      job.state IN ('queued','deferred')
+      OR (
+        job.state='held'
+        AND json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
+        AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+        AND EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS intent
+          WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS outcome
+              WHERE outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+            )
+            OR EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS outcome
+              WHERE outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          )
+        )
+      )
+    )
+    ORDER BY job.priority ASC,
+      CASE
+        WHEN EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS intent
+          WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
+        ) THEN 1
+        WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+        WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasons}) THEN 1
+        ELSE 0
+      END ASC,
+      COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT 50`;
+  assertUsesIndex(
+    database,
+    'Actual open-job query used by each heartbeat',
+    actualOpenJobsQuery,
+    'idx_rusty_runtime_job_open_due'
+  );
+  assertUsesIndex(
+    database,
+    'Recoverable held jobs used by each heartbeat',
+    `SELECT job.payload_json FROM rusty_runtime_records AS job
+      WHERE job.record_type='job' AND job.state='held'
+        AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','follow-agent','thread-participation')
+        AND json_extract(job.payload_json,'$.reason') IN (${recoverableReasons})
+      ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT 200`,
+    'idx_rusty_runtime_jobs_due'
+  );
   assertUsesIndex(
     database,
     'Running jobs for stale-run inspection',
