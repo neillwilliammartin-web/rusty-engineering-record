@@ -63,7 +63,7 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.sloEligible, false);
   assert.equal(result.sloPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 6);
+  assert.equal(result.sloVersion, 7);
 });
 
 
@@ -90,7 +90,7 @@ test('a later repair review cannot make an output-limited first attempt eligible
   assert.equal(result.sloPass, false);
   assert.equal(result.sloRepairedPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 6);
+  assert.equal(result.sloVersion, 7);
 });
 
 test('an explicit first-attempt editorial rejection stays eligible when repair reservation is denied', () => {
@@ -113,4 +113,52 @@ test('an explicit first-attempt editorial rejection stays eligible when repair r
   assert.equal(result.sloPass, false);
   assert.equal(result.sloFirstPass, false);
   assert.equal(result.outcomeClass, 'quality-failure');
+});
+
+
+test('deterministic first-attempt validator failures remain eligible misses', () => {
+  for (const failure of [
+    'notification-reply-incomplete-or-too-long',
+    'comment-too-long',
+    'comment-incomplete-or-unpunctuated',
+    'post-incomplete-or-unpunctuated'
+  ]) {
+    const result = classifyWritingDraftOutcome({
+      accepted: false,
+      reason: failure,
+      firstAttemptFailure: failure,
+      repairAttempts: 0
+    }, failure === 'post-incomplete-or-unpunctuated' ? 'post' : 'comment');
+    assert.equal(result.firstAttemptQualityCheckCompleted, true, failure);
+    assert.equal(result.qualityCheckCompleted, true, failure);
+    assert.equal(result.sloEligible, true, failure);
+    assert.equal(result.sloFirstPass, false, failure);
+    assert.equal(result.outcomeClass, 'quality-failure', failure);
+    assert.equal(result.sloVersion, 7, failure);
+  }
+});
+
+test('a repair accepted after an output-limited first attempt is technical recovery, not an SLO pass', () => {
+  const result = classifyWritingDraftOutcome({
+    accepted: true,
+    reason: 'accepted-after-repair',
+    firstAttemptFailure: 'ai-response-output-limited',
+    firstAttemptDiagnostics: { reasons: ['output-limit'] },
+    draftDiagnostics: {
+      valid: true,
+      editorialReview: {
+        total: 9,
+        scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 }
+      }
+    },
+    repairAttempts: 1
+  }, 'comment');
+  assert.equal(result.firstAttemptQualityCheckCompleted, false);
+  assert.equal(result.finalQualityCheckCompleted, true);
+  assert.equal(result.sloEligible, false);
+  assert.equal(result.sloPass, false);
+  assert.equal(result.sloRepairedPass, false);
+  assert.equal(result.qualityCheckPassed, true);
+  assert.equal(result.outcomeClass, 'technical-recovery');
+  assert.equal(result.sloVersion, 7);
 });
