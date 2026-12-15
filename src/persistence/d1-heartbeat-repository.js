@@ -317,10 +317,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          WHERE r.status IN ('pending','uncertain')
          ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
+      // Reuse the running-job and reservation rows already read above.
+      // Re-reading those tables inside the owner CTE doubled their daily D1
+      // row-read cost on every stale-run inspection.
+      const reservationJobIds=reservations.map((item)=>item.job_id).filter(Boolean);
+      const communityOwnerJobIds=communityReservations.map((item)=>item.owner_job_id).filter(Boolean);
       const intentRows=await all(
         `WITH action_owners(record_id) AS (
-           SELECT record_id FROM rusty_runtime_records
-            WHERE record_type='job' AND state='running'
+           SELECT value FROM json_each(?)
            UNION
            SELECT record_id FROM (
              SELECT record_id FROM rusty_runtime_records
@@ -328,16 +332,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               ORDER BY created_at ASC,record_id ASC LIMIT 2000
            )
            UNION
-           SELECT job_id FROM rusty_usage_reservations
-            WHERE status IN ('pending','unknown') AND job_id IS NOT NULL
+           SELECT value FROM json_each(?)
            UNION
-           SELECT j.record_id FROM rusty_community_action_reservations r
-           JOIN rusty_runtime_records j
-             ON j.record_type='job'
-            AND substr(r.idempotency_key,1,
-                  length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
-                = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
-            WHERE r.status IN ('pending','uncertain')
+           SELECT value FROM json_each(?)
          )
          SELECT intent.record_id,intent.parent_id,intent.payload_json,
                 owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
@@ -348,7 +345,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          LEFT JOIN rusty_runtime_records AS outcome
            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
          WHERE intent.record_type='action_intent'
-         ORDER BY intent.created_at ASC,intent.record_id ASC`
+         ORDER BY intent.created_at ASC,intent.record_id ASC`,
+        JSON.stringify(runningIds),JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds)
       );
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
