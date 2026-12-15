@@ -2059,6 +2059,46 @@ test('normalizes raw multi-part AI values at the final handler boundary before s
   assert.equal(saved.at(-1).verifiedInterpretation.operator, '+');
 });
 
+test('source-grounded force-gain fallback handles the captured noisy challenge when GPT-OSS returns an error object', async () => {
+  const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const solverPasses = [];
+  const saved = [];
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'isolated-force-gain-key',
+    clock: () => Date.parse('2026-12-15T05:15:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      solverPasses.push(pass);
+      return { error: 'model could not return structured operands' };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'force-gain-fallback-test' });
+    }
+  });
+
+  const result = await handler({
+    success: true,
+    data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_force_gain_fallback_20261215',
+        challenge_text: challengeText,
+        expires_at: '2026-12-15T05:20:00.000Z'
+      }
+    }
+  }, { actionId: 'force-gain-fallback-test', kind: 'post' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(solverPasses, [1, 2], 'both independent parses must still run');
+  assert.equal(submitted.answer, '75.00');
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+});
+
 test('final handler normalizer rejects competing values in raw AI arrays without submitting a challenge answer', async () => {
   const challengeText = 'A force of fifty newtons gains twenty five more. What is the total force?';
   let verificationCalls = 0;
