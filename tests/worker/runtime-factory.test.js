@@ -241,7 +241,7 @@ test('runtime persists a safe provider failure category without storing the raw 
 
 test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
   const outputs = [
-    'That queue is a proper wet biscuit, but checking the saved result stops the same job twice.',
+    'That queue’s a soggy biscuit; checking the saved result stops the same job wasting everyone’s afternoon.',
     'I reckon the parser is a daft fortune teller, but check the source before it invents numbers.',
     'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
     'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
