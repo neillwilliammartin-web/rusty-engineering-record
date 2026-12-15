@@ -2152,8 +2152,20 @@ function sanitiseLearningAttempt(item) {
 }
 
 function findStructuredSolverPayload(value, depth = 0) {
+  if (depth >= 4) return null;
+  if (Array.isArray(value)) {
+    // Accept one unambiguous structured payload inside a bounded content array.
+    // Multiple different solver objects are ambiguous and must remain held.
+    if (value.length > 16) return null;
+    const candidates = value.map(item => findStructuredSolverPayload(item, depth + 1)).filter(Boolean);
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+  if (typeof value === 'string') {
+    const parsed = parseJson(value);
+    return parsed ? findStructuredSolverPayload(parsed, depth + 1) : null;
+  }
   const record = obj(value);
-  if (!record || depth >= 4) return null;
+  if (!record) return null;
   const operandKeys = [
     'value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount',
     'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'
@@ -2164,13 +2176,28 @@ function findStructuredSolverPayload(value, depth = 0) {
   const hasOperandB = ['operandB', 'b'].some(key =>
     Object.hasOwn(record, key) && strictModelScalar(record[key], operandKeys) !== null
   );
+  const evidenceA = strictModelEvidence(record.aE ?? record.operandAEvidence);
+  const evidenceB = strictModelEvidence(record.bE ?? record.operandBEvidence);
+  // Missing scalar fields may be recovered only from explicit, verbatim
+  // number phrases; normalizeChallengeSolverOutput and the local source,
+  // unit, arithmetic and independent-parse checks still have to agree.
+  const hasEvidenceOperands = Boolean(evidenceA && evidenceB &&
+    Number.isFinite(parseLeadingNumberEvidence(evidenceA)) &&
+    Number.isFinite(parseLeadingNumberEvidence(evidenceB)));
+  const hasOperationEvidence = Boolean(strictModelEvidence(record.opE ?? record.operationEvidence));
+  const hasQuestionEvidence = Boolean(strictModelEvidence(record.qE ?? record.questionEvidence ?? record.q));
   const hasOperator = ['operator', 'op'].some(key =>
     typeof record[key] === 'string' && Boolean(record[key].trim())
   );
-  // Skip wrapper objects with placeholder operand keys; stop only at a
-  // payload with two unambiguous operands and an explicit operation.
+  const hasConfidence = strictModelConfidence(record) !== null;
+  // Skip wrappers with placeholder fields; accept only complete, unambiguous
+  // numeric operands or exact quoted operand evidence plus a strict confidence.
   if (hasOperandA && hasOperandB && hasOperator) return record;
-  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  if (hasEvidenceOperands && hasOperationEvidence && hasQuestionEvidence && hasOperator && hasConfidence) return record;
+  const envelopeKeys = [
+    'response', 'result', 'data', 'output', 'content', 'parsed', 'json',
+    'message', 'choices', 'payload', 'arguments', 'structured_output'
+  ];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => findStructuredSolverPayload(record[key], depth + 1))
@@ -2208,17 +2235,17 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_200) return null;
-    const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
+    if (basePrompt.length > 1_900) return null;
+    const lessonBudget = Math.max(0, 1_900 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_200) return null;
+    if (prompt.length > 1_900) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 256,
+      max_tokens: 384,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
@@ -2274,7 +2301,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
           ? usage.output_tokens : null,
       structuredKeys: rawParsed ? Object.keys(rawParsed).slice(0, 12) : [],
       nestedFieldKeys: rawParsed ? Object.fromEntries(
-        ['operandA', 'operandB', 'confidence', 'aE', 'bE', 'opE', 'qE']
+        ['operandA', 'operandB', 'confidence', 'numeric_confidence', 'numericConfidence', 'aE', 'bE', 'opE', 'qE']
           .filter(key => obj(rawParsed[key]))
           .map(key => [key, Object.keys(obj(rawParsed[key]) ?? {}).slice(0, 8)])
       ) : {}
