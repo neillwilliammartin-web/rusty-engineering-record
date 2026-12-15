@@ -2381,9 +2381,22 @@ export function createMoltbookVerificationHandler({
           : correctlyQuarantinedAmbiguity
             ? 'safe-quarantine'
             : 'failed';
-      // Every real, well-formed challenge belongs in the pass-rate denominator.
-      // A safe quarantine is correct security behaviour, but it is not a passed challenge.
-      const challengeSloEligible = challengeReliabilityClass !== 'ineligible';
+      // A correctly held ambiguous challenge is reported separately from
+      // solver accuracy. It must never be counted as a successful solve or
+      // used to inflate the eligible first-pass denominator.
+      const challengeSloEligible = !['ineligible', 'safe-quarantine'].includes(challengeReliabilityClass);
+      const firstParse = verificationAttempts.find(attempt => attempt.pass === 1);
+      const secondParse = verificationAttempts.find(attempt => attempt.pass === 2);
+      const challengeSloFirstPass = challengeReliabilityClass === 'passed' &&
+        firstParse?.acceptedByLocalChecks === true &&
+        secondParse?.acceptedByLocalChecks === true &&
+        verifiedInterpretation?.solverPasses?.[0] === 1 &&
+        verifiedInterpretation?.solverPasses?.[1] === 2;
+      const challengeSloFinalPass = challengeReliabilityClass === 'passed';
+      const challengeSloRepairedPass = challengeSloFinalPass && !challengeSloFirstPass &&
+        verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true);
+      const challengeSloInternalRetryPass = challengeSloFinalPass && !challengeSloFirstPass &&
+        verificationAttempts.some(attempt => attempt.pass >= 5 && attempt.acceptedByLocalChecks === true);
       let learningRecordSaved = false;
       if (typeof saveAttempt === 'function') {
         const record = {
@@ -2394,11 +2407,14 @@ export function createMoltbookVerificationHandler({
           decision: result.decision ?? null,
           challengeReliabilityClass,
           challengeSloEligible,
-          challengeSloPass: challengeReliabilityClass === 'passed',
-          challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.slice(0, 2).length === 2 && verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks === true),
-          challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
+          challengeSloPass: challengeSloFirstPass,
+          challengeSloFirstPass,
+          challengeSloFinalPass,
+          challengeSloRepairedPass,
+          challengeSloInternalRetryPass,
+          challengeSloTargetMetric: 'first-pass-verification',
           challengeSloTargetPercent: 99,
-          challengeSloVersion: 3,
+          challengeSloVersion: 4,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
