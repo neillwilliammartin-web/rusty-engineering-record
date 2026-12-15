@@ -508,7 +508,9 @@ async function finish(input, ports, now, status, details = {}) {
     const observedAt = timestamp(ports.clock.now());
     if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; /* A clock refresh must not prevent safe heartbeat completion. */ }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    /* A clock refresh must not prevent safe heartbeat completion. */
+  }
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
   const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
   const skipResearch = details.skipResearch === true || deadlineReached;
