@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'A retry without a saved result is a photocopier on autopilot; check first, or the same action gets printed twice.', usage: { neurons: 12 } }
+      { response: 'Check the worker's saved result first, because otherwise the API becomes a bloody photocopier; but that's fixable.', usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -971,7 +971,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /change the angle/i);
+  assert.match(prompt, /change the thought, angle and sentence shape/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1460,7 +1460,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Without the receipt, we're asking the till to testify from memory; even a dodgy geezer needs proof.", usage: { neurons: 12 } };
+      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
