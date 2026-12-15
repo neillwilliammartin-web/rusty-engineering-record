@@ -1,7 +1,6 @@
 name: Rusty controlled production release
 # Sole owner-authorized production promotion path.
-# Normal route: an owner-originated release-branch push passes exact-source CI and isolated runtime proof,
-# then triggers this guarded workflow_run promotion automatically. Exact-SHA manual dispatch is emergency-only.
+# Production promotion is manual-dispatch only; isolated runtime success never triggers production.
 
 on:
   workflow_dispatch:
