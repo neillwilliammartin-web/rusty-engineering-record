@@ -612,7 +612,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
+  assert.ok(prompt.includes('“total” alone is no cue'), 'total-only wording must remain non-actionable');
   assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
   assert.equal(prompt.includes('99.00'), false);
@@ -634,7 +635,7 @@ test('verification parses use distinct A and B instructions and scope correction
   assert.match(prompts[1], /Independent parse B:/u);
   assert.doesNotMatch(prompts[1], /Independent parse A:/u);
   assert.match(prompts[2], /Independent parse A:/u);
-  assert.match(prompts[2], /One controlled correction pass: Correct once from source; return fresh JSON/u);
+  assert.match(prompts[2], /One controlled correction pass: One controlled correction: fresh JSON from source; return fresh JSON/u);
   assert.doesNotMatch(prompts[0], /One controlled correction pass/u);
   assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
 });
@@ -674,7 +675,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
-    assert.match(prompt, /count only the same explicitly named source/iu);
+    assert.match(prompt, /Identical force sources: same named source only; count is scalar multiplication, not vector addition/iu);
     assert.ok(prompt.includes('Keep compound numbers whole; Factor of N means multiply; “total” alone is no cue; quote “thirty two”, not 32.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
@@ -1059,7 +1060,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Correct once from source/iu);
+  assert.match(prompt, /One controlled correction: fresh JSON from source/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
@@ -1722,7 +1723,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
-  assert.match(captured.input.messages[0].content, /distinct, finite numeric operands grounded in the source/u);
+  assert.match(captured.input.messages[0].content, /Choose two distinct finite source operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /OCR, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
@@ -2887,8 +2888,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /Choose two distinct finite source operands/u);
   assert.match(prompt, /OCR, units and counted nouns/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
+  assert.ok(prompt.includes('units alone are not operands.'));
+  assert.ok(prompt.includes('a count may scale one quantity.'));
 });
 
 
@@ -2922,7 +2923,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
       'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
     ] }] }]
   });
-  assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
+  assert.ok(prompt.includes('Quote exact source phrases.'));
   assert.ok(prompt.includes('total alone is not an operation cue'));
 });
 
