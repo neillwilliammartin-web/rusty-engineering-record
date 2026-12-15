@@ -317,7 +317,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(communityBudget.used > 0);
   assert.equal(communityWritingBudget.dailyLimit, 1_239);
   assert.ok(communityWritingBudget.used > 0);
-  assert.equal(notificationBudget.dailyLimit, 435);
+  assert.equal(notificationBudget.dailyLimit, 522);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 522);
 
