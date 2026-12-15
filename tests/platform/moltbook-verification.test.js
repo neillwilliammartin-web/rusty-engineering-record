@@ -778,7 +778,7 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     assert.equal(parsed.opE, 'slows by');
     assert.equal(parsed.qE, 'new speed');
     assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
-    assert.equal(parsed._responseDiagnostics.structuredPayloadDirect, expectedStructuredPayload);
+    assert.equal(parsed._responseDiagnostics.structuredPayloadDirect, expectedStructuredPayload, JSON.stringify(parsed._responseDiagnostics));
     assert.equal(parsed._responseDiagnostics.messageContentType, 'object');
     assert.ok(parsed._responseDiagnostics.messageContentKeys.length > 0);
   }
