@@ -2113,6 +2113,56 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
+test('expiry finds a legacy deterministic reply job when the saved notification job ID is stale', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:legacy-expiry';
+  const commentId = 'legacy-expiry-comment';
+  const actualJobId = 'notification-reply-short-v2:' + commentId;
+  const staleJobId = 'notification-reply:stale-' + commentId;
+  const job = createJob({
+    id: actualJobId, idempotencyKey: actualJobId, kind: 'notification-reply',
+    sourceId: 'legacy-expiry-post', priority: 3, reason: 'notification-draft-content-rejected',
+    state: 'queued', createdAt: '2026-12-01T12:04:00.000Z',
+    scheduledAt: '2026-12-01T12:04:00.000Z',
+    payload: { notificationId, postId: 'legacy-expiry-post', notificationReceivedAt: '2026-12-01T12:04:00.000Z' }
+  });
+  repository.jobs.set(actualJobId, job);
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-01T12:04:00.000Z',
+    source: 'moltbook-post-comment', postId: 'legacy-expiry-post',
+    commentId, authorName: 'OldAgent', content: 'A legacy comment that must expire.',
+    acknowledgedAt: null, replyJobId: staleJobId
+  });
+  repository.listPendingNotificationsWithJobs = async limit =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt && !item.expiredAt)
+      .slice(0, limit)
+      .map(item => ({ ...item, linkedReplyJob: null }));
+
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-12T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'legacy-expiry-post', comment_id: commentId }] }; },
+      async getPostComments() {
+        return { comments: [{
+          id: commentId, content: 'A legacy comment that must expire.',
+          author: { name: 'OldAgent' }, created_at: '2026-12-01T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { draftCount += 1; return { text: 'This must never be drafted.' }; }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.expiredNotifications, 1);
+  assert.equal(result.expiredReplyJobs, 1);
+  assert.equal(repository.jobs.get(actualJobId).state, 'failed');
+  assert.equal(repository.jobs.get(actualJobId).reason, 'notification-reply-expired');
+  assert.equal(draftCount, 0);
+});
+
 test('interleaves the oldest durable comment-read retry after one normal post in a two-post budget', async () => {
   const repository = makeRepository();
   await repository.setNotificationCommentPageState('failed-post', {
