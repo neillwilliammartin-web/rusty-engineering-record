@@ -388,7 +388,10 @@ export function createRustyWorkerRuntime(env, {
   };
 
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
-    const reasons = result?.draftDiagnostics?.reasons ?? [];
+    const reasons = [
+      ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : []),
+      ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
+    ];
     const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
     const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
     if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
@@ -396,7 +399,9 @@ export function createRustyWorkerRuntime(env, {
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
       lane: 'writing-quality', subjectId: null, createdAt, status: 'rejected',
-      contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons
+      contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons,
+      firstPassFailure: true,
+      finalOutcome: result?.accepted === true ? 'repaired-pass' : 'rejected'
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try {
@@ -472,6 +477,9 @@ export function createRustyWorkerRuntime(env, {
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
       firstAttemptEditorialScores,
       diagnosticReasons,
+      appliedFeedbackRules: (Array.isArray(input.appliedWritingFeedbackRules)
+        ? input.appliedWritingFeedbackRules : []).slice(0, 6)
+        .filter(rule => typeof rule === 'string').map(rule => rule.slice(0, 240)),
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
         // The writer exposes only a short allow-listed provider category here;
@@ -586,8 +594,12 @@ export function createRustyWorkerRuntime(env, {
     });
     if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
-    if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
-    await recordWritingDraftOutcome(input, drafted, kind, lane);
+    const outcomeInput = { ...input, appliedWritingFeedbackRules: writingFeedbackRules };
+    if (drafted?.accepted !== true ||
+        (Array.isArray(drafted?.firstAttemptDiagnostics?.reasons) && drafted.firstAttemptDiagnostics.reasons.length > 0)) {
+      await recordWritingDraftFeedback(outcomeInput, drafted, kind, lane);
+    }
+    await recordWritingDraftOutcome(outcomeInput, drafted, kind, lane);
     return drafted;
   };
   runtime.ports.research = {
@@ -656,12 +668,17 @@ export function createRustyWorkerRuntime(env, {
     });
     if (drafted?.accepted === true) rememberRecentComment(drafted);
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
-    if (!drafted || drafted.accepted !== true) {
-      await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
-      await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
+    const outcomeInput = {
+      ...input,
+      appliedWritingFeedbackRules: creativeContext.writingFeedbackRules ?? []
+    };
+    if (!drafted || drafted.accepted !== true ||
+        (Array.isArray(drafted?.firstAttemptDiagnostics?.reasons) && drafted.firstAttemptDiagnostics.reasons.length > 0)) {
+      await recordWritingDraftFeedback(outcomeInput, drafted, 'comment', 'notification-reply');
+      await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
       return drafted;
     }
-    await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
+    await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
     return {
       ...drafted,
       creativeContext: {
