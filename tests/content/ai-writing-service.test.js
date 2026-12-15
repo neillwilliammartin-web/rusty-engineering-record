@@ -1370,7 +1370,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
   assert.match(prompts[1], /fresh, specific dry aside/u);
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
-  assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
+  assert.match(prompts[1], /fresh, specific dry aside|absurdly precise comparison/u);
   assert.match(prompts[1], /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
 });
 
