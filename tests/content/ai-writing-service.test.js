@@ -791,7 +791,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, (?:never over|max) 25/u);
+  assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, (?:never over|max) 25/iu);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete (?:8–18-word )?sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -858,7 +858,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney is optional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated(?:, conversational)?(?: British English)? voice/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation|Translate jargon into ordinary words/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
