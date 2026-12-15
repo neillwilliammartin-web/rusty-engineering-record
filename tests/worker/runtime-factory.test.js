@@ -246,7 +246,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
     'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
     'That queue is a proper stale start, but checking the saved result would settle the question.',
-    'Why does the team trust an old permission list without checking who still needs access?'
+    'Keep the permission list current because even a daft bouncer checks who is still on it.'
   ];
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({
@@ -356,7 +356,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(fourth.repairAttempts, 1);
   assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
     'the check catches a repeated opening from an older comment, not just the latest one');
-  assert.match(fourth.text, /^Why does the team/u);
+  assert.match(fourth.text, /^Keep the permission list/u);
   assert.equal(aiCalls.length, 6);
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
