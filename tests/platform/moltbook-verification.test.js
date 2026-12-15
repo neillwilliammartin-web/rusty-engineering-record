@@ -1060,7 +1060,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
   assert.ok(prompt.includes('quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns'));
- assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
+ assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
  assert.ok(prompt.includes('qE quotes the exact final question. opE quotes the exact source cue or symbol proving +, -, * or /.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
