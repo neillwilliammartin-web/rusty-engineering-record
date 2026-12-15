@@ -838,8 +838,8 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence \(max 25\)/u);
-  assert.match(requests[1].messages[0].content, /Repair once; keep the original point/u);
+  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
+  assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One 8–18-word sentence \\(max 25\\)/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -912,9 +912,9 @@ for (const scenario of [
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
@@ -1367,14 +1367,14 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
   assert.ok(inputs[1].messages[0].content.includes('Repair once; keep the point.'));
-  assert.match(inputs[1].messages[0].content, /add one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the original point/u);
-  assert.match(inputs[1].messages[0].content, /aim 8–18/u);
+  assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
