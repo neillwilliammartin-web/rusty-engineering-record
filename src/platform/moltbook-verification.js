@@ -2165,13 +2165,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_200) return null;
-    const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
+    if (basePrompt.length > 2_300) return null;
+    const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_200) return null;
+    if (prompt.length > 2_300) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
