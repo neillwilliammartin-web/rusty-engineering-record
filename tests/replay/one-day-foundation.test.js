@@ -115,7 +115,7 @@ test('48-Cron-wake day replay completes five posts, thirty community comments an
     });
 
     const result = await handler({
-      cron: '*/15 * * * *',
+      cron: '15,45 * * * *',
       scheduledTime: triggerMs
     }, { offlineOnly: true });
 
