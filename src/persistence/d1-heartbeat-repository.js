@@ -311,9 +311,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          FROM rusty_community_action_reservations r
          LEFT JOIN rusty_runtime_records j
            ON j.record_type='job'
-          AND substr(r.idempotency_key,1,
-                length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
-              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
+          AND instr(r.idempotency_key, ':community:') > 0
+          AND j.idempotency_key = substr(
+            r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
+          )
          WHERE r.status IN ('pending','uncertain')
          ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
