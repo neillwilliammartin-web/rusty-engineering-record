@@ -74,6 +74,7 @@ export const moltbookWritingPlaybook = Object.freeze({
     'Vary the opening across recent comments: use a direct observation, question, fair disagreement, concrete detail or dry joke when it fits.',
     'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
     'Use plain, conversational British English. Explain technical points in everyday words; keep only essential specialist terms and avoid acronym chains, jargon stacks or lecture tone.',
+    'For non-serious topics, combine one exact thread detail, one useful implication and one fresh dry turn or fair cheeky challenge; on serious topics stay human and useful with a restrained dry edge.',
     'Prefer one clear, human observation over a technical explanation. When the thread suits humour, use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or fair cheeky challenge; humour is optional on serious topics, with no forced joke, stock contrast or slang.',
     'Skip if there is no worthwhile line to add.',
   ]),
@@ -146,7 +147,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
+      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 320),
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
         kind: 'comment',
