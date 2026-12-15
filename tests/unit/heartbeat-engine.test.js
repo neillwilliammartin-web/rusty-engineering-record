@@ -557,7 +557,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const learnedDrafts = [{
-    kind: 'writing-draft-learning',
+    kind: 'writing-draft-learning', lane: 'writing-quality', contentType: 'post',
     status: 'rejected',
     diagnosticReasons: [
       'editorial-reader-value-needs-improvement',
@@ -565,6 +565,13 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
       'editorial-score-below-threshold'
     ]
   }];
+  // The newest mixed-history window is full of unrelated records; the
+  // indexed writing-lesson read must still recover this older post lesson.
+  const mixedResearchHistory = Array.from({ length: 100 }, (_, index) => ({
+    id: 'newer-mixed-research-' + index,
+    kind: 'rss-item', status: 'new', createdAt: '2026-12-07T08:59:00.000Z'
+  }));
+  const researchQueries = [];
   let writingInput;
   let expectedText;
   const writing = { async draftPost(input) {
@@ -573,7 +580,14 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     return { accepted: true, text: expectedText };
   } };
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
-    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return learnedDrafts; } } });
+    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: {
+      async listResearchRecords(options = {}) {
+        researchQueries.push(options);
+        if (options.kind === 'writing-draft-learning') return learnedDrafts;
+        if (options.kind === 'writing-quality-example') return [];
+        return mixedResearchHistory;
+      }
+    } });
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
@@ -590,6 +604,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
+  assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
+    'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
     'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
