@@ -919,7 +919,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.', recentHistory },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800
     });
 
     assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
@@ -959,7 +959,7 @@ for (const scenario of [
     assert.match(repairPrompt, /Repair once/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
@@ -1271,7 +1271,7 @@ test('verified post example and comedian technique survive scheduled-post compac
   });
   assert.match(prompt, /VERIFIED POST CRAFT EXAMPLE/u);
   assert.match(prompt, /comedian-technique/u);
-  assert.match(prompt, /Craft only; never copy/u);
+  assert.match(prompt, /Verified public example; study craft only\. Never copy/u);
 });
 
 test('successful writing examples enter the model prompt only as bounded craft references', async () => {
