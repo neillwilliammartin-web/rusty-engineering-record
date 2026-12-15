@@ -2376,7 +2376,9 @@ export function createMoltbookVerificationHandler({
           : correctlyQuarantinedAmbiguity
             ? 'safe-quarantine'
             : 'failed';
-      const challengeSloEligible = !['ineligible', 'safe-quarantine'].includes(challengeReliabilityClass);
+      // Every real, well-formed challenge belongs in the pass-rate denominator.
+      // A safe quarantine is correct security behaviour, but it is not a passed challenge.
+      const challengeSloEligible = challengeReliabilityClass !== 'ineligible';
       let learningRecordSaved = false;
       if (typeof saveAttempt === 'function') {
         const record = {
