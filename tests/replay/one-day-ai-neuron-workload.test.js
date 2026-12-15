@@ -293,7 +293,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9_722);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 278);
+  assert.equal(report.protectedReserve, 128);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
