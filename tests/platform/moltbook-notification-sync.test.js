@@ -2031,7 +2031,7 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
 
 test('saved notification backlog uses public comment reads after authenticated connection failures without moving the inbox cursor', async () => {
   const repository = makeRepository();
-  const notificationId = 'moltbook-notification:public-fallback-comment';
+  const notificationId = 'moltbook-notification:comment-public-fallback';
   const postId = 'post-public-fallback';
   const commentId = 'comment-public-fallback';
   repository.notifications.set(notificationId, {
