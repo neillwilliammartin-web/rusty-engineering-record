@@ -2202,7 +2202,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
-      'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE/bE/opE/qE; no nested objects.',
+      'Return one JSON object only with exactly these keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. operandA, operandB and confidence are top-level JSON numbers; operator and aE/bE/opE/qE are strings. No nested objects, arrays, prose or extra keys.',
       'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
@@ -2218,7 +2218,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 256,
+      max_tokens: 320,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
