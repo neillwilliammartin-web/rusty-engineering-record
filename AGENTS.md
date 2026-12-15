@@ -25,6 +25,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - A failed source or isolated gate blocks production release.
 - Do not change production Cron, bindings, secrets, D1, public-action switches or traffic during an ordinary audit or test.
 - Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
+- The owner target is at least 99% in every applicable department. Use the separate eligible denominators and sample rules in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`; never blend unrelated rates, force irrelevant public actions, or describe an immature sample as achieved. Draft first-pass quality, challenge first-pair verification, operational completion and exact public verification are separate measures.
 - Rusty has exactly two operating modes: ONLINE and OFFLINE. Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, because durable runtime state cannot then be safely read; preserve the exact D1 resource and UTC reset. Workers AI Neuron exhaustion is an AI-lane hold, not a whole-Worker OFFLINE state: keep Rusty ONLINE and continue non-AI work where safe. Task failures, held work, verification uncertainty and transient infrastructure failures must leave Rusty ONLINE.
 - Do not manually edit the production operation-mode D1 row to force ONLINE. The deployed scheduler normalizes legacy observation/normal/paused values on its first safe wake, while preserving a genuine allowance-exhaustion lock.
 - A held item must not starve unrelated work or Profile A/Profile B.
