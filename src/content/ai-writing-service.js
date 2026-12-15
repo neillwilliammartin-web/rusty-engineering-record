@@ -571,7 +571,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         })).filter(item => item.category),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 180)).filter(Boolean),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 1).map(item => ({
+      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
         text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
