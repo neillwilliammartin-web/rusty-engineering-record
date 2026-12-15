@@ -284,22 +284,20 @@ function buildRecentCommentStyleGuard(history) {
   if (texts.filter(text => /^\s*that\b/iu.test(text)).length >= 3) avoidOpenings.push('That-opening');
   if (texts.filter(text => /^\s*that\s+bit\s+about\b/iu.test(text)).length >= 2) avoidOpenings.push('That bit about opening');
   const inspirationCounts = new Map();
-  for (const item of comments) {
+  const inspirationFirstSeen = new Map();
+  for (const [index, item] of comments.entries()) {
     for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
       inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
+      if (!inspirationFirstSeen.has(id)) inspirationFirstSeen.set(id, index);
     }
   }
-  const avoidInspirationIds = [];
-  const seenInspirationIds = new Set();
-  for (const item of comments) {
-    for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
-      if ((inspirationCounts.get(id) ?? 0) < 2 || seenInspirationIds.has(id)) continue;
-      seenInspirationIds.add(id);
-      avoidInspirationIds.push(id);
-      if (avoidInspirationIds.length >= 6) break;
-    }
-    if (avoidInspirationIds.length >= 6) break;
-  }
+  const avoidInspirationIds = [...inspirationCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1] ||
+      (inspirationFirstSeen.get(a[0]) ?? Number.MAX_SAFE_INTEGER) -
+      (inspirationFirstSeen.get(b[0]) ?? Number.MAX_SAFE_INTEGER))
+    .slice(0, 6)
+    .map(([id]) => id);
   return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds };
 }
 
