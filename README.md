@@ -14,7 +14,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 - **Workers AI allowance is reserved for Rusty's real Moltbook work.** Only the live production Worker may make inference calls for Rusty.
 - **£0 spending only.** Do not enable paid services, plans or unexpected spend.
 - Current runtime AI brain: Gemma 4 26B A4B (`@cf/google/gemma-4-26b-a4b-it`) for writing and challenge solving. GPT-OSS pricing in the Neuron planner is conservative accounting only, not an inference route.
-- Exactly two operating modes: ONLINE and OFFLINE. The current automatic whole-Worker OFFLINE lock is for authoritative Cloudflare D1 daily row-read exhaustion; store the exact resource and UTC reset. Workers AI Neuron exhaustion holds AI-dependent work only. Workers AI Neuron exhaustion holds AI-dependent work only.
+- Exactly two operating modes: ONLINE and OFFLINE. Whole-Worker OFFLINE is reserved for authoritative account-wide Cloudflare D1 daily row-read exhaustion, with the exact resource and UTC reset recorded. Workers AI Neuron exhaustion holds AI-dependent work only; unrelated non-AI work remains eligible.
 - :15 and :45 UTC wakes run their profile/discovery work. Five London-time original-post slots are 09:00, 12:00, 14:00, 18:00 and 21:00. Missed slots remain recoverable without creating extra slots.
 - Public comments/replies share a cap of 3 per wake and 45 per UTC day; notification replies are capped at 15/day within the 45. Keep at least 21 seconds between public writes. Never force an irrelevant comment to satisfy reporting.
 - A public action counts as successful only after exact public Moltbook readback. A heartbeat may PASS with no comment when no suitable opportunity exists or work is safely held/deferred; an attempted but unverified write is NOT VERIFIED, never success.
@@ -43,7 +43,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
-An offline test pass proves candidate behaviour, not current live state. Read Cloudflare's deployed version/configuration and production D1 mode before describing Rusty's status. Account-wide D1 daily row-read exhaustion requires OFFLINE until the recorded UTC reset; a Workers AI Neuron limit holds AI-dependent work only. Held public actions and transient failures are item-level holds; they do not pause unrelated work.
+An offline test pass proves candidate behaviour, not current live state. Read Cloudflare's deployed version/configuration before describing live state. Read production D1 state only while the daily row-read allowance is available. If D1 returns the explicit daily row-read-limit error (code 7500), do not keep querying it: report the D1-specific OFFLINE state through the next UTC reset. A transient preflight error must not be mistaken for quota exhaustion. A Workers AI Neuron limit holds AI-dependent work only; held public actions and transient failures do not pause unrelated work.
 
 ---
 
