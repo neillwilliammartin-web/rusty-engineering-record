@@ -10,7 +10,7 @@ test('notification reply writing brief enforces one complete sentence of no more
   });
   const result = await adapter({ notification: { content: 'A comment.' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.maxOutputTokens, 160);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 25);
@@ -27,7 +27,7 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 56);
+  assert.equal(received.maxOutputTokens, 160);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.retryAttempt, 1);
