@@ -1057,12 +1057,17 @@ test('replaces an unsupported operand quote only with the unique source-grounded
 
 test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
  let prompt='';
+ let requestSeen;
  const solver=createWorkersAiChallengeSolver({async run(_model,request){
    prompt=request.messages[0].content;
    return {response:JSON.stringify(s)};
  }});
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
+ assert.equal(requestSeen.response_format.type,'json_schema');
+ assert.equal(requestSeen.response_format.json_schema.additionalProperties,false);
+ assert.deepEqual(requestSeen.response_format.json_schema.required,['operandA','operandB','operator','confidence','aE','bE','opE','qE']);
+ assert.equal(requestSeen.response_format.json_schema.properties.confidence.minimum,0.95);
  assert.match(prompt,/distractor/iu);
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
@@ -2811,6 +2816,27 @@ test('normalizes the Workers AI numeric_confidence alias without relaxing confid
   assert.equal(parsed.confidence, 0.99);
   assert.equal(parsed.operandA, 32);
   assert.equal(parsed.operandB, 7);
+});
+
+test('uses the numeric confidence alias when the generic confidence object is ambiguous and rejects conflicting values', async () => {
+  const answer = {
+    operandA: 32, operandB: 7, operator: '+',
+    confidence: { label: 'high', source: 'model estimate' },
+    numeric_confidence: 0.99,
+    aE: 'thirty two newtons', bE: 'seven newtons',
+    opE: 'adds', qE: 'What is total force?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(answer) }; }
+  });
+  const parsed = await solver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(parsed.confidence, 0.99);
+  const conflictingSolver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify({ ...answer, confidence: 0.97 }) }; }
+  });
+  const conflicting = await conflictingSolver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(conflicting.confidence, null, 'conflicting confidence fields must hold rather than select the more convenient value');
+  assert.equal(conflicting._solverValueShapes.confidenceConflict, true);
 });
 
 test('a grounded ambiguous force vector stays safely quarantined when the second parse is truncated', async () => {

@@ -70,11 +70,14 @@ function parsePartialJsonObject(source) {
     const match = source.match(new RegExp('"' + key + '"\\s*:\\s*(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))', 'u'));
     return match ? Number(match[1]) : null;
   };
+  const confidenceValues = [number('confidence'), number('numeric_confidence'), number('numericConfidence')]
+    .filter(Number.isFinite);
+  const distinctConfidenceValues = [...new Set(confidenceValues)];
   const result = {
     operandA: number('operandA'),
     operator: readPartialJsonString(source, 'operator'),
     operandB: number('operandB'),
-    confidence: number('confidence') ?? number('numeric_confidence') ?? number('numericConfidence'),
+    confidence: distinctConfidenceValues.length === 1 ? distinctConfidenceValues[0] : null,
     aE: readPartialJsonString(source, 'aE'),
     bE: readPartialJsonString(source, 'bE'),
     opE: readPartialJsonString(source, 'opE'),
@@ -178,6 +181,35 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   return allLeaves[0];
 }
 
+function selectStrictModelConfidence(record) {
+  const fields = [
+    ['confidence', record.confidence],
+    ['numeric_confidence', record.numeric_confidence],
+    ['numericConfidence', record.numericConfidence],
+    ['confidence_score', record.confidence_score],
+    ['confidenceScore', record.confidenceScore]
+  ];
+  const candidates = fields.map(([key, raw]) => ({
+    key, raw, value: strictModelScalar(raw, MODEL_CONFIDENCE_KEYS, { percentage: true })
+  })).filter(item => Number.isFinite(item.value));
+  const distinct = [...new Set(candidates.map(item => item.value))];
+  if (distinct.length > 1) {
+    return { value: null, raw: fields.find(([, raw]) => raw !== undefined)?.[1] ?? null, source: 'conflict', conflict: true };
+  }
+  const selected = candidates[0] ?? null;
+  return {
+    value: selected?.value ?? null,
+    raw: selected?.raw ?? fields.find(([, raw]) => raw !== undefined)?.[1] ?? null,
+    source: selected?.key ?? null,
+    conflict: false
+  };
+}
+
+const MODEL_CONFIDENCE_KEYS = [
+  'value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence',
+  'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'
+];
+
 function strictModelEvidence(value, depth = 0) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   if (depth >= 4) return null;
@@ -230,14 +262,13 @@ function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence', 'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'];
+  const confidenceSelection = selectStrictModelConfidence(record);
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
-  const confidenceRaw = record.confidence ?? record.numeric_confidence ?? record.numericConfidence ?? record.confidence_score ?? record.confidenceScore;
-  const confidenceShape = solverValueShape(confidenceRaw, confidenceKeys);
+  const confidenceShape = solverValueShape(confidenceSelection.raw, MODEL_CONFIDENCE_KEYS);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(confidenceRaw, confidenceKeys, { percentage: true });
+  const confidence = confidenceSelection.value;
   return {
     ...record,
     operandA,
@@ -246,7 +277,9 @@ function normalizeWorkersAiInterpretation(value) {
     _solverValueShapes: {
       operandA: operandAShape,
       operandB: operandBShape,
-      confidence: confidenceShape
+      confidence: confidenceShape,
+      confidenceSource: confidenceSelection.source,
+      confidenceConflict: confidenceSelection.conflict
     },
     aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
       strictModelEvidence(record.operandA),
@@ -1279,7 +1312,6 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence', 'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
@@ -1292,12 +1324,17 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidenceRaw = item.confidence ?? item.numeric_confidence ?? item.numericConfidence ?? item.confidence_score ?? item.confidenceScore;
-  const confidence = strictModelScalar(confidenceRaw, confidenceKeys, { percentage: true });
+  const confidenceSelection = item._solverValueShapes?.confidenceConflict === true
+    ? { value: null, raw: item.confidence ?? item.numeric_confidence ?? null, source: 'conflict', conflict: true }
+    : selectStrictModelConfidence(item);
+  const confidenceRaw = confidenceSelection.raw;
+  const confidence = confidenceSelection.value;
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(confidenceRaw, confidenceKeys)
+    confidence: solverValueShape(confidenceRaw, MODEL_CONFIDENCE_KEYS),
+    confidenceSource: confidenceSelection.source,
+    confidenceConflict: confidenceSelection.conflict
   };
   return {
     ...item,
@@ -1890,6 +1927,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       operandBType: typeof item.operandB,
       operatorType: typeof item.operator,
       confidenceType: typeof item.confidence,
+      confidenceSource: item._solverValueShapes?.confidenceSource ?? null,
+      confidenceConflict: item._solverValueShapes?.confidenceConflict === true,
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator),
@@ -2178,7 +2217,24 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_tokens: 256,
-      response_format: { type: 'json_object' },
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            operandA: { type: 'number' },
+            operandB: { type: 'number' },
+            operator: { type: 'string', enum: ['+', '-', '*', '/'] },
+            confidence: { type: 'number', minimum: 0.95, maximum: 1 },
+            aE: { type: 'string', maxLength: 100 },
+            bE: { type: 'string', maxLength: 100 },
+            opE: { type: 'string', maxLength: 100 },
+            qE: { type: 'string', maxLength: 100 }
+          },
+          required: ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']
+        }
+      },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
