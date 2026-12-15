@@ -1232,10 +1232,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.'));
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('Force direction explicit') || prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
+ assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('Force direction explicit') || prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
+ assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
  assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
