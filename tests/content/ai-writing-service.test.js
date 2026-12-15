@@ -591,7 +591,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
   assert.match(prompt, /Give one useful consequence, trade-off or recommendation/i);
   assert.match(prompt, /do not rely on stock explanatory openers/i);
-  assert.match(prompt, /a question alone is not enough/i);
+  assert.match(prompt, /do not rely on stock explanatory openers or add a question just to pad/i);
   assert.match(prompt, /Choose one fresh comic mechanism/i);
   assert.match(prompt, /avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /Choose one fresh comic mechanism/i);
@@ -1379,9 +1379,9 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /one exact thread detail and a genuinely new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
+  assert.match(inputs[0].messages[0].content, /vary the sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
