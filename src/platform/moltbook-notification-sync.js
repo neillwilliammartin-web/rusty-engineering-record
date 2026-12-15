@@ -851,7 +851,8 @@ export function createMoltbookNotificationSynchronizer({
           // the connection layer, retry the same page through the official
           // unauthenticated endpoint; never forward the bearer token to a
           // different host or weaken any write/verification safeguard.
-          if (['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) &&
+          if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+              [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
               typeof readClient.getPublicPostComments === 'function') {
             try {
               commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
