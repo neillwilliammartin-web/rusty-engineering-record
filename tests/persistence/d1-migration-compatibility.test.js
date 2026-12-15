@@ -31,6 +31,28 @@ test('numbered D1 migrations build the complete schema from an empty database', 
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_runtime_records'"
   ).all().map((row) => row.name);
   assert.ok(runtimeIndexes.includes('idx_rusty_post_slots_day_schedule'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_created_type'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_type_created_id'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_job_open_due'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_intent_kind_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_id_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_parent_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_parent_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_jobs_state_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_pending_notifications'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_notification_retry_cursor'));
+  assert.ok(indexes.includes('idx_rusty_usage_pending_created'));
+  const communityIndexes = database.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_community_action_reservations'"
+  ).all().map((row) => row.name);
+  assert.ok(communityIndexes.includes('idx_rusty_community_pending_created'));
+  const researchIndexes = database.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_research_records'"
+  ).all().map((row) => row.name);
+  assert.ok(researchIndexes.includes('idx_rusty_research_created_id'));
+  assert.ok(researchIndexes.includes('idx_rusty_research_kind_created_id'));
+  assert.ok(researchIndexes.includes('idx_rusty_research_updated_kind'));
   database.close();
 });
 
