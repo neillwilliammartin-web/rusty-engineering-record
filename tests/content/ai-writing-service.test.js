@@ -1575,7 +1575,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /Prefer a distinctive observation, absurdly specific comparison or fair cheeky challenge when it fits/u);
+  assert.match(readerValueAndWit, /Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
