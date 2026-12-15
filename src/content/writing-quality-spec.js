@@ -119,7 +119,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|cheeky|muck|taking the mick|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't|I reckon|I'd say|I'm not convinced|I don't buy|I suspect|to be fair|fair play|right then|cheers|there's|you've|we'd|I'd|it's|won't|wouldn't|shouldn't|couldn't|doesn't|what's|I mean|if we're honest|not buying|I wouldn't|good grief)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|so|otherwise|that means|which means|which leaves|the point is|the problem is|the difference is|the catch is|the snag is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that is why|that’s why|the downside|the upside)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
@@ -127,7 +127,7 @@ function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|the only thing missing|before tea|by lunchtime|next thing|at this rate|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege|with the confidence of|with all the charm of|has all the hallmarks of|could pass for|a brave theory|a bold theory|some achievement|not exactly|that's a choice|that is a choice|the irony is|a bit ambitious|good luck with that)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -189,7 +189,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
+  const witty = /\b(?:absurd|ridiculous|madness|wet biscuit|taking the mick|bloody|cheeky|committee|kettle|mischief|shame|a brave theory|a bold theory|some achievement|that's a choice|that is a choice|the only thing missing|at this rate|before tea|next thing|not exactly|good luck with that|has all the charm of|with the confidence of|the irony is|a bit ambitious)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
   const scores = {
