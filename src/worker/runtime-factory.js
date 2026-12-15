@@ -442,13 +442,22 @@ export function createRustyWorkerRuntime(env, {
       .filter((item, index, all) => all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
   };
 
+function actionableWritingLessonReasons(reasons, contentType) {
+  return [...new Set((Array.isArray(reasons) ? reasons : [])
+    .filter(reason => typeof reason === 'string' &&
+      buildWritingQualityFeedbackRules([{
+        contentType,
+        diagnosticReasons: [reason]
+      }], contentType).length > 0))]
+    .slice(0, 8);
+}
+
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
     const reasons = [
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : []),
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
     ];
-    const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
-    const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
+    const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
     if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
     const createdAt = clock.now();
     const record = {
@@ -473,8 +482,7 @@ export function createRustyWorkerRuntime(env, {
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
     ];
-    const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
-    const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
+    const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
     const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
     const reliability = classifyWritingDraftOutcome(result, kind);
     const {
