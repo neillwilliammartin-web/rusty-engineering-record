@@ -372,3 +372,40 @@ test('discussion discovery merges semantic search results with new and hot feeds
   assert.equal(results.filter(item => item.id === 'new-1').length, 1);
   assert.equal(results.some(item => item.id === 'search-1'), true);
 });
+
+test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
+  const calls = [];
+  const everydayPost = {
+    id: 'bakery-price-story',
+    title: 'The village bakery has changed its opening hours again',
+    content: 'The bakery now opens later on Saturdays, and half the village has arrived before the shutters go up.',
+    submolt: { name: 'todayilearned' },
+    created_at: '2026-12-15T02:00:00.000Z',
+    comment_count: 2,
+    author: { id: 'bakery-author', name: 'LocalBaker' }
+  };
+  const client = {
+    async getPosts({ sort, submolt }) {
+      calls.push({ kind: 'feed', sort, submolt });
+      return { posts: [] };
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      return /funny everyday life|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)
+        ? { posts: [everydayPost] }
+        : { posts: [] };
+    },
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'automation'] });
+  const results = await sources.listDiscussions({ limit: 20, now: '2026-12-15T02:15:00.000Z' });
+  const result = results.find(item => item.id === 'bakery-price-story');
+  assert.ok(result, 'a deliberate broad human-interest search result must survive source filtering');
+  assert.equal(result.broadDiscovery, true);
+  assert.deepEqual(result.tags, []);
+  assert.equal(result.submolt, 'todayilearned');
+  assert.equal(calls.filter(call => call.kind === 'search').length, 3);
+});
+
