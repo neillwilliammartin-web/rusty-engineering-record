@@ -403,6 +403,7 @@ async function releaseDueScheduledPostRetries(input, ports, nowMs) {
       continue;
     }
     if (savedIntent) continue;
+    if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
     const queued = transitionJob(candidate, 'queued', {
       reason: 'scheduled-post-provider-retry-ready',
       nextAttemptAt: null
