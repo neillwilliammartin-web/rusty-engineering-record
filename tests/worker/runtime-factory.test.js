@@ -875,6 +875,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
   assert.equal(savedDeferred.state, 'deferred');
   assert.equal(savedDeferred.reason, 'ai-post-exhausted', 'the scheduled slot is deferred by its exhausted Neuron reservation');
+  assert.equal(savedDeferred.payload.postDraftAttemptCount ?? 0, 0, 'no draft attempt is recorded when the Neuron reservation is exhausted before inference');
   assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
   assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
   assert.equal(await runtimeBeforeReset.repository.getPublicActionIntent(job.id), null, 'a quota hold before drafting must not leave a public intent');
