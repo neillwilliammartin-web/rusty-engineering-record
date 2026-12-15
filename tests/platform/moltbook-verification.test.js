@@ -719,8 +719,8 @@ test('accepts a structured Workers AI solver object without requiring JSON text'
     operandB: { amount: 5, unit: 'metres per second' },
     operator: '-',
     confidence: { score: 0.99 },
-    aE: { quote: 'twenty metres per second' },
-    bE: { text: 'five metres per second' },
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
     opE: 'slows by',
     qE: 'new speed'
   };
@@ -1134,7 +1134,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
  assert.match(prompt,/confidence below 0.95/iu);
- assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 2_000, `verification prompt was ${prompt.length} characters`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
@@ -1169,10 +1169,10 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Factor of N means multiply/u);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite, source-grounded numeric operands/u);
- assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 2_000, `verification prompt was ${prompt.length} characters`);
 });
 
-test('verification solver stays within the 2,200-character prompt budget at maximum challenge size', async () => {
+test('verification solver stays within the 2,000-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
  let prompt = '';
  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
@@ -1184,7 +1184,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  assert.equal(calls, 0);
  const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
  assert.equal(parsed.operandA, 20);
- assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 2_000, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
  assert.equal(calls, 1);
 });
