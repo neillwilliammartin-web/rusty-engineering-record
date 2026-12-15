@@ -1538,15 +1538,15 @@ function deriveGroundedEvidence(value, challengeText) {
     existingOperationGrounded && existing.opE &&
     (existing.opE === sourceOperator ||
       operationCueMatches(OPERATION_CUES[sourceOperator], existing.opE)));
-  // When the model has quoted the operands or nearby sentence instead of the
-  // operation, replace that ungrounded quote only if the entire source has one
-  // unique explicit operation family. This is source-derived, not a guess.
+  // Recover an omitted operation cue, or correct a grounded cue that
+  // supports the source's unique operation. Never overwrite an explicit
+  // ungrounded model quote: it must fail local checks and trigger the
+  // bounded correction pass, so it cannot be counted as first-pass success.
   const uniqueExplicitSourceCue = detectedOperations.length === 1 &&
     sourceOperator === detectedOperations[0];
   if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
       !existingOperationSupportsModelOperator &&
-      (!existing.opE || existingOperationEvidenceSupportsSourceCue ||
-        (!existingOperationGrounded && uniqueExplicitSourceCue))) {
+      (!existing.opE || existingOperationEvidenceSupportsSourceCue)) {
     const operation = existingOperationGrounded ? existing.opE :
       detectedSymbolOperators.includes(sourceOperator) ? sourceOperator :
         findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
