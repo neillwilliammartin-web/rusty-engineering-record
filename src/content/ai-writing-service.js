@@ -438,7 +438,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       compactDiscussionPrompt && repairAttempt > 0 ? 260 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
           compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 140 :
-            compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
+            compactCommunityRepairPrompt ? 80 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
     ...(compactScheduledPostPrompt && typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
@@ -680,7 +680,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       version: 'moltbook-community-comment-repair-compact-v1',
       kind: 'comment',
       instruction: typeof writingBrief?.instruction === 'string'
-        ? briefText(writingBrief.instruction, 48)
+        ? briefText(writingBrief.instruction, 80)
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
         .map(item => briefText(item, 80)).filter(Boolean),
@@ -977,7 +977,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const compactBrief = compactCommunityRepairPrompt
       ? {
           instruction: typeof brief.instruction === 'string'
-            ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
+            ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 80) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
             ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) : [],
           draftToRepair: briefText(brief.draftToRepair, 80)
