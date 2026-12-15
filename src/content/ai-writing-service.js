@@ -569,7 +569,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
         })).filter(item => item.category),
-      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 2 : 3)
+      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 4 : 3)
         .map(item => briefText(item, 180)).filter(Boolean),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 1_500 ? 1 : 4).map(item => ({
