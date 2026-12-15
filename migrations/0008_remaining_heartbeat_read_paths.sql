@@ -1,0 +1,30 @@
+-- Cover the remaining heartbeat hot paths that were still scanning history.
+-- Apply only after the UTC D1 daily-read reset, as a single controlled migration.
+CREATE INDEX IF NOT EXISTS idx_rusty_runtime_heartbeat_parent_created
+  ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC)
+  WHERE record_type = 'heartbeat_event';
+
+CREATE INDEX IF NOT EXISTS idx_rusty_runtime_action_parent_created
+  ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC)
+  WHERE record_type = 'action_intent';
+
+CREATE INDEX IF NOT EXISTS idx_rusty_runtime_jobs_state_created
+  ON rusty_runtime_records(state, created_at ASC, record_id ASC)
+  WHERE record_type = 'job' AND state IN ('queued', 'deferred', 'running');
+
+CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_notifications
+  ON rusty_runtime_records(created_at ASC, record_id ASC)
+  WHERE record_type = 'notification' AND state = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_rusty_runtime_notification_retry_cursor
+  ON rusty_runtime_records(updated_at ASC, record_id ASC)
+  WHERE record_type = 'notification_comment_page_cursor'
+    AND json_extract(payload_json, '$.retry') = 1;
+
+CREATE INDEX IF NOT EXISTS idx_rusty_usage_pending_created
+  ON rusty_usage_reservations(created_at ASC, id ASC)
+  WHERE status IN ('pending', 'unknown');
+
+CREATE INDEX IF NOT EXISTS idx_rusty_community_pending_created
+  ON rusty_community_action_reservations(created_at ASC, idempotency_key ASC)
+  WHERE status IN ('pending', 'uncertain');
