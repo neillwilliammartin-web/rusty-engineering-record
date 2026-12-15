@@ -632,6 +632,70 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   await assert.rejects(repository.settleUsage(a.reservation.id, 27), /not open/);
 });
 
+test('community writing pool accounts for same-day reservations created before the pool existed', async () => {
+  const f = fixture();
+  const legacyLimits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 9_735 },
+    aiCommunityComments: { dailyLimit: 2_178, parent: 'aiNeurons' },
+    aiCommunityCommentRepairs: { dailyLimit: 339, parent: 'aiNeurons' },
+    aiConversationReturns: { dailyLimit: 306, parent: 'aiNeurons' },
+    aiInitialDiscussionComments: { dailyLimit: 1_210, parent: 'aiNeurons' },
+    aiNotificationReplies: { dailyLimit: 1_023, parent: 'aiNeurons' },
+    aiVerificationChecks: { dailyLimit: 3_570, parent: 'aiNeurons' }
+  });
+  const legacy = createD1HeartbeatRepository(f, {
+    limits: legacyLimits, clock: () => '2026-12-15T08:00:00.000Z'
+  });
+  const initial = await legacy.reserveUsage(
+    'aiInitialDiscussionComments', 1_100, 'old-initial-comment', '2026-12-15T08:00:00.000Z'
+  );
+  const followUp = await legacy.reserveUsage(
+    'aiConversationReturns', 300, 'old-conversation-follow-up', '2026-12-15T08:00:01.000Z'
+  );
+  assert.equal(initial.ok, true);
+  assert.equal(followUp.ok, true);
+  await legacy.settleUsage(initial.reservation.id, 1_100);
+  await legacy.settleUsage(followUp.reservation.id, 300);
+
+  const currentLimits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 9_735 },
+    aiCommunityWriting: { dailyLimit: 4_033, parent: 'aiNeurons' },
+    aiCommunityComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiCommunityCommentRepairs: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiConversationReturns: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiNotificationReplies: { dailyLimit: 1_023, parent: 'aiNeurons' },
+    aiVerificationChecks: { dailyLimit: 3_570, parent: 'aiNeurons' }
+  });
+  const current = createD1HeartbeatRepository(f, {
+    limits: currentLimits, clock: () => '2026-12-15T08:20:00.000Z'
+  });
+
+  const pooled = await current.getBudgetSnapshot('aiCommunityWriting', '2026-12-15T08:20:00.000Z');
+  assert.equal(pooled.used, 1_400);
+  assert.equal(pooled.remaining, 2_633);
+  const all = await current.getBudgetSnapshots('2026-12-15T08:20:00.000Z');
+  assert.equal(all.aiCommunityWriting.used, 1_400);
+
+  // Exactly the remaining amount is accepted; anything beyond it is held.
+  const fillsPool = await current.reserveUsage(
+    'aiInitialDiscussionComments', 2_633, 'fill-community-pool', '2026-12-15T08:20:01.000Z'
+  );
+  assert.equal(fillsPool.ok, true);
+  const overPool = await current.reserveUsage(
+    'aiConversationReturns', 0.1, 'over-community-pool', '2026-12-15T08:20:02.000Z'
+  );
+  assert.deepEqual(overPool, { ok: false, reason: 'exhausted' });
+
+  // Separate notification and verification budgets are still independently usable.
+  assert.equal((await current.reserveUsage(
+    'aiNotificationReplies', 100, 'notification-budget-still-free', '2026-12-15T08:20:03.000Z'
+  )).ok, true);
+  assert.equal((await current.reserveUsage(
+    'aiVerificationChecks', 100, 'verification-budget-still-free', '2026-12-15T08:20:04.000Z'
+  )).ok, true);
+});
+
 test('community action budgets remain separate from notification and ordinary usage buckets', async () => {
   const { repository } = fixture();
   for (let i = 0; i < 3; i++) {

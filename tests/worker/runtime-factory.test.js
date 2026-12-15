@@ -84,18 +84,69 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', '2026-12-07T23:00:00.000Z');
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
+  const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', '2026-12-07T23:00:00.000Z');
+  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 114);
   assert.equal(researchBudget.workingLimit, 114);
-  assert.equal(conversationBudget.dailyLimit, 306);
-  assert.equal(conversationBudget.workingLimit, 306);
+  assert.equal(communityWritingBudget.dailyLimit, 4_033);
+  assert.equal(communityWritingBudget.workingLimit, 4_033);
+  assert.equal(conversationBudget.dailyLimit, null);
+  assert.equal(conversationBudget.workingLimit, null);
+  assert.equal(notificationBudget.dailyLimit, 1_023);
+  assert.equal(verificationBudget.dailyLimit, 3_570);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
   assert.equal(totalAiBudget.workingLimit, 9735);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 265);
   assert.equal(requests, 0);
+});
+
+test('community writing lanes share one capped pool without borrowing notification or verification reserves', async () => {
+  const now = '2026-12-15T08:17:00.000Z';
+  const runtime = createRustyWorkerRuntime(env(), { clock: { now: () => now } });
+
+  // Reproduce the two measured live lanes: the initial-discussion lane was
+  // almost full, and conversation returns had settled above their old estimate.
+  const initial = await runtime.repository.reserveUsage(
+    'aiInitialDiscussionComments', 1_004.65, 'live-like-initial-usage', now
+  );
+  assert.equal(initial.ok, true);
+  await runtime.repository.settleUsage(initial.reservation.id, 1_004.65, { usageSource: 'measured' });
+
+  const conversation = await runtime.repository.reserveUsage(
+    'aiConversationReturns', 200, 'live-like-conversation-estimate', now
+  );
+  assert.equal(conversation.ok, true);
+  await runtime.repository.settleUsage(conversation.reservation.id, 333.99, { usageSource: 'measured' });
+
+  const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
+  assert.equal(pooled.dailyLimit, 4_033);
+  assert.ok(Math.abs(pooled.used - 1_338.64) < 1e-9);
+  assert.ok(pooled.remaining > 206);
+
+  // This is the exact pre-inference reservation that was rejected live:
+  // 205.35 remained in the old child lane against a 206-Neuron estimate.
+  const nextDiscussion = await runtime.repository.reserveUsage(
+    'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
+  );
+  assert.equal(nextDiscussion.ok, true, JSON.stringify(nextDiscussion));
+
+  // Public notification replies and verification challenges retain their
+  // separate reserved allowances and do not share the ordinary-comment pool.
+  const notification = await runtime.repository.reserveUsage(
+    'aiNotificationReplies', 93, 'protected-notification-reply', now
+  );
+  const verification = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 118, 'protected-verification-parse', now
+  );
+  assert.equal(notification.ok, true);
+  assert.equal(verification.ok, true);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_023);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_570);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -1066,10 +1117,7 @@ test('two private research recommendations cannot consume the reserved capacity 
 
   const coreBuckets = [
     'aiScheduledPosts',
-    'aiCommunityComments',
-    'aiCommunityCommentRepairs',
-    'aiConversationReturns',
-    'aiInitialDiscussionComments',
+    'aiCommunityWriting',
     'aiNotificationReplies',
     'aiVerificationChecks'
   ];
@@ -1176,13 +1224,13 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 2 > 228,
     'two full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 2 <= 306,
-    'both full-size daily follow-ups must fit the 306-Neuron lane');
-  assert.ok(reservationEstimate <= 306 - historicalUsed,
-    'the current production follow-up must fit the remaining corrected lane');
-  const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 306);
+  assert.ok(reservationEstimate * 2 <= 4_033,
+    'full-size follow-ups must fit the shared ordinary community-writing pool');
+  const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
+  assert.equal(budget.workingLimit, 4_033);
   assert.ok(budget.remaining >= 0);
+  assert.ok(budget.used >= historicalUsed,
+    'legacy conversation usage must remain charged after the pool cutover');
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
   assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
@@ -1193,7 +1241,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(outcome.attemptCount, 1);
 });
 
-test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
+test('exhausted pooled community writing budget is persisted as a pre-inference failure with no provider call', async () => {
   const now = '2026-12-08T02:00:00.000Z';
   const aiCalls = [];
   const fakeFetch = async url => {
@@ -1208,16 +1256,24 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     throw new Error(`unexpected fake read: ${value}`);
   };
   const database = createD1();
-  database.prepare(`INSERT INTO rusty_usage_reservations
-    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(
-      'historical-conversation-budget-exhaustion',
-      'aiConversationReturns',
-      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
-      765, 765, 'historical-conversation-budget-exhaustion',
-      '2026-12-08', 'settled', now, now
-    ).run();
+  const oldCommunityUsage = [
+    ['aiCommunityComments', 2_178],
+    ['aiCommunityCommentRepairs', 339],
+    ['aiConversationReturns', 306],
+    ['aiInitialDiscussionComments', 1_210]
+  ];
+  for (const [bucket, amount] of oldCommunityUsage) {
+    database.prepare(`INSERT INTO rusty_usage_reservations
+      (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(
+        'historical-community-budget-exhaustion:' + bucket,
+        bucket,
+        JSON.stringify([bucket, 'aiNeurons']),
+        amount, amount, 'historical-community-budget-exhaustion:' + bucket,
+        '2026-12-08', 'settled', now, now
+      ).run();
+  }
   const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
