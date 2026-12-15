@@ -1199,7 +1199,8 @@ export async function runHeartbeat(input, ports) {
             text: String(item.text ?? '').slice(0, 220)
           })).filter(item => item.text),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
-          researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12)
+          researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
+          'post'
         )
       };
       const writingBrief = {
