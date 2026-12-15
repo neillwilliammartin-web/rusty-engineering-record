@@ -1752,3 +1752,36 @@ test('compact notification and follow-up prompts preserve source context inside 
     assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
   }
 });
+
+test('scheduled-post prompts do not inherit comment-only style cooldowns', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages.map(message => message.content).join('\\n');
+      return { response: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.', usage: { neurons: 12 } };
+    } },
+    repository: repo,
+    clock
+  });
+  await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'workplace',
+    sourceText: 'A kettle knows when everyone needs a proper break.',
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_299,
+    writingBrief: {
+      kind: 'post',
+      instruction: 'Preserve the approved idea.',
+      recentStyleGuard: {
+        window: 10,
+        avoidTerms: ['daft', 'rubbish'],
+        avoidFrames: ['means-led explanation'],
+        avoidOpenings: ['That-opening']
+      }
+    }
+  });
+  assert.ok(!prompt.includes('"recentStyleGuard"'));
+});
+
