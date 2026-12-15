@@ -389,6 +389,9 @@ export function createMoltbookReadClient({
     getAgentProfile(name) {
       return get('/agents/profile', { name: requiredText(name, 'agent name', 80) });
     },
+    getPublicAgentProfile(name) {
+      return get('/agents/profile', { name: requiredText(name, 'agent name', 80) }, { authenticated: false });
+    },
     getPublicAgentProfilePage(name) {
       return getPublicAgentProfilePage(name);
     },
@@ -409,6 +412,16 @@ export function createMoltbookReadClient({
         author: author ? requiredText(author, 'author', 80) : undefined,
         cursor
       });
+    },
+    getPublicPosts({ sort = 'new', limit = 25, submolt, author, cursor } = {}) {
+      if (!SORTS.has(sort)) throw new TypeError('Unsupported post sort');
+      return get('/posts', {
+        sort,
+        limit: boundedInteger(limit, 25, 1, 50, 'limit'),
+        submolt: submolt ? safeSegment(submolt, 'submolt') : undefined,
+        author: author ? requiredText(author, 'author', 80) : undefined,
+        cursor
+      }, { authenticated: false });
     },
     getAgentComments(name, { limit = 50 } = {}) {
       return get('/agents/' + safeSegment(name, 'agent name') + '/comments', {
