@@ -63,7 +63,7 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
-    "The queue has more paperwork than the planning department; who is checking the oldest job?"
+    "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
   assert.equal(sharp.maximum, 10);
   assert.equal(sharp.total, 10);
