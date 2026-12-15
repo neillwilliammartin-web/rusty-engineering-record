@@ -1106,6 +1106,13 @@ export function createMoltbookNotificationSynchronizer({
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
 
+          // A pending notification may also appear in the current inbox page.
+          // It was already expired (or safely held) above; do not count or expire it twice.
+          if (expiredPendingNotificationIds.has(notificationId)) {
+            summary.alreadyHandled += 1;
+            continue;
+          }
+
           if (notification.expiredAt || isNotificationReplyExpired(notification.receivedAt ?? receivedAt, checkedAt)) {
             if (!notification.expiredAt) {
               try {
