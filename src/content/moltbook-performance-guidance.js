@@ -145,8 +145,10 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // A one-sentence reply does not need a 12k-character prompt. Keep enough
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
-      maxInputChars: input.maxInputChars ?? 3_200,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 64),
+      maxInputChars: input.maxInputChars ?? 1_800,
+      // Match the notification lane's reserved 1,800-character / 112-token envelope.
+      // A repair may use the same bounded allowance, never the community repair lane.
+      maxOutputTokens: input.maxOutputTokens ?? 112,
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
         kind: 'comment',
@@ -154,9 +156,9 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         evidence: moltbookWritingPlaybook.evidence,
         rules: [...notificationReplyRules],
         maxWords: 25,
-        preferredWords: retrying ? '6–14 words' : '8–20 words',
+        preferredWords: retrying ? '8–18 words' : '8–20 words',
         instruction: retrying
-          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase.' + previousFeedbackInstruction
+          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 8–18 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase.' + previousFeedbackInstruction
           : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase. Skip if there is no worthwhile reply.'
       })
     });
