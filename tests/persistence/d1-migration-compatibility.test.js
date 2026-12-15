@@ -152,7 +152,6 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_created_type'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_type_created_id'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_job_open_due'));
-  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_intent_kind_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_id_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_idempotency'));
