@@ -755,7 +755,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxInputChars: communityRepair ? 1_400 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
         repairAttempt: repairAttempt + 1 });
-      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
+      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons, ...(diagnostics?.editorialReview ? { editorialReview: diagnostics.editorialReview } : {}), ...(responseDiagnostics ? { responseDiagnostics } : {}) } };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
@@ -791,7 +791,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactPrompt, repairAttempt: repairAttempt + 1
       });
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason,
-        firstAttemptDiagnostics: { reasons } };
+        firstAttemptDiagnostics: { reasons, ...(diagnostics?.editorialReview ? { editorialReview: diagnostics.editorialReview } : {}), ...(responseDiagnostics ? { responseDiagnostics } : {}) } };
     };
     const commentVoiceExamples = kind === 'comment' && !compactNotificationPrompt && !compactDiscussionPrompt && !compactCommunityRepairPrompt
       ? `Style example: “That’s a brave theory; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
