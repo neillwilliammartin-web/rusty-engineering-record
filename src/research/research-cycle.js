@@ -16,7 +16,9 @@ async function loadCreativeHistory(repository) {
   try {
     creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 50 });
   } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* The public-comment history below can still prevent repeated material. */ }
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    /* The public-comment history below can still prevent repeated material. */
+  }
   if (typeof repository.listRecentPublicComments === 'function') {
     try { publicComments = await repository.listRecentPublicComments(10); }
     catch (error) {
