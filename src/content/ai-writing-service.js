@@ -357,8 +357,7 @@ function fitCompactWritingBrief(value, maxChars, {
           compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
           compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
-        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds,
-          compactNotificationPrompt ? 3 : 6, 64)
+        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 6, 64)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
@@ -1351,7 +1350,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 1_200, {
+      compactBrief = fitCompactWritingBrief(compactBrief, 900, {
         instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
