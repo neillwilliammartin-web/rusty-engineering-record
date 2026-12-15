@@ -74,6 +74,21 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('comment wit scoring recognises a fresh comic turn without requiring a but-yet contrast', () => {
+  const comic = scoreMoltbookEditorialDraft(
+    "That’s a proper queue; the printer’s applied for witness protection."
+  );
+  assert.equal(comic.scores.witAndEdge, 1);
+  assert.equal(comic.total, 8);
+  assert.equal(comic.passed, true);
+
+  const bland = scoreMoltbookEditorialDraft(
+    'The printer is running late again.'
+  );
+  assert.equal(bland.scores.witAndEdge, 0);
+  assert.equal(bland.passed, false);
+});
+
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
   const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
   const seed = 'A truly moving cardboard experience';
