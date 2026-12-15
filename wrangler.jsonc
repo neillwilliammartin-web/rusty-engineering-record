@@ -1,26 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "rusty-balls-v1-final",
-  "main": "src/worker/index.js",
-  "compatibility_date": "2026-12-08",
+  // Safe default only. Live deployment must use the explicit package script:
+  // npm run deploy:live (which selects wrangler.production-live.jsonc).
+  // This default config intentionally has no production D1, AI, KV, Cron,
+  // routes, public hostname or public-action capability.
+  "name": "rusty-offline-default-config",
+  "main": "src/worker/isolated-test-entry.js",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "rusty-balls-v1-live",
-      "database_id": "7d3e71bd-77c5-4840-9e72-f38686a900b6",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "ai": {
-    "binding": "AI"
-  },
   "vars": {
-    "MOLTBOOK_AGENT_NAME": "rustybollocks",
-    "MOLTBOOK_DEFAULT_SUBMOLT": "general",
-    "RUSTY_LIVE_TEST_MODE": "false",
+    "MOLTBOOK_AGENT_NAME": "offline-test-agent",
+    "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
+    "MOLTBOOK_DEFAULT_SUBMOLT": "offline-test",
     "RUSTY_PUBLIC_ACTIONS_ENABLED": "false",
-    "MOLTBOOK_AGENT_ID": "b682038d-a0c4-4db3-bda4-79bb7a103918"
+    "RUSTY_ISOLATED_NO_NETWORK": "true"
   }
 }
