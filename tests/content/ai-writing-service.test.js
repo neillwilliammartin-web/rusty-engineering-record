@@ -350,7 +350,10 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   });
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
-  assert.equal(accepted.editorialReview, undefined);
+  assert.equal(accepted.editorialReview.passed, true);
+  assert.ok(accepted.editorialReview.total >= 8);
+  assert.ok(Object.values(accepted.editorialReview.scores).every(score => score >= 1));
+  assert.equal(accepted.editorialReview.premiseAlignment.required, false);
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
