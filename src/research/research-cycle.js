@@ -222,6 +222,12 @@ async function planDiscoveredFollowJobs({
   for (const job of planned.jobs) await repository.saveJob(job);
   stats.jobsQueued = planned.jobs.length;
   stats.candidatesHeld = planned.held.length;
+  stats.heldReasons = planned.held.slice(0, 10).map(item => ({
+    kind: item.kind,
+    sourceId: item.sourceId,
+    reason: String(item.reason ?? 'follow-job-held').slice(0, 240)
+  }));
+  stats.remainingFollowSlots = planned.remainingFollowSlots;
   summary.followJobsQueued = planned.jobs.length;
   summary.followCandidatesHeld = planned.held.length;
   summary.followPlanning = stats;
