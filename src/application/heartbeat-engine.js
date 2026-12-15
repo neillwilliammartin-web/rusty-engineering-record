@@ -68,7 +68,8 @@ async function persistPostDraftRecord(ports, record) {
   try {
     await ports.researchRepository.saveResearchRecord(record);
     return true;
-  } catch {
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
     return false;
   }
 }
@@ -263,7 +264,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
         }
       : savedSubmission;
     readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
-  } catch { readback = null; }
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; readback = null; }
   readbackAt = timestamp(ports.clock.now());
 
   const verified = readback?.visible === true &&
@@ -298,7 +300,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       submissionEvidence: previousOutcome.submissionEvidence ?? null,
       resolution
     }) === true;
-  } catch { outcomeSaved = false; }
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; outcomeSaved = false; }
 
   const attemptCount = Math.max(0, Number(job.payload?.publicReadbackAttemptCount ?? 0)) + 1;
   const hasMoreChecks = attemptCount < MAX_PUBLIC_READBACK_RECOVERY_CHECKS;
@@ -358,7 +361,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
-      catch { scheduledLondonDate = null; }
+      catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; scheduledLondonDate = null; }
     }
     if (!scheduledLondonDate) {
       const keyDate = /^(\\d{4}-\\d{2}-\\d{2}):/.exec(candidate.payload.postSlotKey)?.[1];
@@ -382,7 +386,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   let heldJobs;
   try {
     heldJobs = await ports.storage.listHeldJobs(200);
-  } catch {
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
     // If the durable held-job list cannot be read, fail closed.
     return;
   }
@@ -400,7 +405,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     let scheduledLondonDate;
     try {
       scheduledLondonDate = getLondonDate(candidate.scheduledAt);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
     if (scheduledLondonDate !== todayLondon) continue;
@@ -408,7 +414,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     let savedIntent;
     try {
       savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       // An unreadable intent is not proof that no public action was started.
       continue;
     }
@@ -494,7 +501,8 @@ async function finish(input, ports, now, status, details = {}) {
   try {
     const observedAt = timestamp(ports.clock.now());
     if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
-  } catch { /* A clock refresh must not prevent safe heartbeat completion. */ }
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; /* A clock refresh must not prevent safe heartbeat completion. */ }
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
   const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
   const skipResearch = details.skipResearch === true || deadlineReached;
@@ -735,7 +743,8 @@ export async function runHeartbeat(input, ports) {
           (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
             !['visible', 'not-visible'].includes(outcome.resolution?.state));
         if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         // An unreadable intent/outcome remains held; never guess and never submit.
       }
     }
@@ -1441,7 +1450,8 @@ export async function runHeartbeat(input, ports) {
       try {
         savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
         savedIntentRead = true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1451,7 +1461,8 @@ export async function runHeartbeat(input, ports) {
     if (typeof ports.storage.getPublicOutcome === 'function') {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1472,7 +1483,8 @@ export async function runHeartbeat(input, ports) {
     }
     try {
       intent = createPublicActionIntent(savedIntent);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       const held = holdCurrentJob('saved-public-action-intent-invalid');
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1551,7 +1563,8 @@ export async function runHeartbeat(input, ports) {
   }
 
   let saved = false;
-  try { saved = await ports.storage.saveIntent(intent) === true; } catch { saved = false; }
+  try { saved = await ports.storage.saveIntent(intent) === true; } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; saved = false; }
   if (!saved) {
     if (reservation) {
       if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
@@ -1739,7 +1752,8 @@ export async function runHeartbeat(input, ports) {
       });
       await ports.storage.saveResearchRecord(creativeUse);
       creativeUseRecordSaved = true;
-    } catch { creativeUseRecordSaved = false; }
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; creativeUseRecordSaved = false; }
   }
 
   let ideaLearningRecordSaved = null;
@@ -1753,7 +1767,8 @@ export async function runHeartbeat(input, ports) {
         metrics: publicMetrics
       });
       ideaLearningRecordSaved = true;
-    } catch { ideaLearningRecordSaved = false; }
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error; ideaLearningRecordSaved = false; }
   }
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
