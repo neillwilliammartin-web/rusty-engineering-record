@@ -10,7 +10,7 @@ import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { WRITING_LESSON_GUIDANCE } from '../content/writing-quality-spec.js';
+import { WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
@@ -1254,7 +1254,7 @@ export async function runHeartbeat(input, ports) {
           typeof ports.researchRepository?.listResearchRecords === 'function') {
         try {
           const approved = await ports.researchRepository.listResearchRecords({
-            kind: 'writing-quality-example', limit: 24
+            kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24
           });
           if (Array.isArray(approved)) writingExampleRecords = approved;
         } catch (error) {
@@ -1299,41 +1299,7 @@ export async function runHeartbeat(input, ports) {
           text: String(item.text ?? '').slice(0, 160)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
-        successfulExamples: writingExampleRecords
-          .filter(item => {
-            if (item.kind !== 'writing-quality-example' || item.status !== 'approved' ||
-                item.contentType !== 'post' || !['gold', 'silver'].includes(item.tier) ||
-                typeof item.text !== 'string' || !item.text.trim()) return false;
-            const createdAt = Date.parse(item.createdAt ?? '');
-            const ageMs = Date.parse(now) - createdAt;
-            if (!Number.isFinite(createdAt) || ageMs < 0 || ageMs > 90 * 24 * 60 * 60 * 1000) return false;
-            const scoreKeys = ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'];
-            const scores = item.scores;
-            if (!scores || !scoreKeys.every(key => Number.isInteger(scores[key]) && scores[key] >= 1 && scores[key] <= 2)) return false;
-            const total = scoreKeys.reduce((sum, key) => sum + scores[key], 0);
-            if (total < 8 || total > 10 || (item.tier === 'gold' ? total !== 10 : total >= 10)) return false;
-            const evidence = item.publicEvidence;
-            return Boolean(
-              evidence && evidence.available === true && evidence.visible === true &&
-              evidence.profileListed === true && evidence.renderedListed !== false &&
-              ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence.profileReadbackSource) &&
-              typeof evidence.actionId === 'string' && evidence.actionId &&
-              typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
-              ['verified', 'not-required'].includes(evidence.verificationStatus) &&
-              Number.isFinite(Date.parse(evidence.readbackAt)) &&
-              typeof evidence.evidence === 'string' && evidence.evidence.trim()
-            );
-          })
-          .sort((left, right) => (Date.parse(right.createdAt ?? '') || 0) - (Date.parse(left.createdAt ?? '') || 0))
-          .slice(0, 3).map(item => ({
-            tier: item.tier,
-            text: String(item.text).trim().slice(0, 220),
-            publicationConfirmed: true,
-            profileListed: true,
-            renderedListed: item.publicEvidence.renderedListed ?? null,
-            profileReadbackSource: item.publicEvidence.profileReadbackSource,
-            verificationStatus: item.publicEvidence.verificationStatus
-          })),
+        successfulExamples: selectReusableWritingExamples(writingExampleRecords, 'post', now, 3),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
           researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
           'post'
