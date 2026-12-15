@@ -126,7 +126,7 @@ export function makePremiseAlignedPost(input, variation = 0) {
   const clean = value => value.trim().replace(/[.!?]+$/u, '');
   const premiseText = clean(premise);
   const seedText = clean(seed);
-  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
   const premiseWords = tokens(premiseText).slice(0, 6);
   const allSeedWords = tokens(seedText);
   const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
