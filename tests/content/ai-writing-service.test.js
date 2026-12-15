@@ -883,10 +883,10 @@ for (const scenario of [
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
-    assert.ok(repairPrompt.includes('PERSONALITY_LESSON: sound unmistakably like Rusty.'));
-    assert.ok(repairPrompt.includes('READER_VALUE_LESSON: state one useful consequence.'));
-    assert.ok(repairPrompt.includes('WIT_LESSON: land a dry turn tied to this thread.'));
-    assert.ok(repairPrompt.includes('PLAIN_LANGUAGE_LESSON: translate technical terms.'));
+    assert.ok(repairPrompt.includes('PERSONALITY_LESSON: cheeky British voice.'));
+    assert.ok(repairPrompt.includes('READER_VALUE_LESSON: state useful consequence.'));
+    assert.ok(repairPrompt.includes('WIT_LESSON: thread-specific dry turn.'));
+    assert.ok(repairPrompt.includes('PLAIN_LANGUAGE_LESSON: translate jargon.'));
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
@@ -1320,7 +1320,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
+  assert.match(prompts[1], /Make the line sound naturally like Rusty/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
@@ -1426,7 +1426,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /Make the useful implication explicit/u);
   assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
@@ -1436,8 +1436,8 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
-  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /natural dry, cheeky British voice/u);
+  assert.match(personalityReaderValueAndWit, /Make the useful implication explicit/u);
   assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
