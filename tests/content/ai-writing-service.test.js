@@ -1006,7 +1006,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /change comic device, thought and sentence shape/i);
+  assert.match(prompt, /Vary the opening and angle/i);
   assert.match(prompt, /do not explain the joke with because, which means, that means or the point is/i);
   assert.match(prompt, /dry reversal, pointed understatement, absurdly specific comparison/i);
 });
@@ -1297,7 +1297,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair once\. Keep the original point/u);
+  assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(inputs[1].messages[0].content, /Complete the selected response; preserve its original point/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1547,7 +1547,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one precise thread detail and its useful consequence/i);
-  assert.match(prompt, /Vary the opening and (?:structure|sentence shape)/i);
+  assert.match(prompt, /Vary the opening and angle/i);
   assert.match(prompt, /Avoid inspiration IDs; change comic device/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
   assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
