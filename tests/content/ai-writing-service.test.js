@@ -912,7 +912,7 @@ for (const scenario of [
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
@@ -1357,7 +1357,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
+  assert.match(inputs[0].messages[0].content, /Reply directly in Rusty’s dry, natural British voice/);
   assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
@@ -1524,7 +1524,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
