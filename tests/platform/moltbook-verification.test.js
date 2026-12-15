@@ -1060,7 +1060,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /One controlled correction: fresh JSON from source/iu);
+  assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
@@ -1231,7 +1231,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
+ assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
  assert.ok(prompt.includes('Add/subtract only compatible dimensions; multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
