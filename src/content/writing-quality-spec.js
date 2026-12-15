@@ -206,7 +206,10 @@ export function scoreMoltbookEditorialDraft(text, {
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const measuredPremiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const premiseAlignment = requirePremiseAlignment === true
+    ? measuredPremiseAlignment
+    : Object.freeze({ ...measuredPremiseAlignment, required: false });
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
     passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
