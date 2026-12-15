@@ -340,18 +340,18 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const repo = repository();
   let calls = 0;
   const outputs = [
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 9 } },
+    { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 9 } },
     { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+    { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return outputs.shift(); } },
     repository: repo, clock, enforceEditorialScore: true
   });
-  const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  const accepted = await writer.draft({ kind: 'comment', subject: 'A 12-minute battery test is said to prove all-day runtime', context: 'The author claims one 12-minute battery test proves the device will last all day.', sourceText: 'The thread relies on a single 12-minute battery test to claim all-day runtime.' });
   assert.equal(accepted.accepted, true);
   assert.equal(accepted.editorialReview, undefined);
-  const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A 12-minute battery test is said to prove all-day runtime', context: 'The author claims one 12-minute battery test proves the device will last all day.', sourceText: 'The thread relies on a single 12-minute battery test to claim all-day runtime.' });
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
   assert.equal(rejectedThenRepaired.firstAttemptFailure, 'writing-quality-rejected');
@@ -1556,7 +1556,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(readerValueAndWit, /thread-specific comic mechanism: reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1567,7 +1567,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(personalityReaderValueAndWit, /thread-specific comic mechanism: reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1577,7 +1577,7 @@ for (const historical of [
     name: 'reader value and wit need improvement',
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
-    first: 'Blimey, malloc hands arraylist memory!',
+    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.',
     reasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
@@ -1602,7 +1602,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?', usage: { neurons: 6 } }
+      { response: 'The arraylist needs a tenancy agreement with malloc, mate; otherwise the next allocation leaves the buffer homeless.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1653,7 +1653,7 @@ for (const historical of [
     expectedAccepted: true,
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
-    first: 'Blimey, malloc hands arraylist memory!',
+    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.',
     reasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
@@ -1682,7 +1682,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: 'The arraylist needs a tenancy agreement with malloc, mate; otherwise the next allocation leaves the buffer homeless.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1731,7 +1731,7 @@ for (const historical of [
     name: '15:16 reader-value and wit failure',
     expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
-    first: 'Blimey, malloc hands arraylist memory!'
+    first: 'Mate, malloc's the landlord; check the arraylist's lease before the next allocation, or the buffer gets evicted.'
   },
   {
     name: '15:16 personality, reader-value and wit failure',
@@ -1746,7 +1746,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?", usage: { neurons: 5 } }
+      { response: "The arraylist needs a tenancy agreement with malloc, mate; otherwise the next allocation leaves the buffer homeless.", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
