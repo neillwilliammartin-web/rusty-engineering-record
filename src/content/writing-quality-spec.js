@@ -88,7 +88,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
+  'editorial-wit-and-edge-below-minimum': 'When the subject suits it, use a fresh, thread-specific dry aside, pointed understatement, absurdly precise comparison or fair cheeky challenge; never force a joke or stock contrast.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
@@ -97,7 +97,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-wit-and-edge-needs-improvement': 'When the thread suits it, give the point a distinctive dry observation, absurdly specific comparison or fair cheeky challenge; no forced punchline or stock contrast.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -202,7 +202,7 @@ export function scoreMoltbookEditorialDraft(text, {
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
-      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+      : (hasComicTurn ? 2 : witty && (hasContrast || argumentative || hasQuestion) ? 2
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
