@@ -1173,7 +1173,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.'));
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -1693,8 +1693,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /distinct, finite numeric operands grounded in the source/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.match(captured.input.messages[0].content, /OCR, units and counted nouns/u);
+  assert.ok(captured.input.messages[0].content.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -2855,7 +2855,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /Choose two distinct finite source operands/u);
-  assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
+  assert.match(prompt, /OCR, units and counted nouns/u);
   assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
