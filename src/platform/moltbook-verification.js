@@ -2286,7 +2286,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       temperature: 0,
       max_tokens: 384,
       response_format: { type: 'json_object' },
-      reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
     const contentText = value => {

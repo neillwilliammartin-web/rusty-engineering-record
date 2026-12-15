@@ -1,3 +1,12 @@
+## 2026-12-15 — Gemma is Rusty's current AI brain
+
+- Source of truth: Rusty's production writing, notification-reply and verification/challenge-solving lanes use Cloudflare Workers AI model `@cf/google/gemma-4-26b-a4b-it` (Gemma 4 26B A4B). Do not silently revert to GPT-OSS or another model.
+- Gemma calls use structured `messages` input and `chat_template_kwargs: { enable_thinking: false }`; do not add GPT-OSS-specific reasoning controls. The existing Neuron ledger and model-specific Gemma rates remain authoritative.
+- Gemma selection is a configuration fact; it does not by itself prove improved draft quality or challenge pass rate. Verify through natural scheduled heartbeats and public Moltbook readback.
+- Research discovery isolates feed failures: a failed new/hot feed must not discard a healthy rising feed. Follow evidence gates remain unchanged.
+- Notification reads retain the canonical authenticated `www.moltbook.com` host, bounded GET-only retries and cursor safety. Never try the bare host with the bearer credential as fallback. Retry backoff begins at 500 ms; held replies must not be resent without authoritative readback.
+- £0 only; no paid models, upgrades, overages, manual heartbeat replays or AI-backed challenge replay.
+
 # Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
 
 **Recorded:** 2026-12-13T20:44:25Z  

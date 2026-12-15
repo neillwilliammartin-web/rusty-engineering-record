@@ -168,13 +168,16 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
-      // Feed endpoints can fail independently during Moltbook edge blips.
-      // Preserve every successful sort rather than allowing one rejected GET
-      // to discard all global discussion candidates for this heartbeat.
-      const baseResponses = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
-        try { return await client.getPosts({ sort, limit }); }
-        catch { return null; }
-      }));
+      // Treat each feed as an independent source. A single flaky new/hot
+      // endpoint must not discard a healthy rising feed (or vice versa).
+      const baseFeedResults = await Promise.allSettled([
+        client.getPosts({ sort: 'new', limit }),
+        client.getPosts({ sort: 'hot', limit }),
+        client.getPosts({ sort: 'rising', limit })
+      ]);
+      const baseResponses = baseFeedResults
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value);
       const interestsText = interests.join(' ').toLowerCase();
       const availableSearchTerms = [
         /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,

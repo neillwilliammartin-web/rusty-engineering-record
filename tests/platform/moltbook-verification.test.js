@@ -1753,6 +1753,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 384);
+  assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
+  assert.equal(captured.input.reasoning_effort, undefined);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);

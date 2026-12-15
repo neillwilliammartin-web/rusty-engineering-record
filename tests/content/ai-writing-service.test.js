@@ -22,11 +22,11 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B token-density estimate');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
-test('AI writer reads GPT-OSS Responses API output text and settles measured neurons', async () => {
+test('AI writer reads structured model output text and settles measured neurons', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({ ai: { async run() {
     return {
@@ -72,7 +72,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 256);
-    assert.equal(Object.hasOwn(input, 'reasoning_effort'), false, 'Gemma requests must not include the GPT-OSS-only reasoning parameter');
+    assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
@@ -648,7 +648,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   const runner = createAccountedAiRunner({
     ai: { async run(model, input) {
       inferenceStarted = true;
-      assert.equal(model, '@cf/openai/gpt-oss-120b');
+      assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
       assert.equal(input.max_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
