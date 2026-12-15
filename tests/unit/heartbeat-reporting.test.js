@@ -363,26 +363,39 @@ test('heartbeat proof keeps notification inbox read failures and bounded retry c
 
 test('allowance-exhausted heartbeat report is a short, clear UTC resource lock notice', () => {
   const report = buildHeartbeatReport({
-    heartbeatId: 'hb-neuron-lock',
+    heartbeatId: 'hb-d1-row-read-lock',
     startedAt: '2026-12-12T18:39:00.000Z',
     updatedAt: '2026-12-12T18:40:00.000Z',
     status: 'allowance-exhausted',
-    resourceUsage: { aiNeurons: { used: 10_000, remaining: 0, pending: 0, uncertain: 0 } }
+    resourceLock: { resource: 'Cloudflare D1 daily row-read allowance', resetAt: '2026-12-13T00:00:00.000Z' }
   });
 
   assert.deepEqual(report.resourceLock, {
-    resource: 'Cloudflare Workers AI free daily allowance',
+    resource: 'Cloudflare D1 daily row-read allowance',
     resetAt: '2026-12-13T00:00:00.000Z'
   });
-  assert.equal(report.statusText, 'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.');
+  assert.equal(report.statusText, 'Cloudflare D1 daily row-read capacity is exhausted. Rusty remains offline until the UTC reset.');
   assert.equal(report.plainEnglish, [
     "RUSTY'S HEARTBEAT REPORT",
-    'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.',
+    'Rusty has run out of his Cloudflare D1 daily row-read allowance.',
     'It resets at 00:00 UTC (in 5 hours 20 minutes).',
     'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
   ].join('\n'));
 });
 
+
+test('Workers AI Neuron exhaustion is a lane hold, not a whole-Worker OFFLINE lock', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-ai-lane-hold',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed-with-holds',
+    resourceUsage: { aiNeurons: { used: 10_000, remaining: 0, pending: 0, uncertain: 0 } },
+    problems: ['AI-dependent drafting is held until the Neuron counter resets.']
+  });
+  assert.equal(report.resourceLock, undefined);
+  assert.equal(report.statusText, 'Rusty finished the available work, but one or more items are on hold and still need checking.');
+});
 
 test('heartbeat report clearly counts exhausted daily post and community-comment limits', () => {
   const report = buildHeartbeatReport({
