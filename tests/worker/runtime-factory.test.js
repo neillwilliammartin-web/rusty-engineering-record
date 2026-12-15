@@ -91,7 +91,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.workingLimit, 114);
   assert.equal(conversationBudget.dailyLimit, 284);
   assert.equal(conversationBudget.workingLimit, 284);
-  // All 200 core calls plus two separately reserved private recommendations
+  // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
   assert.equal(totalAiBudget.workingLimit, 9766);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 234);
@@ -1171,8 +1171,8 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.ok(reservationEstimate * 2 > 114,
-    'two full-size daily follow-ups must exceed the former 114-Neuron lane');
+  assert.ok(reservationEstimate * 2 > 228,
+    'two full-size daily follow-ups must exceed the former 228-Neuron lane');
   assert.ok(reservationEstimate * 2 <= 284,
     'both full-size daily follow-ups must fit the 284-Neuron lane');
   assert.ok(reservationEstimate <= 284 - historicalUsed,
