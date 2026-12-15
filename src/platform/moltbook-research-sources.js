@@ -356,8 +356,17 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       return { available: true, post, comments: flattened };
     },
 
-    getAgentProfile(name) {
-      return client.getAgentProfile(name);
+    async getAgentProfile(name) {
+      try {
+        return await client.getAgentProfile(name);
+      } catch (error) {
+        // Profile data is public. If the authenticated API read drops at the
+        // network layer, retry through the same official endpoint without
+        // forwarding Rusty's bearer token. Do not mask HTTP/auth/redirect errors.
+        if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+            typeof client.getPublicAgentProfile !== 'function') throw error;
+        return client.getPublicAgentProfile(name);
+      }
     },
 
     getFollowingOverview(options) {
