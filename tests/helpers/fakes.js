@@ -50,7 +50,8 @@ export function createFakePlatform() {
         visible,
         verified: visible,
         verificationStatus: visible ? 'not-required' : 'unknown',
-        actionId
+        actionId,
+        ...(visible ? { remoteId: actionId } : {})
       };
     }
   };
