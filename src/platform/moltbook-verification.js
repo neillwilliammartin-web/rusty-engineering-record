@@ -2165,17 +2165,17 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_300) return null;
-    const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
+    if (basePrompt.length > 2_200) return null;
+    const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_300) return null;
+    if (prompt.length > 2_200) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 192,
+      max_tokens: 256,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
@@ -2195,6 +2195,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       typeof r === 'string' ? r : null,
       r?.response,
       r?.result?.response,
+      r?.choices?.[0]?.message?.parsed,
       r?.choices?.[0]?.message?.content,
       r?.output_text,
       outputText
@@ -2204,7 +2205,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // than serialised text. Accept only a recognised solver payload beneath
     // known response-envelope keys; all values still pass strict normalisers
     // and the independent local evidence checks below.
-    const structuredPayload = findStructuredSolverPayload(r);
+    const message = obj(r?.choices?.[0]?.message);
+    const structuredPayload = findStructuredSolverPayload(message?.parsed) ??
+      findStructuredSolverPayload(message?.content) ?? findStructuredSolverPayload(r);
     const rawParsed = structuredPayload ?? parseJson(raw);
     const parsed = normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
@@ -2212,6 +2215,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
+      messageParsedType: Array.isArray(message?.parsed) ? 'array' : typeof message?.parsed,
       rawResponseLength: raw.length,
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
       structuredPayloadFound: Boolean(structuredPayload),
