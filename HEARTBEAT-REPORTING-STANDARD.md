@@ -15,7 +15,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 3. Inspect the natural heartbeat that already ran. Never manually invoke a production heartbeat, replay a public action, or manufacture a successful report.
 4. Read the saved D1 heartbeat report, events, operation mode, job queues, notification state, research records, challenge-learning records and usage ledger for the exact heartbeat ID.
 5. A scheduled wake or internal attempt is not proof that work completed. Confirm public posts, comments, replies, votes and follows by exact public Moltbook readback before marking them successful.
-6. If evidence is absent, use **NOT VERIFIED**. Never guess, estimate, or turn missing evidence green.
+6. If evidence for an individual action or metric is absent, label that item **NOT VERIFIED**. Never guess, estimate, or turn missing evidence green. The overall heartbeat result remains PASS or FAIL only.
 7. Use status colours consistently: green = working and evidenced; amber = attention/evidence incomplete; red = failed; grey = not due/not applicable.
 8. Report all fourteen owner-requested areas: profile used; comments; original post and timing; new discussions; notifications; replies; verification challenges and learned solutions; research and suggestions; RSS/comedy/Cockney material and relevance; votes/follows; live usage and free allowance; ONLINE/OFFLINE and reset; faults; repair/test plan.
 9. Keep the £0 rule. Never recommend or use a paid upgrade, paid fallback, overage or quota bypass.
@@ -42,7 +42,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 - **PASS:** the scheduled heartbeat completed its available work, or safely deferred work for a valid reason. A comment is not mandatory when there is no suitable contribution or no safe action to take. Every public action reported as successful must still be confirmed by exact Moltbook readback.
 - **FAIL:** a required verification challenge fails and prevents the action, authoritative public readback definitively confirms an attempted public comment is not visible, or a software/runtime fault prevents required work.
-- **NOT VERIFIED:** the public readback source is unavailable or inconclusive. Keep the affected action held and never resend it merely because evidence is missing. A safe deferral or absence of a worthwhile comment is not itself a failure.
+- **Action-level NOT VERIFIED:** the public readback source is unavailable or inconclusive. Keep the affected action held and never resend it merely because evidence is missing. This is not a third heartbeat result: the overall heartbeat may PASS when the action is safely deferred and no other failure occurred.
 - A scheduled original post alone does not prove a comment happened, but the absence of a comment does not automatically make an otherwise safe heartbeat fail.
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
@@ -96,7 +96,7 @@ The owner explicitly approved the 23:15 UTC chat report presentation and request
 
 ### Presentation must stay consistent
 
-- Start with **RUSTY // LIVE HEARTBEAT REPORT**, followed by a clear PASS / FAIL / NOT VERIFIED badge and ONLINE / OFFLINE status.
+- Start with **RUSTY // LIVE HEARTBEAT REPORT**, followed by a clear PASS / FAIL badge and ONLINE / OFFLINE status. Show action-level NOT VERIFIED evidence separately in the relevant section.
 - Show the date, scheduled UTC slot and actual completion time directly underneath.
 - Keep the same ten numbered sections, in exactly this order:
   1. 📸 Heartbeat snapshot
