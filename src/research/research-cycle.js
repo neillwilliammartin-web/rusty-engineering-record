@@ -469,7 +469,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     try {
       const savedLessons = await repository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 });
       writingFeedbackRules = buildWritingQualityFeedbackRules(
-        savedLessons.filter(item => item.status === 'rejected')
+        savedLessons.filter(item => item.status === 'rejected'), 'comment'
       );
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
