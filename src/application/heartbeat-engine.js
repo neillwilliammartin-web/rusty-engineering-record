@@ -379,7 +379,7 @@ async function releaseDueScheduledPostRetries(input, ports, nowMs) {
   // by the readback-only recovery path and is never resubmitted here.
   if (typeof ports.storage.getPublicActionIntent !== 'function') return;
   for (const candidate of [...input.jobs]) {
-    if (candidate.kind !== 'post' || candidate.state !== 'held' ||
+    if (candidate.kind !== 'post' || !['held', 'deferred'].includes(candidate.state) ||
         candidate.reason !== 'ai-post-ai-provider-error' ||
         !candidate.payload?.postSlotKey ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
