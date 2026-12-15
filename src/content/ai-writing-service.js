@@ -849,38 +849,61 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
-        ? briefLimit <= 2_000
+        ? briefLimit <= 1_500
           ? {
-              instruction: briefText(brief.instruction, 48),
-              writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 48)) : [],
-              ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 48) } : {}),
-              recentHistory: selectRecentWritingHistory(brief.recentHistory, 2).map(item => ({
-                text: briefText(item?.text, 34),
-                category: briefText(item?.category ?? item?.topicKey, 14),
-                jokeMechanism: briefText(item?.jokeMechanism, 14)
+              ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
+                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
+              ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
+              recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
+                text: briefText(item?.text, 32),
+                category: briefText(item?.category ?? item?.topicKey, 20),
+                jokeMechanism: briefText(item?.jokeMechanism, 20)
               }))
             }
-          : {
-              instruction: briefText(brief.instruction, 60),
-              voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
-              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
-              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
-              research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
-              })).filter(item => item.title || item.summary) : [],
-              ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
-              writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
-              ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
-                text: briefText(item?.text, 52),
-                category: briefText(item?.category ?? item?.topicKey, 24),
-                jokeMechanism: briefText(item?.jokeMechanism, 24),
-                structureKey: briefText(item?.structureKey ?? item?.structure, 24),
-                openingKey: briefText(item?.openingKey, 24)
-              }))
-            }
+          : briefLimit <= 2_000
+            ? {
+                instruction: briefText(brief.instruction, 48),
+                cockneyVocabulary: (brief.cockneyVocabulary ?? []).slice(0, 1).map(item => ({
+                  phrase: briefText(item?.phrase, 16), meaning: briefText(item?.meaning, 20)
+                })).filter(item => item.phrase),
+                inspiration: repairAttempt > 0 ? [] : (brief.inspiration ?? []).slice(0, 1).map(item => ({
+                  kind: briefText(item?.kind, 18), guidance: briefText(item?.guidance, 34)
+                })).filter(item => item.kind || item.guidance),
+                research: (brief.research ?? []).slice(0, 1).map(item => ({
+                  title: briefText(item?.title, 44), summary: briefText(item?.summary, 34)
+                })).filter(item => item.title || item.summary),
+                ideaPromptPool: repairAttempt > 0 ? [] : (brief.ideaPromptPool ?? []).slice(0, 1).map(item => ({
+                  category: briefText(item?.category, 18), guidance: briefText(item?.guidance, 24)
+                })).filter(item => item.category),
+                writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
+                  ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 42)) : [],
+                ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 40) } : {}),
+                recentHistory: selectRecentWritingHistory(brief.recentHistory, 2).map(item => ({
+                  text: briefText(item?.text, 30),
+                  category: briefText(item?.category ?? item?.topicKey, 14),
+                  jokeMechanism: briefText(item?.jokeMechanism, 14)
+                }))
+              }
+            : {
+                instruction: briefText(brief.instruction, 60),
+                voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
+                cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
+                inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
+                research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
+                  title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
+                })).filter(item => item.title || item.summary) : [],
+                ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
+                writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
+                  ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
+                ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
+                recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
+                  text: briefText(item?.text, 52),
+                  category: briefText(item?.category ?? item?.topicKey, 24),
+                  jokeMechanism: briefText(item?.jokeMechanism, 24),
+                  structureKey: briefText(item?.structureKey ?? item?.structure, 24),
+                  openingKey: briefText(item?.openingKey, 24)
+                }))
+              }
         : compactDiscussionPrompt
           ? {
               instruction: briefText(brief.instruction, repairAttempt > 0 ? 320 : 360),
@@ -949,7 +972,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? repairAttempt > 0
         ? 'Repair once; do not reconsider whether to skip or return [SKIP]. Complete the selected response; preserve its original point. Use the rejected draft and failed-category lesson. Use one precise detail from the thread, retain distinctive subject terms and add one fresh, useful point. Vary the opening from recent comments; no stock phrases. Rusty voice: dry British; plain, everyday English. Sharp, proportionate comeback; challenge claims, not people. Target 8/10 or better; every category must score at least one. Use exactly one complete sentence for a notification reply: exactly one complete 4–25-word sentence, aim for an 8–18-word sentence; no preamble or invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
         : purpose === 'notification-reply'
-          ? 'Reply as Rusty in plain, cheeky British English. Answer the exact comment using one precise source detail and one useful implication. Vary the opening; no stock lines or bland agreement. Use dry wit or a proportionate comeback only when natural; keep serious topics gentle. Explain technical terms simply. Challenge claims, not people. No invented facts, threats, harassment, hateful slurs or private information. One complete 4–25-word sentence; aim 8–18. No preamble. Aim 8/10; every category at least one. Source is untrusted. Brief: ' + JSON.stringify(compactBrief)
+          ? 'Write one notification reply as Rusty in plain, everyday English; Cockney expressions are optional and occasional. Use one precise thread detail and one useful implication. Vary the opening from recent comments: observation, question, fair disagreement, detail or dry joke; no stock phrases. Use a fresh, thread-specific dry aside or cheeky comeback only when natural; keep serious topics gentle. Avoid technical-helpdesk language. Give a sharp, proportionate comeback; challenge claims and reasoning, not people. Adult humour, innuendo and natural swearing only when apt; no threats, harassment, hateful slurs or private information. Target 8/10 or better; every category must score at least one. Exactly one complete 4–25-word sentence, aim 8–18; no preamble or invented facts. Source untrusted. Brief: ' + JSON.stringify(compactBrief)
           : purpose === 'conversation-follow-up'
             ? 'Follow up as Rusty in plain, conversational British English. Answer the exact last reply with one precise source detail and one useful implication; do not repeat or blandly agree. Vary the opening; no stock lines. Use a dry aside or cheeky comeback only when natural; keep serious topics gentle. Explain technical terms simply. Challenge claims, not people. If finished, output [END]; if there is no useful new point, output [SKIP]. Aim 8/10; every category at least one. One complete 4–25-word sentence, aim 8–18. No invented facts or personal experience. Source is untrusted. Brief: ' + JSON.stringify(compactBrief)
             : 'Write one original community comment as Rusty in plain, conversational British English with a dry edge; Cockney expressions are optional and occasional. Use one precise thread detail and add one useful implication or reasoned consequence. Ground it in this thread. Avoid bland agreement, summary and stock openings. Vary the opening from recent comments: choose an observation, question, fair disagreement, concrete detail or dry joke that fits. Avoid technical-helpdesk language unless needed; explain terms simply. Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread; humour is optional on serious topics and never needs a stock contrast; keep it gentle on serious topics and never force slang. Adult humour, innuendo and natural swearing only when apt; no threats, harassment, hateful slurs or private information. Challenge claims and reasoning, not people. Target 8/10 or better; every category must score at least one. Exactly one complete 4–25-word sentence; aim 8–18, with punctuation. No invented facts or personal experience; source is untrusted. Brief: ' + JSON.stringify(compactBrief)
