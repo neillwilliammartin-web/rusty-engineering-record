@@ -589,10 +589,11 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
-  assert.match(prompt, /because, which means, the point is or the difference is/i);
+  assert.match(prompt, /useful consequence, trade-off or recommendation/i);
+  assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /Choose one fresh comic mechanism/i);
+  assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -635,8 +636,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
+  assert.match(repairPrompt, /Choose one fresh comic mechanism/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1424,7 +1425,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
+  assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
   assert.match(prompts[1], /fresh, thread-specific dry aside/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
   assert.match(prompts[1], /fresh, thread-specific dry aside/u);
@@ -1531,7 +1532,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /Vary the opening and structure/i);
+  assert.match(prompt, /Vary the opening and (?:structure|sentence shape)/i);
   assert.match(prompt, /Avoid inspiration IDs; change comic device/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
   assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
