@@ -88,12 +88,23 @@ function seedQueryPlanData(database) {
        created_at, updated_at, settled_at)
     VALUES (?, '2026-12-15', 'follow', 'follow-agent', 1, ?, ?, ?, NULL)
   `);
-  const reservationStates = ['pending', 'unknown', 'settled', 'released'];
+  const usageStates = ['pending', 'unknown', 'settled', 'released'];
+  const communityStates = ['pending', 'uncertain', 'settled', 'released'];
   for (let i = 0; i < 400; i += 1) {
     const createdAt = new Date(Date.UTC(2026, 11, 15, 0, i)).toISOString();
-    const status = reservationStates[i % reservationStates.length];
-    usageInsert.run(`plan-usage-${i}`, `plan-job-${i}`, status, createdAt, createdAt);
-    communityInsert.run(`plan-community-${i}`, status, createdAt, createdAt);
+    usageInsert.run(
+      `plan-usage-${i}`,
+      `plan-job-${i}`,
+      usageStates[i % usageStates.length],
+      createdAt,
+      createdAt
+    );
+    communityInsert.run(
+      `plan-community-${i}`,
+      communityStates[i % communityStates.length],
+      createdAt,
+      createdAt
+    );
   }
 
   database.exec('ANALYZE');
