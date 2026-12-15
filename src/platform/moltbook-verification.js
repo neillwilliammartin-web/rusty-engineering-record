@@ -2156,11 +2156,12 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-solver-failed': 'Re-read the complete number phrases and return every required JSON field; never fill missing evidence from the other pass.',
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
+    'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
     'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
+    'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
     'platform-rejected-reason': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
-    'challenge-solution-failed-local-checks': 'A local evidence check failed: re-read the source and correct the exact evidence mismatch; hold if it remains ambiguous.',
     'successful-method': 'A verified method is a precedent only; independently re-derive the current operands and never copy an answer.',
     'unknown': 'Unknown prior hold: use only current source evidence and quarantine any unclear operand, unit, operation or direction.'
   });
