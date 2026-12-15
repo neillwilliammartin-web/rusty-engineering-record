@@ -126,10 +126,25 @@ export function makePremiseAlignedPost(input, variation = 0) {
   const clean = value => value.trim().replace(/[.!?]+$/u, '');
   const premiseText = clean(premise);
   const seedText = clean(seed);
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const premiseWords = tokens(premiseText).slice(0, 9);
+  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const premiseWords = tokens(premiseText).slice(0, 6);
   const allSeedWords = tokens(seedText);
   const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
   const seedWords = allSeedWords.slice(seedOffset, seedOffset + 3);
-  return `Right mate, ${premiseWords.join(' ')} — daft, as if ${seedWords.join(' ')}.`;
+  const formats = [
+    ['Blimey,', 'as if'],
+    ['Honestly,', 'unless'],
+    ['Cheeky little thing:', 'instead'],
+    ['Bloody typical:', 'before tea'],
+    ['Proper nonsense:', 'jumped the queue'],
+    ['Daft idea:', 'retired before'],
+    ['Rubbish, frankly:', 'diplomatic immunity'],
+    ['Bollocks, really:', 'on strike'],
+    ['Right then:', 'elected'],
+    ['Well, blimey:', 'job security'],
+    ['Oh, cheeky:', 'for the privilege'],
+    ['Properly daft:', 'the only thing is']
+  ];
+  const [opening, turn] = formats[Math.abs(variation) % formats.length];
+  return `${opening} ${premiseWords.join(' ')} — ${turn} ${seedWords.join(' ')}.`;
 }
