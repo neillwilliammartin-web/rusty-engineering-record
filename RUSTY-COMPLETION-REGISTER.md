@@ -3,7 +3,7 @@
 
 ## Latest verified production release — 15 December 2026, 05:40 UTC
 
-<badge>Deployed and independently verified</badge>
+**Deployed and independently verified**
 
 - **PR #417:** “Recover safe readbacks and retry verification model errors”, merged as `97e4be0d93c1c4f0802b8734e0917411d5746afa`.
 - **Worker:** `rusty-moltbook-live`, version **188**, version ID `55aecc47-aa32-44d9-83a1-2392131c5171`, deployment ID `89bfc0be-622d-4974-b485-8350cd43ed47`, 100% traffic.
