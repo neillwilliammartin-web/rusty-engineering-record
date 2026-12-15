@@ -2929,7 +2929,7 @@ test('a grounded ambiguous force vector stays safely quarantined after one bound
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, false, 'safe quarantine is reported separately, not counted as a solver attempt');
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'a valid safe quarantine counts as a first-pass miss, not a pass');
   assert.equal(saved.at(-1)?.challengeSloPass, false);
   assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
   assert.equal(saved.at(-1)?.challengeSloFinalPass, false);
@@ -2973,7 +2973,7 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, false, 'safe quarantine is reported separately, not counted as a solver attempt');
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'a valid safe quarantine counts as a first-pass miss, not a pass');
   assert.equal(saved.at(-1)?.challengeSloPass, false);
   assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
   assert.ok(result.verificationAttempts.every(attempt =>
