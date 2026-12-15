@@ -650,7 +650,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const compactNotificationPrompt = compactPrompt === true;
     const compactDiscussionPrompt = compactPrompt === 'initial-discussion';
     const compactCommunityRepairPrompt = compactPrompt === 'community-repair';
-  const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
+    const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
     const recentCommentStyleHistory = recentPublicCommentHistory.length
