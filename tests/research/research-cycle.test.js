@@ -718,8 +718,16 @@ test('agent discovery keeps more candidates than the daily follow limit and skip
 test('research queues a selective follow from repeated evidence without requiring a comment-side following signal', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
+  let transientFollowStateReadFailures = 0;
   const repository = {
     ...researchRepository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'follow-state' && transientFollowStateReadFailures === 0) {
+        transientFollowStateReadFailures += 1;
+        throw Object.assign(new Error('temporary D1 read interruption'), { code: 'D1_ERROR' });
+      }
+      return researchRepository.listResearchRecords(query);
+    },
     async saveJob(job) { jobs.push(job); return job; },
     async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
     async getBudgetSnapshot(bucket, at) {
@@ -767,6 +775,8 @@ test('research queues a selective follow from repeated evidence without requirin
   assert.deepEqual([...jobs[0].payload.evidencePostIds].sort(), ['post-1', 'post-2', 'post-3']);
   assert.equal(jobs[0].payload.eligibilityObservedAt, '2026-12-08T12:00:00.000Z');
   assert.equal(profileReads, 1);
+  assert.equal(transientFollowStateReadFailures, 1,
+    'a transient read-only D1 failure must be retried once before abandoning follow planning');
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-08T18:01:00.000Z',
