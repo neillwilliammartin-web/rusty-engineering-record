@@ -937,8 +937,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -1065,12 +1065,12 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
- assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
+ assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
+ assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -1096,7 +1096,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
+ assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns'));
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
@@ -1105,7 +1105,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
+ assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite, source-grounded numeric operands/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -1591,7 +1591,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns; never use a unit or dimension alone.'));
+  assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
