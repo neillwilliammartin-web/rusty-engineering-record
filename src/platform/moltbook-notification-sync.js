@@ -591,6 +591,12 @@ export function createMoltbookNotificationSynchronizer({
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
+      // Keep the linked-job result from the joined pending-notification read.
+      // The comment scan later in this wake can reuse it instead of issuing
+      // one getJob D1 lookup for each notification already in the batch.
+      const pendingNotificationsById = new Map(
+        pendingNotificationRecords.map(item => [item.id, item])
+      );
 
       const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
         pendingNotificationRecords, repository, checkedAt
@@ -1165,12 +1171,18 @@ export function createMoltbookNotificationSynchronizer({
           const standardJobId = deterministicId('notification-reply', id);
           const shortV1JobId = deterministicId('notification-reply-short-v1', id);
           const shortV2JobId = deterministicId('notification-reply-short-v2', id);
-          const linkedJobProvided = Object.hasOwn(notification, 'linkedReplyJob');
-          let existingJob = linkedJobProvided ? notification.linkedReplyJob ?? null : null;
+          const pendingRecord = pendingNotificationsById.get(notificationId);
+          const joinedJobProvided = pendingRecord &&
+            pendingRecord.replyJobId === notification.replyJobId &&
+            Object.hasOwn(pendingRecord, 'linkedReplyJob');
+          const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
+          let existingJob = joinedJobProvided
+            ? pendingRecord.linkedReplyJob ?? null
+            : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
           if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
             existingJob = await repository.getJob(notification.replyJobId);
           }
-          if (!existingJob && !notification.replyJobId && typeof repository.getJob === 'function') {
+          if (!existingJob && !linkedJobProvided && !notification.replyJobId && typeof repository.getJob === 'function') {
             existingJob = await repository.getJob(standardJobId);
           }
           let jobId = standardJobId;
