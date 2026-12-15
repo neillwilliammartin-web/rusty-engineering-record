@@ -595,7 +595,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the point distinctive with a dry observation or fair challenge when it fits/);
+  assert.match(aiCalls[0].input.messages[0].content, /Add one thread-specific cheeky observation, everyday comparison or dry punchline that makes the point memorable/);
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
