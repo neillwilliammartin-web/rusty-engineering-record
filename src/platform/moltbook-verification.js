@@ -2216,7 +2216,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // known response-envelope keys; all values still pass strict normalisers
     // and the independent local evidence checks below.
     const message = obj(r?.choices?.[0]?.message);
-    const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40).toLowerCase();
+    const finishReason = (safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40) ?? '').toLowerCase();
     const outputWasTruncated = ['length', 'max_tokens', 'max_output_tokens', 'token_limit'].includes(finishReason);
     const structuredPayload = outputWasTruncated ? null :
       findStructuredSolverPayload(message?.parsed) ??
