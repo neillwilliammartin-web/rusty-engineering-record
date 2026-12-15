@@ -257,6 +257,7 @@ export function createRustyWorkerRuntime(env, {
   let sharedPublicActionHistoryPromise;
   let sharedCommentHistory;
   let sharedPublicCommentHistory;
+  let sharedRecentAcceptedComments = [];
   let sharedCreativeHistory;
   let sharedWritingLessons;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
@@ -319,6 +320,7 @@ export function createRustyWorkerRuntime(env, {
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
       recentHistory: lane.includes('comment') || lane.includes('reply')
         ? [
+            ...sharedRecentAcceptedComments,
             ...sharedPublicCommentHistory,
             ...sharedCommentHistory.map(item => ({
               createdAt: item.createdAt ?? null,
@@ -347,6 +349,8 @@ export function createRustyWorkerRuntime(env, {
       status: 'accepted',
       purpose: 'community-comment'
     };
+    sharedRecentAcceptedComments = [record, ...sharedRecentAcceptedComments]
+      .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
     sharedPublicCommentHistory = [record, ...(sharedPublicCommentHistory ?? [])]
       .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
     sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
@@ -454,7 +458,10 @@ export function createRustyWorkerRuntime(env, {
       } : null
     };
     if (kind === 'comment' && record.status === 'accepted' && record.openingText) {
-      sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
+      sharedRecentAcceptedComments = [record, ...sharedRecentAcceptedComments]
+        .filter((item, index, all) => all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
+      sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
+        .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
   };
