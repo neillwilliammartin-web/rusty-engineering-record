@@ -223,7 +223,7 @@ function selectRecentWritingHistory(history, limit) {
 
 function fitCompactWritingBrief(value, maxChars, {
   instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
-  preserveFeedback = false, preserveHistory = false, compactHistory = false
+  preserveFeedback = false, preserveHistory = false, compactHistory = false, compactNotificationPrompt = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
