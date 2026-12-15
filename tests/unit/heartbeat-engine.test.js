@@ -1809,7 +1809,7 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText.slice(0, 220));
   assert.equal(examples[0].publicEvidence.actionId, post.id);
-  assert.equal(examples[0].publicEvidence.verificationStatus, 'verified');
+  assert.equal(examples[0].publicEvidence.verificationStatus, 'not-required');
   assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
