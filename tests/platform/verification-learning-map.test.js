@@ -176,6 +176,29 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   assert.ok(prompt.length <= 700);
 });
 
+test('every historical verification reason alias maps to a concrete compact live-solver rule', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four',
+        qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  const challenge = 'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?';
+  for (const reason of Object.keys(VERIFICATION_REASON_LESSON_GUIDANCE)) {
+    await solver(challenge, {
+      pass: 1,
+      previousFailures: [{ status: 'quarantined', reason, solverAttempts: [] }]
+    });
+    assert.match(capturedPrompt, /^Rule: (?!undefined$).+/mu, 'missing compact lesson for ' + reason);
+    assert.doesNotMatch(capturedPrompt, /Rule:\\s*undefined/u, 'undefined lesson for ' + reason);
+  }
+});
+
 test('solver prompt keeps factor wording when recent learning concerns operation evidence', async () => {
   let capturedPrompt = '';
   const solver = createWorkersAiChallengeSolver({
