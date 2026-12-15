@@ -61,7 +61,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.equal(result.operator, '*');
   assert.match(capturedPrompt, /twenty-five=25/u);
   assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /After rejection, re-read/u);
+  assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
 
@@ -143,7 +143,7 @@ test('solver prompt keeps factor wording when recent learning concerns operation
   );
   assert.match(capturedPrompt, /Factor of N means multiply/u);
   assert.match(capturedPrompt, /total alone is not an operation/u);
-  assert.match(capturedPrompt, /After rejection, re-read/u);
+  assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
 
