@@ -590,9 +590,11 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
   assert.match(prompt, /Give one useful consequence, trade-off or recommendation/i);
+  assert.match(prompt, /do not rely on stock explanatory openers/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism/i);
   assert.match(prompt, /avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
+  assert.match(prompt, /Choose one fresh comic mechanism/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
