@@ -253,7 +253,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
   assert.match(postPrompt, /fresh, fair contrast and genuinely dry comic turn|genuinely dry comic turn/u);
-  assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
+  assert.equal(aiCalls[1].input.max_completion_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
@@ -442,8 +442,8 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256);
-  assert.equal(aiCalls[1].input.max_tokens, 512);
+  assert.equal(aiCalls[0].input.max_completion_tokens, 256);
+  assert.equal(aiCalls[1].input.max_completion_tokens, 512);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -507,7 +507,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 384, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_completion_tokens, 384, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -994,7 +994,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [256, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens), [256, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
