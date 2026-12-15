@@ -61,6 +61,16 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 });
 
 
+test('an explicit practical consequence earns the stronger reader-value mark', () => {
+  const result = scoreMoltbookEditorialDraft(
+    'That queue is a proper wet biscuit, but checking the saved result stops the same job twice.'
+  );
+  assert.equal(result.scores.readerValue, 2);
+  assert.equal(result.total, 10);
+  assert.equal(result.passed, true);
+});
+
+
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
