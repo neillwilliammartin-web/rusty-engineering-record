@@ -894,7 +894,12 @@ for (const scenario of [
         category: `RECENT_COMMENT_CATEGORY_${n}`,
         jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
         structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
-        openingKey: `RECENT_COMMENT_OPENING_${n}`
+        openingKey: `RECENT_COMMENT_OPENING_${n}`,
+        inspirationIds: index < 4
+          ? ['comedy-tech-03', 'craft-farce', 'study-peter-cook']
+          : index < 8
+            ? ['comedy-tech-05', 'observation-01', 'observation-02']
+            : ['comedy-tech-02', 'study-coster-comedians', 'comedy-tech-01']
       };
     });
     repo.listRecentPublicComments = async limit => recentHistory.slice(-limit).reverse().map((item, index) => ({
@@ -902,6 +907,7 @@ for (const scenario of [
       kind: 'thread-participation',
       createdAt: item.createdAt,
       publicText: item.text,
+      inspirationIds: item.inspirationIds,
       publicReadback: { visible: true }
     }));
     const writer = createAccountedAiWritingService({
@@ -943,6 +949,9 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), JSON.stringify(brief.recentStyleGuard));
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), JSON.stringify(brief.recentStyleGuard));
+    assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
