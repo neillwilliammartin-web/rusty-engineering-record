@@ -65,13 +65,32 @@ test('AI writer reads text content parts in OpenAI-compatible message responses'
   assert.equal(result.usageVerified, true);
 });
 
+test('provider TypeErrors are safely classified without retaining raw messages', async () => {
+  const repo = repository();
+  const providerError = new TypeError("Cannot read properties of undefined (reading 'max_tokens')");
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { throw providerError; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post',
+    subject: 'A short scheduled post',
+    context: 'A concise observation about community discussion.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.providerErrorClass, 'token-limit-parameter-typeerror');
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes(providerError.message), false);
+});
+
 test('AI writer reserves before inference and settles measured neurons', async () => {
   const repo = repository();
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_tokens, 256);
+    assert.equal(input.max_completion_tokens, 256);
+    assert.equal(input.max_tokens, undefined, 'Gemma uses the current non-deprecated token-limit field');
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -98,7 +117,7 @@ test('per-request output token limits are honoured in both reservation and model
     context: 'A short point.', maxOutputTokens: 120
   });
   assert.equal(result.accepted, true);
-  assert.equal(modelInput.max_tokens, 120);
+  assert.equal(modelInput.max_completion_tokens, 120);
   const defaultEstimate = estimateWritingReservation({
     maxInputChars: modelInput.messages.reduce((sum, message) => sum + message.content.length, 0),
     maxOutputTokens: 400
@@ -698,7 +717,8 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
     ai: { async run(model, input) {
       inferenceStarted = true;
       assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
-      assert.equal(input.max_tokens, 256);
+      assert.equal(input.max_completion_tokens, 256);
+    assert.equal(input.max_tokens, undefined, 'Gemma uses the current non-deprecated token-limit field');
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
@@ -781,7 +801,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_tokens, 256);
+  assert.equal(request.max_completion_tokens, 256);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -837,7 +857,7 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Repair once; do not skip/u);
   assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence, aim 8–18/u);
@@ -1031,7 +1051,7 @@ test('private project recommendations use their own low-priority Neuron bucket a
   assert.equal(result.accepted, true);
   assert.equal(result.neurons, 22.5);
   assert.equal(repo.calls[0][1], 'aiResearchRecommendations');
-  assert.equal(modelInput.max_tokens, 160);
+  assert.equal(modelInput.max_completion_tokens, 160);
   assert.match(modelInput.messages[0].content, /private research recommendation/);
   assert.doesNotMatch(modelInput.messages[0].content, /Proven Rusty reply style examples/);
   assert.match(modelInput.messages[0].content, /70–120 words/);
@@ -1224,7 +1244,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_tokens, 512);
+  assert.equal(inputs[1].max_completion_tokens, 512);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1256,8 +1276,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 256);
-  assert.equal(inputs[1].max_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 256);
+  assert.equal(inputs[1].max_completion_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1314,8 +1334,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 256);
-  assert.equal(inputs[1].max_tokens, 320);
+  assert.equal(inputs[0].max_completion_tokens, 256);
+  assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
