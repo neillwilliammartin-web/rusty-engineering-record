@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'Blimey, the worker's printing the same receipt twice; who checks the first result before hitting retry?', usage: { neurons: 12 } }
+      { response: "Blimey, the worker's printing the same receipt twice; who checks the first result before hitting retry?", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
