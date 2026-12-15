@@ -71,8 +71,6 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
-  assert.equal(received.requireCommentPerHeartbeat, true);
-  assert.equal(received.commentConfirmedThisWake, false);
 
   const staleStore = repository();
   const stale = await runScheduledHeartbeatStep({
@@ -147,8 +145,6 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
-  assert.equal(seen.requireCommentPerHeartbeat, true);
-  assert.equal(seen.commentConfirmedThisWake, false);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
@@ -756,72 +752,34 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.notificationPagesRemaining, true);
 });
 
-test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
-  const store = repository();
-  const slot = '2026-12-11T03:15:00.000Z';
-  let firstInput;
-  const first = await runScheduledHeartbeatStep({
-    repository: store,
-    at: '2026-12-11T03:15:10.000Z',
-    wakeAt: slot,
-    runId: 'comment-required-first-step',
-    runStep: async input => {
-      firstInput = input;
-      return {
-        job: { kind: 'thread-participation', id: 'visible-comment-1' },
-        resolution: { state: 'visible' },
-        publicWrites: 1,
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
-      };
-    }
-  });
-  assert.equal(firstInput.workProfile, 'a');
-  assert.equal(firstInput.requireCommentPerHeartbeat, true);
-  assert.equal(firstInput.commentConfirmedThisWake, false);
-  assert.equal(first.operationMode, 'online');
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
-
-  let secondInput;
-  await runScheduledHeartbeatStep({
-    repository: store,
-    at: '2026-12-11T03:16:00.000Z',
-    wakeAt: slot,
-    runId: 'comment-required-second-step',
-    runStep: async input => {
-      secondInput = input;
-      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:16:05.000Z' } };
-    }
-  });
-  assert.equal(secondInput.isContinuation, true);
-  assert.equal(secondInput.requireCommentPerHeartbeat, true);
-  assert.equal(secondInput.commentConfirmedThisWake, true);
+test('scheduled :15 and :45 wakes preserve their profiles without forcing a public comment', async () => {
+  for (const [slot, expectedProfile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const store = repository();
+    let received;
+    const result = await runScheduledHeartbeatStep({
+      repository: store,
+      at: new Date(Date.parse(slot) + 5_000).toISOString(),
+      wakeAt: slot,
+      runId: 'optional-comment-' + expectedProfile,
+      runStep: async input => {
+        received = input;
+        return { heartbeatReport: {
+          status: 'completed',
+          finishedAt: new Date(Date.parse(slot) + 10_000).toISOString()
+        } };
+      }
+    });
+    assert.equal(result.operationMode, 'online');
+    assert.equal(received.workProfile, expectedProfile);
+    assert.equal(Object.hasOwn(received, 'requireCommentPerHeartbeat'), false);
+    assert.equal(Object.hasOwn(received, 'commentConfirmedThisWake'), false);
+  }
 });
 
-test('readback of an older visible comment does not satisfy the current wake comment requirement', async () => {
-  const store = repository();
-  const slot = '2026-12-11T03:45:00.000Z';
-  let continuation;
-  await runScheduledHeartbeatStep({
-    repository: store,
-    at: '2026-12-11T03:45:10.000Z',
-    wakeAt: slot,
-    runId: 'older-comment-readback',
-    runStep: async input => {
-      continuation = input;
-      return {
-        job: { kind: 'thread-participation', id: 'comment-from-previous-wake', createdAt: '2026-12-11T03:15:20.000Z' },
-        resolution: { state: 'visible' },
-        publicWrites: 0,
-        reconciledExistingReservation: true,
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:20.000Z' }
-      };
-    }
-  });
-  assert.equal(continuation.commentConfirmedThisWake, false);
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? [], []);
-});
-
-test('both official research slots require a publicly confirmed comment before passing', async () => {
+test('both official research slots run without requiring a fresh comment to complete', async () => {
   for (const [slot, profile] of [
     ['2026-12-11T03:15:00.000Z', 'a'],
     ['2026-12-11T03:45:00.000Z', 'b']
@@ -839,7 +797,6 @@ test('both official research slots require a publicly confirmed comment before p
       }
     });
     assert.equal(seen.workProfile, profile);
-    assert.equal(seen.requireCommentPerHeartbeat, true);
-    assert.equal(seen.commentConfirmedThisWake, false);
+    assert.equal(Object.hasOwn(seen, 'requireCommentPerHeartbeat'), false);
   }
 });
