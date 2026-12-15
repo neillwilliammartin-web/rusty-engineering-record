@@ -117,12 +117,12 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(communityWritingBudget.workingLimit, 1_239);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
-  assert.equal(notificationBudget.dailyLimit, 319);
+  assert.equal(notificationBudget.dailyLimit, 435);
   assert.equal(verificationBudget.dailyLimit, 1_140);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 3035);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6965);
+  assert.equal(totalAiBudget.workingLimit, 3151);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6849);
   assert.equal(requests, 0);
 });
 
@@ -159,14 +159,14 @@ test('community writing lanes share one capped pool without borrowing notificati
   // Public notification replies and verification challenges retain their
   // separate reserved allowances and do not share the ordinary-comment pool.
   const notification = await runtime.repository.reserveUsage(
-    'aiNotificationReplies', 93, 'protected-notification-reply', now
+    'aiNotificationReplies', 29, 'protected-notification-reply', now
   );
   const verification = await runtime.repository.reserveUsage(
-    'aiVerificationChecks', 118, 'protected-verification-parse', now
+    'aiVerificationChecks', 38, 'protected-verification-parse', now
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 319);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 435);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_140);
 });
 
