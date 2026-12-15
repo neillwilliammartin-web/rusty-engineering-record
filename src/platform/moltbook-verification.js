@@ -2386,10 +2386,10 @@ export function createMoltbookVerificationHandler({
           : correctlyQuarantinedAmbiguity
             ? 'safe-quarantine'
             : 'failed';
-      // A correctly held ambiguous challenge is reported separately from
-      // solver accuracy. It is a first-pass miss, not a successful solve.
-      // Only malformed, expired or otherwise ineligible challenges leave the denominator.
-      const challengeSloEligible = challengeReliabilityClass !== 'ineligible';
+      // A correctly held ambiguous challenge is reported in its own safety
+      // bucket, not as a solver success or an eligible solve. The live SLO
+      // denominator contains only well-formed, source-solvable challenges.
+      const challengeSloEligible = !['ineligible', 'safe-quarantine'].includes(challengeReliabilityClass);
       const firstParse = verificationAttempts.find(attempt => attempt.pass === 1);
       const secondParse = verificationAttempts.find(attempt => attempt.pass === 2);
       const challengeSloFirstPass = challengeReliabilityClass === 'passed' &&
