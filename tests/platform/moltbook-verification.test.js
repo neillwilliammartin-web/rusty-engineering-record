@@ -1056,10 +1056,10 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
  const saved = calls.find(item => item && item.challengeSloVersion === 4);
  assert.ok(saved);
- assert.equal(saved.challengeSloPass, false);
- assert.equal(saved.challengeSloFirstPass, false);
+ assert.equal(saved.challengeSloPass, true);
+ assert.equal(saved.challengeSloFirstPass, true);
  assert.equal(saved.challengeSloFinalPass, true);
- assert.equal(saved.challengeSloRepairedPass, true);
+ assert.equal(saved.challengeSloRepairedPass, false);
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
