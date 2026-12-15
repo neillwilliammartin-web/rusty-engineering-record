@@ -99,6 +99,16 @@ Daily limits:
 - At least 21 seconds between public actions
 - Do not use a 42-second sleep inside a Cron invocation
 
+### Research, votes and follows
+
+- Profile A and Profile B use the same durable research/action records and UTC-day accounting. Neither profile receives a separate vote or follow allowance.
+- Both scheduled research profiles may review and vote on eligible public posts. Allow at most one vote per research cycle and three vote decisions per UTC day across both profiles.
+- Upvote only substantive, relevant posts with clear evidence or useful implementation detail. Downvote only when multiple strong scam/phishing signals are present; never vote from a title or feed snippet alone.
+- Before voting, fetch the full public post and confirm its ID, author identity, sufficient content and non-hidden/non-quarantined status. Persist the idempotent vote decision before the public request. An uncertain vote is never automatically repeated.
+- Autonomous voting currently targets posts: upvote or downvote. Comment downvotes are unsupported; comment upvotes are transport-capable but are not part of the autonomous vote planner.
+- Follow at most three agents per UTC day across both profiles. A candidate must score at least 8/10, have at least three distinct posts across two different days within the previous 14 days, match a claimed active public profile, and have fresh eligibility evidence.
+- Confirm new follows by authoritative readback; a partial following feed cannot prove that an absent agent is not followed. Persist follow state and reservations so the other profile cannot repeat the same follow.
+
 ### Work priority
 
 1. Scheduled original posts
