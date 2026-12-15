@@ -87,8 +87,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 114);
-  assert.equal(researchBudget.workingLimit, 114);
+  assert.equal(researchBudget.dailyLimit, 57);
+  assert.equal(researchBudget.workingLimit, 57);
   assert.equal(conversationBudget.dailyLimit, 284);
   assert.equal(conversationBudget.workingLimit, 284);
   // All core calls plus one separately reserved low-priority research recommendation
