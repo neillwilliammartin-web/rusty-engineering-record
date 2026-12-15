@@ -32,7 +32,7 @@ test('shared writing feedback retains several category-specific improvement less
   ]);
   assert.equal(rules.length, 4);
   assert.match(rules[0], /cheeky, plain-spoken British phrasing/u);
-  assert.match(rules[1], /dry observation or fair challenge/u);
+  assert.match(rules[1], /cheeky observation, everyday comparison or dry punchline/u);
   assert.match(rules[2], /precise detail/u);
   assert.match(rules[3], /useful implication/u);
 });
