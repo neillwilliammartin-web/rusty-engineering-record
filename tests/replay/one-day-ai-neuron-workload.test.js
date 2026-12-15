@@ -1,12 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { calculateAiDailyBudget, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { createAccountedAiRunner, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createD1 } from '../helpers/d1.js';
 
 const NOW = '2026-12-08T23:59:00.000Z';
+
+test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
+  const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(gemma.workingLimit, 3_538);
+  assert.equal(gemma.safetyReserve, 6_462);
+
+  const gptOss20b = calculateAiDailyBudget('@cf/openai/gpt-oss-20b');
+  assert.equal(gptOss20b.workingLimit, 6_130);
+  assert.equal(gptOss20b.safetyReserve, 3_870);
+  assert.ok(gptOss20b.safetyReserve >= 2_500,
+    'GPT-OSS 20B leaves at least 25% of the 10,000-Neuron Free ceiling before other Workers');
+
+  assert.throws(
+    () => calculateAiDailyBudget('@cf/openai/gpt-oss-120b'),
+    /exceeds the Cloudflare Free daily allocation/u,
+    'GPT-OSS 120B does not fit this complete 92-call daily workload'
+  );
+});
+
 
 function measuredNeurons(input, model) {
   const chars = (input.messages ?? []).reduce((sum, message) => sum + String(message.content ?? '').length, 0);
