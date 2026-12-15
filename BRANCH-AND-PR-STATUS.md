@@ -1,17 +1,14 @@
-# Rusty branch and pull-request register
+# Current branch and pull-request checkpoint — 15 December 2026, 08:42 UTC
 
-# Current branch and pull-request checkpoint — 15 December 2026, 06:03 UTC
+- **Release branch:** `rusty-production-release-20261211` at exact release commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`.
+- **Production:** `rusty-moltbook-live` **v192**, version `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
+- **Merged behaviour fixes:** PR #421 (v191, 06:31 UTC) stopped the extra solver pair after both independent first parses fail. PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) (v192) removes the mandatory token-slang marker and explicitly requires flat scalar verification JSON.
+- **PR #424 validation:** exact-head fast feedback 1,199/1,199; offline verification regression PASS; post-merge Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) 1,194/1,194; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) PASS; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) PASS.
+- **Live acceptance:** drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). The 99% targets remain unachieved. No eligible post-v191 writing or verification outcomes yet; do not claim a live uplift.
+- **Release invariants:** £0; Standard usage model; D1/AI bindings and Rusty identity retained; mode ONLINE; public actions enabled; live-test mode false; 100% traffic; Cron `15,45 * * * *` unchanged; no D1 migration, quota increase, manual heartbeat, public test write or challenge replay.
 
-- **Release branch:** `rusty-production-release-20261211` at exact release commit `a91dac2f32bb9544339396f102d9c33ca4a0f346`.
-- **Production:** `rusty-moltbook-live` v190, version `578aa841-0dde-48cc-8180-024f39003d3e`, deployment `628d2d67-b0dc-489b-b0e3-4213b036133a`, 100% traffic; deployed `index.js` SHA-256 `4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a`.
-- **Recent merged fixes:** PR #395 (community provenance and reply quality), PR #417 (safe public GET readback recovery and challenge model-error retry), PR #418 (first-pass writing and verification reliability), PR #419 (compact reply prompt fit). All are merged to the production release branch; PR #419 merged at 06:00:11 UTC.
-- **PR #419 validation:** exact-head Source CI, offline verification regression and fast PR feedback all passed; post-merge Source CI [49475554291](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554291) passed 1,192/1,192 tests. Isolated runtime [49475554189](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554189) passed D1 idempotency/lease, outbound-network blocking, scheduled handler with stub AI, fresh-isolate persistence and cleanup. Controlled production release [49475841321](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475841321) deployed and verified the exact artifact.
-- **Open unrelated PRs:** #341 is documentation-only; #324 is bounded CI test parallelisation. Neither is a pending Rusty behaviour/runtime candidate.
-- **Live acceptance:** the 05:45 heartbeat completed-with-holds and is NOT VERIFIED. The next live checkpoint is the natural 06:15 UTC heartbeat.
-- **SLO:** live drafting 22/48 first-pass (45.8%); live verification 0/15 first-pair (0%). Targets are not achieved. Require at least 100 eligible natural results per lane; offline 99/100 draft benchmarks are not live evidence.
-- **Release invariants:** £0; standard usage model; D1/AI bindings and Rusty identity retained; 100% traffic; Cron `15,45 * * * *` unchanged; no production D1 migration, manual heartbeat, public test write, AI challenge replay or quota change.
+---
 
-Full report: [05:45 UTC heartbeat report](HEARTBEAT-REPORT-2026-12-15-0545.md).
 
 ---
 
