@@ -2,7 +2,7 @@
 
 Date: 8 December 2026
 
-> **Historical configuration note — superseded by the 15 December runtime.** The workload, model and 6,821/3,179 figures below describe the earlier GPT-OSS V1 design; they are not the current candidate budget. The live v206 source uses Gemma 4 26B A4B for writing and verification but still calculates reservations using GPT-OSS 120B rates (a conservative over-reservation). PR #479 aligns the candidate reservation model with the configured Gemma model. Its current code and regression tests calculate a 3,035-Neuron working limit and 6,965-Neuron unallocated reserve from the 10,000-Neuron Free ceiling. These are planned reservation limits, **not measured account-wide usage**; live usage attribution remains unproven. Do not treat candidate figures as production until the exact candidate is released and read back.
+> **Historical configuration note — superseded by the 15 December runtime.** The workload, model and 6,821/3,179 figures below describe the earlier GPT-OSS V1 design; they are not the current candidate budget. The live v206 source uses Gemma 4 26B A4B for writing and verification but still calculates reservations using GPT-OSS 120B rates (a conservative over-reservation). PR #479 aligns the candidate reservation model with the configured Gemma model and funds the full 15-reply notification lane. Its current code and regression tests calculate a 3,151-Neuron working limit and 6,849-Neuron unallocated reserve from the 10,000-Neuron Free ceiling. These are planned reservation limits, **not measured account-wide usage**; live usage attribution remains unproven. Do not treat candidate figures as production until the exact candidate is released and read back.
 
 
 ## Purpose
