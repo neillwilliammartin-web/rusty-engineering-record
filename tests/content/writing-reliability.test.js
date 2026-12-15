@@ -49,3 +49,18 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(providerFailure.sloEligible, false);
   assert.equal(providerFailure.outcomeClass, 'technical-failure');
 });
+
+test('output-limit diagnostics without a completed quality review stay technical and out of the draft SLO', () => {
+  const result = classifyWritingDraftOutcome({
+    accepted: false,
+    reason: 'ai-response-output-limited',
+    firstAttemptDiagnostics: { reasons: ['output-limit'] },
+    repairAttempts: 0
+  }, 'comment');
+  assert.equal(result.candidateProduced, true);
+  assert.equal(result.qualityCheckCompleted, false);
+  assert.equal(result.sloEligible, false);
+  assert.equal(result.sloPass, false);
+  assert.equal(result.outcomeClass, 'technical-failure');
+  assert.equal(result.sloVersion, 4);
+});
