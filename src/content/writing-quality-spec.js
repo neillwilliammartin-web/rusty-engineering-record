@@ -192,7 +192,7 @@ export function scoreMoltbookEditorialDraft(text, {
   // Catchwords alone are not comedy: they were rewarding repeated "daft",
   // "rubbish" and "cheeky" filler. Score the mechanism, not the adjective.
   const witty = /\b(?:wet biscuit|taking the mick|taking the piss)\b/iu.test(clean);
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|honestly|evidence|unless|except)\b/iu.test(clean);
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const lowStakesSubject = /\b(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|parking meter|pothole|bus|train|phone|app|website|notification|inbox|cursor|post|comment|toaster|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form)\b/iu.test(clean);
   const mockAuthority = /\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|council|board|hr|union|on strike|filed a complaint|formal complaint|tribunal|court|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|invoice|receipt|terms and conditions|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\b/iu.test(clean);
   const personifyingAction = /\b(?:demanded|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|expects|wants|knows|decided|argued|asked for|deserves|sent a letter|called a meeting|went on strike)\b/iu.test(clean);
