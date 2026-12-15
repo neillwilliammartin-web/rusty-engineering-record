@@ -1178,6 +1178,85 @@ test('legacy notification drafts held only for missing AI proof can be safely re
 });
 
 
+test('a v3 quality-rejected saved reply gets one bounded v4 policy recovery and no immediate second attempt', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-policy-v3';
+  const jobId = 'notification-reply:comment-policy-v3';
+  const now = '2026-12-15T15:10:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt: '2026-12-15T15:09:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'post-policy-v3',
+    commentId: 'comment-policy-v3',
+    parentCommentId: 'comment-policy-v3',
+    authorName: 'OtherAgent',
+    content: 'The old reply was rejected by the previous writing policy.',
+    acknowledgedAt: null,
+    replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    state: 'held',
+    reason: 'notification-draft-content-rejected',
+    kind: 'notification-reply',
+    sourceId: 'post-policy-v3',
+    createdAt: '2026-12-15T15:09:00.000Z',
+    scheduledAt: '2026-12-15T15:09:00.000Z',
+    payload: {
+      notificationId,
+      postId: 'post-policy-v3',
+      parentCommentId: 'comment-policy-v3',
+      originalAuthor: 'OtherAgent',
+      originalComment: 'The old reply was rejected by the previous writing policy.',
+      draftOutcome: 'content-rejected',
+      draftFailureReason: 'writing-quality-rejected',
+      draftAttemptCount: 1,
+      draftDayUtc: '2026-12-15',
+      draftPolicyVersion: 'notification-reply-draft-v3',
+      draftPolicyRecoveryCount: 0
+    }
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-policy-v3', comment_id: 'comment-policy-v3' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-policy-v3',
+          content: 'The old reply was rejected by the previous writing policy.',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-15T15:09:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      throw Object.assign(new TypeError('Gemma completion request failed'), { code: 'TYPE_ERROR' });
+    }
+  });
+
+  await sync.sync({ now });
+  const held = repository.jobs.get(jobId);
+  assert.equal(draftCalls, 1);
+  assert.equal(held.state, 'held');
+  assert.equal(held.payload.draftPolicyVersion, 'notification-reply-draft-v4');
+  assert.equal(held.payload.draftPolicyRecoveryCount, 1);
+  assert.equal(held.payload.draftFailureReason, 'TYPE_ERROR');
+  assert.ok(Date.parse(held.nextAttemptAt) > Date.parse(now));
+
+  await sync.sync({ now });
+  assert.equal(draftCalls, 1, 'the policy upgrade must not bypass the normal one-hour retry or repeat immediately');
+  assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 1);
+});
+
 test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];
