@@ -2218,7 +2218,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const hasLearning = lessons.length > 0;
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
-    const ocrNoiseInstruction = /[A-Z][a-z][A-Z]|[A-Za-z][\^~\]\\[{}|.][A-Za-z]|([A-Za-z])\\1{2,}/u.test(puzzle)
+    const ocrNoiseInstruction = /[A-Z][a-z][A-Z]|([A-Za-z])\1{2,}|[A-Za-z][^\p{L}\p{N}\s][A-Za-z]/u.test(puzzle)
       ? 'OCR noise: ignore case/punctuation and repeated letters; correct 1–2-letter errors only if one source reading is unique.'
       : null;
     const promptParts = [
