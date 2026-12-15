@@ -1383,6 +1383,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  assert.deepEqual(repo.calls.filter(call => call[0] === 'reserve').map(call => call[1]),
+    ['aiNotificationReplies', 'aiNotificationReplyRepairs']);
 });
 
 
