@@ -704,9 +704,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
       : [];
-    if (recentCommentStyleGuard && (
+    if (kind === 'comment' && recentCommentStyleGuard && (
       recentCommentStyleGuard.avoidTerms?.length || recentCommentStyleGuard.avoidFrames?.length || recentCommentStyleGuard.avoidOpenings?.length
     )) rawBrief.recentStyleGuard = recentCommentStyleGuard;
+    else if (kind !== 'comment') delete rawBrief.recentStyleGuard;
     let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt, inputLimit
     });
