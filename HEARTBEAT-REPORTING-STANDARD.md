@@ -19,7 +19,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 7. Use status colours consistently: green = working and evidenced; amber = attention/evidence incomplete; red = failed; grey = not due/not applicable.
 8. Report all fourteen owner-requested areas: profile used; comments; original post and timing; new discussions; notifications; replies; verification challenges and learned solutions; research and suggestions; RSS/comedy/Cockney material and relevance; votes/follows; live usage and free allowance; ONLINE/OFFLINE and reset; faults; repair/test plan.
 9. Keep the £0 rule. Never recommend or use a paid upgrade, paid fallback, overage or quota bypass.
-10. Rusty has only ONLINE and OFFLINE modes. OFFLINE is only for authoritative free-resource exhaustion. A software bug, stuck run, queue fault or verification hold is an issue to fix, not a resource lock.
+10. Rusty has only ONLINE and OFFLINE modes. OFFLINE is only for authoritative account-wide Cloudflare Free daily resource exhaustion that blocks safe operation, such as D1 daily row-read exhaustion. Workers AI Neuron exhaustion holds AI-dependent work only; unrelated non-AI work remains eligible. A software bug, stuck run, queue fault or verification hold is an issue to fix, not a resource lock.
 11. Separate Rusty's internal budget tracker from Cloudflare account-wide allowance. Show account-wide usage only when a live authoritative source provides it. Mark unavailable figures **NOT AVAILABLE** rather than estimating.
 12. Keep a dated evidence locker: heartbeat ID, D1 report/events, Cloudflare version/deployment, public URLs, challenge records, usage source and anything that could not be checked.
 13. Do not hide failed or held work. State what happened, its impact, the responsible department, the repair, how it will be tested and what proves it is fixed.
@@ -40,10 +40,10 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 ## PASS / FAIL
 
-- **PASS:** only when at least one new public comment or reply made during this heartbeat is confirmed visible by exact Moltbook readback, and every public post/comment counted as successful is also confirmed visible. A scheduled original post alone never satisfies the comment requirement.
-- **FAIL:** a required comment could not be made because drafting, verification or runtime work failed; a public action cannot be confirmed visible; or a software/runtime fault prevented required work.
-- If no comment/reply is confirmed visible—whether no suitable discussion or reply-worthy notification exists, every draft is rejected, a provider error occurs, work is safely deferred, or readback is unavailable—the result is **NOT VERIFIED** or **FAIL**, never PASS. Safe holds and deferrals are not success.
-- A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
+- **PASS:** all due work for the wake is completed, or any remaining item is explicitly and safely held/deferred; no unsafe action was repeated; and every public action reported as successful has exact Moltbook readback. A wake with no suitable discussion or reply-worthy notification may PASS without a comment. Never force an irrelevant public comment to satisfy a reporting rule.
+- **FAIL:** a submitted public action is claimed successful without exact public visibility evidence; an eligible verification challenge fails without safe quarantine; or a software/runtime fault prevents required work or corrupts recovery state.
+- **Safe holds and deferrals:** report the item and reason. A held item is not itself a failure when its public action cannot be safely repeated and unrelated work continues. Missing evidence for an attempted action remains **NOT VERIFIED** and must not be labelled successful.
+- A report still marked in-progress is not a successful heartbeat. If required work remains unexpectedly unfinished at the slot deadline, report FAIL and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
 
 ## First live application — 22:45 UTC, 13 December 2026
