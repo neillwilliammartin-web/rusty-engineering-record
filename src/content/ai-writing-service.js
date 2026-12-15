@@ -929,7 +929,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       else break;
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
-    if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
+    if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
     if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
     const now = clock.now();
     const jobId = `ai-writing:${purpose}:${crypto.randomUUID()}`;
