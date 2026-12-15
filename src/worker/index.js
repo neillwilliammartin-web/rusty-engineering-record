@@ -34,6 +34,33 @@ function activeDailyAllowanceLock(state, nowMs) {
   };
 }
 
+function isD1DailyRowReadLimitError(error) {
+  const code = Number(error?.code ?? error?.cause?.code);
+  const message = String(error?.message ?? error ?? '');
+  return code === 7500 ||
+    /exceeded D1['’]s free tier daily row read limit/iu.test(message);
+}
+
+function d1ReadLimitPreflight(nowMs) {
+  const resetAt = nextUtcMidnight(nowMs);
+  return {
+    skip: true,
+    result: {
+      ran: false,
+      action: 'stay-off',
+      operationMode: 'offline',
+      heartbeatStatus: 'allowance-exhausted',
+      publicWrites: 0,
+      reason: 'Cloudflare D1 daily row-read allowance exhausted',
+      offUntil: resetAt,
+      resourceLock: {
+        resource: 'Cloudflare D1 daily row-read allowance',
+        resetAt
+      }
+    }
+  };
+}
+
 /**
  * Only a positively recorded daily resource exhaustion can skip a scheduled
  * run. A stale pause, malformed row, or transient D1 read failure must not
@@ -79,8 +106,11 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         resourceLock
       }
     };
-  } catch {
-    // Hold this invocation without changing ONLINE; a failed read is not proof of exhaustion.
+  } catch (error) {
+    // Cloudflare D1 error 7500 is positive evidence that the free daily row-read
+    // allowance is exhausted. Treat only that explicit limit as OFFLINE; all
+    // other read failures remain a safe preflight hold, not an inferred lock.
+    if (isD1DailyRowReadLimitError(error)) return d1ReadLimitPreflight(nowMs);
     return unavailablePreflight('operation-mode-preflight-read-failed');
   }
 }
