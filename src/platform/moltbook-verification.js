@@ -2228,7 +2228,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
       'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction.',
-      'Keep compound numbers whole. “Factor of N” multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
+      'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Return flat JSON with exactly eight keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence.',
       'After rejection, parse independently; never reuse an answer.',
