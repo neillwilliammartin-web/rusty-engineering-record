@@ -1355,6 +1355,80 @@ test('a due 12:00 scheduled post deferred after a pre-text provider error is rec
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
+test('a held scheduled post receives one final retry only after a later first-pass Gemma draft proves recovery', async () => {
+  const now = '2026-12-15T14:15:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const h = createHarness({ now, visibleIds: ['scheduled-post:2026-12-15:participation'] });
+  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
+  assert.ok(slot, 'the original 09:00 participation slot must exist');
+  const job = createJob({
+    id: 'scheduled-post:2026-12-15:participation',
+    idempotencyKey: 'post-slot:2026-12-15:participation',
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    nextAttemptAt: '2026-12-15T09:45:54.793Z',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftTechnicalRetryCount: 1,
+      postDraftAttemptCount: 0
+    },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-15T00:15:52.538Z'
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'writing-draft-outcome:comment:gemma-recovery-proof',
+    kind: 'writing-draft-outcome',
+    lane: 'writing-quality',
+    createdAt: '2026-12-15T13:17:12.309Z',
+    status: 'accepted',
+    outcomeClass: 'passed',
+    sloEligible: true,
+    sloFirstPass: true,
+    qualityCheckPassed: true,
+    contentType: 'comment',
+    purpose: 'initial-discussion-comment',
+    responseDiagnostics: { completionState: 'text-returned', textCharacters: 107 }
+  });
+  const ports = {
+    ...runtime.ports,
+    clock: h.clock,
+    platform: h.platform,
+    storage: runtime.repository,
+    ideaRepository: runtime.repository,
+    researchRepository: runtime.researchRepository,
+    notifications: null,
+    research: null
+  };
+
+  const result = await runHeartbeat({
+    runId: 'gemma-recovered-held-09-post-once',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.id, job.id);
+  assert.equal(result.job.idempotencyKey, job.idempotencyKey);
+  assert.equal(aiCalls.length, 1, 'only one evidence-backed recovery draft is allowed');
+  assert.equal(h.platform.writes.length, 1, 'the original slot is submitted exactly once');
+  assert.equal(h.platform.writes[0].id, job.id);
+  const saved = await runtime.repository.getJob(job.id);
+  assert.equal(saved.payload.postDraftProviderRecoveryAttemptedAt, now);
+  assert.equal(saved.payload.postDraftTechnicalRetryCount, 1, 'the exhausted normal retry budget is not reset');
+});
+
 test('a scheduled post whose single technical retry is exhausted remains held and is not retried again', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
