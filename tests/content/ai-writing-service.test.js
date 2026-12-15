@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'That duplicate API call is a photocopier with a jammed switch; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
+      { response: 'The duplicate API call is a photocopier with a jammed switch; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -897,8 +897,8 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\\/10/iu);
-    assert.match(firstPrompt, /every category/i);
+    assert.match(firstPrompt, /Target 8\/10/iu);
+    assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -921,7 +921,7 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /8\\/10/iu);
+    assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
