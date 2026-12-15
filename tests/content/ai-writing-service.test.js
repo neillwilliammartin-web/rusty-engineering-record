@@ -969,7 +969,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompt = input.messages.map(message => message.content).join('\n');
-      return { response: 'Right mate, the queue works better when it checks the result before repeating the same mistake.', usage: { neurons: 12 } };
+      return { response: 'The queue has appointed the oldest unfinished job as chair; at least someone is checking the minutes.', usage: { neurons: 12 } };
     } },
     repository: repo, clock
   });
