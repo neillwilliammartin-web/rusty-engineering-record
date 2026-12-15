@@ -1305,12 +1305,10 @@ function normalizeChallengeSolverOutput(value) {
   ].filter(([, value]) => value !== undefined && value !== null);
   const confidenceValues = confidenceSources
     .map(([, value]) => strictModelScalar(value, confidenceKeys, { percentage: true }));
-  const confidenceSourceConflict = confidenceSources.some(([name, value]) => {
-    if (name === 'confidence' && obj(value)) {
-      const leaves = uniqueStrictNumericLeaves(value, { percentage: true });
-      return !Array.isArray(leaves) || leaves.length > 1;
-    }
-    return false;
+  const confidenceSourceConflict = confidenceSources.some(([, value]) => {
+    if (!obj(value)) return false;
+    const leaves = uniqueStrictNumericLeaves(value, { percentage: true });
+    return !Array.isArray(leaves) || leaves.length > 1;
   });
   const distinctConfidenceValues = [...new Set(confidenceValues.filter(Number.isFinite))];
   const confidenceConflict = confidenceSourceConflict || distinctConfidenceValues.length > 1;
