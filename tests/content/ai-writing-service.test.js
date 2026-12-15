@@ -877,6 +877,13 @@ for (const scenario of [
         openingKey: `RECENT_COMMENT_OPENING_${n}`
       };
     });
+    repo.listRecentPublicComments = async limit => recentHistory.slice(-limit).reverse().map((item, index) => ({
+      actionId: `verified-comment-${index}`,
+      kind: 'thread-participation',
+      createdAt: item.createdAt,
+      publicText: item.text,
+      publicReadback: { visible: true }
+    }));
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
       repository: repo, clock, enforceEditorialScore: true
@@ -904,7 +911,7 @@ for (const scenario of [
       : /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /plain-English answer in Rusty’s natural, dry British voice|dry, natural British voice/i);
+    assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
