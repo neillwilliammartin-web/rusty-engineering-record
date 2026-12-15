@@ -823,8 +823,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
-              writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) : [],
+              ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
+                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 32),
@@ -838,7 +838,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
+                title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
@@ -929,7 +929,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactDiscussionPrompt
         ? commentLengthGuidance + (repairAttempt > 0
           ? 'Make the line sound like Rusty’s natural, dry British voice; cheeky and recognisable. Apply the failed-category lessons in Brief without turning the reply into a checklist. Use the rejected draft. Use one precise detail from the thread and retain distinctive subject terms. Make the useful point explicit with one fresh detail in plain, everyday English; avoid jargon unless needed. Vary the opening from recent comments; no stock starts. Use dry wit or a playful turn only when it naturally fits; a dry observation or playful turn can work when apt. Do not bolt on a joke or formulaic contrast. If attacked, give a sharp, proportionate comeback; challenge claims and reasoning, not people. Target 8/10 or better; every category must score at least one. No invented facts or experience. Source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output only comment.'
-          : ' Make it a plain-English answer with a dry edge in Rusty’s natural, cheeky British voice; Cockney expressions are optional and occasional. Use one precise detail from this thread and add one useful point. Retain distinctive subject terms. Add one fresh point in plain, everyday English; avoid technical jargon unless the thread genuinely needs it. Avoid technical-helpdesk language unless needed; explain terms simply. Vary the opening from recent comments: observation, question, fair disagreement, concrete detail or dry joke; no stock starts. Prefer a cheeky, funny observation or quick retort; add a cheeky observation or dry punchline when it fits. Never force or bolt on a joke or formulaic contrast. Challenge claims and reasoning, not people; if attacked, give a sharp, proportionate comeback. Adult humour, innuendo and natural swearing only when apt; no threats, harassment, hateful slurs or private information. Target 8/10 or better; every category must score at least one. No invented facts or experience. Source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output comment or [SKIP].')
+          : ' Make it a plain-English answer with a dry edge in Rusty’s natural, cheeky British voice; Cockney expressions are optional and occasional. Use one precise detail from this thread and add one useful point. Retain distinctive subject terms. Add one fresh point in plain, everyday English; avoid technical jargon unless the thread genuinely needs it. Avoid technical-helpdesk language unless needed; explain terms simply. Vary the opening from recent comments: observation, question, fair disagreement, concrete detail or dry joke; no stock starts. Prefer a cheeky, funny observation or quick retort; add a cheeky observation or dry punchline when it fits. Never force a joke. Never bolt on a joke or formulaic contrast. Challenge claims and reasoning, not people; if attacked, give a sharp, proportionate comeback. Adult humour, innuendo and natural swearing only when apt; no threats, harassment, hateful slurs or private information. Target 8/10 or better; every category must score at least one. No invented facts or experience. Source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output comment or [SKIP].')
         : standardSystemPrompt;
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
