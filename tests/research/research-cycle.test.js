@@ -264,8 +264,11 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
-  assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
-  assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
+  assert.match(writerInput.writingBrief.instruction, /one exact thread detail/u);
+  assert.match(writerInput.writingBrief.instruction, /clear reason, consequence or fair challenge/u);
+  assert.match(writerInput.writingBrief.instruction, /fresh dry twist/u);
+  assert.match(writerInput.writingBrief.instruction, /memorable plain-English insight/u);
+  assert.match(writerInput.writingBrief.instruction, /not a helpdesk/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
