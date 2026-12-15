@@ -812,7 +812,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxInputChars: communityRepair ? 1_400 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
         repairAttempt: repairAttempt + 1 });
-      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons, ...(diagnostics?.editorialReview ? { editorialReview: diagnostics.editorialReview } : {}), ...(responseDiagnostics ? { responseDiagnostics } : {}) } };
+      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons, ...(typeof diagnostics?.valid === 'boolean' ? { valid: diagnostics.valid } : {}), ...(diagnostics?.editorialReview ? { editorialReview: diagnostics.editorialReview } : {}), ...(responseDiagnostics ? { responseDiagnostics } : {}) } };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
