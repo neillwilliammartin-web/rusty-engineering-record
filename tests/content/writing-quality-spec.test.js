@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES,
   WRITING_LESSON_GUIDANCE, buildEditorialLessonReasons, buildWritingLessonInstruction,
-  scoreMoltbookEditorialDraft
+  scoreMoltbookEditorialDraft, sanitiseWritingExampleReview, selectReusableWritingExamples
 } from '../../src/content/writing-quality-spec.js';
 import {
   inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft,
@@ -318,3 +318,47 @@ test('a seven-point draft fails and receives targeted 8/10 repair guidance', () 
   const instruction = buildWritingLessonInstruction(reasons);
   assert.match(instruction, /8\/10/u);
 });
+test('writing example review rejects incomplete, fractional and mis-tiered score cards', () => {
+  const gold = {
+    editorialReview: {
+      passed: true, tier: 'gold', total: 10,
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+    }
+  };
+  assert.equal(sanitiseWritingExampleReview(gold).tier, 'gold');
+  assert.equal(sanitiseWritingExampleReview({
+    editorialReview: { ...gold.editorialReview, tier: 'silver' }
+  }), null);
+  assert.equal(sanitiseWritingExampleReview({
+    editorialReview: { ...gold.editorialReview, scores: { ...gold.editorialReview.scores, witAndEdge: 1.5 } }
+  }), null);
+  assert.equal(sanitiseWritingExampleReview({
+    editorialReview: { ...gold.editorialReview, scores: { originality: 2 } }
+  }), null);
+});
+
+test('reusable writing examples require five valid scores, exact public evidence and the correct content lane', () => {
+  const evidence = {
+    available: true, visible: true, profileListed: true, renderedListed: true,
+    actionId: 'action-1', remoteId: 'remote-1', verificationStatus: 'verified',
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact post listed with matching author and text'
+  };
+  const make = (id, tier, scores, contentType = 'post', extra = {}) => ({
+    id, kind: 'writing-quality-example', status: 'approved', tier, scores,
+    contentType, createdAt: '2026-12-15T10:00:00.000Z', text: id + ' useful example',
+    publicEvidence: evidence, ...extra
+  });
+  const rows = [
+    make('gold-good', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }),
+    make('silver-good', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }),
+    make('gold-bad-score', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 }),
+    make('silver-fractional', 'silver', { originality: 2, specificity: 2, personality: 1.5, readerValue: 2, witAndEdge: 2 }),
+    make('post-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post'),
+    make('reply-only', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment')
+  ];
+  const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
+  const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
+  assert.deepEqual(posts.map(item => item.text), ['gold-good useful example', 'post-only useful example']);
+  assert.deepEqual(replies.map(item => item.text), ['reply-only useful example']);
+});
+
