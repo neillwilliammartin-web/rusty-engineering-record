@@ -1552,7 +1552,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
   assert.match(prompt, /on serious topics, be useful and do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10 without forcing 2\/2 everywhere; originality, specificity, personality, reader value, wit and edge must each score at least one/i);
+  assert.match(prompt, /Target 8\/10, every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25 words/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
