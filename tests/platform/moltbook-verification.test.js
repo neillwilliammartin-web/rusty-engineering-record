@@ -1587,7 +1587,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
@@ -1622,6 +1622,33 @@ test('normalises unambiguous Workers AI scalar and evidence wrappers without wea
   assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
 });
 
+test('uses a numeric_confidence scalar when confidence contains only descriptive metadata', async () => {
+  const wrapped = {
+    ...s,
+    confidence: { label: 'high confidence', source: 'model estimate' },
+    numeric_confidence: { value: 0.99 }
+  };
+  const solve = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const result = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(result.confidence, 0.99);
+  assert.equal(result._solverValueShapes.confidenceConflict, false);
+});
+
+test('rejects conflicting numeric_confidence and descriptive confidence values', async () => {
+  const wrapped = {
+    ...s,
+    confidence: { score: 0.97 },
+    numeric_confidence: 0.99
+  };
+  const solve = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const result = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(result.confidence, null);
+  assert.equal(result._solverValueShapes.confidenceConflict, true);
+});
 test('rejects ambiguous nested numeric wrappers rather than guessing a scalar', async () => {
   const ambiguous = {
     ...s,
