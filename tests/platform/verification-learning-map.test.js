@@ -142,7 +142,7 @@ test('solver prompt keeps factor wording when recent learning concerns operation
     }
   );
   assert.match(capturedPrompt, /factor of N means multiply/iu);
-  assert.match(capturedPrompt, /total alone is not an operation/u);
+  assert.match(capturedPrompt, /[“"]?total[”"]? alone is not an operation/iu);
   assert.match(capturedPrompt, /After rejection, re-read/u);
 });
 
