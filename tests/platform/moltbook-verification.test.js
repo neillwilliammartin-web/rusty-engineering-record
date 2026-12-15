@@ -1237,7 +1237,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
- assert.match(prompt, /Choose two distinct finite source operands/u);
+ assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1719,9 +1719,9 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
-  assert.match(captured.input.messages[0].content, /Choose two distinct finite source operands/u);
+  assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
   assert.match(captured.input.messages[0].content, /flat, no extras/iu);
-  assert.match(captured.input.messages[0].content, /OCR, units and counted nouns/u);
+  assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
 
@@ -2882,7 +2882,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /Choose two distinct finite source operands/u);
+  assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
   assert.match(prompt, /quote numbers, units and counted nouns/u);
   assert.ok(prompt.includes('units alone are not operands.'));
   assert.ok(prompt.includes('Same-source counts scale one quantity.'));
