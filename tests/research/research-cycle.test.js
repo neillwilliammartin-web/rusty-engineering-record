@@ -263,8 +263,8 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
-  assert.equal(writerInput.maxInputChars, 5_200);
-  assert.equal(writerInput.maxOutputTokens, 320);
+  assert.equal(writerInput.maxInputChars, 2_500);
+  assert.equal(writerInput.maxOutputTokens, 256);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
