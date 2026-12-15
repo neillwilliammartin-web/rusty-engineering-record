@@ -735,7 +735,7 @@ test('accepts a structured Workers AI solver object without requiring JSON text'
   assert.equal(parsed.bE, 'five metres per second');
   assert.equal(parsed.opE, 'slows by');
   assert.equal(parsed.qE, 'new speed');
-  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, Boolean(message.parsed || (message.content && typeof message.content === 'object' && Object.hasOwn(message.content, 'operandA') && Object.hasOwn(message.content, 'operandB') && Object.hasOwn(message.content, 'operator'))));
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
   assert.equal(parsed._responseDiagnostics.responsePayloadType, 'object');
   assert.deepEqual(parsed._responseDiagnostics.structuredKeys, ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']);
 });
@@ -950,7 +950,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Correct once from source; return fresh JSON/iu);
+  assert.match(prompt, /Re-parse source; correct once; return fresh JSON/iu);
   assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
   assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.match(prompt, /return fresh JSON/iu);
