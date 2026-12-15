@@ -690,3 +690,16 @@ The 09:15 heartbeat had an AI provider failure during original-post generation, 
 UTC-midnight D1 regressions are now in the release. Daily reservations partition by UTC calendar day; midnight starts the new daily allowance without deleting historical usage or clearing unresolved safety holds. No D1 migration or production data reset was performed.
 
 **Release:** Worker v195, version `2a17c7d8-40b2-4a23-956b-84a576d75d42`, deployment `a5115754-d510-4589-ba4f-b8bdf31ead35`, 100% traffic; deployed `index.js` SHA-256 `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Controlled release [49508485690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508485690), exact-source CI and isolated runtime/fresh-isolate persistence passed. Offline benchmark 99/100 comment drafts and 99/100 notification replies is not live acceptance. Keep the 99% live targets marked unachieved until supported by natural production outcomes.
+
+
+## 2026-12-15 — v195 operator note
+
+Worker v195 is live at 100% traffic. Version ID 2a17c7d8-40b2-4a23-956b-84a576d75d42; deployment ID a5115754-d510-4589-ba4f-b8bdf31ead35; exact index.js SHA-256 a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34. Controlled release [49508485690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508485690) passed. Cron remains 15,45 * * * *; production D1/AI/agent bindings and public-action setting were read back. No migration was applied.
+
+The 09:15 heartbeat completed with holds, not a clean public-action pass. Three discussion drafts failed quality/format checks, the scheduled post saw an AI provider error, and an uncertain comment was correctly held because public readback was unavailable. Twelve notifications were seen but none replied to. The new prompt now asks for one natural British personality marker and a thread-specific dry turn or fair challenge on light/neutral topics, while keeping serious topics natural and useful. Technical threads must be explained in everyday British English.
+
+The provider error code is now retained safely in future technical-failure records; the raw provider message is not stored. The actual provider cause for the 09:15 error cannot be recovered because the old record omitted that code.
+
+UTC-midnight D1 regression tests cover AI Neurons and community actions. Prior-day records and uncertain action holds are retained; no counter rows are deleted. Offline suite passed 1,199/1,199. Offline acceptance benchmarks reached 99/100 comments and notification replies, 10/10 posts and 10/10 arithmetic challenges with zero AI/Cloudflare usage. These are not live SLO results.
+
+**Next operator check:** allow the next natural :45 heartbeat to run. Verify its public profile/comment readback and inspect first-pass draft outcomes and any fresh verification challenge. Do not manually invoke/replay a heartbeat, reuse the uncertain comment, or count offline benchmarks as live performance.
