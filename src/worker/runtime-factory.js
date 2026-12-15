@@ -482,9 +482,9 @@ export function createRustyWorkerRuntime(env, {
     'scheduled-post': 320,
     'community-comment': 192,
     'community-comment-repair': 512,
-    'conversation-follow-up': 120,
+    'conversation-follow-up': 192,
     'initial-discussion-comment': 192,
-    'notification-reply': 112,
+    'notification-reply': 192,
     'research-recommendation': 400
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
@@ -594,7 +594,7 @@ export function createRustyWorkerRuntime(env, {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 112,
+      maxOutputTokens: input.maxOutputTokens ?? 192,
       maxInputChars: input.maxInputChars ?? 1_800,
       compactPrompt: true,
       writingBrief: {
