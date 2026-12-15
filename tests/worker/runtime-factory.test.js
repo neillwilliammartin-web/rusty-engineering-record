@@ -246,7 +246,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
     'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
     'That queue is a proper stale start, but checking the saved result would settle the question.',
-    'Why does the team trust an old permission list without checking who still needs access?'
+    'Blimey, that permissions list is daft, but somebody should check who still needs access.'
   ];
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({
