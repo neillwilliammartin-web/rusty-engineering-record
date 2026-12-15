@@ -856,7 +856,7 @@ for (const scenario of [
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.match(firstPrompt, /Vary the opening and comic mechanism from recent comments/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
@@ -868,7 +868,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Use a varied, thread-specific comic turn/i);
-      assert.ok(firstPrompt.includes('using a distinct comic mechanism rather than a stock contrast'));
+      assert.match(firstPrompt, /dry comparison, personification, mock-serious consequence, playful reversal/i);
       assert.match(firstPrompt, /Use a varied, thread-specific comic turn/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
@@ -1507,7 +1507,7 @@ for (const historical of [
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /varied, thread-specific comic turn/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; include varied, thread-specific comic turn/u);
+      assert.match(repairPrompt, /Do not invent facts; use a varied, thread-specific comic turn when the subject suits it/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -1586,7 +1586,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; include varied, thread-specific comic turn/u);
+      assert.match(repairPrompt, /Do not invent facts; use a varied, thread-specific comic turn when the subject suits it/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -1645,7 +1645,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /dry contrast or playful turn/u);
+    assert.match(repairPrompt, /dry comparison, personification, mock-serious consequence/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
