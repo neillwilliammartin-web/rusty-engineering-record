@@ -1,10 +1,9 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
-import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 
-const WRITE_GAP_MS = 21_000;
 
 function iso(value) {
   const milliseconds = Date.parse(value);
@@ -152,7 +151,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
-    updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + WRITE_GAP_MS).toISOString());
+    updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else updated = transitionJob(running, 'held', {
     reason: resolution.reason,
     nextAttemptAt: nextRecoveryCheck(now)
@@ -477,7 +476,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     updated = transitionJob(running, 'completed', { reason: resolution.reason });
   } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
-    updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + WRITE_GAP_MS).toISOString());
+    updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
       : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
