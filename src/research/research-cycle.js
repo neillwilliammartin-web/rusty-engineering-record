@@ -116,8 +116,7 @@ async function readFollowPlanningRecords(repository, kind, summary) {
   try {
     return await read();
   } catch (firstError) {
-      if (isD1DailyRowReadLimitError(firstError)) throw firstError;
-    if (isD1DailyRowReadLimitError(firstError)) {
+      if (isD1DailyRowReadLimitError(firstError)) {
       summary.warnings.push('follow-planning-' + kind + '-daily-row-read-limit');
       throw firstError;
     }
@@ -538,7 +537,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.agentCandidatesSaved = ranked.length;
       await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push(`agent-discovery:${error.message}`); }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`agent-discovery:${error.message}`);
+    }
   }
 
   // Revisit discussions Rusty has already joined. These checks are read-only:
@@ -718,7 +719,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   }
                 });
               } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; drafted = { accepted: false, reason: 'ai-request-failed' }; }
+                if (isD1DailyRowReadLimitError(error)) throw error;
+                drafted = { accepted: false, reason: 'ai-request-failed' };
+              }
               const draftDecision = drafted?.accepted === true && isAiWritingProof(drafted.aiWriting)
                 ? conversationDraftDecision(drafted.text) : 'skip';
               if (draftDecision === 'end') {
@@ -844,7 +847,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push(`conversation-list:${error.message}`); }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`conversation-list:${error.message}`);
+    }
   }
 
   // New agent evidence is acted on in the same cycle; Profile B also revisits
@@ -859,11 +864,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       await schedule('follow-planning', followRetryDelay);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
-      if (isD1DailyRowReadLimitError(error)) {
-        // A confirmed free-tier exhaustion is a hard resource stop, not a
-        // recoverable research warning. Let the Worker switch Rusty OFFLINE.
-        throw error;
-      }
       summary.followPlanning = {
         ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
         status: 'failed',
@@ -1039,7 +1039,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             sourceText: [postTitle, postBody, ...sourceComments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
             writingBrief
           }); } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; drafted = { accepted: false, reason: 'ai-request-failed' }; }
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            drafted = { accepted: false, reason: 'ai-request-failed' };
+          }
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
@@ -1149,7 +1151,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push(`discussion-discovery:${error.message}`); }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`discussion-discovery:${error.message}`);
+    }
   }
 
   const profileFeeds = !Array.isArray(settings.feeds) ? []
@@ -1226,12 +1230,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
             });
           } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* diagnostic writes must never stop the other feeds */ }
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            /* diagnostic writes must never stop the other feeds */
+          }
         }
       }
       await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push(`feed-discovery:${error.message}`); }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`feed-discovery:${error.message}`);
+    }
   }
   // Recommendations are deliberately a low-priority research task. They run
   // only after the heartbeat's public work and only when the research cycle is
