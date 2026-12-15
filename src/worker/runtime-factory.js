@@ -341,7 +341,11 @@ export function createRustyWorkerRuntime(env, {
     sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
     sharedPublicCommentHistory ??= publicActionHistory
       .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
-      .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
+      .filter(item => item?.publicReadback?.available === true &&
+        item?.publicReadback?.visible === true &&
+        ['verified', 'not-required'].includes(item?.publicReadback?.verificationStatus) &&
+        typeof item?.publicReadback?.remoteId === 'string' &&
+        /^[A-Za-z0-9_-]{1,128}$/u.test(item.publicReadback.remoteId))
       .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
       .slice(0, 40)
       .map(item => ({ createdAt: item.createdAt ?? item.recordedAt ?? null, text: item.publicText.slice(0, 500) }));
@@ -397,8 +401,7 @@ export function createRustyWorkerRuntime(env, {
     };
     sharedRecentAcceptedComments = [record, ...sharedRecentAcceptedComments]
       .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
-    sharedPublicCommentHistory = [record, ...(sharedPublicCommentHistory ?? [])]
-      .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
+    // Accepted drafts remain useful repetition history, but are not public history.
     sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
       .filter((item, index, all) => all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
   };
