@@ -29,14 +29,14 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-similar-to-recent-material': 'The previous draft was too similar to recent material; contribute a fresh point and different wording.',
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
-  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
-  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-personality-below-minimum': 'Use Rusty’s recognisable cheeky, plain-spoken British voice; avoid technical-helpdesk tone and forced slang.',
+  'editorial-reader-value-below-minimum': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
+  'editorial-wit-and-edge-below-minimum': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
-  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-personality-needs-improvement': 'Make it sound like Rusty: cheeky, plain-spoken British phrasing, not a technical-helpdesk reply; avoid forced slang or catchphrases.',
+  'editorial-reader-value-needs-improvement': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
+  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
   'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one fresh, useful contribution grounded in the exact discussion, with a materially stronger and more original point while preserving all evidence and safety rules.'
 });
@@ -763,7 +763,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     } catch (error) { summary.warnings.push(`conversation-list:${error.message}`); }
   }
 
-  if (workProfile !== 'b' && await due('follow-planning')) {
+  // Following is account-wide, so the shared planner may run on either profile.
+  if (await due('follow-planning')) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       const followRetryDelay = summary.followPlanningRetryAt
