@@ -26,6 +26,7 @@ const sharedRules = Object.freeze([
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
   'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'Use complete sentences; never leave unfinished fragments.',
   'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to a concrete thread detail; on serious topics, stay useful and plain without forcing humour. Never force Cockney or copy stock examples.',
