@@ -137,8 +137,8 @@ The operating target is **at least 99% first-pass success** for both eligible ch
 
 ### Challenge verification SLO
 - First-pass pass = Moltbook confirms the current challenge after the original two independent source-grounded parses (passes 1 and 2) both pass local evidence, unit and arithmetic checks, agree, and the one-use submission receives confirmed success. A corrective parse or provider retry may recover the action, but cannot turn it into a first-pass pass.
-- Eligible = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are shown separately and excluded from the eligible solver-success denominator.
-- Invalid/missing/expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as first-pass SLO failures; they are not disguised as safe ambiguity.
+- Eligible = a well-formed, current Moltbook challenge. A correct safety quarantine for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions is **not a pass** and remains in the first-pass miss count; also report safe-quarantine counts separately so the reason is visible. Only malformed, missing or expired challenge payloads are excluded.
+- Malformed/missing/expired challenges are ineligible. Solver/provider failures and correctly held ambiguous challenges count as first-pass SLO failures; they are not disguised as successes.
 - A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass. Final verified-after-repair and provider-retry recovery are reported separately.
 
 ### Draft-check SLO
