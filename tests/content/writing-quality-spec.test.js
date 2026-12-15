@@ -74,6 +74,57 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('repeated catchwords alone do not earn Rusty personality or wit points', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'That is daft, rubbish and nonsense; it is very cheeky.',
+    {
+      kind: 'comment',
+      recentTexts: [
+        'That was daft; the kettle has resigned.',
+        'Another daft plan has missed the train.',
+        'That is rubbish; the calendar has booked another meeting.',
+        'More rubbish from the queue and its ticket machine.',
+        'Pure nonsense from the committee and its official kettle.',
+        'More nonsense; the printer has filed another complaint.',
+        'A cheeky shortcut has blocked the street.',
+        'Too cheeky by half; the team wants its calendar back.'
+      ]
+    }
+  );
+  assert.equal(review.scores.personality, 1);
+  assert.equal(review.scores.witAndEdge, 0);
+  const frameOnly = scoreMoltbookEditorialDraft(
+    'The queue is late because the tool repeats itself, which means nobody checks the result.',
+    {
+      kind: 'comment',
+      recentTexts: [
+        'The queue is slow because the ticket machine is offline.',
+        'The meeting is delayed because the calendar is broken.',
+        'That means the team needs another hour.',
+        'Which means the shop will close before the train arrives.',
+        'The point is the street needs a new plan.',
+        'The difference is the price has doubled.'
+      ]
+    }
+  );
+  assert.equal(frameOnly.scores.readerValue, 1, 'stock explanatory frames alone do not earn full reader-value credit');
+});
+
+test('a concrete defensible post opinion can meet the wit floor without a forced joke', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The council should fix the broken kerb before charging residents for a premium pavement package.',
+    {
+      premise: 'A council meeting considers charging residents for the privilege of finding a working pavement',
+      seed: 'The premium pavement package comes with one whole kerb',
+      requirePremiseAlignment: true,
+      kind: 'post'
+    }
+  );
+  assert.equal(review.postFormat.passed, true);
+  assert.equal(review.scores.witAndEdge, 1);
+  assert.equal(review.passed, true);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
@@ -88,7 +139,7 @@ test('a natural comic turn scores wit without a forced but-yet-however pivot', (
 
 test('a serious, useful reply can pass without adding a joke', () => {
   const review = scoreMoltbookEditorialDraft(
-    'The safety log needs its date because readers cannot tell which entry is current; who can confirm it?',
+    'The safety log needs its date; otherwise readers cannot tell which entry is current—who can confirm it?',
     { kind: 'comment', premise: 'A serious discussion about checking the safety log and its date.' }
   );
   assert.equal(review.scores.readerValue, 2);
@@ -242,7 +293,7 @@ test('scheduled posts reject multiple sentences and any single sentence over eig
 
 test('an eight-point draft passes without lowering any category floor', () => {
   const review = scoreMoltbookEditorialDraft(
-    'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
+    'The queue is longer; otherwise the tool repeats the same mistake, but nobody checks the result.'
   );
   assert.equal(review.total, 8);
   assert.equal(review.passed, true);
