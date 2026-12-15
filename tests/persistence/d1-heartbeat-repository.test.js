@@ -104,6 +104,72 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
 });
 
+test('open and due job loaders include held scheduled posts with provider errors only when no public intent exists', async () => {
+  const { repository } = fixture();
+  const due = createJob({
+    ...job('held-post-provider-retry-due', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-15T09:00:00.000Z',
+    nextAttemptAt: '2026-12-15T09:45:54.000Z',
+    payload: { postSlotKey: 'participation', scheduledAtUtc: '2026-12-15T09:00:00.000Z' }
+  });
+  const future = createJob({
+    ...job('held-post-provider-retry-future', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-15T12:00:00.000Z',
+    nextAttemptAt: '2026-12-15T13:15:54.000Z',
+    payload: { postSlotKey: 'provocative-opinion', scheduledAtUtc: '2026-12-15T12:00:00.000Z' }
+  });
+  const intentProtected = createJob({
+    ...job('held-post-provider-retry-has-intent', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-15T09:00:00.000Z',
+    nextAttemptAt: '2026-12-15T09:45:54.000Z',
+    payload: { postSlotKey: 'participation', scheduledAtUtc: '2026-12-15T09:00:00.000Z' }
+  });
+  const missingSlot = createJob({
+    ...job('held-post-provider-retry-no-slot', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-15T09:00:00.000Z',
+    nextAttemptAt: '2026-12-15T09:45:54.000Z',
+    payload: { text: 'no scheduled slot identity' }
+  });
+  const wrongKind = createJob({
+    ...job('held-comment-provider-retry', 'ordinary-comment', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    nextAttemptAt: '2026-12-15T09:45:54.000Z',
+    payload: { postSlotKey: 'participation' }
+  });
+  for (const item of [due, future, intentProtected, missingSlot, wrongKind]) {
+    await repository.saveJob(item);
+  }
+  const savedIntent = createPublicActionIntent({
+    id: intentProtected.id,
+    idempotencyKey: intentProtected.idempotencyKey,
+    kind: 'post',
+    sourceId: intentProtected.sourceId,
+    payload: { text: 'The exact already-intended public post.' },
+    createdAt: '2026-12-15T09:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(savedIntent), true);
+
+  assert.deepEqual(
+    (await repository.listOpenJobs(10)).map(item => item.id),
+    [due.id, future.id],
+    'held pre-text provider failures are visible to recovery, but saved-intent jobs remain protected'
+  );
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-15T12:00:00.000Z', 10)).map(item => item.id),
+    [due.id],
+    'only the due same-day slot is loaded; future retries and non-scheduled or non-post jobs stay out'
+  );
+});
+
 test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
   const f = fixture();
   const held = createJob({
