@@ -299,10 +299,16 @@ export function buildHeartbeatReport({
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
   const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
     event.details?.jobKind === kind;
+  const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
+    .includes(event.details?.actionKind ?? event.details?.jobKind);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
+    commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
+    commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
+    verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
+      event.details?.verificationRequired === true && event.details?.verificationStatus !== 'verified'),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
@@ -355,6 +361,13 @@ export function buildHeartbeatReport({
     resetAt: nextUtcMidnight(updated)
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
+  const confirmedCommentCount = counts.commentsConfirmed + counts.notificationRepliesConfirmed;
+  const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
+    .includes(status);
+  const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
+    counts.errors > 0 || counts.commentActionsUnconfirmed > 0 ||
+    (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
+  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -445,6 +458,7 @@ export function buildHeartbeatReport({
     scheduledSlot: scheduledSlot === null ? null : validTime(scheduledSlot, 'scheduled slot'),
     status,
     statusText: STATUS_TEXT[status],
+    outcome,
     ...(resourceLock ? { resourceLock } : {}),
     counts,
     whatHappened: descriptions,
@@ -484,6 +498,7 @@ export function formatHeartbeatReport(report) {
       (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI free daily allowance' : 'Cloudflare free daily allowance');
     return [
       "RUSTY'S HEARTBEAT REPORT",
+      'Result: FAIL',
       `Rusty has run out of his ${resource}.`,
       `It resets at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`,
       'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.',
@@ -492,7 +507,7 @@ export function formatHeartbeatReport(report) {
   }
   const lines = [
     "RUSTY'S HEARTBEAT REPORT",
-    `Result: ${report.statusText ?? STATUS_TEXT[report.status]}`,
+    report.outcome ? `Result: ${report.outcome}` : `Status: ${report.statusText ?? STATUS_TEXT[report.status]}`,
     `Started: ${report.startedAt}`,
     `Last updated: ${report.updatedAt}`,
     `Finished: ${report.finishedAt ?? 'Not finished yet'}`,
