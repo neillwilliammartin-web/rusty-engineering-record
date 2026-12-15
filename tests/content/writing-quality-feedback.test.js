@@ -19,7 +19,7 @@ test('shared writing feedback carries specific post lessons into later prompts',
   const rules = buildWritingQualityFeedbackRules([
     { diagnosticReasons: [
       'post is too short',
-      'post contains unsupported factual framing',
+      'post contains an unsupported factual framing',
       'forced-humour',
       'essay-like-post',
       'stock-opening'
