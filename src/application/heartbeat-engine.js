@@ -1192,6 +1192,7 @@ export async function runHeartbeat(input, ports) {
         typeof ports.ideaRepository.saveIdeaUse !== 'function' ||
         typeof ports.ideaRepository.recordIdeaPerformance !== 'function' ||
         typeof ports.ideaRepository.listPostDraftHistory !== 'function' ||
+        typeof ports.ideaRepository.getPostDraftBySlot !== 'function' ||
         typeof ports.ideaRepository.savePostDraft !== 'function') {
       const held = transitionJob(job, 'held', { reason: 'idea-repository-not-available' });
       await replaceAndSave(input, ports, job, held);
@@ -1224,8 +1225,19 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason });
     }
-    const draftHistory = (await ports.ideaRepository.listPostDraftHistory(5000))
-      .sort((a, b) => (Date.parse(a?.createdAt ?? '') || 0) - (Date.parse(b?.createdAt ?? '') || 0));
+    const [recentDraftHistory, savedSlotDraft] = await Promise.all([
+      ports.ideaRepository.listPostDraftHistory(40),
+      ports.ideaRepository.getPostDraftBySlot(postSlotKey)
+    ]);
+    const draftHistory = [...recentDraftHistory];
+    if (savedSlotDraft && !draftHistory.some(item => item?.draftId === savedSlotDraft.draftId)) {
+      // Preserve idempotency for a missed slot even when its saved draft is
+      // older than the bounded recent-history window.
+      draftHistory.push(savedSlotDraft);
+    }
+    draftHistory.sort((a, b) =>
+      (Date.parse(a?.createdAt ?? '') || 0) - (Date.parse(b?.createdAt ?? '') || 0)
+    );
     let draft = selectPostDraft(selected.card, {
       history: draftHistory,
       createdAt: now,
