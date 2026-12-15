@@ -1315,6 +1315,8 @@ export async function runHeartbeat(input, ports) {
             const evidence = item.publicEvidence;
             return Boolean(
               evidence && evidence.available === true && evidence.visible === true &&
+              evidence.profileListed === true && evidence.renderedListed !== false &&
+              ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence.profileReadbackSource) &&
               typeof evidence.actionId === 'string' && evidence.actionId &&
               typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
               ['verified', 'not-required'].includes(evidence.verificationStatus) &&
@@ -1327,6 +1329,9 @@ export async function runHeartbeat(input, ports) {
             tier: item.tier,
             text: String(item.text).trim().slice(0, 220),
             publicationConfirmed: true,
+            profileListed: true,
+            renderedListed: item.publicEvidence.renderedListed ?? null,
+            profileReadbackSource: item.publicEvidence.profileReadbackSource,
             verificationStatus: item.publicEvidence.verificationStatus
           })),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
