@@ -2159,7 +2159,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
       : 'Independent parse B: start at the final question, then independently locate both operands and operation cue.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
+      ? 'Re-parse source; correct once; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
@@ -2176,7 +2176,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
-      'JSON only, one compact object on one line: finite, source-grounded numeric operands derived from exact aE/bE strings; opE/qE exact source strings; operator + - * /; numeric_confidence as a JSON number from 0.95 to 1. No nested objects, prose, reasoning or extra keys.',
+      'JSON only: one-line object with aE/bE/opE/qE strings, operator + - * / and numeric_confidence (0.95–1). No nested objects, prose or reasoning.',
       'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
