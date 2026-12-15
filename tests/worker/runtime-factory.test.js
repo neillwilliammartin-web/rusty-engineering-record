@@ -87,14 +87,14 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 228);
-  assert.equal(researchBudget.workingLimit, 228);
-  assert.equal(conversationBudget.dailyLimit, 444);
-  assert.equal(conversationBudget.workingLimit, 444);
-  // All core calls, now with enough completion room for short replies, plus two
-  // separately reserved private recommendations stay below the same Free cap.
-  assert.equal(totalAiBudget.workingLimit, 9812);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 188);
+  assert.equal(researchBudget.dailyLimit, 114);
+  assert.equal(researchBudget.workingLimit, 114);
+  assert.equal(conversationBudget.dailyLimit, 296);
+  assert.equal(conversationBudget.workingLimit, 296);
+  // All core calls plus one separately reserved low-priority research recommendation
+  // fit under the Free daily ceiling while preserving a protected reserve.
+  assert.equal(totalAiBudget.workingLimit, 9850);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 150);
   assert.equal(requests, 0);
 });
 
@@ -290,7 +290,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloVersion, 4);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
   assert.equal(firstRecord?.sloTargetPercent, 99);
@@ -456,7 +456,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 384, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1046,15 +1046,18 @@ test('two private research recommendations cannot consume the reserved capacity 
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
+  const perRecommendation = recommendationBudget.workingLimit;
   assert.equal(perRecommendation, 114);
 
-  for (let index = 0; index < 2; index += 1) {
-    const reserved = await runtime.repository.reserveUsage(
-      'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
-    );
-    assert.equal(reserved.ok, true);
-  }
+  const first = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:first', at
+  );
+  assert.equal(first.ok, true);
+  const second = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
+  );
+  assert.equal(second.ok, false, 'only one low-priority research recommendation is reserved per day');
+  assert.equal(second.reason, 'exhausted');
   const third = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
   );
@@ -1079,7 +1082,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9812);
+  assert.equal(total.committed, 9766);
   assert.equal(total.remaining, 0);
 });
 
@@ -1171,14 +1174,14 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.ok(reservationEstimate * 3 > 228,
-    'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 3 <= 444,
-    'all three full-size daily follow-ups must fit the corrected 444-Neuron lane');
-  assert.ok(reservationEstimate <= 444 - historicalUsed,
+  assert.ok(reservationEstimate * 2 > 228,
+    'two full-size daily follow-ups must exceed the former 228-Neuron lane');
+  assert.ok(reservationEstimate * 2 <= 296,
+    'both full-size daily follow-ups must fit the 296-Neuron lane');
+  assert.ok(reservationEstimate <= 296 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 444);
+  assert.equal(budget.workingLimit, 296);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
