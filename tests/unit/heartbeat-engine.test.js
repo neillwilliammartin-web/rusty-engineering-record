@@ -1497,6 +1497,10 @@ test('scheduled post prompt selects the three newest approved writing examples',
     actionId: 'post-action-' + id,
     remoteId: 'moltbook-' + id,
     verificationStatus,
+    profileListed: true,
+    renderedListed: null,
+    profileReadbackSource: 'public-profile-api-only-fallback',
+    readbackSource: 'authenticated-individual-post-api',
     readbackAt: '2026-12-15T08:30:00.000Z',
     evidence: 'exact public post readback confirmed'
   });
@@ -1504,6 +1508,10 @@ test('scheduled post prompt selects the three newest approved writing examples',
     // Newer legacy editorial approvals have no publication evidence and must not be
     // presented to Gemma as successful public examples.
     { id: 'legacy-unconfirmed', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'LEGACY UNCONFIRMED EXAMPLE', createdAt: '2026-12-15T09:00:00.000Z' },
+    { id: 'direct-link-only', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
+      text: 'DIRECT LINK ONLY EXAMPLE', createdAt: '2026-12-15T08:45:00.000Z',
+      publicEvidence: { ...publicEvidence('direct-link'), profileListed: false } },
     { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
       publicEvidence: publicEvidence('pending', 'pending') },
     { id: 'example-newest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
@@ -1532,7 +1540,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
   assert.ok(capturedExamples.every(item =>
     item.publicationConfirmed === true && item.verificationStatus === 'verified'
   ), 'only publicly confirmed and verified examples may be called successful');
-  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE/u.test(item.text)), false);
+  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY/u.test(item.text)), false);
 });
 
 test('heartbeat performs one controlled editorial rewrite and stores a successful example only after verified public readback', async () => {
