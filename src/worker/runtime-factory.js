@@ -71,15 +71,15 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 2_500, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Conversation follow-ups use a bounded 3,444-character prompt and 120-token ceiling.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_280, maxOutputTokens: 120 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 112 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 1_900, maxOutputTokens: 384 },
-  // Reserve two low-priority research recommendations separately so they cannot
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
+  // Reserve one low-priority research recommendation separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -216,7 +216,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 1_900, maxOutputTokens: 384
+    maxInputChars: 2_200, maxOutputTokens: 384
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
