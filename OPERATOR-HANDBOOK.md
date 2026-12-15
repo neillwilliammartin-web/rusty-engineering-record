@@ -595,9 +595,9 @@ This means the live Worker is woken at **15 minutes past** and **45 minutes past
 
 The source code maps the `:15` scheduled slot to profile `a` and the `:45` slot to profile `b`. Always confirm the actual `research-profile-completed` or `research-profile-failed` event for that scheduled wake. Do not report a profile as having run merely because the Worker Cron fired.
 
-**Profile A** includes Rusty's self-improvement research feeds, such as arXiv AI, Hugging Face, GitHub engineering news, Cloudflare Workers SDK releases, MIT Technology Review AI and The Verge AI. It also participates in the profile's allowed follow-planning and voting work.
+**Profile A** includes Rusty's self-improvement research feeds, such as arXiv AI, Hugging Face, GitHub engineering news, Cloudflare Workers SDK releases, MIT Technology Review AI and The Verge AI. It may carry out eligible follow and post-vote work when due, using the same shared D1 daily accounting as Profile B.
 
-**Profile B** handles owner-project research lanes, including AI factory updates, stocks/shares and other owner research. The current configured examples include OpenAI News, Cloudflare Changelog, Bank of England news, Federal Reserve press releases and US SEC press releases. Recommendation work is low priority and limited by its own daily cap; it should not displace essential public work or Profile A/Profile B time.
+**Profile B** handles owner-project research lanes, including AI factory updates, stocks/shares and other owner research. The current configured examples include OpenAI News, Cloudflare Changelog, Bank of England news, Federal Reserve press releases and US SEC press releases. It may also carry out eligible follow and post-vote work when due. Both profiles share one three-votes/day cap and one three-follows/day cap; a profile switch never resets either allowance. Recommendation work is low priority and limited by its own daily cap; it should not displace essential public work or Profile A/Profile B time.
 
 Discussion discovery can be attempted in both profiles, subject to saved intervals, resource availability and the code's existing safeguards. The two profiles are not two separate Cloudflare Workers; they are two research allocations within the live heartbeat system.
 
