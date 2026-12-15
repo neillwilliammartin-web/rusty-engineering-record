@@ -127,3 +127,22 @@ The `isolated-test-probe` KV key is an optional diagnostic. A successful KV bind
 - HTTP 403 `geo_blocked` is a platform refusal, not a transient connection failure. Do not retry it, proxy around it, spoof a region, or report public work as successful. Keep operation mode ONLINE; hold affected public work and preserve the evidence.
 - The release process now cancels superseded PR source runs but never cancels release-branch checks. Exact-SHA full tests, reproducible artifact checks and isolated restart/cleanup remain mandatory before automatic production promotion.
 - Record the next genuine scheduled heartbeat as live acceptance evidence; never trigger or replay a production heartbeat or challenge.
+
+
+## 2026-12-15 — D1 daily row-read exhaustion and OFFLINE handling
+
+Cloudflare D1 error 7500 (`Your account has exceeded D1's free tier daily row read limit`) is an account-wide resource lock, not a transient database outage.
+
+1. **Do not upgrade or exceed the free allowance.** Stop D1 reads and writes until the documented reset at 00:00 UTC. Do not try another database in the same account to bypass the account-wide limit.
+2. **Keep Rusty OFFLINE while the allowance is exhausted.** No Gemma calls, public posts/comments, notification acknowledgements, research writes, verification submissions or replay. Never manually trigger a heartbeat to test recovery.
+3. **Catch the limit at every scheduled boundary.** Preflight alone is insufficient: its D1 read may succeed and consume the final available row read, leaving a later runtime read to throw 7500. The scheduled handler must recognise 7500 from preflight, runtime construction and `runScheduledStep`, return `stay-off / offline / allowance-exhausted` with the next UTC midnight reset, and stop the Cron batch. Do not classify generic transient D1 errors as daily allowance exhaustion.
+4. **Do not treat a scheduled invocation's `outcome=ok` as proof of participation.** Check public readback for posts/comments and record a safe abstention only when its reason is evidenced. An invocation with no public write is not automatically a pass.
+5. **Resume only after reset:** make one minimal D1 read to confirm access, review and apply only approved D1 read-efficiency migrations, run the exact-head isolated D1/network-guard and fresh-isolate persistence proof, verify temporary diagnostic hostname/token cleanup, then allow the controlled production release. Verify the first subsequent natural heartbeat publicly; never replay the missed heartbeat or any uncertain public action.
+
+### 15 December 2026 live evidence
+
+- Worker v206 (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`) remained at 100% traffic.
+- Natural 16:15 and 16:45 heartbeats both failed with D1 error 7500 inside `getOperationModeState` called by `ensureLiveStartedAt` during `runScheduledStep`.
+- PR #471 merged the scheduler-boundary OFFLINE catch and regression tests. Source CI passed on the merged release head. The isolated runtime proof was blocked by the same exhausted account-wide D1 allowance; network guard recorded zero external fetch attempts and cleanup succeeded. No production promotion occurred.
+- The production Worker remains on v206 until the reset and successful isolated proof. Do not infer that the merged source is already live.
+
