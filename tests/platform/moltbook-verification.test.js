@@ -1076,16 +1076,22 @@ test('failed answer is not retried',async()=>{
 test('repairs one ungrounded operation phrase without counting it as first-pass success', async () => {
  const calls=[];
  const passes=[];
+ const saved=[];
  const unsupported={...s,opE:'some unrelated wording'};
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async(_text,{pass})=>{passes.push(pass);return pass===1?s:pass===2?unsupported:s;},
+   saveAttempt:async record=>{saved.push(record);return true;},
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
- assert.deepEqual(passes,[1,2]);
+ assert.deepEqual(passes,[1,2,4]);
  assert.equal(calls.length,1);
  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
- assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+ assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
+ assert.equal(out.verificationAttempts.at(-1).acceptedByLocalChecks,true);
+ assert.equal(saved.at(-1).challengeSloFirstPass,false);
+ assert.equal(saved.at(-1).challengeSloFinalPass,true);
+ assert.equal(saved.at(-1).challengeSloRepairedPass,true);
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
