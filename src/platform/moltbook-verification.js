@@ -237,10 +237,12 @@ function normalizeWorkersAiInterpretation(value) {
   const operandAShape = solverValueShape(record.operandA, operandKeys) ?? solverValueShape(evidenceA, []);
   const operandBShape = solverValueShape(record.operandB, operandKeys) ?? solverValueShape(evidenceB, []);
   const confidenceShape = solverValueShape(confidenceValue, confidenceKeys);
-  const operandA = strictModelScalar(record.operandA, operandKeys) ??
-    (evidenceA ? parseLeadingNumberEvidence(evidenceA) : null);
-  const operandB = strictModelScalar(record.operandB, operandKeys) ??
-    (evidenceB ? parseLeadingNumberEvidence(evidenceB) : null);
+  const operandA = record.operandA === undefined
+    ? (evidenceA ? parseLeadingNumberEvidence(evidenceA) : null)
+    : strictModelScalar(record.operandA, operandKeys);
+  const operandB = record.operandB === undefined
+    ? (evidenceB ? parseLeadingNumberEvidence(evidenceB) : null)
+    : strictModelScalar(record.operandB, operandKeys);
   const confidence = strictModelScalar(confidenceValue, confidenceKeys, { percentage: true });
   return {
     ...record,
@@ -2131,12 +2133,17 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Those phrases still pass the strict local evidence parser before use.
   const hasEvidenceA = ['aE', 'operandAEvidence'].some(key => strictModelEvidence(record[key]) !== null);
   const hasEvidenceB = ['bE', 'operandBEvidence'].some(key => strictModelEvidence(record[key]) !== null);
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'confidence_estimate'];
+  const hasConfidence = ['confidence', 'numeric_confidence', 'numericConfidence'].some(key =>
+    Object.hasOwn(record, key) && strictModelScalar(record[key], confidenceKeys, { percentage: true }) !== null
+  );
   const hasOperator = ['operator', 'op'].some(key =>
     typeof record[key] === 'string' && Boolean(record[key].trim())
   );
-  // Stop only at a complete payload with two grounded operands (or exact
-  // source phrases), an explicit operation and a confidence field.
-  if ((hasOperandA && hasOperandB || hasEvidenceA && hasEvidenceB) && hasOperator) return record;
+  // Preserve the original scalar payload path. Evidence-only payloads also
+  // need one unambiguous confidence value before they can be selected.
+  if (hasOperandA && hasOperandB && hasOperator) return record;
+  if (hasEvidenceA && hasEvidenceB && hasOperator && hasConfidence) return record;
   const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
@@ -2175,13 +2182,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_000) return null;
-    const lessonBudget = Math.max(0, 2_000 - basePrompt.length - 1);
+    if (basePrompt.length > 2_200) return null;
+    const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_000) return null;
+    if (prompt.length > 2_200) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
