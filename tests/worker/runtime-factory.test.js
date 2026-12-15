@@ -484,22 +484,22 @@ test('runtime wires due conversation returns through live thread reads and the N
     aiCalls.push({ model, input });
     return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2099-12-09T00:00:00.000Z');
+  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
     subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
-    joinedAt: '2099-12-08T00:00:00.000Z', createdAt: '2099-12-08T00:00:00.000Z',
+    joinedAt: '2001-01-02T00:00:00.000Z', createdAt: '2001-01-02T00:00:00.000Z',
     lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
-    nextCheckAt: '2099-12-08T01:00:00.000Z', status: 'active'
+    nextCheckAt: '2001-01-02T01:00:00.000Z', status: 'active'
   });
   await runtime.researchRepository.saveResearchRecord({
     id: 'rss-conversation-writing-proof', kind: 'rss-item', lane: 'rusty_self',
     title: 'Research marker for conversation follow-up writing',
     summary: 'A current research item that must reach the follow-up writer.',
     sourceUrl: 'https://example.invalid/conversation-writing-proof',
-    publishedAt: '2099-12-08T01:50:00.000Z', createdAt: now, status: 'new'
+    publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
   });
-  await runtime.researchRepository.setSchedule('recommendations', '2099-12-08T00:00:00.000Z');
+  await runtime.researchRepository.setSchedule('recommendations', '2001-01-02T00:00:00.000Z');
   const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
   const summary = await runtime.ports.research.runCycle({ now });
@@ -674,7 +674,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   assert.equal(deferred.status, 'deferred');
   const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
   assert.equal(savedDeferred.state, 'deferred');
-  assert.equal(savedDeferred.nextAttemptAt, '2099-12-09T00:00:00.000Z');
+  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
   assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
   assert.equal(aiCalls.length, 0);
   assert.equal(h.platform.writes.length, 0);
@@ -1219,13 +1219,13 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2099-12-09T00:00:00.000Z');
+  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
     subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
-    joinedAt: '2099-12-08T00:00:00.000Z', createdAt: '2099-12-08T00:00:00.000Z',
+    joinedAt: '2026-12-08T00:00:00.000Z', createdAt: '2026-12-08T00:00:00.000Z',
     lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
-    nextCheckAt: '2099-12-08T01:00:00.000Z', status: 'active'
+    nextCheckAt: '2026-12-08T01:00:00.000Z', status: 'active'
   });
   const summary = await runtime.ports.research.runCycle({ now });
   assert.equal(summary.conversationsChecked, 1);
