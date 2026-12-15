@@ -134,7 +134,7 @@ export function makePremiseAlignedPost(input, variation = 0) {
   const formats = [
     ['Blimey,', 'as if'],
     ['Honestly,', 'unless'],
-    ['Cheeky little', 'instead'],
+    ['Cheeky little thing:', 'instead'],
     ['Bloody typical:', 'before tea'],
     ['Proper nonsense:', 'jumped the queue'],
     ['Daft idea:', 'retired before'],
