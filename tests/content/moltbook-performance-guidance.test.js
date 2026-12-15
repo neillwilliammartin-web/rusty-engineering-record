@@ -10,7 +10,8 @@ test('notification reply writing brief enforces one complete sentence of no more
   });
   const result = await adapter({ notification: { content: 'A comment.' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
@@ -50,4 +51,6 @@ test('ordinary community comment guidance preserves the retired one-sentence 8�
   assert.match(rules, /8–18 words/u);
   assert.match(rules, /never more than 25/u);
   assert.doesNotMatch(rules, /26–70 words/u);
+  assert.match(rules, /When the thread suits humour, use a fresh, thread-specific dry aside/u);
+  assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });

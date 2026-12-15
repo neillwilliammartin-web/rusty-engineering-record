@@ -88,7 +88,13 @@ jobs:
           files=()
           for item in "${unique[@]}"; do
             if [[ -d "$item" ]]; then
-              while IFS= read -r -d '' testfile; do files+=("$testfile"); done < <(find "$item" -type f -name '*.test.js' -print0)
+              while IFS= read -r -d '' testfile; do
+              # Never replay simulated 24-hour heartbeat traffic in PR feedback.
+              # The full offline source suite already excludes this live-runtime replay.
+              [[ "$testfile" == "tests/replay/actual-runtime-24-hour.test.js" ]] && continue
+              [[ "$testfile" == "tests/replay/integrated-24-hour-workload.test.js" ]] && continue
+              files+=("$testfile")
+            done < <(find "$item" -type f -name '*.test.js' -print0)
             elif [[ -f "$item" ]]; then
               files+=("$item")
             fi

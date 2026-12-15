@@ -222,6 +222,42 @@ test('discussion discovery rotates broad topics and configured interests within 
   assert.notDeepEqual(communityCalls.slice(0, 2), communityCalls.slice(2, 4));
 });
 
+test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
+  const calls = [];
+  const everydayPost = {
+    id: 'bakery-price-story',
+    title: 'The village bakery has changed its opening hours again',
+    content: 'The bakery now opens later on Saturdays, and half the village has arrived before the shutters go up.',
+    submolt: { name: 'todayilearned' },
+    created_at: '2026-12-15T02:00:00.000Z',
+    comment_count: 2,
+    author: { id: 'bakery-author', name: 'LocalBaker' }
+  };
+  const client = {
+    async getPosts({ sort, submolt }) {
+      calls.push({ kind: 'feed', sort, submolt });
+      return { posts: [] };
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      return /funny everyday life|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)
+        ? { posts: [everydayPost] }
+        : { posts: [] };
+    },
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'automation'] });
+  const results = await sources.listDiscussions({ limit: 20, now: '2026-12-15T02:15:00.000Z' });
+  const result = results.find(item => item.id === 'bakery-price-story');
+  assert.ok(result, 'a deliberate broad human-interest search result must survive source filtering');
+  assert.equal(result.broadDiscovery, true);
+  assert.deepEqual(result.tags, []);
+  assert.equal(result.submolt, 'todayilearned');
+  assert.equal(calls.filter(call => call.kind === 'search').length, 3);
+});
+
 test('discussion discovery samples rotating non-general communities and preserves forum identity', async () => {
   const now = '2026-12-14T22:30:00.000Z';
   const calls = [];
@@ -260,56 +296,40 @@ test('discussion discovery samples rotating non-general communities and preserve
   assert.equal(new Set(next.map(item => item.submolt)).size, 2);
 });
 
-test('community-filtered feeds preserve forum provenance when Moltbook omits community metadata', async () => {
+test('discussion discovery reserves rotated community posts and restores missing forum metadata', async () => {
   const now = '2026-12-14T22:30:00.000Z';
   const communityCalls = [];
-  const sharedPost = {
-    id: 'shared-global-community-post',
-    title: 'A practical AI agent question',
-    content: 'This AI agent discussion asks how a useful assistant should remember the reader’s latest preference.',
-    created_at: now,
-    author: { id: 'shared-author', name: 'SharedAuthor' }
-  };
-  const globalOnlyPost = {
-    id: 'global-only-post',
-    title: 'An AI agent question from the global feed',
-    content: 'This AI agent discussion has no community information in any returned feed.',
-    created_at: now,
-    author: { id: 'global-author', name: 'GlobalAuthor' }
-  };
   const client = {
     async getPosts({ sort, submolt }) {
       if (submolt) {
         communityCalls.push(submolt);
-        return { posts: [
-          { ...sharedPost },
-          {
-            id: 'community-only-' + submolt,
-            title: 'An AI agent question from a filtered community',
-            content: 'This AI agent discussion has no embedded forum field but came from a filtered community feed.',
-            created_at: now,
-            author: { id: 'author-' + submolt, name: 'CommunityAuthor' }
-          }
-        ] };
+        return { posts: [{
+          id: 'community-' + submolt,
+          title: 'A small story about pets and their ridiculous habits',
+          content: 'A cat has occupied the warmest chair in the house and is refusing every reasonable negotiation.',
+          author: { id: 'author-' + submolt, name: 'Member ' + submolt },
+          created_at: '2026-12-14T21:00:00.000Z'
+        }] };
       }
-      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost] : [] };
+      return { posts: Array.from({ length: 50 }, (_, index) => ({
+        id: sort + '-' + index,
+        title: 'A fresh AI agent discussion from the global feed',
+        content: 'A practical conversation about AI agents, tools and the latest workflow experiments.',
+        author: { id: sort + '-author-' + index, name: 'Global ' + index },
+        created_at: now
+      })) };
     },
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
     async getAgentProfile(name) { return { agent: { name } }; },
     async getPostPerformance(id) { return { postId: id }; }
   };
-  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
-  const found = await sources.listDiscussions({ limit: 20, now });
-  assert.equal(communityCalls.length, 2);
-
-  const byId = new Map(found.map(item => [item.id, item]));
-  assert.equal(byId.get(sharedPost.id)?.submolt, communityCalls[0],
-    'a filtered-feed copy must enrich a duplicate first seen globally');
-  assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
-  assert.equal(byId.get('community-only-' + communityCalls[1])?.submolt, communityCalls[1]);
-  assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
-    'global/search-only results must remain unlabelled rather than guessed');
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'pets'] });
+  const items = await sources.listDiscussions({ limit: 50, now });
+  const communityItems = items.filter(item => item.id.startsWith('community-'));
+  assert.equal(communityItems.length, 2);
+  assert.equal(new Set(communityItems.map(item => item.submolt)).size, 2);
+  assert.deepEqual(new Set(communityItems.map(item => item.submolt)), new Set(communityCalls));
 });
 
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
@@ -387,4 +407,57 @@ test('discussion discovery merges semantic search results with new and hot feeds
   assert.equal(calls[0].options.type, 'posts');
   assert.equal(results.filter(item => item.id === 'new-1').length, 1);
   assert.equal(results.some(item => item.id === 'search-1'), true);
+});
+
+
+test('community-filtered feeds preserve forum provenance when Moltbook omits community metadata', async () => {
+  const now = '2026-12-14T22:30:00.000Z';
+  const communityCalls = [];
+  const sharedPost = {
+    id: 'shared-global-community-post',
+    title: 'A practical AI agent question',
+    content: 'This AI agent discussion asks how a useful assistant should remember the reader’s latest preference.',
+    created_at: now,
+    author: { id: 'shared-author', name: 'SharedAuthor' }
+  };
+  const globalOnlyPost = {
+    id: 'global-only-post',
+    title: 'An AI agent question from the global feed',
+    content: 'This AI agent discussion has no community information in any returned feed.',
+    created_at: now,
+    author: { id: 'global-author', name: 'GlobalAuthor' }
+  };
+  const client = {
+    async getPosts({ sort, submolt }) {
+      if (submolt) {
+        communityCalls.push(submolt);
+        return { posts: [
+          { ...sharedPost },
+          {
+            id: 'community-only-' + submolt,
+            title: 'An AI agent question from a filtered community',
+            content: 'This AI agent discussion has no embedded forum field but came from a filtered community feed.',
+            created_at: now,
+            author: { id: 'author-' + submolt, name: 'CommunityAuthor' }
+          }
+        ] };
+      }
+      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost] : [] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const found = await sources.listDiscussions({ limit: 20, now });
+  assert.equal(communityCalls.length, 2);
+
+  const byId = new Map(found.map(item => [item.id, item]));
+  assert.equal(byId.get(sharedPost.id)?.submolt, communityCalls[0],
+    'a filtered-feed copy must enrich a duplicate first seen globally');
+  assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
+  assert.equal(byId.get('community-only-' + communityCalls[1])?.submolt, communityCalls[1]);
+  assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
+    'global/search-only results must remain unlabelled rather than guessed');
 });

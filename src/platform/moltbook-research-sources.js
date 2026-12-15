@@ -196,12 +196,24 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? availableSearchTerms[((searchWindow % availableSearchTerms.length) + availableSearchTerms.length) % availableSearchTerms.length]
         : BROAD_DISCUSSION_SEARCH_TERMS[(searchWindow + 1) % BROAD_DISCUSSION_SEARCH_TERMS.length];
       const searchTerms = [...new Set([broadSearchOne, interestSearch, broadSearchTwo])].slice(0, 3);
-      const searchResponses = typeof client.search === 'function'
+      const searchResults = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
-            try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
-            catch { return null; }
+            try {
+              return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
+            } catch {
+              return { query, response: null };
+            }
           }))
         : [];
+      const searchResponses = searchResults.map(item => item.response);
+      const broadSearchTerms = new Set([broadSearchOne, broadSearchTwo]);
+      // Keep the deliberate broad-search provenance separate from the configured
+      // interest query. The ranker may admit only fresh, low-crowd broad hits.
+      const broadDiscoveryIds = new Set(searchResults
+        .filter(item => broadSearchTerms.has(item.query))
+        .flatMap(item => postsFrom(item.response))
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
 
       // The global feed is heavily weighted towards m/general. Sample two
       // verified, non-general communities per 15-minute window so ranking has
@@ -214,49 +226,47 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
-          return await client.getPosts({
+          const response = await client.getPosts({
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
+          // Some Moltbook feed responses omit their community field. Preserve
+          // the verified community used for the request so forum rotation can
+          // still distinguish these posts during ranking.
+          return { posts: postsFrom(response).map(post => ({
+            ...post,
+            submolt_name: submoltNameFrom(post) ?? submolt
+          })) };
         } catch {
           return { posts: [] };
         }
       }));
-      // Global feeds often omit forum metadata. Retain the requested community
-      // as provenance for posts returned by a community-filtered feed, including
-      // when an earlier global-feed copy of the same post won the first read.
-      // Never infer a forum for a post seen only in a global or search feed.
-      const postsById = new Map();
-      const addPosts = (response, requestedSubmolt = null) => {
-        for (const post of postsFrom(response)) {
-          const rawId = post?.id ?? post?.post_id;
-          if (typeof rawId !== 'string' || !rawId.trim()) continue;
-          const id = rawId.trim();
-          const observedSubmolt = submoltNameFrom(post);
-          const provenanceSubmolt = observedSubmolt ?? requestedSubmolt;
-          const existing = postsById.get(id);
-          if (!existing) {
-            postsById.set(id, !observedSubmolt && provenanceSubmolt
-              ? { ...post, submolt_name: provenanceSubmolt }
-              : post);
-          } else if (!submoltNameFrom(existing) && provenanceSubmolt) {
-            postsById.set(id, { ...existing, submolt_name: provenanceSubmolt });
-          }
-        }
-      };
-      for (const response of baseResponses) addPosts(response);
-      for (const response of searchResponses) addPosts(response);
-      for (let index = 0; index < communityResponses.length; index += 1) {
-        addPosts(communityResponses[index], selectedCommunities[index]);
-      }
-      const posts = [...postsById.values()]
-        .sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
+      const seenIds = new Set();
+      const uniquePosts = items => items.filter(post => {
+        const id = post?.id ?? post?.post_id;
+        if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      });
+      // Reserve the small, deliberately sampled community pool before the
+      // much larger global feeds. A newest-first global sort previously
+      // allowed 150 general-feed posts to evict every non-general forum item.
+      const communityPosts = uniquePosts(communityResponses.flatMap(postsFrom));
+      const globalPosts = uniquePosts([...baseResponses, ...searchResponses].flatMap(postsFrom));
+      const newestFirst = (a, b) =>
+        Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
+      const candidateLimit = Math.min(150, Math.max(1, Math.floor(limit) * 3));
+      const posts = [
+        ...communityPosts.sort(newestFirst),
+        ...globalPosts.sort(newestFirst)
+      ].slice(0, candidateLimit);
       return posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
+        const broadDiscovery = broadDiscoveryIds.has(id);
         const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
-        if (!matched.length && !communityPrompt) return [];
+        if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -264,6 +274,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
           authorName: author?.name ?? null,

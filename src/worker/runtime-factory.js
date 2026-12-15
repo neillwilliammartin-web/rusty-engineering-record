@@ -68,18 +68,18 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 2_500, maxOutputTokens: 192 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
-  // Follow-ups and notification replies get a complete one-sentence response budget; caps stay inside the same Free daily Neuron ceiling.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_280, maxOutputTokens: 192 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 192 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 192 },
+  // Two follow-ups and eleven notification replies retain full one-sentence output while protecting the 384-token challenge solver.
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 256 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 256 },
-  // Reserve two low-priority research recommendations separately so they cannot
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
+  // Reserve one low-priority research recommendation separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -216,7 +216,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 2_200, maxOutputTokens: 256
+    maxInputChars: 2_200, maxOutputTokens: 384
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
@@ -385,7 +385,8 @@ export function createRustyWorkerRuntime(env, {
     const {
       candidateProduced, outcomeClass, qualityCheckCompleted,
       qualityCheckPassed, sloEligible, sloPass, sloFirstPass, sloRepairedPass,
-      sloTargetPercent, sloVersion
+      sloTargetPercent,
+      sloFirstPassTargetPercent, sloVersion
     } = reliability;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
@@ -395,7 +396,8 @@ export function createRustyWorkerRuntime(env, {
           .filter(key => Number.isFinite(editorialReview.scores[key]))
           .map(key => [key, editorialReview.scores[key]]))
       : null;
-    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ??
+      (repairAttempts === 0 ? editorialReview : null);
     const firstAttemptEditorialScores = firstEditorialReview?.scores && typeof firstEditorialReview.scores === 'object'
       ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
           .filter(key => Number.isFinite(firstEditorialReview.scores[key]))
@@ -409,6 +411,7 @@ export function createRustyWorkerRuntime(env, {
       outcomeClass,
       sloVersion,
       sloTargetPercent,
+      sloFirstPassTargetPercent,
       sloEligible,
       sloPass,
       sloFirstPass,
@@ -477,11 +480,11 @@ export function createRustyWorkerRuntime(env, {
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
-    'community-comment': 192,
+    'community-comment': 256,
     'community-comment-repair': 512,
-    'conversation-follow-up': 192,
-    'initial-discussion-comment': 192,
-    'notification-reply': 192,
+    'conversation-follow-up': 256,
+    'initial-discussion-comment': 256,
+    'notification-reply': 256,
     'research-recommendation': 400
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
@@ -591,7 +594,7 @@ export function createRustyWorkerRuntime(env, {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 192,
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       maxInputChars: input.maxInputChars ?? 1_800,
       compactPrompt: true,
       writingBrief: {
