@@ -1177,6 +1177,124 @@ test('legacy notification drafts held only for missing AI proof can be safely re
 });
 
 
+test('one saved v3 quality or provider failure gets one v4 recovery without advancing a failed inbox cursor', async () => {
+  for (const fixture of [
+    { suffix: 'quality', reason: 'notification-draft-content-rejected',
+      draftOutcome: 'content-rejected', draftFailureReason: 'writing-quality-rejected' },
+    { suffix: 'provider', reason: 'notification-draft-rejected-daily-cap',
+      draftOutcome: 'transient-failure', draftFailureReason: 'ai-provider-error' }
+  ]) {
+    const repository = makeRepository();
+    const commentId = 'comment-policy-upgrade-' + fixture.suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
+    const jobId = 'notification-reply:policy-upgrade-' + fixture.suffix;
+    const postId = 'post-policy-upgrade-' + fixture.suffix;
+    const receivedAt = '2026-12-12T15:47:33.329Z';
+    const now = '2026-12-15T15:10:00.000Z';
+    await repository.setNotificationPageCursor('saved-page-cursor');
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt, source: 'moltbook-post-comment',
+      postId, commentId, parentCommentId: commentId, authorName: 'OtherAgent',
+      content: 'What would you change first, mate?', acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: fixture.reason, kind: 'notification-reply', sourceId: postId,
+      createdAt: receivedAt, scheduledAt: receivedAt,
+      payload: {
+        notificationId, postId, parentCommentId: commentId,
+        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
+        draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: 'notification-reply-draft-v3',
+        draftPolicyRecoveryCount: 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
+      }
+    }));
+
+    let draftCalls = 0;
+    const sync = createMoltbookNotificationSynchronizer({
+      repository, agentName: 'Rusty', clock: { now: () => now },
+      readClient: {
+        async getNotifications() {
+          throw Object.assign(new Error('temporary inbox outage'), { code: 'CONNECTION_FAILED' });
+        },
+        async getPostComments() {
+          throw Object.assign(new Error('temporary comments outage'), { code: 'CONNECTION_FAILED' });
+        }
+      },
+      async draftReply(input) {
+        draftCalls += 1;
+        assert.equal(input.retryAttempt, 0, 'policy recovery starts a fresh draft, not another blind repair');
+        return {
+          accepted: true,
+          text: 'The useful test is whether the change survives the next awkward case, mate.',
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12, reservationId: 'policy-upgrade-' + fixture.suffix, usageVerified: true }
+        };
+      }
+    });
+
+    const result = await sync.sync({ now });
+    const savedJob = repository.jobs.get(jobId);
+    assert.equal(draftCalls, 1, fixture.suffix);
+    assert.equal(result.replyJobsCreated, 1, fixture.suffix);
+    assert.equal(result.notificationInboxReadFailed, true, fixture.suffix);
+    assert.equal(result.postsRemainingInPage, true, fixture.suffix);
+    assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor', 'a failed inbox read must not advance its saved cursor');
+    assert.equal(savedJob.state, 'queued', fixture.suffix);
+    assert.equal(savedJob.idempotencyKey, jobId, fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v4', fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyRecoveryCount, 1, fixture.suffix);
+    assert.equal(savedJob.payload.draftAttemptCount, 3, fixture.suffix);
+
+    await sync.sync({ now });
+    assert.equal(draftCalls, 1, 'the same saved notification must not be drafted twice');
+    assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor');
+  }
+});
+
+test('v3 notification holds caused by resource exhaustion do not receive a policy-upgrade retry', async () => {
+  const repository = makeRepository();
+  const commentId = 'comment-resource-policy-upgrade';
+  const notificationId = 'moltbook-notification:' + commentId;
+  const jobId = 'notification-reply:resource-policy-upgrade';
+  const receivedAt = '2026-12-15T15:09:00.000Z';
+  const now = '2026-12-15T15:10:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt, source: 'moltbook-post-comment',
+    postId: 'post-resource-policy-upgrade', commentId: 'comment-resource-policy-upgrade',
+    parentCommentId: 'comment-resource-policy-upgrade', authorName: 'OtherAgent',
+    content: 'A saved reply waiting for its resource reset.', acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-resource-exhausted', kind: 'notification-reply',
+    sourceId: 'post-resource-policy-upgrade', createdAt: receivedAt, scheduledAt: receivedAt,
+    payload: {
+      notificationId, postId: 'post-resource-policy-upgrade',
+      parentCommentId: 'comment-resource-policy-upgrade', notificationReceivedAt: receivedAt,
+      draftOutcome: 'resource-exhausted', draftFailureReason: 'daily-neuron-quota-exhausted',
+      draftPolicyVersion: 'notification-reply-draft-v3', draftPolicyRecoveryCount: 0,
+      draftDayUtc: '2026-12-15', draftAttemptCount: 1
+    }
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-resource-policy-upgrade', comment_id: 'comment-resource-policy-upgrade' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-resource-policy-upgrade', content: 'A saved reply waiting for its resource reset.',
+        author: { name: 'OtherAgent' }, created_at: receivedAt
+      }] }; }
+    },
+    async draftReply() { draftCalls += 1; return { text: 'Must not run.' }; }
+  });
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
+});
+
 test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];

@@ -363,6 +363,34 @@ test('recognises the noisy OCR form neu-toons only when direction is explicitly 
   assert.equal(submissions, 1);
 });
 
+test('grounds the exact new-otons and neu-tons OCR forms only when force direction is explicit', async () => {
+  const challengeText = 'A lobster claw exerts twenty five new-otons and thirty two neu-tons; both forces act in the same direction. What is the total force?';
+  const interpretation = {
+    operandA: 25, operandB: 32, operator: '+', confidence: 0.99,
+    aE: 'twenty five new-otons', bE: 'thirty two neu-tons',
+    opE: 'both forces act in the same direction', qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-new-otons-neu-tons-same-direction',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '57.00');
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_newotons_neutons_same_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'newotons-neutons-same-direction', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+  assert.equal(submissions, 1);
+});
+
 test('compact Newton evidence still holds an ambiguous total-force direction', async () => {
   const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {

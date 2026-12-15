@@ -142,6 +142,8 @@ const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryab
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
 const NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON = 'notification-draft-resource-exhausted';
+const CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v4';
+const PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v3';
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -229,6 +231,24 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftOutcome === 'content-rejected' &&
     ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
+  // A single migration retry is allowed for v3 saved drafts after the Gemma
+  // provider contract and editorial policy changed. This is not a general
+  // retry: resource exhaustion, deliberate skips and newer jobs stay held.
+  const policyUpgradeFailure =
+    (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+      job.payload?.draftOutcome === 'content-rejected' &&
+      job.payload?.draftFailureReason === 'writing-quality-rejected') ||
+    (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
+      ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
+  const policyUpgradeRecovery = job.payload?.draftPolicyVersion === PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION &&
+    Number(job.payload?.draftPolicyRecoveryCount ?? 0) < 1 && policyUpgradeFailure;
+  if (policyUpgradeRecovery) {
+    return {
+      allowed: true,
+      reason: 'draft-policy-upgrade-recovery',
+      attemptsToday: Number(job.payload?.draftAttemptCount ?? 0)
+    };
+  }
   if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited && !safelyRejectedDraft) {
     return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
@@ -358,7 +378,10 @@ async function saveRejectedDraftMarker({
           contentRejected ? 'content-rejected' : 'transient-failure',
       draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
       draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
-      draftPolicyVersion: 'notification-reply-draft-v3'
+      draftPolicyRecoveryCount: Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) +
+        (previousJob?.payload?.draftPolicyVersion === PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION &&
+          Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) < 1 ? 1 : 0),
+      draftPolicyVersion: CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
     },
     createdAt: previousJob?.createdAt ?? checkedAt,
     scheduledAt: checkedAt
@@ -1134,7 +1157,9 @@ export function createMoltbookNotificationSynchronizer({
                 continue;
               }
               jobId = existingJob.id;
-              rejectedDraftRetry = existingJob;
+              rejectedDraftRetry = rejectedRetry.reason === 'draft-policy-upgrade-recovery'
+                ? { ...existingJob, policyUpgradeRecovery: true }
+                : existingJob;
             } else {
               const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteShortReply(existingJob.payload?.text);
               const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
@@ -1219,8 +1244,10 @@ export function createMoltbookNotificationSynchronizer({
           summary.draftAttempts += 1;
           // Save the attempt and its one-hour back-off BEFORE calling AI. If
           // D1 cannot confirm this marker, no paid-for draft call is allowed.
-          const draftRetryAttempt = rejectedDraftRetry
-            ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+          const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
+            ? 0
+            : rejectedDraftRetry
+              ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
           // Preserve the previous QA result before the in-progress marker is
           // written. The next draft receives only structured diagnostics,
           // never the rejected draft text.
@@ -1341,7 +1368,13 @@ export function createMoltbookNotificationSynchronizer({
               notificationId,
               originalAuthor: author,
               originalComment: notification.content ?? content.trim(),
-              notificationReceivedAt: receivedAt
+              notificationReceivedAt: receivedAt,
+              ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
+                draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
+                draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
+                draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
+                draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+              } : {})
             },
             createdAt: checkedAt,
             scheduledAt: checkedAt
