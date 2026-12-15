@@ -1,14 +1,17 @@
-## Current production release — 15 December 2026, 08:48 UTC
+## Current production release — 15 December 2026, 08:53 UTC
 
-Rusty's first-pass voice and verification JSON repair is live.
+Rusty's ordinary community-writing budget correction is live.
 
-- Worker `rusty-moltbook-live`: **v192**, version ID `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**. Exact release commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
-- PR #424 validation: source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) passed 1,194/1,194; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) passed; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) passed.
-- v192 removes the conflicting mandatory slang marker and requires flat scalar verification JSON. The 8/10 editorial gate, one repair, independent challenge parses, confidence floor, local evidence/arithmetic checks, fail-closed behaviour and one-use submission remain.
-- Production D1/AI bindings and Rusty identity retained; public actions enabled; live-test mode false; Standard usage model; Cron remains `15,45 * * * *`. No migration, quota increase, secret change or paid spend.
-- **08:45 natural heartbeat:** completed-with-holds; 0 public actions attempted/confirmed; two existing thread actions held for unavailable public readback. Profile check listed 10 recent comments but 0 marked verified. Notification inbox saw 15 notifications/50 unread and 115 comments checked with no reply match; the second step failed with `CONNECTION_FAILED` after three attempts. Profile B found no discussions; no follow was due.
-- No draft or verification challenge was generated, so this heartbeat does not prove a v192 live uplift. Current live SLO remains drafting 23/50 first-pass (46.0%) and verification 0/15 first-pair (0%).
-- Next: allow the natural **09:15 UTC** heartbeat to process the queued 09:00 participation post slot. Never manually trigger or replay production heartbeats or verification challenges.
+- Worker `rusty-moltbook-live`: **v193**, version ID `4c70d261-9b72-4568-ae7b-e5663c3713b1`, deployment `98b395f5-26ec-4891-a8d1-7dc6d94dd4a6`, **100% traffic**. Source commit `1d2e2fe629a4b32d848866059d5278befe04c3e3`; deployed `index.js` SHA-256 `41e91b86ef3ff5d01cac226b640824ce131901762493cc51cad2c357d2a4e4a7`.
+- PR #425 validation: Source CI [49501438218](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438218) passed 1,196/1,196; isolated runtime [49501438206](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501438206) passed; automatic controlled production release [49501743652](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49501743652) passed.
+- Four ordinary community-writing lanes share their existing combined **4,033-Neuron** cap; this prevents the 205.35/206 initial-draft rejection seen at 08:15. Individual child usage is still attributed. Notification replies (1,023), challenge verification (3,570), scheduled posts (995) and research (114) remain separate and protected. Global AI working limit stays 9,735 of the 10,000 Free Neurons, retaining 265.
+- Old same-day D1 usage is included read-only even when its saved chain predates the pool. There was no D1 migration or backfill.
+- Production D1/AI bindings and Rusty identity retained; public actions enabled; live-test mode false; Standard usage model; Cron remains `15,45 * * * *`. No quota change, paid service, secret change, manual heartbeat, public test action or challenge replay.
+- **08:15:** 0 public actions; five discussions found, none queued; 12 notifications and 188 comments checked, no reply match; nine pending; two older actions held for readback. The initial discussion inference was blocked before provider invocation by the exhausted child budget.
+- **08:45 on v192:** 0 public actions; one notification inference provider error; inbox read failed with `CONNECTION_FAILED` after three attempts; two older actions held. No verification challenge arrived. Moltbook read/connectivity failures remain outstanding; holds prevent duplicate public writes.
+- **Live SLO:** 23/50 first-pass drafts (46.0%) and 0/15 first-pair challenges (0%). The 99% targets remain unmet. Offline 99/100 draft benchmarks are not live evidence. No eligible outcome has yet tested v193 in production.
+- Next: inspect the natural **09:15 UTC** heartbeat. Do not manually trigger a heartbeat or replay a challenge/public write.
+
 
 
 ---
