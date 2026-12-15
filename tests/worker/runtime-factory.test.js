@@ -291,9 +291,11 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment' && record.openingText === 'That queue’s a proper wet');
   assert.equal(firstRecord?.openingText, 'That queue’s a proper wet');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloVersion, 3);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
+  assert.equal(firstRecord?.sloFinalPass, true);
+  assert.equal(firstRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(firstRecord?.sloTargetPercent, 99);
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
@@ -319,6 +321,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
+  assert.equal(latestRecord?.sloFinalPass, true);
+  assert.equal(latestRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(latestRecord?.sloTargetPercent, 99);
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
@@ -405,6 +409,10 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   });
   const outcome = outcomes.find(record => record.purpose === 'community-comment' && record.repairAttempts === 1);
   assert.equal(outcome?.firstPass, false);
+  assert.equal(outcome?.sloPass, false);
+  assert.equal(outcome?.sloFirstPass, false);
+  assert.equal(outcome?.sloFinalPass, true);
+  assert.equal(outcome?.sloRepairedPass, true);
   assert.equal(outcome?.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(outcome?.firstAttemptResponseDiagnostics?.failureClass, 'output-limit');
   assert.equal(outcome?.firstAttemptResponseDiagnostics?.finishReason, 'length');
