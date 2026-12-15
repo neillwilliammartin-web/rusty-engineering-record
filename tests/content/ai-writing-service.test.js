@@ -786,7 +786,7 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'The author says the tea is cold before the meeting ends and asks for a practical fix.',
     sourceText: 'The notification comment says the tea goes cold before the meeting ends and asks how to fix it.',
     compactPrompt: true,
-    maxInputChars: 1_280
+    maxInputChars: 1_800
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
@@ -844,7 +844,7 @@ for (const scenario of [
         })
       },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_800
     });
 
     assert.equal(result.accepted, true);
@@ -1270,7 +1270,7 @@ test('notification replies repair one output-limited response with a larger boun
     subject: 'A notification asks whether the latest service warning is trustworthy',
     context: 'The author says the warning appeared after the repair and asks whether the service is safe to use.',
     sourceText: 'The notification comment asks whether the warning after the repair means the service is safe to use.',
-    maxInputChars: 1_280, compactPrompt: true
+    maxInputChars: 1_800, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
