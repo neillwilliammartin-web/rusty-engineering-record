@@ -2279,7 +2279,14 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const structuredPayload = findStructuredSolverPayload(message?.parsed) ??
       findStructuredSolverPayload(message?.content) ?? findStructuredSolverPayload(r);
     const rawParsed = structuredPayload ?? parseJson(raw);
-    const parsed = normalizeWorkersAiInterpretation(rawParsed);
+    const parsedRecord = obj(rawParsed);
+    const solverFields = [
+      'operandA', 'operandB', 'a', 'b', 'operator', 'op', 'confidence',
+      'numeric_confidence', 'numericConfidence', 'aE', 'bE', 'opE', 'qE'
+    ];
+    const modelReturnedError = typeof parsedRecord?.error === 'string' &&
+      !solverFields.some(key => Object.hasOwn(parsedRecord, key));
+    const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
@@ -2300,6 +2307,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
       structuredKeys: rawParsed ? Object.keys(rawParsed).slice(0, 12) : [],
+      modelReturnedError,
       nestedFieldKeys: rawParsed ? Object.fromEntries(
         ['operandA', 'operandB', 'confidence', 'numeric_confidence', 'numericConfidence', 'aE', 'bE', 'opE', 'qE']
           .filter(key => obj(rawParsed[key]))
@@ -2307,7 +2315,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ) : {}
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
-      : { _rawResponse: safeText(raw, 1200), _parseFailed: true, _responseDiagnostics: responseDiagnostics };
+      : {
+          _rawResponse: safeText(raw, 1200),
+          ...(modelReturnedError ? { _error: 'model-returned-error' } : { _parseFailed: true }),
+          _responseDiagnostics: responseDiagnostics
+        };
   };
 }
 
@@ -2513,7 +2525,11 @@ export function createMoltbookVerificationHandler({
             attempt
           );
         }
-        return { status: 'fulfilled', value: output, solution, attempt };
+        return {
+          status: output?._error === 'model-returned-error' ? 'rejected' : 'fulfilled',
+          reason: output?._error === 'model-returned-error' ? 'model-returned-error' : null,
+          value: output, solution, attempt
+        };
       } catch (error) {
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
@@ -2544,7 +2560,11 @@ export function createMoltbookVerificationHandler({
             attempt
           );
         }
-        settled[index] = { status: 'fulfilled', value: output, solution, attempt };
+        settled[index] = {
+          status: output?._error === 'model-returned-error' ? 'rejected' : 'fulfilled',
+          reason: output?._error === 'model-returned-error' ? 'model-returned-error' : null,
+          value: output, solution, attempt
+        };
       } catch (error) {
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
