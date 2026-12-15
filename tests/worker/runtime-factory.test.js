@@ -314,7 +314,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   const lessons = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
   });
-  assert.ok(lessons.some(item => item.diagnosticReasons?.includes('technical-jargon-heavy')),
+  assert.ok(lessons.some(item => item.diagnosticReasons?.includes('editorial-plain-language-below-minimum')),
     'a model-actionable plain-language lesson survives the legacy notification-only filter');
 
   const next = await runtime.writing.draftComment({
@@ -324,7 +324,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   });
   assert.equal(next.accepted, true, JSON.stringify(next.draftDiagnostics));
   const nextPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
-  assert.match(nextPrompt, /Rewrite in plain, conversational British English/u,
+  assert.match(nextPrompt, /Use everyday British English/u,
     'the saved plain-language lesson reaches the next relevant comment prompt');
 });
 
