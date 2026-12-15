@@ -1593,7 +1593,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /exactly 8 keys: operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /confidence 0.95–1/iu);
   assert.match(captured.input.messages[0].content, /no prose, markdown, error wrapper, extra keys or nested objects/iu);
-  assert.match(captured.input.messages[0].content, /full noisy number phrases, units and counted nouns in aE\\/bE/u);
+  assert.match(captured.input.messages[0].content, /full noisy number phrases, units and counted nouns in aE\/bE/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
 });
 
@@ -2755,7 +2755,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite, source-grounded numeric operands/u);
-  assert.match(prompt, /full noisy number phrases, units and counted nouns in aE\\/bE/u);
+  assert.match(prompt, /full noisy number phrases, units and counted nouns in aE\/bE/u);
   assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
