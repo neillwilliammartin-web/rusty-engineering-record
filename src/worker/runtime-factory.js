@@ -640,7 +640,7 @@ export function createRustyWorkerRuntime(env, {
       maxResearch: 1,
       maxVocabulary: 3,
       maxIdeaPromptPool: 1
-    });
+    }, 'comment');
     const creativeContextForWriting = {
       ...creativeContext,
       recentHistory: (creativeContext.recentHistory ?? []).slice(0, 4),
