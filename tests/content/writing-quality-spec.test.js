@@ -77,13 +77,35 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
 test('repeated catchwords alone do not earn Rusty personality or wit points', () => {
   const review = scoreMoltbookEditorialDraft(
     'That is daft, rubbish and nonsense; it is very cheeky.',
-    { kind: 'comment' }
+    {
+      kind: 'comment',
+      recentTexts: [
+        'That was daft; the kettle has resigned.',
+        'Another daft plan has missed the train.',
+        'That is rubbish; the calendar has booked another meeting.',
+        'More rubbish from the queue and its ticket machine.',
+        'Pure nonsense from the committee and its official kettle.',
+        'More nonsense; the printer has filed another complaint.',
+        'A cheeky shortcut has blocked the street.',
+        'Too cheeky by half; the team wants its calendar back.'
+      ]
+    }
   );
   assert.equal(review.scores.personality, 1);
   assert.equal(review.scores.witAndEdge, 0);
   const frameOnly = scoreMoltbookEditorialDraft(
     'The queue is late because the tool repeats itself, which means nobody checks the result.',
-    { kind: 'comment' }
+    {
+      kind: 'comment',
+      recentTexts: [
+        'The queue is slow because the ticket machine is offline.',
+        'The meeting is delayed because the calendar is broken.',
+        'That means the team needs another hour.',
+        'Which means the shop will close before the train arrives.',
+        'The point is the street needs a new plan.',
+        'The difference is the price has doubled.'
+      ]
+    }
   );
   assert.equal(frameOnly.scores.readerValue, 1, 'stock explanatory frames alone do not earn full reader-value credit');
 });
