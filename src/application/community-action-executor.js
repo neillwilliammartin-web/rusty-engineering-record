@@ -509,12 +509,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   await saveJob(updated, storage, jobs);
 
   return {
-    // A durable outcome is not the same as a completed public action. Keep
-    // uncertain writes visibly held so the heartbeat can report a safe hold
-    // while later wakes perform readback-only reconciliation.
-    status: updated.state === 'completed' ? 'processed'
-      : updated.state === 'deferred' ? 'deferred'
-        : updated.state === 'held' ? 'held' : 'partial',
+    // "processed" means this work step was durably handled, not that the
+    // public action was confirmed. The job/resolution fields carry held and
+    // uncertain states until authoritative readback completes recovery.
+    status: budgetSaved && outcomeSaved && conversationSaved ? 'processed' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
