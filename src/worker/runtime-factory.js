@@ -281,7 +281,7 @@ export function createRustyWorkerRuntime(env, {
   let sharedRecentAcceptedComments = [];
   let sharedCreativeHistory;
   let sharedWritingLessons;
-  const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
+  const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}, contentType = null) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
     sharedDraftHistoryPromise ??= (async () => {
       try {
@@ -381,7 +381,7 @@ export function createRustyWorkerRuntime(env, {
             structureKey: item.structureKey, openingKey: item.openingKey,
             topics: item.topics, vocabularyTags: item.vocabularyTags
           })),
-      writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
+      writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons, contentType)
     };
   };
 
@@ -563,10 +563,10 @@ export function createRustyWorkerRuntime(env, {
       ? precomputedContext
       : await buildSharedWritingMaterials(input, lane, includeSharedBrief
         ? { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 }
-        : {});
+        : {}, kind);
     const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
-      : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
+      : buildWritingQualityFeedbackRules(sharedWritingLessons, kind)).slice(0, 6);
     const recentCommentHistoryForPrompt = kind === 'comment'
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
       : sharedCreativeContext.recentHistory;
