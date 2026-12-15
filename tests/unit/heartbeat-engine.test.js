@@ -1565,6 +1565,12 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     async listResearchRecords() { return records; },
     async saveResearchRecord(record) { records.push(record); return record; }
   };
+  const originalReadPublic = h.ports.platform.readPublic.bind(h.ports.platform);
+  h.ports.platform.readPublic = async (...args) => {
+    assert.equal(records.some(record => record.kind === 'writing-quality-example'), false,
+      'an editorial pass must not enter the successful-writing library before public readback');
+    return originalReadPublic(...args);
+  };
   const first = await engine.runHeartbeat({
     runId: 'run-editorial-rewrite-1', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
@@ -1598,6 +1604,94 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
   assert.equal(examples[0].publicEvidence.verificationStatus, 'verified');
   assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
+});
+
+test('readback-only recovery promotes a scheduled post example only after later verification', async () => {
+  const now = '2026-12-14T09:30:00.000Z';
+  const createdAt = '2026-12-14T09:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'post-learn-after-recovery';
+  const idempotencyKey = 'moltbook:' + id;
+  const payload = {
+    text: 'The council gave the kettle a deciding vote after another meeting ran over.',
+    submolt: 'general',
+    postDraftId: 'AI-post-learn-after-recovery',
+    postDraftEditorialReview: {
+      passed: true,
+      tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+    }
+  };
+  const intent = createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: '2026-12-14:participation',
+    payload, createdAt
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: {
+      status: 201,
+      remoteId: 'remote-post-recovered',
+      submittedAt: createdAt,
+      verificationRequired: true,
+      verificationStatus: 'pending',
+      verified: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recoveryJob = createJob({
+    id, idempotencyKey, priority: 1, state: 'held',
+    reason: 'public-readback-unavailable', nextAttemptAt: null,
+    kind: 'post', sourceId: '2026-12-14:participation',
+    payload, scheduledAt: createdAt, createdAt
+  });
+  const records = [];
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback recovery must never resubmit a scheduled post');
+  };
+  h.ports.platform.readPublic = async (_actionId, savedIntent) => {
+    readbackCalls += 1;
+    assert.equal(savedIntent.payload.postDraftId, payload.postDraftId);
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      remoteId: 'remote-post-recovered',
+      verificationStatus: 'verified',
+      evidence: 'author-profile-listing-matched-exact-post-and-challenge'
+    };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'post-learn-after-recovery-run',
+    leaseMs: 60_000,
+    jobs: [recoveryJob],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 1
+  }, {
+    ...h.ports,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].kind, 'writing-quality-example');
+  assert.equal(records[0].status, 'approved');
+  assert.equal(records[0].publicEvidence.remoteId, 'remote-post-recovered');
+  assert.equal(records[0].publicEvidence.verificationStatus, 'verified');
+  assert.equal(result.writingQualityExampleSaved, true);
 });
 
 test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
