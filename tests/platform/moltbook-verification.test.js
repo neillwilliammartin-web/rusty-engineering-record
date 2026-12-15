@@ -614,8 +614,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.match(prompt, /Rule: Force direction explicit/iu);
   assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.ok(prompt.includes('“total” alone is no cue'), 'total-only wording must remain non-actionable');
-  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
-  assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
+  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction'));
+  assert.ok(prompt.includes('exact unique source operation cue/symbol'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -674,9 +674,9 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
-    assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
+    assert.ok(prompt.includes('qE is the exact final question; opE is the exact unique source operation cue/symbol.'));
     assert.match(prompt, /Identical force sources: same named source only; count is scalar multiplication, not vector addition/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole; Factor of N multiplies; “total” alone is no cue; quote “thirty two”, not 32.'));
+    assert.ok(prompt.includes('Keep compound numbers whole; Counts scale only when the source says so; “total” alone is no cue; quote “thirty two”, not 32.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
 });
@@ -1061,7 +1061,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
-  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
+  assert.ok(prompt.includes('Choose exactly two distinct numeric source operands. aE/bE quote their full source number phrases; units and unrelated counts are not operands.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
   assert.match(prompt, /return fresh JSON/iu);
@@ -1188,11 +1188,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.ok(prompt.includes('Add/subtract only compatible dimensions; multiply two explicit units only for a requested product'));
- assert.ok(prompt.includes('Only unitless speed-change amounts inherit a grounded speed unit; distance never becomes speed.'));
+ assert.ok(prompt.includes('Add/subtract only compatible dimensions. Force vectors need explicit same/opposite direction'));
+ assert.ok(prompt.includes('Speed changes inherit units only when source-grounded.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
- assert.ok(prompt.includes('Return confidence >=0.95 only when operands and operation cue are unambiguous; otherwise hold without guessing or mixing dimensions.'));
+ assert.ok(prompt.includes('Confidence >=0.95 only when operands and one operation cue are unambiguous; otherwise hold.'));
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
@@ -1200,7 +1200,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/confidence >=0.95/iu);
- assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
+ assert.ok(prompt.includes('Return one flat JSON object with exactly 8 keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence; no prose.'));
  assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1229,19 +1229,19 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
- assert.ok(prompt.includes('Add/subtract only compatible dimensions; multiply two explicit units only for a requested product'));
+ assert.ok(prompt.includes('Add/subtract only compatible dimensions. Force vectors need explicit same/opposite direction'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
- assert.ok(prompt.includes('Return confidence >=0.95 only when operands and operation cue are unambiguous; otherwise hold without guessing or mixing dimensions.'));
+ assert.ok(prompt.includes('Confidence >=0.95 only when operands and one operation cue are unambiguous; otherwise hold.'));
  assert.match(prompt, /without guessing or mixing dimensions/iu);
  assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
- assert.ok(prompt.includes('Only unitless speed-change amounts inherit a grounded speed unit; distance never becomes speed.'));
+ assert.ok(prompt.includes('Speed changes inherit units only when source-grounded.'));
  assert.match(prompt, /Choose two distinct finite source operands/u);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
 });
 
-test('verification solver stays within the 2,200-character prompt budget at maximum challenge size', async () => {
+test('verification solver stays within the 1,800-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
  let prompt = '';
  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
@@ -1253,7 +1253,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  assert.equal(calls, 0);
  const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
  assert.equal(parsed.operandA, 20);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
  assert.equal(calls, 1);
 });
