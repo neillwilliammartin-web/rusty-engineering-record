@@ -66,7 +66,7 @@ const asIso = value => {
   return new Date(time).toISOString();
 };
 
-const publicProfileAgent = profile => profile?.agent ?? profile?.data?.agent ?? null;
+const publicProfileAgent = profile => profile?.agent ?? profile?.data?.agent ?? (profile && typeof profile === 'object' && profile.id && profile.name ? profile : null);
 
 function qualifyingFollowEvidence(record, now) {
   const cutoff = Date.parse(now) - 14 * 24 * 60 * 60 * 1000;
