@@ -2262,7 +2262,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       r?.output_text,
       outputText
     ];
-    const raw = candidates.map(contentText).find(value => value) ?? '';
+    const raw = candidates.map(candidate => contentText(candidate)).find(value => value) ?? '';
     // Some Workers AI adapters return structured JSON objects directly rather
     // than serialised text. Accept only a recognised solver payload beneath
     // known response-envelope keys; all values still pass strict normalisers
