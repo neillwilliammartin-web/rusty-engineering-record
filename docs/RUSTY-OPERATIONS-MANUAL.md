@@ -101,11 +101,11 @@ The post and comment history are both no-copy evidence. A new draft must not reh
 
 ## 7. Reliability target and reporting
 
-The target is **at least 99%** for both eligible live challenge verification and completed eligible final draft checks. This is a target, not a claim of current performance.
+The two first-pass content SLOs are **at least 99% challenge verification** and **at least 99% public-draft quality**. These are targets, not claims of current performance. In addition, the owner target is at least 99% correct processing of eligible work in each operational department; the department-by-department definitions, denominators and evidence rules live in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`.
 
 - Measure real live attempts only. Do not use simulations, heartbeat replays, fabricated drafts or challenge replays to inflate the rate.
 - Report numerator, denominator, sample size, first-pass rate, repaired-pass rate, technical holds and safe-quarantine rate.
-- Keep challenge verification and draft quality as separate SLOs.
+- Keep challenge verification, each drafting/reply lane and each department's operational completion/public-verification SLO separate. Never blend different denominators into one overall percentage.
 - Require at least 100 eligible attempts in the rolling window before calling a 99% result mature.
 - Keep the target marked as collecting evidence until that sample exists; mark it below target when the measured eligible rate is under 99%.
 
