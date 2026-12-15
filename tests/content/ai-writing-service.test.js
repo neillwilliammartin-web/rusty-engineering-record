@@ -1303,7 +1303,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   assert.equal(result.accepted, true);
   assert.match(prompt, /A short Gold example/u);
   assert.match(prompt, /A useful Silver example/u);
-  assert.match(prompt, /Craft only; never copy/u);
+  assert.match(prompt, /study craft only; never copy wording, jokes or distinctive phrasing/i);
   assert.match(prompt, /Third bounded example/u);
   assert.doesNotMatch(prompt, /Fourth must be excluded/u);
 });
