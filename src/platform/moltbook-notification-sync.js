@@ -163,12 +163,13 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
   if (!notification || notification.acknowledgedAt || notification.expiredAt) {
     return { expired: false, replyJobExpired: false };
   }
-  let replyJob = null;
+  let replyJob = notification.linkedReplyJob ?? null;
+  const linkedJobLookupCompleted = Object.hasOwn(notification, 'linkedReplyJob');
   const candidateJobIds = [
-    notification.replyJobId,
-    notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
-    notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
-    notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
+    !linkedJobLookupCompleted ? notification.replyJobId : null,
+    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
+    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
+    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
   ].filter((id, index, values) => typeof id === 'string' && id && values.indexOf(id) === index);
   for (const jobId of candidateJobIds) {
     if (typeof repository.getJob !== 'function') break;
@@ -297,11 +298,13 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       continue;
     }
     if (typeof repository.getJob !== 'function') continue;
-    let linkedJob = null;
-    try {
-      linkedJob = await repository.getJob(notification.replyJobId);
-    } catch {
-      continue;
+    let linkedJob = notification.linkedReplyJob ?? null;
+    if (!Object.hasOwn(notification, 'linkedReplyJob')) {
+      try {
+        linkedJob = await repository.getJob(notification.replyJobId);
+      } catch {
+        continue;
+      }
     }
     if (linkedJob?.state !== 'held') continue;
     if (recoverableReplacementReasons.has(linkedJob.reason)) {
@@ -542,9 +545,13 @@ export function createMoltbookNotificationSynchronizer({
       // Inbox coverage must not be coupled to the AI reply-draft allowance.
       let pendingNotificationRecords = [];
       let pendingNotificationReadFailed = false;
-      if (typeof repository.listPendingNotifications === 'function') {
+      const listPendingNotifications = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (listPendingNotifications) {
         try {
-          pendingNotificationRecords = await repository.listPendingNotifications(500);
+          pendingNotificationRecords = await listPendingNotifications(500);
           if (!Array.isArray(pendingNotificationRecords)) throw new Error('invalid-pending-notification-list');
         } catch { pendingNotificationReadFailed = true; }
       }
