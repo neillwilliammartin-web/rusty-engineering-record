@@ -202,7 +202,7 @@ export function scoreMoltbookEditorialDraft(text, {
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
-      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+      : (hasComicTurn || (witty && (hasContrast || argumentative || hasQuestion)) ? 2
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
