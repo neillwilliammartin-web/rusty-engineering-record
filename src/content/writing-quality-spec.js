@@ -128,6 +128,8 @@ function technicalLanguageTokens(value) {
 }
 
 const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const EVERYDAY_COMPARISON_CUES = /\b(?:like|as if|as though|the sort of)\b/iu;
+const COMIC_PAYOFF_CUES = /\b(?:on strike|elected|appointed|promoted|diplomatic immunity|legal counsel|performance review|job security|filing paperwork|jumped the queue|retired before|for the privilege|demanding a pay rise|union meeting|tribunal|clocked off)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -192,6 +194,14 @@ export function scoreMoltbookEditorialDraft(text, {
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  // A comment earns top wit for a comparison only when the punchline has a
+  // concrete comic payoff and is anchored in the actual discussion. Generic
+  // similes, questions and ordinary contrasts cannot pass this stronger cue.
+  const hasThreadSpecificComicComparison = kind === 'comment' &&
+    concrete >= 4 &&
+    Math.max(premiseOverlap, seedOverlap) >= 0.10 &&
+    EVERYDAY_COMPARISON_CUES.test(clean) &&
+    COMIC_PAYOFF_CUES.test(clean);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
@@ -202,8 +212,9 @@ export function scoreMoltbookEditorialDraft(text, {
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
-      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
-        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+      : (hasThreadSpecificComicComparison ? 2
+        : witty && (hasContrast || argumentative || hasQuestion) ? 2
+          : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
