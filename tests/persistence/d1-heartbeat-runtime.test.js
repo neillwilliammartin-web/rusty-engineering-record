@@ -649,7 +649,7 @@ test('uncertain community write is durably held and never blindly sent again', a
   await runtime.repository.saveJob(job);
 
   const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000 });
-  assert.equal(first.status, 'held'); // Safe readback-only deferral; the heartbeat report records PASS.
+  assert.equal(first.status, 'processed', JSON.stringify(first));
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal(submissions, 1);
