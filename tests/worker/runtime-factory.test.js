@@ -309,7 +309,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   });
   assert.equal(repaired.accepted, true, JSON.stringify(repaired.draftDiagnostics));
   assert.equal(repaired.repairAttempts, 1);
-  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('technical-jargon-heavy'));
+  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('editorial-plain-language-below-minimum'));
 
   const lessons = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
