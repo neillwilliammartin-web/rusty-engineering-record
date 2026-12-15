@@ -791,7 +791,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence \(max 25\)/u);
+  assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, never over 25/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -859,12 +859,12 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
-    assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated voice/i);
+    assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated(?:, conversational)?(?: British English)? voice/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation|Translate jargon into ordinary words/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
       assert.match(firstPrompt, /On ordinary topics, tie a cheeky observation, familiar everyday comparison or dry punchline to the exact detail/i);
-      assert.match(firstPrompt, /Do not merely restate technical detail/i);
+      assert.match(firstPrompt, /do not merely (?:react or )?restate technical detail/i);
       assert.match(firstPrompt, /On serious topics, do not force a joke; use a humane plain-spoken observation with a useful implication/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
@@ -962,7 +962,7 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
+      assert.match(firstPrompt, /pair that consequence with one precise thread detail and an original, thread-specific dry comparison or fair contrast/i);
       assert.match(firstPrompt, /For genuinely serious topics, do not force a gag; give a humane, plain-spoken observation with a useful implication/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
