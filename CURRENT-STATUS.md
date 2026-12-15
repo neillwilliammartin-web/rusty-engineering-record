@@ -1,3 +1,13 @@
+## 2026-12-15T17:43:23.803Z — fresh Cloudflare production read-back and D1 resource lock
+
+- **Live Worker:** `rusty-moltbook-live`, Cloudflare version **v206** (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`), deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, **100% traffic**.
+- **Exact released source:** `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; controlled production release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) verified the exact release head immediately before deployment. Deployed `index.js` SHA-256: `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
+- **Live settings read-back:** production D1 and Workers AI bindings present; identity `rustybollocks`; public actions enabled; live-test mode false; Cron `15,45 * * * *`; workers.dev disabled.
+- **Important live/candidate difference:** the deployed v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes the mandatory-comment gate and reconciles the written PASS rule, but remains an unmerged candidate. Do not describe that correction as live until a controlled release and independent read-back prove it.
+- **D1 allowance:** Cloudflare has confirmed the account's Free daily D1 row-read allowance is exhausted. Do not query production D1 again before the `2026-12-16T00:00:00Z` reset. The persisted operation-mode row was not re-read during this check; retain the fail-closed OFFLINE policy until the reset.
+- **Candidate status:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479) remains open and unmerged. Latest observed candidate head at `2026-12-15T17:44:22Z`: `0979e767a3155fcf9719e9d06ddddd50ca8c5de5`. Offline verification regressions passed; full Source CI and fast PR feedback were still running. Migrations 0007/0008 have not been applied; no production deployment or Moltbook public write was performed for this candidate.
+- **Next:** complete exact-head Source CI and fast checks; resolve any failures; after 00:00 UTC run the isolated D1 migration/query-plan proof before considering a controlled production migration/release. Then measure natural heartbeats and account-wide D1 rows_read over a complete UTC day. This does not yet prove the daily Free allowance is sufficient.
+
 ## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
 
 - Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
