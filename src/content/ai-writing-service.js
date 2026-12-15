@@ -564,7 +564,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
-      ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
+      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
         .map(item => ({
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
@@ -578,8 +578,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         jokeMechanism: briefText(item?.jokeMechanism, 20),
         structureKey: briefText(item?.structureKey, 20),
         openingKey: briefText(item?.openingKey, 20)
-      })),
-      ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {})
+      }))
     } : compactDiscussionPrompt ? {
       version: 'moltbook-initial-discussion-comment-compact-v1',
       kind: 'comment',
@@ -616,8 +615,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         jokeMechanism: briefText(item?.jokeMechanism, 20),
         structureKey: briefText(item?.structureKey, 20),
         openingKey: briefText(item?.openingKey, 20)
-      })),
-      ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {})
+      }))
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? sanitizeWritingBriefValue(writingBrief)
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
