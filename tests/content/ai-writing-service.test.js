@@ -862,9 +862,9 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.match(firstPrompt, /Every eligible reply needs one small, thread-specific dry contrast or playful turn/i);
+      assert.match(firstPrompt, /Include one small, thread-specific dry turn or fair contrast/i);
       assert.ok(firstPrompt.includes('made unmistakable with a natural but/yet/instead/however contrast'));
-      assert.match(firstPrompt, /Every eligible reply needs one small, thread-specific dry contrast or playful turn/i);
+      assert.match(firstPrompt, /Include one small, thread-specific dry turn or fair contrast/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
@@ -1405,7 +1405,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /one fresh point in plain, everyday English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /one small, thread-specific dry contrast or playful turn/i);
+  assert.match(prompt, /one small, thread-specific dry turn or fair contrast/i);
   assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
@@ -1502,7 +1502,7 @@ for (const historical of [
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /one small, thread-specific dry contrast or playful turn/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts or force a joke/u);
+      assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -1581,7 +1581,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts or force a joke/u);
+      assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
