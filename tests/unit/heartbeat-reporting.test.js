@@ -374,10 +374,10 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
     resource: 'Cloudflare Workers AI free daily allowance',
     resetAt: '2026-12-13T00:00:00.000Z'
   });
-  assert.equal(report.statusText, 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.');
+  assert.equal(report.statusText, 'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.');
   assert.equal(report.plainEnglish, [
     "RUSTY'S HEARTBEAT REPORT",
-    'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
+    'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.',
     'It resets at 00:00 UTC (in 5 hours 20 minutes).',
     'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
   ].join('\n'));
