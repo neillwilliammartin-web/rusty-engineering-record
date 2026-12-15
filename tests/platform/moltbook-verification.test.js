@@ -778,6 +778,48 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
   }
 });
 
+test('accepts exact evidence from a bounded GPT-OSS JSON content array without inventing missing operands', async () => {
+  const challenge = 'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?';
+  const structured = {
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
+    operator: '-',
+    confidence: { explanation: 'Two exact source phrases were independently identified.' },
+    numeric_confidence: '99%',
+    opE: 'slows by',
+    qE: 'What is the new speed?'
+  };
+  const prompts = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return {
+        choices: [{ message: { content: [{ type: 'json', json: structured }] }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 90, completion_tokens: 88 }
+      };
+    }
+  });
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => solver(challenge, { pass }),
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'post', content_id: 'array-json-evidence' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(prompts.length, 2, 'both independent parses remain mandatory');
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
 test('uses GPT-OSS numeric_confidence when the parallel confidence object carries no numeric score', async () => {
   const structured = {
     operandA: { value: 20, unit: 'metres per second' },
@@ -1132,7 +1174,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
  assert.match(prompt,/confidence below 0.95/iu);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
@@ -1167,10 +1209,10 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Factor of N means multiply/u);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite, source-grounded numeric operands/u);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
 });
 
-test('verification solver stays within the 2,200-character prompt budget at maximum challenge size', async () => {
+test('verification solver stays within the 1,900-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
  let prompt = '';
  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
@@ -1182,7 +1224,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  assert.equal(calls, 0);
  const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
  assert.equal(parsed.operandA, 20);
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_900, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
  assert.equal(calls, 1);
 });
@@ -1647,7 +1689,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
