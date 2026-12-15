@@ -15,9 +15,9 @@ Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 
 - The protected `aiConversationReturns` lane reached 333.99 Neurons against its 306-Neuron limit and stopped further work. The report projected 11,626.9 Neurons for the day at the observed pace; this is a risk projection, not actual future consumption.
 - This confirms that repeated drafting and verification attempts are consuming capacity that should support live public activity.
 
-### Current candidate — PR #422, not deployed
-- Candidate branch: `fix/rusty-first-pass-neuron-efficiency-20261215`; PR #422: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/422.
-- Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`. Subsequent commits on this branch are documentation reconciliation only; release gates must still run on the current PR #422 head.
+### Current candidate — PR #423, not deployed
+- Candidate branch: `fix/rusty-first-pass-neuron-efficiency-20261215`; PR #423: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/423.
+- Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`. Subsequent commits on this branch are documentation reconciliation only; release gates must still run on the current PR #423 head.
 - Improve first-pass editorial guidance and natural British voice; recognise a concrete, reasoned observation as non-joke edge without lowering the 8/10 gate.
 - Raise comment output headroom to 320 tokens and align comment callers and reservations.
 - Rebalance the existing Free workload to 9,872 / 10,000 Neurons, leaving 128 protected; the conversation-follow-up lane becomes 474 Neurons (three planned full-size calls), with one controlled community repair and one research recommendation retained.
