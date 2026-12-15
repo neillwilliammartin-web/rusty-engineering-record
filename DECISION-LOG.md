@@ -1,5 +1,20 @@
 # Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
 
+## Decision 051 — Rebase Neuron-efficiency work on the deployed v191 baseline
+**Recorded:** 2026-12-15 06:31:51 UTC  
+**Change:** RUSTY-20261215-NEURON-001 / PR #424  
+**Base:** `847d64a994ece1aab0e9b43ffc3b1ce463b711a0` (PR #421 merge; Worker v191).
+
+### Decision
+Do not merge the v190-based PR #422/#423 candidates. PR #421 has already been merged and deployed as v191; preserve its compact prompt and conditional provider-error retry changes. Continue the remaining first-pass output, editorial scoring, Free-budget and one-correction changes on a fresh branch from the v191 release commit.
+
+### Evidence
+The 06:15 natural report showed a23/50 (46.0%) first-pass draft baseline,0/15 verification first-pair,92 AI calls (82 measured),2,277.67 measured Neurons and3,053.67 committed. The conversation-return lane reached333.99/306 and observed-pace projection was11,626.9 Neurons/day. The v191 deployment is verified at100% traffic.
+
+### Constraints
+Keep the8/10 editorial gate and99% SLO targets unchanged. No threshold weakening, public-write retry, AI-backed challenge replay, manual heartbeat, public test write, D1 migration, paid service, quota increase, Cron or identity change. Release PR #424 only after exact-head Source CI, isolated runtime/persistence, cleanup and exact-artifact promotion gates pass.
+
+
 **Recorded:** 2026-12-13T20:44:25Z  
 **Proven release:** source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; Cloudflare Worker version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`.
 
