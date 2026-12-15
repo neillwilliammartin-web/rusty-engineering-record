@@ -781,8 +781,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
         ? [
-            ...reasons.map(reason => compactEditorialRepairLesson(reason, compactNotificationPrompt)),
-            ...(Array.isArray(writingBrief?.writingFeedbackRules) ? writingBrief.writingFeedbackRules : [])
+            // Preserve the editor's exact category feedback first. It is the
+            // most direct instruction for the failed candidate and must not be
+            // crowded out by generic format/provider reason codes.
+            ...(Array.isArray(writingBrief?.writingFeedbackRules) ? writingBrief.writingFeedbackRules : []),
+            ...reasons.map(reason => compactEditorialRepairLesson(reason, compactNotificationPrompt))
           ].map(item => briefText(item, compactNotificationPrompt ? 48 : 180))
             .filter(Boolean).filter((item, index, all) => all.indexOf(item) === index).slice(0, 4)
         : [];
