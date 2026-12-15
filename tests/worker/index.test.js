@@ -79,6 +79,52 @@ test('unreadable or missing operation-mode state holds the invocation without de
   assert.equal(missing.result.operationMode, 'online');
 });
 
+test('an explicit Cloudflare D1 daily row-read limit puts Rusty OFFLINE until UTC midnight', async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() {
+          return { async first() {
+            throw Object.assign(
+              new Error("Your account has exceeded D1's free tier daily row read limit."),
+              { code: 7500 }
+            );
+          } };
+        } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'stay-off');
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.result.reason, 'Cloudflare D1 daily row-read allowance exhausted');
+  assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
+});
+
+test('a transient D1 read error still holds preflight without declaring OFFLINE', async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() {
+          return { async first() { throw new Error('temporary D1 read interruption'); } };
+        } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'wait-for-operation-mode');
+  assert.equal(result.result.operationMode, 'online');
+  assert.equal(result.result.heartbeatStatus, 'preflight-unavailable');
+});
+
 test('legacy observation and non-resource paused states are not OFFLINE', async () => {
   for (const payload of [
     { mode: 'observation' },
