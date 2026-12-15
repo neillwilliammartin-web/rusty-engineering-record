@@ -1,7 +1,8 @@
 /**
  * Separate first-attempt quality evidence from any later repair review.
  * The draft SLO denominator contains only candidates whose first attempt
- * completed the independent validator/editorial check.
+ * completed the independent validator/editorial check. Schema v7 records
+ * deterministic first-attempt failures separately from technical holds.
  */
 const COMPLETED_FIRST_ATTEMPT_FAILURES = new Set([
   'writing-quality-rejected',
