@@ -626,7 +626,8 @@ test('a definite failed challenge submission is recorded once and is never retri
   assert.equal(out.verificationAttemptCount, 2);
   assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
   assert.equal(saved.at(-1).status, 'failed');
-  assert.equal(saved.at(-1).answerSubmitted, '15.00');
+  assert.equal(saved.at(-1).answerSubmissionAttempted, true);
+  assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false);
   assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
   assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
 });
@@ -682,6 +683,39 @@ test('quarantines disagreement, low confidence, expired or missing solver withou
   }
  }
 });
+test('legacy successful and failed learning records are reduced to method and local-check lessons only', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      prompt = request.messages[0].content;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solver(c.challenge_text, {
+    pass: 1,
+    previousFailures: [{
+      status: 'verified',
+      reason: 'successful-method',
+      challengeText: 'Old challenge included 73 and 29',
+      answerSubmitted: '102.00',
+      verifiedInterpretation: { operandA: 73, operandB: 29, operator: '+', answer: 102 },
+      solverAttempts: []
+    }, {
+      status: 'failed',
+      reason: 'force-direction-ambiguous',
+      challengeText: 'Old force puzzle included 81 and 17',
+      answerSubmitted: '98.00',
+      platformFeedback: { hint: 'The answer 98.00 was rejected.' },
+      solverAttempts: [{ pass: 1, candidateAnswer: '98.00', localCheckFailures: ['force-direction-ambiguous'] }]
+    }]
+  });
+  assert.match(prompt, /previous verified method used addition/u);
+  assert.match(prompt, /Force direction must be explicit/u);
+  for (const secret of ['73', '29', '102.00', '81', '17', '98.00', 'candidateAnswer', 'answerSubmitted']) {
+    assert.equal(prompt.includes(secret), false, 'historical value leaked into prompt: ' + secret);
+  }
+});
+
 test('a rejected answer and feedback are saved for the next independent solve', async () => {
   const priorFailure = {
     status: 'failed',
@@ -712,15 +746,19 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(out.learningRecordSaved, true);
   assert.equal(saved.actionId, 'challenge-action-22');
-  assert.equal(saved.answerSubmitted, '15.00');
+  assert.equal(saved.answerSubmissionAttempted, true);
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
   assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
   assert.equal(solverContexts.length, 2);
-  assert.equal(solverContexts[0].previousFailures[0].answerSubmitted, '8.00');
-  assert.equal(solverContexts[1].previousFailures[0].platformFeedback.hint, 'The answer should use subtraction.');
+  assert.equal(solverContexts[0].previousFailures[0].reason, 'moltbook-rejected-verification');
+  assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'answerSubmitted'), false);
+  assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'challengeText'), false);
+  assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'platformFeedback'), false);
+  assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'verifiedInterpretation'), false);
 });
 
 test('the solver prompt warns against repeating an answer from a recorded failure', async () => {
@@ -748,6 +786,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.match(prompt, /Rule: Force direction explicit/iu);
   assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.ok(prompt.includes('“total” alone is no cue'), 'total-only wording must remain non-actionable');
+  assert.doesNotMatch(prompt, /99\\.00|candidateAnswer|answerSubmitted|Six marbles and two removed/iu,
+    'legacy answer values and prior challenge text must not reach a new solve');
   assert.ok(prompt.includes('Same-source counts scale one quantity; separate forces need an explicitly shared direction.'));
   assert.ok(prompt.includes('Conflicts or unclear cues hold.'));
   assert.equal(prompt.includes('99.00'), false);
