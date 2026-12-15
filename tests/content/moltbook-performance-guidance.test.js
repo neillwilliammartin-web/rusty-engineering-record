@@ -8,13 +8,25 @@ test('notification reply writing brief enforces one complete sentence of no more
     received = input;
     return { accepted: true, text: 'A complete short reply.' };
   });
-  const result = await adapter({ notification: { content: 'A comment.' } });
+  const result = await adapter({
+    notification: { content: 'A comment.' },
+    writingBrief: {
+      instruction: 'Answer the last message directly and add a useful counterpoint.',
+      recentHistory: [{ text: 'That is daft because the same point keeps returning.' }],
+      recentStyleGuard: { avoidTerms: ['daft'], avoidFrames: ['because-led explanation'], avoidOpenings: ['That-opening'] },
+      researchContext: [{ title: 'Fresh source', summary: 'Independent evidence.' }]
+    }
+  });
   assert.equal(result.accepted, true);
   assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
-  assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
+  assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
+  assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
+  assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
+  assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
+  assert.match(received.writingBrief.instruction, /one complete 4–25-word sentence/u);
 });
 
 
