@@ -373,7 +373,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     `SELECT SUM(amount) FROM rusty_community_action_reservations
        WHERE day_utc='2026-12-15' AND bucket='ordinary_comment'
          AND status IN ('pending','uncertain','settled')`,
-    'idx_rusty_community_day_bucket_status'
+    'idx_rusty_community_budget_day_bucket_status'
   );
 
   const communityOwnerLookup = `SELECT r.idempotency_key,j.record_id AS owner_job_id
