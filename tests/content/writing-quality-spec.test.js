@@ -340,7 +340,7 @@ test('writing example review rejects incomplete, fractional and mis-tiered score
 test('reusable writing examples require five valid scores, exact public evidence and the correct content lane', () => {
   const evidence = {
     available: true, visible: true, profileListed: true, renderedListed: true,
-    profileReadbackSource: 'public-profile-api-only-fallback',
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     threadListed: true, readbackSource: 'authenticated-thread-comments',
     actionId: 'action-1', remoteId: 'remote-1', verificationStatus: 'verified',
     readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact public item listed with matching author and text'
@@ -356,11 +356,31 @@ test('reusable writing examples require five valid scores, exact public evidence
     make('gold-bad-score', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 }),
     make('silver-fractional', 'silver', { originality: 2, specificity: 2, personality: 1.5, readerValue: 2, witAndEdge: 2 }),
     make('post-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post'),
+    make('api-only-post', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      publicEvidence: { ...evidence, renderedListed: null, profileReadbackSource: 'public-profile-api-only-fallback' }
+    }),
+    make('legacy-no-source', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      publicEvidence: { ...evidence, profileReadbackSource: 'unknown' }
+    }),
+    make('direct-link-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      publicEvidence: { ...evidence, profileListed: false }
+    }),
+    make('rendered-card-missing', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      publicEvidence: { ...evidence, renderedListed: false }
+    }),
     make('reply-only', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment')
   ];
-  const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
+  const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 4);
   const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
-  assert.deepEqual(posts.map(item => item.text), ['silver-good useful example', 'post-only useful example', 'gold-good useful example']);
+  assert.deepEqual(posts.map(item => item.text), [
+    'silver-good useful example',
+    'post-only useful example',
+    'gold-good useful example',
+    'api-only-post useful example'
+  ]);
+  assert.equal(posts.at(-1).renderedListed, null,
+    'API-only app-shell fallback must remain distinct from a missing rendered card');
+  assert.equal(posts.some(item => /legacy-no-source|direct-link-only|rendered-card-missing/u.test(item.text)), false);
   assert.deepEqual(replies.map(item => item.text), ['reply-only useful example']);
 });
 
