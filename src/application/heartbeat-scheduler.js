@@ -568,17 +568,18 @@ export async function runScheduledHeartbeatStep({
       /* Research telemetry must not stop the scheduled timetable. */
     }
   }
+  const heartbeatReport = finalHeartbeatReport ?? result?.heartbeatReport ?? null;
   return {
     action: decision.action,
     ran: true,
     logicalHeartbeatId: heartbeat.id,
     workerRunId,
     heartbeatStatus: status,
-    ...(finalHeartbeatReport ? {
+    ...(heartbeatReport ? {
       heartbeatReport: {
-        status: finalHeartbeatReport.status,
-        outcome: finalHeartbeatReport.outcome,
-        text: finalHeartbeatReport.plainEnglish ?? null
+        status: heartbeatReport.status,
+        outcome: heartbeatReport.outcome,
+        text: heartbeatReport.plainEnglish ?? heartbeatReport.text ?? heartbeatReport.statusText ?? null
       }
     } : {}),
     operationMode: savedState.mode,
