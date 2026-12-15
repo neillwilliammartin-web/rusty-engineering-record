@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildWritingQualityFeedbackRules } from '../../src/content/writing-quality-feedback.js';
+import { WRITING_LESSON_GUIDANCE } from '../../src/content/writing-quality-spec.js';
 
 test('shared writing feedback carries editorial lessons into later writing prompts', () => {
   const rules = buildWritingQualityFeedbackRules([
@@ -41,6 +42,26 @@ test('application integrity and provenance failures are not sent back to the wri
       'post content hash does not match its text'
     ] }
   ]), []);
+});
+
+test('every model-actionable historical writing lesson reaches a later prompt', () => {
+  const applicationOnlyReasons = new Set([
+    'draft must be an object',
+    'card ID is missing',
+    'draft ID is missing',
+    'post has no approved idea seed',
+    'post content hash does not match its text'
+  ]);
+  for (const reason of Object.keys(WRITING_LESSON_GUIDANCE)) {
+    const rules = buildWritingQualityFeedbackRules([{ diagnosticReasons: [reason] }]);
+    if (applicationOnlyReasons.has(reason)) {
+      assert.deepEqual(rules, [], reason);
+    } else {
+      assert.equal(rules.length, 1, reason);
+      assert.equal(typeof rules[0], 'string', reason);
+      assert.ok(rules[0].length > 12, reason);
+    }
+  }
 });
 
 test('unknown writing feedback reasons are ignored without weakening the quality gate', () => {
