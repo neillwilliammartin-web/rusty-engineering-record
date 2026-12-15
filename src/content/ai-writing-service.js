@@ -387,10 +387,10 @@ function fitCompactWritingBrief(value, maxChars, {
       ? compact.recentHistory.slice(0, 10).map(item => ({
           createdAt: briefText(item.createdAt, 24),
           text: briefText(item.text, 54),
-          category: briefText(item.category, 14),
+          category: briefText(item.category, 24),
           premise: briefText(item.premise, 30),
-          angleKey: briefText(item.angleKey, 16),
-          jokeMechanism: briefText(item.jokeMechanism, 16),
+          angleKey: briefText(item.angleKey, 24),
+          jokeMechanism: briefText(item.jokeMechanism, 24),
           structureKey: briefText(item.structureKey, 14),
           openingKey: briefText(item.openingKey, 14),
           topics: briefStrings(item.topics, 2, 12)
@@ -969,7 +969,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
-                text: briefText(item?.text, 32),
+                text: briefText(item?.text, 52),
                 category: briefText(item?.category ?? item?.topicKey, 20),
                 jokeMechanism: briefText(item?.jokeMechanism, 20)
               }))
