@@ -233,7 +233,7 @@ test('discussion discovery samples rotating non-general communities and preserve
         id: 'community-' + submolt,
         title: 'A practical question from this community',
         content: 'A member has tried a new approach and found a few unexpected trade-offs. What would you change after trying it yourself?',
-        submolt: { name: submolt },
+        // The endpoint is submolt-scoped, but deliberately omits post.submolt.
         author: { id: 'author-' + submolt, name: 'Member' + submolt },
         created_at: now
       }] };
