@@ -18,7 +18,7 @@ Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 
 - Public writes remain non-retryable; public visibility must be confirmed by authoritative readback. No AI-backed challenge replay or synthetic public write.
 
 ### Current deployment status
-Worker v190 remains live at 100% traffic. PR #422 is a candidate only and must pass exact-head Source CI, isolated runtime, D1 persistence across a fresh isolate, cleanup and exact-artifact promotion before deployment. Next natural heartbeat: 06:45 UTC. Do not trigger manual heartbeats.
+Worker v190 remains live at 100% traffic. PR #422 is a candidate only (code/test source commit `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`) and must pass exact-head Source CI, isolated runtime, D1 persistence across a fresh isolate, cleanup and exact-artifact promotion before deployment. Next natural heartbeat: 06:45 UTC. Do not trigger manual heartbeats.
 
 ### Handover correction
 Older v184 and PR #395-active text below is historical. PR #395 and PR #419 are merged; PR #420 is closed unmerged. The live v190 deployment and this section are authoritative.
