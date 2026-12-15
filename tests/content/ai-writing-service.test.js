@@ -1319,9 +1319,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
-  assert.match(prompts[1], /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
+  assert.match(prompts[1], /Add one thread-specific cheeky observation or everyday comparison/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
+  assert.match(prompts[1], /Add one thread-specific cheeky observation or everyday comparison/u);
 });
 
 
@@ -1341,7 +1341,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
+    'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
@@ -1382,7 +1382,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const lessons = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
+    'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
@@ -1507,7 +1507,7 @@ for (const historical of [
         assert.match(repairPrompt, /Make it sound like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful implication clear in everyday English/u);
-      assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
+      assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1583,7 +1583,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful implication clear in everyday English/u);
-      assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
+      assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Make it sound like Rusty/u);
       }
