@@ -1430,11 +1430,10 @@ function deriveExplicitForceGainSolution(challengeText) {
     .filter(([, pattern]) => operationCueMatches(pattern, raw))
     .map(([operator]) => operator);
   if (operations.length !== 1 || operations[0] !== '+') return null;
-  const operationEvidence = findOperationCue(OPERATOR_INFERENCE_CUES['+'], raw);
-  if (!operationEvidence) return null;
-
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const operation = normalizeEvidence(operationEvidence);
+  // This fallback is deliberately narrower than the general '+' cue family:
+  // it only handles the explicit same-source phrase "gains X more".
+  const operation = 'gains';
   const operationIndex = normalized.indexOf(operation);
   if (operationIndex < 0 || normalized.indexOf(operation, operationIndex + operation.length) >= 0) return null;
 
