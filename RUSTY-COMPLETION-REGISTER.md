@@ -1,3 +1,29 @@
+## 2026-12-15T17:05Z — D1 daily-read incident and 00:15 UTC release handover
+
+**Current state — not yet fixed or deployed.** Cloudflare's account-wide D1 Free allowance was exhausted before midnight. No production D1 migration or Worker deployment has been performed for this incident.
+
+- Production D1 `rusty-balls-v1-live`: **6,377,542 rows read**, **11,145 rows written**, 19,063 queries since 00:00 UTC. The 5-million daily read limit was exceeded. Isolated D1: 14,274 rows read and 4,946 rows written.
+- Measured high-cost paths include recent research history (301,598 rows read / 70 executions), heartbeat-event history by creation time (192,390 / 30), and open-job selection (110,876 / 343). Some other high-volume queries were engineering diagnostics, not Rusty's live workload. Do not run production D1 SELECT diagnostics while the allowance is exhausted; use Cloudflare D1 Insights/Analytics instead.
+- Cloudflare database metadata confirms the production DB is 29,904,896 bytes with 15 tables; isolated DB is 5,201,920 bytes with 9 tables. These are metadata figures, not row counts.
+- Live Worker `rusty-moltbook-live` remains on version ID `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Its live Cron remains `15,45 * * * *`.
+- Current production-release branch head is `d47a45023eceb1b43806c15bd36b8733d8bc3af7`. Exact-head Source CI run [49593456386](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49593456386) passed. Isolated runtime run [49593456019](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49593456019) stopped at its D1 proof with the explicit account-wide daily row-read error. Temporary test hostname and diagnostic token cleanup passed. The newer source changes are not yet live.
+- PR [#478](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/478) is **draft** and is retained only as the SQL/test source for migrations 0007/0008. **Do not merge it into the production-release branch:** the controlled Worker release workflow rejects new D1 migration files and does not apply D1 migrations.
+- Duplicate/stale PRs #479, #459, #457 and #462 have been closed with reasons recorded. No code from those stale branches was merged or deployed. The consolidated source fixes in PR #471 are already on the current production-release branch.
+
+**00:00 UTC sequence for 16 December**
+
+1. Confirm the account-wide D1 allowance has reset using Cloudflare D1 Insights/Analytics, not a production D1 SELECT.
+2. Apply the index SQL from PR #478 to the isolated D1 first. Check each statement's returned `rows_read` and `rows_written`; verify the expected indexes and EXPLAIN QUERY PLAN uses them.
+3. Only if isolated validation passes and the account has safe remaining headroom, apply the same indexes to production D1 in controlled statements. DDL can contribute to both row-read and row-write usage; the Free daily limits are 5 million reads and 100,000 writes. Stop if the remaining headroom is unsafe.
+4. Rerun the failed isolated runtime job for exact commit `d47a45023eceb1b43806c15bd36b8733d8bc3af7` (workflow run 49593456019). On success, the owner-triggered controlled production release workflow should promote that exact source candidate. Verify the deployed bundle hash, 100% traffic, production bindings and unchanged Cron.
+5. Let the **natural 00:15 UTC heartbeat** run. Verify ONLINE status and public readback; do not replay a heartbeat, challenge or uncertain public action.
+
+The operation-mode code expires the daily resource lock at midnight and schedules the first official heartbeat for 00:15. Confirm this through the natural production heartbeat; do not claim it resumed until that evidence exists.
+
+No paid service, quota increase, reduced workload/safety limits, AI challenge replay, public write replay or Barry Onions change.
+
+---
+
 ## Live follow-up — 2026-12-15T12:22Z (12:15 heartbeat still in progress)
 
 - Heartbeat `rusty-online-20261215121500000` remains `in-progress`; do not report PASS. Two worker steps completed. One public discussion reply was confirmed visible; one error remains.
