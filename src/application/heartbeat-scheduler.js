@@ -54,9 +54,16 @@ function logicalHeartbeatDeadlineReason() { return 'logical-heartbeat-slot-windo
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
 function isD1DailyReadLimitError(error) {
-  const code = Number(error?.code ?? error?.cause?.code);
-  const message = String(error?.message ?? error ?? '');
-  return code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message);
+  const seen = new Set();
+  let current = error;
+  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
+    seen.add(current);
+    const code = Number(current.code ?? current.cause?.code);
+    const message = String(current.message ?? '');
+    if (code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
+    current = current.cause;
+  }
+  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
 }
 
 
