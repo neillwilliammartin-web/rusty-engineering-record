@@ -19,6 +19,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Cloudflare live read-back is the authority for what is deployed and currently running.
 - GitHub's exact source commit, CI artifact, isolated proof and release workflow are the authority for what may be released.
 - Never test against production D1, production secrets, live AI or Moltbook public actions.
+- Offline adapters are the default. Isolated bindings protect production data but may still consume account-wide Cloudflare Free AI/KV/D1 quotas. Do not run remote isolated tests during normal operation if they could consume shared daily allowance; a necessary remote proof must be minimal, after the UTC reset, and its actual resource cost recorded.
 - Never count an attempt, queued draft or API success as a public success without exact read-back.
 - Never blindly retry an uncertain public post, comment or reply.
 - A failed source or isolated gate blocks production release.
