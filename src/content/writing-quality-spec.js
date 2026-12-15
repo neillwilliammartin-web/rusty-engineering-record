@@ -30,6 +30,17 @@ const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
 export function buildEditorialLessonReasons(review) {
   if (!review || typeof review !== 'object' || !review.scores || typeof review.scores !== 'object') return [];
   const reasons = [];
+  // Specific hard editorial defects must reach the next prompt before broad
+  // score nudges. Compact comment prompts may retain only one lesson.
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
+    reasons.push('editorial-plain-language-below-minimum');
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
+    reasons.push('editorial-premise-alignment-below-minimum');
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
+    reasons.push('editorial-post-format-below-minimum');
+  }
   for (const category of EDITORIAL_SCORE_CATEGORIES) {
     const score = review.scores[category];
     if (!Number.isFinite(score)) continue;
@@ -39,15 +50,6 @@ export function buildEditorialLessonReasons(review) {
     } else if (score < 2 && Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
       reasons.push('editorial-' + slug + '-needs-improvement');
     }
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
-    reasons.push('editorial-premise-alignment-below-minimum');
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
-    reasons.push('editorial-post-format-below-minimum');
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
-    reasons.push('editorial-plain-language-below-minimum');
   }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
