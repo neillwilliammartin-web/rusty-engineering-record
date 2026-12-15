@@ -64,3 +64,23 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.outcomeClass, 'technical-failure');
   assert.equal(result.sloVersion, 4);
 });
+
+test('an explicit first-attempt editorial rejection stays eligible when the repair reservation is denied', () => {
+  const result = classifyWritingDraftOutcome({
+    accepted: false,
+    reason: 'exhausted',
+    firstAttemptFailure: 'writing-quality-rejected',
+    firstAttemptDiagnostics: { reasons: ['editorial-score-below-threshold'] },
+    reservationDiagnostics: {
+      stage: 'pre-inference-reservation',
+      providerInvoked: false,
+      reason: 'exhausted'
+    },
+    repairAttempts: 1
+  }, 'comment');
+  assert.equal(result.qualityCheckCompleted, true);
+  assert.equal(result.sloEligible, true);
+  assert.equal(result.sloPass, false);
+  assert.equal(result.sloFirstPass, false);
+  assert.equal(result.outcomeClass, 'quality-failure');
+});
