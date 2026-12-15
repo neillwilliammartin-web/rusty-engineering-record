@@ -1090,8 +1090,8 @@ test('one private recommendation and one notification repair fit inside the prot
   const second = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
-  assert.equal(third.ok, false);
-  assert.equal(third.reason, 'exhausted');
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'exhausted');
 
   const coreBuckets = [
     'aiScheduledPosts',
