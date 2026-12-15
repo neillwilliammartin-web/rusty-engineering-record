@@ -2225,24 +2225,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_tokens: 256,
-      response_format: {
-        type: 'json_schema',
-        json_schema: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            operandA: { type: 'number' },
-            operandB: { type: 'number' },
-            operator: { type: 'string', enum: ['+', '-', '*', '/'] },
-            confidence: { type: 'number', minimum: 0.95, maximum: 1 },
-            aE: { type: 'string', maxLength: 100 },
-            bE: { type: 'string', maxLength: 100 },
-            opE: { type: 'string', maxLength: 100 },
-            qE: { type: 'string', maxLength: 100 }
-          },
-          required: ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']
-        }
-      },
+      // GPT-OSS is not listed as JSON Mode supported; enforce the exact shape locally.
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });

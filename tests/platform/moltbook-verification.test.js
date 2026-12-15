@@ -1064,10 +1064,8 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  }});
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
- assert.equal(requestSeen.response_format.type,'json_schema');
- assert.equal(requestSeen.response_format.json_schema.additionalProperties,false);
- assert.deepEqual(requestSeen.response_format.json_schema.required,['operandA','operandB','operator','confidence','aE','bE','opE','qE']);
- assert.equal(requestSeen.response_format.json_schema.properties.confidence.minimum,0.95);
+ assert.equal(requestSeen.response_format, undefined);
+ assert.ok(prompt.includes('JSON only: finite numeric operands; operator + - * /; numeric confidence under the exact key "confidence"; string aE/bE/opE/qE; no nested objects.'));
  assert.match(prompt,/distractor/iu);
  assert.ok(prompt.includes('Add/subtract only compatible dimensions. Multiply explicit units only for a requested product'));
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
