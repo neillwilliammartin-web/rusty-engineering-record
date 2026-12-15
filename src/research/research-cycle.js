@@ -31,12 +31,12 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s recognisable cheeky, plain-spoken British voice; avoid technical-helpdesk tone and forced slang.',
   'editorial-reader-value-below-minimum': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question.'
-  'editorial-wit-and-edge-below-minimum': 'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
+  'editorial-wit-and-edge-below-minimum': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Make it sound like Rusty: cheeky, plain-spoken British phrasing, not a technical-helpdesk reply; avoid forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question.'
-  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline that makes the point memorable; do not just repeat the technical detail.',
+  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
   'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one fresh, useful contribution grounded in the exact discussion, with a materially stronger and more original point while preserving all evidence and safety rules.'
 });
