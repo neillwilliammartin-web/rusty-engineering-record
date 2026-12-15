@@ -161,7 +161,7 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
 
 async function expireNotificationReplyWork(repository, notification, checkedAt) {
   if (!notification || notification.acknowledgedAt || notification.expiredAt) {
-    return { expired: false, replyJobExpired: false };
+    return { expired: false, replyJobExpired: false, replyJobId: null };
   }
   let replyJob = notification.linkedReplyJob ?? null;
   const linkedJobLookupCompleted = Object.hasOwn(notification, 'linkedReplyJob');
@@ -202,7 +202,7 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
     checkedAt,
     'notification-older-than-72-hours'
   );
-  return { expired: Boolean(saved?.expiredAt), replyJobExpired };
+  return { expired: Boolean(saved?.expiredAt), replyJobExpired, replyJobId: replyJobExpired ? replyJob.id : null };
 }
 
 function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null) {
@@ -558,6 +558,7 @@ export function createMoltbookNotificationSynchronizer({
 
       let expiredNotifications = 0;
       let expiredReplyJobs = 0;
+      const expiredReplyJobIds = new Set();
       const expiryWarnings = [];
       const expiredPendingNotificationIds = new Set();
       for (const pendingNotification of pendingNotificationRecords) {
@@ -565,7 +566,10 @@ export function createMoltbookNotificationSynchronizer({
         try {
           const expiry = await expireNotificationReplyWork(repository, pendingNotification, checkedAt);
           if (expiry.expired) expiredNotifications += 1;
-          if (expiry.replyJobExpired) expiredReplyJobs += 1;
+          if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+            expiredReplyJobIds.add(expiry.replyJobId);
+            expiredReplyJobs += 1;
+          }
           expiredPendingNotificationIds.add(pendingNotification.id);
         } catch {
           expiryWarnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
@@ -1107,7 +1111,10 @@ export function createMoltbookNotificationSynchronizer({
               try {
                 const expiry = await expireNotificationReplyWork(repository, notification, checkedAt);
                 if (expiry.expired) summary.expiredNotifications += 1;
-                if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
+                if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+                  expiredReplyJobIds.add(expiry.replyJobId);
+                  summary.expiredReplyJobs += 1;
+                }
               } catch {
                 summary.warnings.push('An old notification could not be durably expired; no reply was drafted.');
               }
@@ -1141,7 +1148,10 @@ export function createMoltbookNotificationSynchronizer({
                   try {
                     const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
                     if (expiry.expired) summary.expiredNotifications += 1;
-                    if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
+                    if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+                      expiredReplyJobIds.add(expiry.replyJobId);
+                      summary.expiredReplyJobs += 1;
+                    }
                   } catch {
                     summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
                   }
