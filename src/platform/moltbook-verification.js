@@ -2558,11 +2558,20 @@ export function createMoltbookVerificationHandler({
       }
     }));
     attempts.push(settled[0].attempt, settled[1].attempt);
-    // A solver-provider call can fail transiently even when the other
-    // independent parse is valid. Retry only that internal inference once,
-    // before expiry; this never repeats a public verification submission.
-    for (const index of [0, 1]) {
-      if (settled[index].status !== 'rejected' || expiry <= clock() + 5_000) continue;
+    // Retry one transient solver error only when the other independent
+    // first-pass parse already produced a locally valid solution. If both
+    // first passes failed (or neither is valid), another pair of model calls
+    // cannot establish first-pair reliability and only burns the protected
+    // verification allowance. Never repeat a public verification submission.
+    const rejectedFirstPasses = settled.filter(result => result.status === 'rejected').length;
+    const hasIndependentValidFirstPass = settled.some(result =>
+      result.status === 'fulfilled' && result.solution
+    );
+    const retryableSolverIndices = rejectedFirstPasses === 1 && hasIndependentValidFirstPass
+      ? [0, 1].filter(index => settled[index].status === 'rejected')
+      : [];
+    for (const index of retryableSolverIndices) {
+      if (expiry <= clock() + 5_000) continue;
       const retryPass = index === 0 ? 5 : 6;
       try {
         const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures });
