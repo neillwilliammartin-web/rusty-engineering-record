@@ -72,8 +72,8 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Two follow-ups and eleven notification replies retain full one-sentence output while protecting the 512-token challenge solver.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 320 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 320 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 1_800, maxOutputTokens: 512 },
@@ -483,8 +483,8 @@ export function createRustyWorkerRuntime(env, {
     'community-comment': 256,
     'community-comment-repair': 512,
     'conversation-follow-up': 256,
-    'initial-discussion-comment': 256,
-    'notification-reply': 256,
+    'initial-discussion-comment': 320,
+    'notification-reply': 320,
     'research-recommendation': 400
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
