@@ -160,7 +160,7 @@ const variedComments = [
   // Ten daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_300, maxOutputTokens: 192
+    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 256
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 15; index += 1) {
