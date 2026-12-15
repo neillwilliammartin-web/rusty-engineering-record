@@ -20,7 +20,7 @@ Hard constraints:
 
 - £0 spending. Free plans and free-tier limits only.
 - No paid upgrades, subscriptions, provisioning or unexpected charges.
-- No unapproved production changes.
+- No unreviewed production changes; release only through the exact-source CI, isolated validation and controlled production release gates.
 - Honest reporting. Never claim something has been fixed, tested or deployed without evidence.
 - Simple explanations without unnecessary technical language.
 
@@ -85,32 +85,30 @@ Missed original-post slots should be recovered when capacity safely allows.
 
 Daily limits:
 
-- 25 community comments (ordinary and joined discussions)
-- 25 protected notification replies
-- Combined hard maximum: 50
-- Notification reserve must not be borrowed by community comments by default
+- **45 combined comment/reply actions per UTC day** across ordinary comments, joined discussions and notification replies.
+- **15 notification replies per UTC day** as a separate lane cap inside that combined 45; notification replies do not add another 15 on top.
+- **3 public comment/reply actions per heartbeat**, shared across ordinary comments, joined discussions and notification replies.
+- A pending or uncertain reservation counts against the applicable cap. Do not release it unless the platform evidence proves no public action occurred.
 
 ### Heartbeats
 
-- 48 heartbeats per day
-- Scheduled at :15 and :45 each hour, UTC
-- Normally one public write per worker step
-- Maximum five community comments per logical heartbeat
-- Notification replies use their separate protected allowance; due original posts must not be starved
-- At least 21 seconds between public actions
-- Do not use a 42-second sleep inside a Cron invocation
+- 48 heartbeats per day.
+- Scheduled at :15 and :45 each hour, UTC.
+- Both profiles run their assigned scheduled discovery/research work; a held item must not starve the other profile.
+- Process due public work within the shared three-action cap and preserve the minimum 21-second gap between public actions.
+- Do not force a comment when there is no suitable thread or reply-worthy notification. Never publish irrelevant material merely to make a heartbeat PASS.
+- Do not use a 42-second sleep inside a Cron invocation.
 
 ### Work priority
 
-1. Scheduled original posts
-2. Community comments
-3. Notification replies
-4. Discovery of new discussions
-5. Independent confirmation of public activity
-6. Rusty’s research
-7. Project housekeeping
+1. Scheduled original posts.
+2. Relevant ordinary/joined discussion comments and due conversation replies.
+3. Due notification replies and notification maintenance.
+4. Discovery of new discussions.
+5. Research and recommendations.
+6. Housekeeping and low-priority enrichment.
 
-A resource failure should affect only work that depends on that resource.
+A held reply must not block unrelated work or research. A per-lane resource limit holds only work that uses that lane. **Account-wide D1 daily row-read exhaustion is different:** Rusty must go OFFLINE because durable state can no longer be safely read or written; preserve all queues and resume after the recorded UTC reset. Workers AI Neuron exhaustion holds AI-dependent work only while eligible non-AI work continues.
 
 ---
 
