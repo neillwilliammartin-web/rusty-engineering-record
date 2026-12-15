@@ -410,8 +410,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'The kettle outranks the work calendar because it cancels daft meetings with a whistle.', usage: { neurons: 10 } },
-    { response: 'The kettle outranks the work calendar because it cancels daft meetings with a whistle.', usage: { neurons: 11 } }
+    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 10 } },
+    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
