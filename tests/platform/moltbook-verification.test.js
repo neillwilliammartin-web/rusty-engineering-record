@@ -778,6 +778,68 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
   }
 });
 
+test('accepts evidence-only GPT-OSS payloads with numeric_confidence under strict local checks', async () => {
+  const structured = {
+    aE: { quote: 'twenty metres per second' },
+    bE: { text: 'five metres per second' },
+    opE: 'slows by',
+    qE: 'new speed',
+    operator: '-',
+    numeric_confidence: { score: 0.99 }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: structured }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 120, completion_tokens: 64 }
+      };
+    }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.operator, '-');
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.aE, 'twenty metres per second');
+  assert.equal(parsed.bE, 'five metres per second');
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+
+  const ambiguous = await createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: {
+          ...structured,
+          numeric_confidence: { score: 0.99, probability: 0.98 }
+        } }, finish_reason: 'stop' }]
+      };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(ambiguous.confidence, null, 'multiple numeric confidence leaves remain ambiguous');
+});
+
+test('never accepts a structured solver object when Workers AI reports a truncated completion', async () => {
+  const structured = {
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
+    opE: 'slows by',
+    qE: 'new speed',
+    operator: '-',
+    numeric_confidence: 0.99
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: structured }, finish_reason: 'length' }],
+        usage: { prompt_tokens: 120, completion_tokens: 320 }
+      };
+    }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed._parseFailed, true);
+  assert.equal(parsed._responseDiagnostics.parseFailed, true);
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, false);
+});
+
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
   const wrapped = {
     operandA: [20, { unit: 'metres per second' }],
