@@ -281,7 +281,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
-  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That plan is rubbish')));
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('rubbish'));
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('daft'));
