@@ -69,14 +69,14 @@ export function buildRecentStyleGuard(history = []) {
   const texts = recent.map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const draftTexts = recent.filter(item => item?.category === 'initial-discussion-comment')
     .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
-  const countTerm = term => texts.filter(text => new RegExp('\\\\b' + term + '\\\\b', 'u').test(text)).length;
+  const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
   const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
     .filter(term => countTerm(term) >= 2);
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
   const avoidFrames = [
-    ['because-led explanation', /\\bbecause\\b/u],
-    ['means-led explanation', /\\bmeans\\b/u],
-    ['which-means explanation', /\\bwhich means\\b/u],
+    ['because-led explanation', /\bbecause\b/u],
+    ['means-led explanation', /\bmeans\b/u],
+    ['which-means explanation', /\bwhich means\b/u],
     ['not-x-but-y contrast', /\\bnot\\b.{0,60}\\bbut\\b/u]
   ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
