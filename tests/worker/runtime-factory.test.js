@@ -252,7 +252,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
-  assert.match(postPrompt, /fresh, fair contrast and genuinely dry comic turn|genuinely dry comic turn/u);
+  assert.match(postPrompt, /fresh comic mechanism such as reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.equal(aiCalls[1].input.max_completion_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
