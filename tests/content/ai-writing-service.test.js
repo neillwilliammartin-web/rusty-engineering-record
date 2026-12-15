@@ -1463,7 +1463,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Use a fresh, thread-specific dry aside or fair challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
+    'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
@@ -1504,7 +1504,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const lessons = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Use a fresh, thread-specific dry aside or fair challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
+    'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
