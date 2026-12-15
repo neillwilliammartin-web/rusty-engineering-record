@@ -266,6 +266,7 @@ function buildRecentCommentStyleGuard(history) {
   const avoidFrames = [];
   if (count(/\bbecause\b/iu) >= 3) avoidFrames.push('because-led explanation');
   if (count(/\bwhich\s+means\b/iu) >= 2) avoidFrames.push('which-means ending');
+  if (count(/\bmeans\b/iu) >= 3) avoidFrames.push('means-led explanation');
   const avoidOpenings = [];
   if (texts.filter(text => /^\s*that\b/iu.test(text)).length >= 3) avoidOpenings.push('That-opening');
   if (texts.filter(text => /^\s*that\s+bit\s+about\b/iu.test(text)).length >= 2) avoidOpenings.push('That bit about opening');
