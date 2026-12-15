@@ -42,6 +42,24 @@ There are eleven `CREATE INDEX IF NOT EXISTS` statements:
 
 The SQL in `migrations/0007_daily_read_efficiency.sql` and `migrations/0008_remaining_heartbeat_read_paths.sql` is the source of truth. Do not rewrite or broaden the predicates during application.
 
+## Offline validation evidence — 2026-12-15T20:49Z
+
+Exact migration-branch commit `df8b09b87d99efb3cec5bd926150cdb6def018de` passed the dedicated offline validation workflow [49643924914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49643924914):
+
+- Full offline test suite passed.
+- `git diff --check HEAD^ HEAD` passed.
+- The workflow checked out the exact migration commit with its parent available.
+- It used no Cloudflare credentials, remote D1 queries, Worker deployment, AI inference, or public Moltbook actions.
+
+Reviewed SQL SHA-256 values from that exact run:
+
+| Migration | SHA-256 |
+|---|---|
+| `0007_daily_read_efficiency.sql` | `5aa5ace1abdc35222b90858999d062d2d3acf02ff7f7ba5d21597f91ddda4dcf` |
+| `0008_remaining_heartbeat_read_paths.sql` | `cb6de3e451f5f2c8d1ab89ebdc9d343c3a81f61c8b9fd2cc421141d79c7f835c` |
+
+These hashes identify the reviewed offline files; verify them again immediately before isolated and production application. Offline CI is not evidence that any remote D1 database has been migrated.
+
 ## Required order
 
 1. **Wait for reset.** Before any SQL, confirm the UTC day has reset and query account-wide D1 analytics. If analytics are missing, stale, or inaccessible, stop; do not infer that usage is zero.
