@@ -14,11 +14,11 @@ function validInterval(value) {
   return value;
 }
 
-function isAccountWideD1ReadLock(resource) {
+export const D1_DAILY_ROW_READ_RESOURCE = 'Cloudflare D1 daily row-read allowance';
+
+export function isAccountWideD1ReadLock(resource) {
   return typeof resource === 'string' &&
-    /\bd1\b/iu.test(resource) &&
-    /row[- ]read/iu.test(resource) &&
-    /daily/iu.test(resource);
+    resource.trim() === D1_DAILY_ROW_READ_RESOURCE;
 }
 
 function nextUtcMidnight(at) {
@@ -192,12 +192,14 @@ export function isObservationEvidenceSuccess(evidence) {
     evidence.noUnfinishedHeartbeat === true);
 }
 
-export function stopObservationMode(state, at, reason) {
-  if (reason !== 'allowance-exhausted') return normalizeOperationModeState(state);
-  return lockOperationModeUntilMidnight(state, at, reason);
+export function stopObservationMode(state, at, reason, resource = null) {
+  if (reason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(resource)) {
+    return normalizeOperationModeState(state);
+  }
+  return lockOperationModeUntilMidnight(state, at, reason, resource);
 }
 
-export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource = 'Cloudflare D1 daily row-read allowance') {
+export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   if (reason !== 'allowance-exhausted') throw new TypeError('allowance-exhausted is the only automatic offline reason');
   if (!isAccountWideD1ReadLock(resource)) throw new TypeError('only an account-wide D1 daily row-read allowance may put Rusty OFFLINE');
