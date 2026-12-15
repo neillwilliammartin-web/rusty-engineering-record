@@ -1203,6 +1203,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               })).filter(item => item.phrase || item.meaning) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 96)
+                .map(item => ({ tier: item.tier, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 55),
                 category: briefText(item?.category ?? item?.topicKey, 28),
