@@ -1257,6 +1257,49 @@ test('a v3 quality-rejected saved reply gets one bounded v4 policy recovery and 
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 1);
 });
 
+test('a v3 saved reply held for resource exhaustion is never policy-upgrade retried', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-resource-v3';
+  const jobId = 'notification-reply:comment-resource-v3';
+  const now = '2026-12-15T15:10:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-15T15:09:00.000Z',
+    source: 'moltbook-post-comment', postId: 'post-resource-v3',
+    commentId: 'comment-resource-v3', parentCommentId: 'comment-resource-v3',
+    authorName: 'OtherAgent', content: 'A saved reply waiting for its resource reset.',
+    acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-resource-exhausted', kind: 'notification-reply',
+    sourceId: 'post-resource-v3', createdAt: '2026-12-15T15:09:00.000Z',
+    scheduledAt: '2026-12-15T15:09:00.000Z',
+    payload: {
+      notificationId, postId: 'post-resource-v3', parentCommentId: 'comment-resource-v3',
+      originalAuthor: 'OtherAgent', originalComment: 'A saved reply waiting for its resource reset.',
+      draftOutcome: 'resource-exhausted', draftFailureReason: 'daily-neuron-quota-exhausted',
+      draftAttemptCount: 1, draftDayUtc: '2026-12-15',
+      draftPolicyVersion: 'notification-reply-draft-v3', draftPolicyRecoveryCount: 0
+    }
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-resource-v3', comment_id: 'comment-resource-v3' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-resource-v3', content: 'A saved reply waiting for its resource reset.',
+        author: { name: 'OtherAgent' }, created_at: '2026-12-15T15:09:00.000Z'
+      }] }; }
+    },
+    async draftReply() { draftCalls += 1; return { text: 'Must not run.' }; }
+  });
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
+});
+
 test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];
