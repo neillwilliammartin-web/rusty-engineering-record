@@ -1706,7 +1706,7 @@ for (const historical of [
 for (const historical of [
   {
     name: '15:16 reader-value and wit failure',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
