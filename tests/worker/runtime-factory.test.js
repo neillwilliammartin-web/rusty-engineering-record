@@ -84,17 +84,20 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', '2026-12-07T23:00:00.000Z');
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 228);
-  assert.equal(researchBudget.workingLimit, 228);
+  assert.equal(researchBudget.dailyLimit, 114);
+  assert.equal(researchBudget.workingLimit, 114);
+  assert.equal(notificationRepairBudget.dailyLimit, 77);
+  assert.equal(notificationRepairBudget.workingLimit, 77);
   assert.equal(conversationBudget.dailyLimit, 426);
   assert.equal(conversationBudget.workingLimit, 426);
   // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9872);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 128);
+  assert.equal(totalAiBudget.workingLimit, 9835);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 165);
   assert.equal(requests, 0);
 });
 
@@ -1075,17 +1078,17 @@ test('two private research recommendations cannot consume the reserved capacity 
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
+  const perRecommendation = recommendationBudget.workingLimit;
   assert.equal(perRecommendation, 114);
 
-  for (let index = 0; index < 2; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
       'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
     );
     assert.equal(reserved.ok, true);
   }
   const third = await runtime.repository.reserveUsage(
-    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
   assert.equal(third.ok, false);
   assert.equal(third.reason, 'exhausted');
@@ -1097,6 +1100,7 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiConversationReturns',
     'aiInitialDiscussionComments',
     'aiNotificationReplies',
+    'aiNotificationReplyRepairs',
     'aiVerificationChecks'
   ];
   for (const bucket of coreBuckets) {
@@ -1108,7 +1112,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9872);
+  assert.equal(total.committed, 9835);
   assert.equal(total.remaining, 0);
 });
 
