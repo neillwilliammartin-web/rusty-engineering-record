@@ -439,6 +439,9 @@ function fitCompactWritingBrief(value, maxChars, {
       tier: item.tier, text: briefText(item.text, 36), instruction: 'Craft only; never copy.'
     }));
   }
+  // Optional craft references must never push an otherwise valid prompt over
+  // its reserved input ceiling. Drop the example before truncating hard rules.
+  if (JSON.stringify(compact).length > maxChars) delete compact.successfulExamples;
   return compact;
 }
 
