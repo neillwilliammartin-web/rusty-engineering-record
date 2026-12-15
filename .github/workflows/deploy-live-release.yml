@@ -242,16 +242,16 @@ jobs:
             .validationMode == "offline-only" and
             .testSuitePassed == true and
             .arithmeticChallengeBenchmark.attempts == 10 and
-            .arithmeticChallengeBenchmark.minimumPassed == 9 and
+            .arithmeticChallengeBenchmark.minimumPassed == 10 and
             .arithmeticChallengeBenchmark.meetsTarget == true and
-            .commentDraftBenchmark.attempts == 10 and
-            .commentDraftBenchmark.minimumPassed == 9 and
+            .commentDraftBenchmark.attempts == 100 and
+            .commentDraftBenchmark.minimumPassed == 99 and
             .commentDraftBenchmark.meetsTarget == true and
             .postDraftBenchmark.attempts == 10 and
-            .postDraftBenchmark.minimumPassed == 9 and
+            .postDraftBenchmark.minimumPassed == 10 and
             .postDraftBenchmark.meetsTarget == true and
-            .notificationReplyDraftBenchmark.attempts == 10 and
-            .notificationReplyDraftBenchmark.minimumPassed == 9 and
+            .notificationReplyDraftBenchmark.attempts == 100 and
+            .notificationReplyDraftBenchmark.minimumPassed == 99 and
             .notificationReplyDraftBenchmark.meetsTarget == true and
             .resourceUsage.workersAiCalls == 0 and
             .resourceUsage.cloudflareApiCalls == 0 and
@@ -261,7 +261,7 @@ jobs:
             .resourceUsage.publicWrites == 0 and
             .resourceUsage.externalFetches == 0
           ' "$proof" >/dev/null
-          echo "Validated the 4 offline acceptance benchmarks and zero-resource-use proof from the same exact-SHA source-CI artifact."
+          echo "Validated the 10/10 arithmetic and post checks, 99/100 comment and notification draft checks, and zero-resource-use proof from the same exact-SHA source-CI artifact."
 
 
       - name: Dry-run production and isolated source configurations
