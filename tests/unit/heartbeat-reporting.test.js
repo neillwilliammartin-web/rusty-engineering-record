@@ -613,3 +613,35 @@ test('plain-English report lists genuine errors with stable codes separately fro
   assert.match(report.plainEnglish, /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
   assert.doesNotMatch(report.plainEnglish, /RST-PUB-001/);
 });
+
+
+test('logical heartbeat does not double-count unread inbox snapshots or repeated page totals', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'inbox-step-one', heartbeatId: 'hb-inbox-steps',
+      at: '2026-12-15T09:15:48.000Z', type: 'notification-inbox-checked',
+      description: 'First bounded inbox step.',
+      details: { unreadCount: 50, notificationPagesRead: 1, postsAvailableInPage: 27, postsSelected: 5, postsChecked: 5, commentsChecked: 63 }
+    }),
+    createHeartbeatEvent({
+      id: 'inbox-step-two', heartbeatId: 'hb-inbox-steps',
+      at: '2026-12-15T09:16:55.000Z', type: 'notification-inbox-checked',
+      description: 'Second bounded inbox step.',
+      details: { unreadCount: 50, notificationPagesRead: 1, postsAvailableInPage: 27, postsSelected: 5, postsChecked: 5, commentsChecked: 125 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-inbox-steps',
+    startedAt: '2026-12-15T09:15:00.000Z',
+    updatedAt: '2026-12-15T09:17:00.000Z',
+    finishedAt: '2026-12-15T09:17:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.unreadNotificationsReported, 50);
+  assert.equal(report.counts.notificationPostsAvailable, 27);
+  assert.equal(report.counts.notificationPagesRead, 2);
+  assert.equal(report.counts.notificationPostsSelected, 10);
+  assert.equal(report.counts.notificationPostsChecked, 10);
+  assert.equal(report.counts.notificationCommentsChecked, 188);
+});
