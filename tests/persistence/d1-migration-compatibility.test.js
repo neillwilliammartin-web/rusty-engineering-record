@@ -205,7 +205,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
          AND json_extract(intent.payload_json,'$.intent.kind') IN
            ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
        ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT 50`,
-    'idx_rusty_runtime_action_intent_kind_created'
+    'idx_rusty_runtime_type_created_id'
   );
   assertUsesIndex(
     database,
