@@ -991,7 +991,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
-  assert.match(prompt, /do not explain the joke with 'because', 'which means', 'that means' or 'the point is'/i);
+  assert.match(prompt, /do not explain the joke with because, which means, that means or the point is/i);
   assert.match(prompt, /dry reversal, pointed understatement, absurdly specific comparison/i);
 });
 
