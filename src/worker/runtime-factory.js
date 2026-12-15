@@ -1,5 +1,6 @@
 import { createLimitTable } from '../domain/limits.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { ideaCards } from '../content/idea-cards.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
@@ -255,7 +256,7 @@ export function createRustyWorkerRuntime(env, {
       if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
       if (typeof recordKey !== 'string' || !recordKey) return false;
-      await runtime.researchRepository.saveResearchRecord({
+      const saved = await saveResearchRecordWithTransientRetry(runtime.researchRepository, {
         ...record,
         id: 'verification-learning:' + recordKey + ':' +
           String(record.learningEventId ?? 'final').replace(/[^0-9A-Za-z]/gu, '-') + ':' +
@@ -265,7 +266,7 @@ export function createRustyWorkerRuntime(env, {
         subjectId: record.contentId ?? record.actionId,
         createdAt: record.recordedAt
       });
-      return true;
+      return saved;
     }
   });
 
@@ -442,7 +443,7 @@ export function createRustyWorkerRuntime(env, {
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try {
-      await runtime.researchRepository.saveResearchRecord(record);
+      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Learning storage must not turn a safe draft rejection into a public action. */
@@ -547,7 +548,7 @@ export function createRustyWorkerRuntime(env, {
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
     try {
-      await runtime.researchRepository.saveResearchRecord(record);
+      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Metrics must never block a safe draft or public-action checks. */
