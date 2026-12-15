@@ -283,6 +283,25 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
 });
 
+test('D1 daily row-read exhaustion on the initial state read prevents the heartbeat from starting', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  let runCalls = 0;
+  const exhaustedRepository = {
+    ...store,
+    async getOperationModeState() {
+      throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+    }
+  };
+  const result = await runScheduledHeartbeatStep({
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { runCalls += 1; return {}; }
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.retryAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(runCalls, 0, 'no public work may begin when the durable safety state cannot be read');
+});
+
 test('an unexpected online exception is recorded without pausing or taking Rusty offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
   const result = await runScheduledHeartbeatStep({
