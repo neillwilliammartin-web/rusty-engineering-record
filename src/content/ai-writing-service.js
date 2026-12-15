@@ -538,8 +538,11 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.voice = [];
     compact.rules = [];
     compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
-      ? compact.recentHistory.slice(0, 1).map(item => ({
-          text: briefText(item.text, 40), category: briefText(item.category, 16)
+      ? compact.recentHistory.slice(0, 4).map(item => ({
+          text: briefText(item.text, 48),
+          category: briefText(item.category, 16),
+          jokeMechanism: briefText(item.jokeMechanism, 16),
+          openingKey: briefText(item.openingKey, 16)
         }))
       : [];
     compact.instruction = briefText(source.instruction, 28);
