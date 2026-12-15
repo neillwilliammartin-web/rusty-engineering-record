@@ -304,16 +304,16 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   const repaired = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'The office kettle keeps tripping the breaker',
-    context: 'The discussion says the office kettle keeps tripping the breaker and nobody has inspected it.'
+    context: 'The discussion says the office kettle keeps failing and nobody has checked it.'
   });
   assert.equal(repaired.accepted, true, JSON.stringify(repaired.draftDiagnostics));
   assert.equal(repaired.repairAttempts, 1);
-  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('editorial-plain-language-below-minimum'));
+  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('technical-jargon-heavy'));
 
   const lessons = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
   });
-  assert.ok(lessons.some(item => item.diagnosticReasons?.includes('editorial-plain-language-below-minimum')),
+  assert.ok(lessons.some(item => item.diagnosticReasons?.includes('technical-jargon-heavy')),
     'a model-actionable plain-language lesson survives the legacy notification-only filter');
 
   const next = await runtime.writing.draftComment({
@@ -323,7 +323,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   });
   assert.equal(next.accepted, true, JSON.stringify(next.draftDiagnostics));
   const nextPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
-  assert.match(nextPrompt, /Use everyday British English/u,
+  assert.match(nextPrompt, /Rewrite in plain, conversational British English/u,
     'the saved plain-language lesson reaches the next relevant comment prompt');
 });
 
