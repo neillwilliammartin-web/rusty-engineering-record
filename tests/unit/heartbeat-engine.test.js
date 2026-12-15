@@ -1563,9 +1563,19 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     if (calls.length > 1) approvedText = text;
     return { accepted: true, text };
   } };
+  let exampleSaveAttempts = 0;
   const researchRepository = {
     async listResearchRecords() { return records; },
-    async saveResearchRecord(record) { records.push(record); return record; }
+    async saveResearchRecord(record) {
+      if (record.kind === 'writing-quality-example') {
+        exampleSaveAttempts += 1;
+        if (exampleSaveAttempts === 1) {
+          throw Object.assign(new Error('temporary storage network timeout'), { code: 'ETIMEDOUT' });
+        }
+      }
+      records.push(record);
+      return record;
+    }
   };
   const originalReadPublic = h.ports.platform.readPublic.bind(h.ports.platform);
   h.ports.platform.readPublic = async (...args) => {
@@ -1599,6 +1609,7 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
   assert.equal(h.platform.writes.length, 1);
   const examples = records.filter(record => record.kind === 'writing-quality-example');
   assert.equal(examples.length, 1);
+  assert.equal(exampleSaveAttempts, 2, 'a transient example-save failure gets one safe idempotent retry');
   assert.equal(examples[0].status, 'approved');
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText.slice(0, 220));
