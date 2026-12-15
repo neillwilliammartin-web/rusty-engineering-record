@@ -7,6 +7,7 @@
 - 92 AI calls total (82 measured), 2,277.67 measured Neurons, 3,053.67 committed; current-pace projection 11,626.9 Neurons/day.
 - Candidate changes: natural British voice and non-joke observational edge in the editorial rubric; clearer first-pass prompts; 320-token comment output headroom; 474-Neuron follow-up lane; total planned Free workload 9,872/10,000 with 128 reserve; at most one extra verification inference across both independent parses.
 - PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/422
+- Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390` (subsequent commits on the candidate branch reconcile documentation only).
 - Status: candidate only. No production deployment, D1 migration, paid resource, quota increase, manual heartbeat, public test write or AI-backed challenge replay. Exact-head CI and isolated release gates remain required.
 
 
