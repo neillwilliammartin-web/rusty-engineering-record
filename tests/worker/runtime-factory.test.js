@@ -298,7 +298,8 @@ test('runtime persists post-repair lessons outside the legacy notification allow
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T19:48:00.000Z' }
+    clock: { now: () => '2026-12-14T19:48:00.000Z' },
+    enforceEditorialScore: true
   });
 
   const repaired = await runtime.writing.draftComment({
