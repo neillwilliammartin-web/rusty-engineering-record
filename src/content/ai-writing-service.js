@@ -322,6 +322,11 @@ function fitCompactWritingBrief(value, maxChars, {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
+    ...(source.kind === 'post' ? {
+      subject: briefText(source.subject, 72),
+      context: briefText(source.context, 80),
+      sourceText: briefText(source.sourceText, 100)
+    } : {}),
     ...(source.recentStyleGuard && typeof source.recentStyleGuard === 'object' ? {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
