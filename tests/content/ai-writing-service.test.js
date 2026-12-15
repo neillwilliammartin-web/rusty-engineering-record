@@ -850,7 +850,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
-    assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
+    assert.match(firstPrompt, /challenge claims(?: and reasoning)?, not people|challenge claims, never people/i);
     assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -860,16 +860,16 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated voice/i);
-    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical explanation|Translate jargon into ordinary words/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
-      assert.match(firstPrompt, /memorable Rusty turn: a cheeky observation, familiar everyday comparison or dry punchline/i);
+      assert.match(firstPrompt, /On ordinary topics, tie a cheeky observation, familiar everyday comparison or dry punchline to the exact detail/i);
       assert.match(firstPrompt, /Do not merely restate technical detail/i);
       assert.match(firstPrompt, /On serious topics, do not force a joke; use a humane plain-spoken observation with a useful implication/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
+      assert.match(firstPrompt, /pair that consequence with one precise thread detail and an original, thread-specific dry comparison or fair contrast/i);
       assert.match(firstPrompt, /never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /Rusty’s cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
