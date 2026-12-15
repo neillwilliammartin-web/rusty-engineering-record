@@ -272,10 +272,14 @@ test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction'
       throw new Error('runtime must not start after D1 exhaustion');
     },
     preflight: async () => {
-      throw Object.assign(
-        new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
-        { code: 7500 }
-      );
+      throw new Error('scheduled-preflight-wrapper', {
+        cause: new Error('repository-adapter-wrapper', {
+          cause: Object.assign(
+            new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
+            { code: 7500 }
+          )
+        })
+      });
     },
     logger: null
   });
