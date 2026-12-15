@@ -1753,6 +1753,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 384);
+  assert.equal(Object.hasOwn(captured.input, 'reasoning_effort'), false, 'Gemma challenge requests must not include the GPT-OSS-only reasoning parameter');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, undefined);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
