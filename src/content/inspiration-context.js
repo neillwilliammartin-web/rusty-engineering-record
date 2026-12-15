@@ -64,6 +64,41 @@ function getRecentHistory(history) {
   return cached;
 }
 
+export function buildRecentStyleGuard(history = []) {
+  const recent = (Array.isArray(history) ? history : []).slice(0, 10);
+  const texts = recent.map(item => clean(item?.text).toLowerCase()).filter(Boolean);
+  const draftTexts = recent.filter(item => item?.category === 'initial-discussion-comment')
+    .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
+  const countTerm = term => texts.filter(text => new RegExp('\\\\b' + term + '\\\\b', 'u').test(text)).length;
+  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
+    .filter(term => countTerm(term) >= 2);
+  const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
+  const avoidFrames = [
+    ['because-led explanation', /\\bbecause\\b/u],
+    ['means-led explanation', /\\bmeans\\b/u],
+    ['which-means explanation', /\\bwhich means\\b/u],
+    ['not-x-but-y contrast', /\\bnot\\b.{0,60}\\bbut\\b/u]
+  ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
+    .map(([label]) => label);
+  const openingRules = [
+    ['That-opening', /^that\\b/u, 2],
+    ['That bit about opening', /^that bit about\\b/u, 1],
+    ['Treating-opening', /^treating\\b/u, 2],
+    ['The point is opening', /^the point is\\b/u, 2],
+    ['The thing is opening', /^the thing is\\b/u, 2]
+  ];
+  const avoidOpenings = openingRules
+    .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold
+      || draftTexts.some(text => pattern.test(text)))
+    .map(([label]) => label);
+  return Object.freeze({
+    window: 10,
+    avoidTerms: Object.freeze(avoidTerms),
+    avoidFrames: Object.freeze(avoidFrames),
+    avoidOpenings: Object.freeze(avoidOpenings)
+  });
+}
+
 function getFreshResearch(research, history, recentTokenSets, now) {
   const researchKey = Array.isArray(research) ? research : [];
   const historyKey = Array.isArray(history) ? history : [];
@@ -155,6 +190,7 @@ export function buildInspirationContext({
     ideaPromptPool: Object.freeze(ideaCards.slice(0, Math.max(0, maxIdeaPromptPool)).map(card => Object.freeze({
       id: card.id, premise: clean(card.premise), category: card.category
     }))),
+    recentStyleGuard: buildRecentStyleGuard(recent.slice(-10).reverse()),
     recentHistory: Object.freeze(recent.slice(-20).map(item => Object.freeze({
       createdAt: item.createdAt ?? null,
       text: clean(item.text), topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
