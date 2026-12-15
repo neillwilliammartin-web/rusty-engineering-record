@@ -115,7 +115,7 @@ test('community writing lanes share one capped pool without borrowing notificati
     'aiInitialDiscussionComments', 300, 'live-like-initial-usage', now
   );
   assert.equal(initial.ok, true);
-  await runtime.repository.settleUsage(initial.reservation.id, 1_004.65, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(initial.reservation.id, 300, { usageSource: 'measured' });
 
   const conversation = await runtime.repository.reserveUsage(
     'aiConversationReturns', 50, 'live-like-conversation-estimate', now
@@ -145,8 +145,8 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_023);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_570);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 319);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_140);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -1130,7 +1130,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9735);
+  assert.equal(total.committed, 3_035);
   assert.equal(total.remaining, 0);
 });
 
