@@ -869,7 +869,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /never bolt on an unrelated joke/i);
-      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
+      assert.match(firstPrompt, /plain-English answer in Rusty’s cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
@@ -963,7 +963,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /without forcing humour|without forcing a gag|keep it gentle on serious topics and never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
-      assert.match(firstPrompt, /translate specialist ideas into plain language/i);
+      assert.match(firstPrompt, /avoid technical jargon unless the thread genuinely needs it; explain terms simply/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
