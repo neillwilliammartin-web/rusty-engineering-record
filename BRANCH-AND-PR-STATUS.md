@@ -6,6 +6,7 @@
 - Live Cloudflare v190: version `578aa841-0dde-48cc-8180-024f39003d3e`; deployment `628d2d67-b0dc-489b-b0e3-4213b036133a`; 100% traffic; bundle SHA-256 `4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a`.
 - PR #395 is merged; PR #419 is merged and is the v190 compact-prompt release; PR #420 is closed unmerged.
 - Current engineering candidate: PR #422, branch `fix/rusty-first-pass-neuron-efficiency-20261215`, targeting `rusty-production-release-20261211`. It is not deployed.
+- Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`; later commits on the branch reconcile documentation only. The current PR head must be re-read before release gates.
 - The earlier Source CI / fast-feedback / offline-fixture workflow attempt ran against superseded head `df12d0f8d8b8afaa68cddad341263771c53e17db`. It exposed stale test expectations for the new one-retry bound, 320-token comment output and expanded conversation budget. Those expectations were corrected; the latest exact head must receive a fresh complete CI run before merge.
 - All four production workflow copies (`rusty-source-ci.yml`, `deploy-isolated-runtime.yml`, `deploy-isolated.yml`, `deploy-live-release.yml`) were checked against main and their blob SHAs match. The branch-specific fast-feedback workflow remains an additional check.
 - The release-branch handover files still contained v184 / PR #395-active text. This top entry supersedes those historical entries with the live v190 / PR #419-merged state.
