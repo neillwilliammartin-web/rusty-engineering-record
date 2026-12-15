@@ -129,8 +129,6 @@ async function readFollowPlanningRecords(repository, kind, summary) {
 
 async function planDiscoveredFollowJobs({
   now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
-}) {async function planDiscoveredFollowJobs({
-  now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
 }) {
   if (typeof sources.getAgentProfile !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
