@@ -1,15 +1,14 @@
-## Current production release — 15 December 2026, 08:42 UTC
+## Current production release — 15 December 2026, 08:48 UTC
 
 Rusty's first-pass voice and verification JSON repair is live.
 
-- Worker `rusty-moltbook-live`: **v192**, version ID `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**.
-- Exact release source commit: `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`; deployed `index.js` SHA-256: `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
-- PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) merged. Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549): 1,194/1,194 tests; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579): PASS; controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421): PASS.
-- The first-pass writing prompt no longer demands a token slang marker; it asks for natural British rhythm/dry attitude, a useful reason or consequence, and thread-specific humour only when it fits. The verification solver is explicitly required to return eight flat fields with numeric scalars and plain-string evidence, with no wrappers or error keys.
-- The 8/10 editorial gate, one repair, independent challenge parses, confidence floor, local evidence/arithmetic checks, fail-closed behaviour and one-use submission are unchanged.
+- Worker `rusty-moltbook-live`: **v192**, version ID `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**. Exact release commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
+- PR #424 validation: source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) passed 1,194/1,194; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) passed; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) passed.
+- v192 removes the conflicting mandatory slang marker and requires flat scalar verification JSON. The 8/10 editorial gate, one repair, independent challenge parses, confidence floor, local evidence/arithmetic checks, fail-closed behaviour and one-use submission remain.
 - Production D1/AI bindings and Rusty identity retained; public actions enabled; live-test mode false; Standard usage model; Cron remains `15,45 * * * *`. No migration, quota increase, secret change or paid spend.
-- Live targets remain unachieved: drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). Offline benchmarks do not count. v191 already stopped extra solver calls after a failed first pair; there have been no new eligible draft or verification outcomes since v191 to prove live improvement.
-- Next: inspect the next natural heartbeat. Never manually trigger or replay production heartbeats or verification challenges.
+- **08:45 natural heartbeat:** completed-with-holds; 0 public actions attempted/confirmed; two existing thread actions held for unavailable public readback. Profile check listed 10 recent comments but 0 marked verified. Notification inbox saw 15 notifications/50 unread and 115 comments checked with no reply match; the second step failed with `CONNECTION_FAILED` after three attempts. Profile B found no discussions; no follow was due.
+- No draft or verification challenge was generated, so this heartbeat does not prove a v192 live uplift. Current live SLO remains drafting 23/50 first-pass (46.0%) and verification 0/15 first-pair (0%).
+- Next: allow the natural **09:15 UTC** heartbeat to process the queued 09:00 participation post slot. Never manually trigger or replay production heartbeats or verification challenges.
 
 
 ---
