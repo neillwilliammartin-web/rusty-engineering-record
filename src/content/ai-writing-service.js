@@ -315,8 +315,18 @@ function fitCompactWritingBrief(value, maxChars, {
   compactDiscussionPrompt = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
+  const verifiedExamples = compactVerifiedWritingExamples(
+    source.successfulExamples,
+    compactNotificationPrompt && maxChars <= 280 ? 0 : (compactNotificationPrompt || compactDiscussionPrompt ? 1 : 2),
+    compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120
+  ).map(item => ({
+    tier: item.tier,
+    text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120),
+    instruction: 'Craft only; never copy.'
+  }));
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
+    ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
     ...(source.kind === 'post' ? {
       subject: briefText(source.subject, 72),
       context: briefText(source.context, 80),
@@ -343,14 +353,6 @@ function fitCompactWritingBrief(value, maxChars, {
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
     rules: briefStrings(source.rules, 2, 48),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
-    successfulExamples: compactVerifiedWritingExamples(source.successfulExamples,
-      compactNotificationPrompt || compactDiscussionPrompt ? 1 : 3,
-      compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120).map(item => ({
-        contentType: item.contentType,
-        tier: item.tier,
-        text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120),
-        instruction: 'Study craft only; never copy wording.'
-      })),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
@@ -434,8 +436,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) compact.recentHistory = compact.recentHistory.slice(0, 1);
   if (JSON.stringify(compact).length > maxChars && compact.successfulExamples?.length) {
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
-      contentType: item.contentType, tier: item.tier, text: briefText(item.text, 36),
-      instruction: 'Study craft only; never copy wording.'
+      tier: item.tier, text: briefText(item.text, 36), instruction: 'Craft only; never copy.'
     }));
   }
   return compact;
@@ -944,7 +945,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
-          ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {})
+          ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {}),
+          ...(brief.successfulExamples?.length ? { successfulExamples: brief.successfulExamples.slice(0, 1) } : {})
         };
       }
     }
