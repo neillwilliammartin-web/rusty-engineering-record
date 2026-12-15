@@ -1,5 +1,42 @@
 # Rusty Completion Register
 
+
+## Latest verified production release — 15 December 2026, 05:40 UTC
+
+<badge>Deployed and independently verified</badge>
+
+- **PR #417:** “Recover safe readbacks and retry verification model errors”, merged as `97e4be0d93c1c4f0802b8734e0917411d5746afa`.
+- **Worker:** `rusty-moltbook-live`, version **188**, version ID `55aecc47-aa32-44d9-83a1-2392131c5171`, deployment ID `89bfc0be-622d-4974-b485-8350cd43ed47`, 100% traffic.
+- **Deployed index.js SHA-256:** `9641019ced121727804c5ea0f278ec610ee390af93f5c27d10f50b33343a6500`, verified against the exact source-CI artifact.
+- **Release gates:** source CI [49472500238](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500238) passed **1,190 offline tests**; isolated runtime/restart/cleanup [49472500226](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500226) passed; controlled production promotion [49472718035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472718035) passed.
+- **Offline acceptance proof:** comment drafts 99/100; notification-reply drafts 99/100; original-post drafts 10/10; arithmetic verification 10/10. Proof generation used zero Cloudflare resources. These are offline benchmarks, not live SLO results.
+- **Cloudflare read-back:** exact bundle hash matched; production D1 and AI bindings, Rusty agent identity, public-actions setting, 100% traffic and Cron `15,45 * * * *` verified. No D1 migration, secret change, schedule change, paid service, quota increase or public test write.
+- **Isolated safety proof:** D1 idempotency/lease and persistence passed; outbound network remained blocked; scheduled-handler execution used stubbed AI; public writes were zero; second deployment proved fresh-isolate persistence; temporary test hostname and diagnostic token were removed.
+
+### What PR #417 changed
+
+- Added bounded retries for transient failures on the official, unauthenticated public post-page **GET** used for comment readback. No write retries, alternate host, redirect following or inference of absence from a missing comment.
+- Error-only challenge-model JSON is now classified as a model failure and receives one bounded internal inference retry. The independent interpretations, 0.95 confidence floor, source-grounded operands, dimension checks, one-submission rule and fail-closed ambiguity handling remain intact.
+- Added OCR-noise-aware numeric evidence instructions and explicit numeric-confidence guidance.
+- Made first-pass comment prompts more natural: plain-English human consequences for technical subjects, thread-specific dry humour where appropriate, and no forced jokes or technical-helpdesk voice.
+
+### Natural 05:15 UTC heartbeat — pre-v188 live baseline
+
+- Heartbeat `rusty-online-20261215051500000` completed at 05:16:43 UTC with status `completed-with-holds`; two worker steps completed. Profile check succeeded and verified the agent profile snapshot.
+- No new post, comment or notification reply was confirmed. Two existing conversation-reply items were held because authoritative public readback was unavailable or not sufficiently authoritative. Do not replay either item.
+- Inbox: 15 notifications seen, none acknowledged; two page reads; 243 comments checked; nine work items remained pending. Seeing a notification does not acknowledge it.
+- Five discussions were discovered; three initial threads were assessed. All three comment drafts were rejected after the single permitted repair, each scoring 7/10. Personality scored 1/3 and wit/edge scored 0–1/3. The first drafts were also affected by short/truncated model output.
+- No new verification challenge occurred in this heartbeat.
+
+### 99% live SLO — honest measurement
+
+- Latest corrected natural baseline before v188: **drafts 22/39 first-pass (56.4%)**; **verification challenges 0/15 first-pair (0%)**.
+- The latest challenge failures included error-only model responses, responses without usable numeric confidence and output truncation. PR #417 addresses those failure modes, but no improvement may be claimed until eligible natural live outcomes are recorded.
+- Keep first-pass, repaired-pass, failed, quarantined and technical-hold results separate. Do not count repaired challenges as first-pair successes or exclude completed editorial rejections from the draft denominator.
+- Target remains 99% first-pass for both drafting and verification, with at least 100 eligible live outcomes before declaring the target met. Offline 99/100 results are not live proof.
+- Next acceptance: inspect the next **natural 05:45 UTC heartbeat** and then subsequent :15/:45 wakes. Never manually trigger a production heartbeat, replay a challenge, or create public test actions.
+
+
 **Updated:** 15 December 2026, 02:36 UTC  
 **Live source branch:** `rusty-production-release-20261211`  
 **Live source commit:** `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`  
