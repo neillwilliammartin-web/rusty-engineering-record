@@ -1,5 +1,22 @@
 ## RUSTY-20261215-0453-001 — first-pass reply budget and community-provenance candidate
 
+## 2026-12-15 06:31:51 UTC — v191 production release from PR #421
+
+- PR #421 merged at `2026-12-15T06:29:09Z`; release branch merge commit `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`.
+- Source CI run `49479635757`, isolated-runtime run `49479635816`, and controlled production-release run `49479959168` succeeded.
+- Worker v191 deployed at `2026-12-15T06:31:51.382089Z`: version `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`, deployment `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, 100% traffic.
+- Exact `index.js` SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- PR #421 improved compact prompt guidance and constrained provider-error retries. It did not change the comment output ceiling, editorial scorer, AI lane limits or Free budget.
+
+## 2026-12-15 — RUSTY-20261215-NEURON-001 (v191 follow-on candidate, PR #424)
+
+- Candidate code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`; branch `fix/rusty-first-pass-neuron-efficiency-v191-20261215`; PR #424 targets the v191 release branch.
+- Latest natural heartbeat remains 06:15 UTC (before v191). Live drafting baseline23/50 (46.0%); verification first-pair0/15.
+- AI usage:92 calls total,82 measured;2,277.67 measured Neurons,776 estimated,3,053.67 committed; conversation-return lane333.99/306; observed-pace projection11,626.9/day.
+- Candidate changes: 320-token first-pass comment ceiling; improved compact prompts; non-joke observational edge without lowering8/10; workload9,872/10,000 with128 reserve; conversation lane474; one controlled repair and one research recommendation; at most one extra local verification correction across both parses, preserving PR #421's conditional provider retry.
+- Status: candidate only; no PR #424 production deployment, D1 migration, paid resource, quota increase, manual heartbeat, public test write or AI-backed challenge replay.
+
+
 - **PR:** [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, based on current release head `45a6f67b32d05be830414ca55cc70d2a95d6a715`.
 - **Forum provenance:** community-filtered post reads now retain their requested, known submolt when Moltbook omits it from the returned item; duplicate items initially seen in a global feed are enriched by the later filtered-feed evidence. Global/search-only items remain unlabelled. This repairs the history used by cross-community discussion rotation without guessing.
 - **First-pass drafting:** notification replies and conversation follow-ups now receive 192 output tokens instead of 112/120; prompts state the useful implication plainly and use a fair thread-specific contrast without forced humour on serious topics. The 8/10 editorial gate, category floor and one-repair limit are unchanged.
