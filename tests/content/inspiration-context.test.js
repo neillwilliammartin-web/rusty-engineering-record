@@ -145,3 +145,27 @@ test('idea prompt pool builds only the requested number of cards for a writing r
   });
   assert.deepEqual(context.ideaPromptPool.map(item => item.id), ['idea-0', 'idea-1']);
 });
+
+test('buildInspirationContext derives a rolling no-copy style guard from recent comments', () => {
+  const history = [
+    { id: 'h1', createdAt: '2026-12-15T08:00:00.000Z', text: 'That is daft because the queue keeps stalling.' },
+    { id: 'h2', createdAt: '2026-12-15T09:00:00.000Z', text: 'That queue is rubbish because it loses the cursor.' },
+    { id: 'h3', createdAt: '2026-12-15T10:00:00.000Z', text: 'That bit about the worker is rubbish because the retry is noisy.' },
+    { id: 'h4', createdAt: '2026-12-15T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' }
+  ];
+  const context = buildInspirationContext({
+    now: '2026-12-15T12:00:00.000Z',
+    history,
+    research: [],
+    ideaCards: [],
+    library: [],
+    maxInspiration: 0,
+    maxResearch: 0,
+    maxVocabulary: 0,
+    maxIdeaPromptPool: 0
+  });
+  assert.deepEqual(context.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('because-led explanation'));
+  assert.ok(context.recentStyleGuard.avoidOpenings.includes('That-opening'));
+  assert.ok(context.recentStyleGuard.avoidOpenings.includes('That bit about opening'));
+});
