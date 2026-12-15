@@ -12,23 +12,31 @@ function fakeD1() {
         return {
           async run() {
             let changes = 1;
-            if (sql.includes('rusty_research_records')) {
+            if (sql.startsWith('INSERT INTO rusty_research_records')) {
               const [id, kind, lane, subjectId, createdAt, updatedAt, payload] = values;
               if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
+            } else if (sql.startsWith('UPDATE rusty_research_records')) {
+              const [updatedAt, payload, id] = values;
+              const current = records.get(id);
+              if (!current) changes = 0;
+              else {
+                const parsed = JSON.parse(payload);
+                records.set(id, { ...current, updated_at: updatedAt, payload_json: payload, kind: parsed.kind ?? current.kind, lane: parsed.lane ?? current.lane, subject_id: parsed.subjectId ?? current.subject_id, created_at: parsed.createdAt ?? current.created_at });
+              }
             } else if (sql.includes('rusty_learning_records')) { const [id, postId, observedAt, score, payload] = values; if ([...learning.values()].some(x => x.post_id === postId)) throw new Error('UNIQUE constraint failed'); learning.set(id, { id, post_id: postId, observed_at: observedAt, score, payload_json: payload }); }
             else if (sql.includes('rusty_research_schedules')) schedules.set(values[0], values[1]);
             return { success: true, meta: { changes } };
           },
           async all() {
             if (sql.includes('rusty_research_records')) {
-              let rows = calls.filter(x => x.sql.startsWith('INSERT INTO rusty_research_records')).map(x => { const v = x.values; return { id: v[0], kind: v[1], lane: v[2], subject_id: v[3], created_at: v[4], payload_json: v[6] }; });
+              let rows = [...records.values()];
               let index = 0;
               const kindValue = sql.includes('kind = ?') ? values[index++] : null;
               const laneValue = sql.includes('lane = ?') ? values[index++] : null;
               if (kindValue !== null) rows = rows.filter(x => x.kind === kindValue);
               if (laneValue !== null) rows = rows.filter(x => x.lane === laneValue);
-              return { results: rows.sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0, values[index]).map(x => ({ payload_json: x.payload_json })) };
+              return { results: rows.sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)).slice(0, values[index]).map(x => ({ payload_json: x.payload_json })) };
             }
             if (sql.includes('rusty_learning_records')) return { results: [...learning.values()].slice(0, values[0]).map(x => ({ payload_json: x.payload_json })) };
             return { results: [] };
@@ -49,6 +57,29 @@ test('D1 adapter saves and filters research with bound values', async () => {
   assert.equal(found.length, 1);
   assert.equal(found[0].id, 'one');
   assert.equal(db.calls.every(call => !call.sql.includes('agent-candidate')), true);
+});
+
+test('research cache incorporates local saves without another D1 history read', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'rss-one', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:00:00.000Z', title: 'First item'
+  });
+  const first = await repo.listResearchRecords({ kind: 'rss-item', limit: 10 });
+  assert.deepEqual(first.map(item => item.id), ['rss-one']);
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.equal(historyReads(), 1);
+
+  await repo.saveResearchRecord({
+    id: 'rss-two', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:30:00.000Z', title: 'Second item'
+  });
+  const second = await repo.listResearchRecords({ kind: 'rss-item', limit: 10 });
+  assert.deepEqual(second.map(item => item.id), ['rss-two', 'rss-one']);
+  assert.equal(historyReads(), 1, 'a local save should update the cached bounded view instead of rescanning D1');
 });
 
 test('D1 adapter stores schedules and prevents duplicate learning for one post', async () => {
