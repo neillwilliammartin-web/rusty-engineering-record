@@ -777,8 +777,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const notificationReplyRepair = compactNotificationPrompt;
       const repairPurpose = communityRepair ? 'community-comment-repair'
         : notificationReplyRepair ? 'notification-reply-repair' : purpose;
-      // Community repairs have their own tightly capped daily lane. Other
-      // comment types never borrow that allocation or enlarge their own cap.
+      // Community and notification repairs use separately capped daily lanes.
+      // Other comment types never borrow those allocations or enlarge their own caps.
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : notificationReplyRepair ? repairedCommentOutputLimit
