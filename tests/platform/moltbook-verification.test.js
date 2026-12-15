@@ -1201,7 +1201,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
- assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
@@ -1718,7 +1718,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 384);
+  assert.equal(captured.input.max_tokens, 512);
   assert.match(captured.input.messages[0].content, /Choose two distinct finite source operands/u);
   assert.match(captured.input.messages[0].content, /flat, no extras/iu);
   assert.match(captured.input.messages[0].content, /OCR, units and counted nouns/u);
