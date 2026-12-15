@@ -1263,7 +1263,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   assert.equal(result.accepted, true);
   assert.match(prompt, /A short Gold example/u);
   assert.match(prompt, /A useful Silver example/u);
-  assert.match(prompt, /Study craft only; never copy wording/u);
+  assert.match(prompt, /Craft only; never copy/u);
   assert.match(prompt, /Third bounded example/u);
   assert.doesNotMatch(prompt, /Fourth must be excluded/u);
 });
@@ -1288,6 +1288,7 @@ for (const scenario of [
       kind: 'comment',
       purpose: scenario.purpose,
       compactPrompt: scenario.compactPrompt,
+      maxInputChars: scenario.purpose === 'notification-reply' ? 1_800 : 2_500,
       subject: 'A reply that needs a concrete point',
       sourceText: 'The discussion asks whether a claim has been independently checked.',
       writingBrief: {
@@ -1323,7 +1324,7 @@ for (const scenario of [
       }
     });
     assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-    assert.match(prompt, /Verified public example; study craft only/u);
+    assert.match(prompt, /Craft only; never copy/u);
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
