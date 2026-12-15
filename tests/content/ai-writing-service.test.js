@@ -863,7 +863,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement or cheeky challenge only when it grows naturally from the thread/i);
-      assert.ok(firstPrompt.includes('no mandatory but/yet/instead/however contrast'));
+      assert.doesNotMatch(firstPrompt, /mandatory but\\/yet\\/instead\\/however contrast/iu);
       assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement or cheeky challenge only when it grows naturally from the thread/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
@@ -1505,7 +1505,7 @@ for (const historical of [
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /fresh, thread-specific dry aside/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
+      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -1584,7 +1584,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
+      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
