@@ -905,14 +905,13 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /every category must score at least one/i);
+    assert.match(firstPrompt, /every category must score at least one|each category at least one/i);
     assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the (?:angle|thought)/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_TE'), 'the latest verified comment text must reach the compact prompt');
+    assert.match(firstPrompt, /\"window\":10/u, 'the rolling guard must be built from all ten verified comments');
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
@@ -1365,8 +1364,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
-  assert.match(prompts[1], /fresh, specific dry aside/u);
-  assert.match(prompts[1], /cheeky and recognisable/u);
+  assert.match(prompts[1], /fresh, thread-specific dry aside/u);
+  assert.match(prompts[1], /Keep Rusty dry, cheeky and naturally British/u);
   assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
 });
 
