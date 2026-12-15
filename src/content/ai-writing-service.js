@@ -338,7 +338,7 @@ function fitCompactWritingBrief(value, maxChars, {
     ).filter(item => item.premise || item.category) : [],
     recentHistory: Array.isArray(source.recentHistory) ? selectRecentWritingHistory(source.recentHistory,
       compactHistory ? (maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4) :
-        maxChars <= 600 ? 2 : 4
+        source.kind === 'comment' ? (maxChars <= 600 ? 2 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
     ).map(item => ({
       createdAt: briefText(item?.createdAt, 32),
       text: briefText(item?.text, maxChars <= 600 ? 90 : 110),
@@ -384,7 +384,7 @@ function fitCompactWritingBrief(value, maxChars, {
   } else if (JSON.stringify(compact).length > maxChars &&
       Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
     compact.recentHistory = preserveHistory
-      ? compact.recentHistory.slice(0, 4).map(item => ({
+      ? compact.recentHistory.slice(0, 10).map(item => ({
           createdAt: briefText(item.createdAt, 24),
           text: briefText(item.text, 54),
           category: briefText(item.category, 14),
@@ -1010,7 +1010,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   })).filter(item => item.category) : [],
             writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
-              ? selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+              ? selectRecentWritingHistory(compactBriefSource.recentHistory, inputLimit <= 4_299 ? 4 : 10).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
                   category: briefText(item?.category ?? item?.topicKey, 18),
                   premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
