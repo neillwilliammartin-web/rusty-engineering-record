@@ -2829,3 +2829,63 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
     attempt.localCheckFailures.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
 });
+
+
+test('normalises GPT-OSS numeric_confidence aliases without weakening the 0.95 floor', async () => {
+  const numericConfidence = {
+    operandA: 20, operandB: 5, operator: '-',
+    numeric_confidence: 0.99,
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
+    opE: 'slows by',
+    qE: 'What is the new speed?'
+  };
+  const prompts = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(numericConfidence), finish_reason: 'stop' };
+    }
+  });
+  let submitted = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => solver(c.challenge_text, { pass }),
+    fetchImpl: async (_url, init) => {
+      submitted += 1;
+      assert.equal(JSON.parse(init.body).answer, '15.00');
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(submitted, 1);
+  assert.equal(prompts.length, 2);
+  assert.equal(out.verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks), true);
+});
+
+test('ambiguous confidence aliases and values below 0.95 remain quarantined without submission', async () => {
+  for (const solution of [
+    { ...s, numeric_confidence: 0.99 },
+    { ...s, confidence: 0.99, numeric_confidence: 0.99 },
+    { ...s, numeric_confidence: 0.94 }
+  ]) {
+    let submissions = 0;
+    const solver = createWorkersAiChallengeSolver({
+      async run() { return { response: JSON.stringify(solution), finish_reason: 'stop' }; }
+    });
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+      solveChallenge: async (_text, { pass }) => solver(c.challenge_text, { pass }),
+      fetchImpl: async () => {
+        submissions += 1;
+        return response({ success: true });
+      }
+    });
+    const out = await handler({ success: true, data: { verification: c } });
+    assert.notEqual(out.status, 'verified');
+    assert.equal(submissions, 0);
+  }
+});
