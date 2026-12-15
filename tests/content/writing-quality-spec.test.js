@@ -268,7 +268,7 @@ test('an eight-point draft passes without lowering any category floor', () => {
 });
 
 test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
-  const review = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody checks the result.');
   assert.equal(review.total, 7);
   assert.equal(review.passed, false);
   const reasons = buildEditorialLessonReasons(review);
