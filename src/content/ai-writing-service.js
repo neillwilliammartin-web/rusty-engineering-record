@@ -198,6 +198,35 @@ function classifyProviderError(error) {
 }
 
 
+function captureFirstAttemptDiagnostics(diagnostics) {
+  const source = diagnostics && typeof diagnostics === 'object' ? diagnostics : {};
+  const reasons = Array.isArray(source.reasons)
+    ? [...new Set(source.reasons.filter(reason => typeof reason === 'string'))].slice(0, 8)
+    : [];
+  const captured = { reasons };
+  if (typeof source.valid === 'boolean') captured.valid = source.valid;
+  if (Number.isInteger(source.wordCount)) captured.wordCount = source.wordCount;
+  if (Number.isInteger(source.sentenceCount)) captured.sentenceCount = source.sentenceCount;
+  const review = source.editorialReview && typeof source.editorialReview === 'object'
+    ? source.editorialReview : null;
+  if (review) {
+    const scores = review.scores && typeof review.scores === 'object'
+      ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+          .filter(key => Number.isFinite(review.scores[key]))
+          .map(key => [key, review.scores[key]]))
+      : null;
+    captured.editorialReview = {
+      ...(scores ? { scores } : {}),
+      ...(Number.isFinite(review.total) ? { total: review.total } : {}),
+      ...(typeof review.passed === 'boolean' ? { passed: review.passed } : {}),
+      ...(Array.isArray(review.failedCategories)
+        ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
+        : {})
+    };
+  }
+  return captured;
+}
+
 function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
@@ -750,7 +779,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxInputChars: communityRepair ? 1_400 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
         repairAttempt: repairAttempt + 1 });
-      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
+      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
@@ -786,7 +815,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactPrompt, repairAttempt: repairAttempt + 1
       });
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason,
-        firstAttemptDiagnostics: { reasons } };
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     };
     const commentVoiceExamples = kind === 'comment' && !compactNotificationPrompt && !compactDiscussionPrompt && !compactCommunityRepairPrompt
       ? `Style example: “That’s a brave theory; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
