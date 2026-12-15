@@ -955,12 +955,12 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening.*observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney and adult humour are welcome when natural/i);
-    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English|plain language/i);
+    assert.match(firstPrompt, /plain, everyday (?:British )?English|plain-English answer|plain everyday English|plain language/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.match(firstPrompt, /dry, memorable turn the default/i);
+      assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /without forcing humour|without forcing a gag/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /translate specialist ideas into plain language/i);
