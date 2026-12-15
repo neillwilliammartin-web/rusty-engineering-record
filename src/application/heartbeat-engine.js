@@ -482,15 +482,11 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
 
   const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
   const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
-  const retryableReason = candidate.state === 'queued' ||
-    candidate.reason === 'ai-post-exhausted' ||
-    candidate.reason === 'ai-post-neuron-budget-reservation-denied' ||
-    candidate.reason === 'resource-exhausted' ||
-    candidate.reason === 'ai-post-daily-neuron-quota-exhausted' ||
-    candidate.reason === 'moltbook-post-cooldown' ||
-    candidate.reason === 'utc-daily-post-limit-reached' ||
-    Number(payload.postDraftTechnicalRetryCount ?? 0) === 1;
-  if (!alreadyPending && (recoveryCount !== 0 || !retryableReason)) return false;
+  // The caller only supplies queued/deferred slot jobs. Their internal hold
+  // reason is deliberately not used as a proxy for whether a post was sent:
+  // absence of draft text/ID and the authoritative no-intent read are the
+  // safety boundary. Any such missed slot gets at most one carry-over.
+  if (!alreadyPending && recoveryCount !== 0) return false;
 
   const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
   if (candidate.nextAttemptAt && !Number.isFinite(nextAttemptMs)) return false;
