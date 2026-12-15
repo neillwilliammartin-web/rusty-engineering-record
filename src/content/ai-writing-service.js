@@ -759,6 +759,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         };
       }
     }
+    if (kind === 'comment' && recentCommentStyleGuard && (
+      recentCommentStyleGuard.avoidTerms?.length || recentCommentStyleGuard.avoidFrames?.length || recentCommentStyleGuard.avoidOpenings?.length
+    )) {
+      const guard = {
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 3, 20),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 2, 28),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 28)
+      };
+      brief.recentStyleGuard = guard;
+      const guardRule = 'Rolling last-10-comment cooldown: avoid terms [' + guard.avoidTerms.join(', ') +
+        '], frames [' + guard.avoidFrames.join(', ') + '], openings [' + guard.avoidOpenings.join(', ') +
+        ']. Change the thought and sentence shape; never swap in near-synonyms.';
+      brief.rules = [guardRule, ...(Array.isArray(brief.rules) ? brief.rules : [])].slice(0, 8);
+    }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
       purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
