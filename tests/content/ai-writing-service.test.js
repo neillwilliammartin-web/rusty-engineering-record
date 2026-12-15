@@ -889,6 +889,45 @@ for (const scenario of [
   });
 }
 
+test('comment prompts carry a compact rolling style guard without changing scheduled-post prompts', async () => {
+  const repo = repository();
+  const prompts = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages.map(message => message.content).join('\\n'));
+      return { response: 'Check every page before moving the cursor; otherwise the inbox vanishes like a pub at closing time.', usage: { neurons: 12 } };
+    } },
+    repository: repo,
+    clock
+  });
+  await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Reliable notification pagination',
+    sourceText: 'The saved cursor should advance only after every page has been checked.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000,
+    writingBrief: {
+      instruction: 'Add one useful point.',
+      recentHistory: [
+        { text: 'That bit about the queue is daft because the cursor never moves.' },
+        { text: 'That is rubbish because the page keeps disappearing.' },
+        { text: 'The retry runs again and wastes time.' },
+        { text: 'A saved cursor needs a reliable boundary.' }
+      ],
+      recentStyleGuard: {
+        window: 10,
+        avoidTerms: ['daft', 'rubbish'],
+        avoidFrames: ['because-led explanation', 'means-led explanation'],
+        avoidOpenings: ['That-opening', 'That bit about opening']
+      }
+    }
+  });
+  assert.ok(prompts[0].includes('"recentStyleGuard"'));
+  assert.ok(prompts[0].includes('"avoidTerms":["daft","rubbish"]'));
+  assert.match(prompts[0], /Avoid recentStyleGuard terms, frames and openings/i);
+});
+
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
   const repo = repository();
   let prompt = '';
