@@ -128,6 +128,7 @@ function technicalLanguageTokens(value) {
 }
 
 const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const GROUNDED_COMMENT_COMIC_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -192,6 +193,10 @@ export function scoreMoltbookEditorialDraft(text, {
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  // Comment wit needs an observable thread-grounded joke or a fair contrast
+  // anchored in the source. Generic transition words alone do not earn a top score.
+  const hasGroundedCommentComicTurn = GROUNDED_COMMENT_COMIC_CUES.test(clean) ||
+    (hasContrast && seedOverlap >= 0.18);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
@@ -202,7 +207,7 @@ export function scoreMoltbookEditorialDraft(text, {
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
-      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+      : (hasGroundedCommentComicTurn || (witty && (hasContrast || argumentative || hasQuestion)) ? 2
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
