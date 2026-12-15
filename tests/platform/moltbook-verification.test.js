@@ -1136,7 +1136,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  } });
  assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
  assert.equal(calls, 0);
- const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
+ const parsed = await solver('x'.repeat(400), { pass: 2 });
  assert.equal(parsed.operandA, 20);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
