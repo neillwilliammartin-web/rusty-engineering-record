@@ -195,7 +195,7 @@ test('every historical verification reason alias maps to a concrete compact live
       previousFailures: [{ status: 'quarantined', reason, solverAttempts: [] }]
     });
     assert.match(capturedPrompt, /^Rule: (?!undefined$).+/mu, 'missing compact lesson for ' + reason);
-    assert.doesNotMatch(capturedPrompt, /Rule:\\s*undefined/u, 'undefined lesson for ' + reason);
+    assert.doesNotMatch(capturedPrompt, /Rule:\s*undefined/u, 'undefined lesson for ' + reason);
   }
 });
 
