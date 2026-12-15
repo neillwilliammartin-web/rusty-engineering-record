@@ -2132,7 +2132,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'answer-out-of-range': 'Recalculate; check range.'
 });
 
-function buildCompactVerificationLearningGuidance(records = []) {
+function buildCompactVerificationLearningGuidance(records = [], maximumCharacters = 850) {
   const compactRules = {
     'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
     'numeric-operand-evidence-mismatch': 'Keep compound numbers whole.',
@@ -2159,10 +2159,14 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
-    'challenge-solution-failed-local-checks': 'A local evidence check failed: re-read the source and correct the exact evidence mismatch; hold if it remains ambiguous.'
+    'platform-rejected-reason': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
+    'challenge-solution-failed-local-checks': 'A local evidence check failed: re-read the source and correct the exact evidence mismatch; hold if it remains ambiguous.',
+    'successful-method': 'A verified method is a precedent only; independently re-derive the current operands and never copy an answer.',
+    'unknown': 'Unknown prior hold: use only current source evidence and quarantine any unclear operand, unit, operation or direction.'
   });
   const knownChecks = new Set([
     ...Object.keys(VERIFICATION_LESSON_GUIDANCE),
+    ...Object.keys(VERIFICATION_REASON_LESSON_GUIDANCE),
     ...Object.keys(compactRules),
     ...Object.keys(compactReasonRules)
   ]);
@@ -2199,7 +2203,17 @@ function buildCompactVerificationLearningGuidance(records = []) {
     lessons.push('Rule: A previous verified method used ' + operation +
       '; treat it only as a precedent. Re-derive current operands, units, operation and direction from this challenge; never copy old values or answer.');
   }
-  return lessons.join('\n');
+  // Keep whole lessons only: never truncate an instruction. The base
+  // solver prompt retains every non-negotiable evidence and safety invariant.
+  const bounded = [];
+  let used = 0;
+  for (const lesson of lessons) {
+    const cost = lesson.length + (bounded.length ? 1 : 0);
+    if (used + cost > Math.max(0, maximumCharacters)) break;
+    bounded.push(lesson);
+    used += cost;
+  }
+  return bounded.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
@@ -2324,7 +2338,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_200) return null;
     const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
-    const lessons = buildCompactVerificationLearningGuidance(previousFailures);
+    const lessons = buildCompactVerificationLearningGuidance(previousFailures, lessonBudget);
     const hasLearning = lessons.length > 0;
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
