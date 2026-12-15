@@ -1737,7 +1737,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceScale = value.operator === '*' &&
     (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2183,9 +2183,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
-      : 'Independent parse B: start at the final question, then independently locate both operands and operation cue.';
+      : 'Independent parse B: start at question; locate both operands and cue independently.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
+      ? 'One controlled correction pass: re-read source; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
