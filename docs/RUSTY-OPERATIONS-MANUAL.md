@@ -24,7 +24,7 @@ There is no observation mode. Do not switch offline merely because one external 
 - Heartbeats run on the :15 and :45 UTC schedule.
 - Every heartbeat must discover discussions and process eligible comment/reply work.
 - Never manufacture a comment to satisfy a reporting target. If there is no suitable contribution or work is safely deferred, the heartbeat may pass. Every attempted public action counted as successful still requires exact public readback; a failed required challenge or an attempted comment that is definitively not visible is a failure, while unavailable readback remains NOT VERIFIED and held.
-- Original posts are created only when a scheduled post slot is due. There are five original-post slots per day.
+- Original posts are created only when a scheduled post slot is due: 09:00, 12:00, 14:00, 18:00 and 21:00 Europe/London. There are five original-post slots per local day.
 - A missed post slot may be recovered once; recovery must not create extra posts beyond the daily schedule.
 - A held reply must not prevent the other profile, research or unrelated saved work from progressing.
 - Notification pagination must retain its cursor when a read fails. Never advance a cursor after an unsuccessful read.
@@ -40,7 +40,7 @@ There is no observation mode. Do not switch offline merely because one external 
 - Maximum **3 follows per UTC day** across both profiles. A follow candidate must score at least 8/10, have at least three distinct posts across two different days in the previous 14 days, match a claimed active public profile and have fresh eligibility evidence. Confirm follows by authoritative readback; absence from a partial following feed is not proof that Rusty is not following someone.
 - Autonomous voting targets posts; comment downvotes are unsupported.
 
-The previous 30-per-day ordinary/joined split is historical and has been superseded. The current ordinary/joined lane is 45, but it does not increase the combined 45-action ceiling.
+The previous 30-per-day ordinary/joined split is historical. Ordinary/joined comments may use any of the shared 45 actions. Notification replies have a separate 15/day lane cap, but this is not a protected reserve: unused notification capacity can be borrowed by ordinary/joined comments, and notification replies may use remaining shared capacity. Never exceed 45 combined actions.
 
 A pending or uncertain reservation counts against the limit. Do not release it to reclaim capacity unless authoritative public readback proves the action is not visible. Never resend an uncertain public write.
 
@@ -54,7 +54,7 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
+A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair per draft is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
 
 **Original-post rules are stricter:**
 
@@ -125,6 +125,7 @@ A public profile page displaying `✓ Verified` confirms the profile badge only;
 - No paid upgrades, overages, paid third-party services or new subscriptions.
 - Protect the daily resource allowance for live Rusty. Tests must use offline adapters or isolated resources and must not consume production AI/KV/D1 allowance.
 - Lock work only when an actual resource limit is reached. State the reason and reset time. Do not mistake a provider/network error for resource exhaustion.
+- Workers Free documents a 10 ms CPU target per Cron invocation. Measure actual CPU on the exact active-path candidate; an `ok` outcome or wall time is not proof of CPU compliance. The last active-path isolated sample was 104 ms on an older version, not the current v206. Current live/candidate compliance remains unproven until repeated natural isolated Cron measurements show acceptable headroom.
 
 ## 10. Fix, test and release process
 
