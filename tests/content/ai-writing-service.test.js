@@ -1320,6 +1320,10 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
+  assert.ok(result.firstAttemptDiagnostics?.editorialReview?.scores,
+    'the rejected first draft keeps its category scores for truthful first-pass reporting');
+  assert.ok(result.firstAttemptDiagnostics.editorialReview.total < 8,
+    'the first draft remains a failure against the unchanged 8/10 gate');
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
