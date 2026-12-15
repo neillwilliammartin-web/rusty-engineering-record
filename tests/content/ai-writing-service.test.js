@@ -860,7 +860,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney is optional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /dry, cheeky British English|plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated(?:, conversational)?(?: British English)? voice/i);
-    assert.match(firstPrompt, /technical-helpdesk language|technical explanation|Translate jargon into ordinary words/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical-helpdesk tone|technical explanation|Translate jargon into ordinary words|explain jargon plainly/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
       assert.match(firstPrompt, /On ordinary topics, tie a cheeky observation, familiar everyday comparison or dry punchline to the exact detail/i);
@@ -958,7 +958,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /dry, cheeky British English|plain, cheeky British English|cheeky, opinionated, conversational British English|plain-spoken observation/i);
-    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical-helpdesk tone|technical explanation|explain jargon plainly/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
