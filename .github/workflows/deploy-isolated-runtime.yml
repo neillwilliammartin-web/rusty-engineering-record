@@ -262,6 +262,7 @@ jobs:
           [[ -n "$phase_one_instance" ]] || { echo "::error::D1 replay did not return the writer isolate identity."; exit 1; }
           echo "RUSTY_ISOLATED_PHASE_ONE_INSTANCE=$phase_one_instance" >> "$GITHUB_ENV"
 
+          # This endpoint is a side-effect-free guard check; never retry a worker-level failure.
           # This endpoint is read-only and blocks outbound requests. Retry only a
           # Cloudflare-generated 1042 edge response (the request did not reach a Worker).
           status=""
