@@ -217,7 +217,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
   assertUsesIndex(
     database,
     'Running jobs for stale-run inspection',
-    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000",
     'idx_rusty_runtime_jobs_state_created'
   );
   assertUsesIndex(
