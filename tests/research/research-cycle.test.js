@@ -271,7 +271,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('cheeky observation, everyday comparison or dry punchline')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
