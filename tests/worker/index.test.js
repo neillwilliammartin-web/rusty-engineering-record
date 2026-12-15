@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 
-function d1Row(payload) {
+function d1Row(payload, aiQuotaLock = null) {
   const calls = [];
   return {
     calls,
@@ -12,7 +12,12 @@ function d1Row(payload) {
         calls.push(sql);
         return { bind(...values) {
           calls.push(values);
-          return { async first() { return { payload_json: JSON.stringify(payload) }; } };
+          return { async first() {
+            return {
+              payload_json: JSON.stringify(payload),
+              ai_quota_lock_payload_json: aiQuotaLock ? JSON.stringify(aiQuotaLock) : null
+            };
+          } };
         } };
       }
     }
@@ -87,6 +92,52 @@ test('a persisted D1 row-read exhaustion lock remains labelled as D1 on later wa
   assert.equal(result.result.reason, 'Cloudflare D1 daily row-read allowance exhausted');
   assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
   assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+});
+
+test('a persisted Workers AI Neuron exhaustion lock puts Rusty OFFLINE until UTC midnight', async () => {
+  const env = d1Row(
+    { mode: 'online', version: 7 },
+    {
+      dayUtc: '2026-12-15',
+      lockedAt: '2026-12-15T16:20:00.000Z',
+      resetAt: '2026-12-16T00:00:00.000Z',
+      reason: 'cloudflare-daily-neuron-quota-exhausted',
+      model: '@cf/google/gemma-4-26b-a4b-it'
+    }
+  );
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T17:30:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.reason, 'Cloudflare Workers AI daily Neuron allowance exhausted');
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare Workers AI daily Neuron allowance');
+  assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+  assert.equal(env.calls.length, 2, 'the operation-mode and AI lock are read in one D1 query');
+  assert.match(env.calls[0], /LEFT JOIN rusty_runtime_records AS ai_quota_lock/u);
+});
+
+test('an expired or malformed Workers AI lock does not keep Rusty OFFLINE', async () => {
+  for (const lock of [
+    {
+      dayUtc: '2026-12-14',
+      lockedAt: '2026-12-14T16:20:00.000Z',
+      resetAt: '2026-12-15T00:00:00.000Z',
+      reason: 'cloudflare-daily-neuron-quota-exhausted'
+    },
+    {
+      dayUtc: '2026-12-15',
+      lockedAt: '2026-12-15T16:20:00.000Z',
+      resetAt: '2026-12-15T23:00:00.000Z',
+      reason: 'cloudflare-daily-neuron-quota-exhausted'
+    }
+  ]) {
+    const result = await readOperationModePreflight({
+      env: d1Row({ mode: 'online', version: 7 }, lock),
+      now: Date.parse('2026-12-15T17:30:00.000Z')
+    });
+    assert.equal(result, null);
+  }
 });
 
 test('unreadable or missing operation-mode state holds the invocation without declaring OFFLINE', async () => {
