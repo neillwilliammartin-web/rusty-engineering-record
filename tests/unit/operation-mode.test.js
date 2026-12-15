@@ -98,6 +98,21 @@ test('a non-resource stop reason cannot take Rusty offline', () => {
   assert.equal(state.offUntil, null);
 });
 
+test('legacy observation stop cannot take Rusty OFFLINE without explicit D1 read-limit evidence', () => {
+  const state = stopObservationMode(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted'
+  );
+  assert.equal(state.mode, 'online');
+  assert.equal(state.offUntil, null);
+  assert.throws(() => lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted'
+  ), /only an account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
+});
+
 test('legacy or Workers AI allowance locks cannot take the whole Worker offline', () => {
   const legacyAiLock = normalizeOperationModeState({
     mode: 'offline',
