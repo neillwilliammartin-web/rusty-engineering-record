@@ -1491,11 +1491,23 @@ test('scheduled post prompt selects the three newest approved writing examples',
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   }) });
+  const publicEvidence = (id, verificationStatus = 'verified') => ({
+    actionId: 'post-action-' + id,
+    remoteId: 'moltbook-' + id,
+    verificationStatus,
+    readbackAt: '2026-12-15T08:30:00.000Z',
+    evidence: 'exact public post readback confirmed'
+  });
   const records = [
-    { id: 'example-newest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z' },
-    { id: 'example-second', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z' },
-    { id: 'example-third', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z' },
-    { id: 'example-oldest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z' }
+    // Newer legacy editorial approvals have no publication evidence and must not be
+    // presented to Gemma as successful public examples.
+    { id: 'legacy-unconfirmed', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'LEGACY UNCONFIRMED EXAMPLE', createdAt: '2026-12-15T09:00:00.000Z' },
+    { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
+      publicEvidence: publicEvidence('pending', 'pending') },
+    { id: 'example-newest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
+    { id: 'example-second', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z', publicEvidence: publicEvidence('second') },
+    { id: 'example-third', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z', publicEvidence: publicEvidence('third') },
+    { id: 'example-oldest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z', publicEvidence: publicEvidence('oldest') }
   ];
   let capturedExamples = [];
   const writing = { async draftPost(input) {
@@ -1515,9 +1527,13 @@ test('scheduled post prompt selects the three newest approved writing examples',
     'SECOND NEWEST APPROVED EXAMPLE',
     'THIRD NEWEST APPROVED EXAMPLE'
   ]);
+  assert.ok(capturedExamples.every(item =>
+    item.publicationConfirmed === true && item.verificationStatus === 'verified'
+  ), 'only publicly confirmed and verified examples may be called successful');
+  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE/u.test(item.text)), false);
 });
 
-test('heartbeat performs exactly one controlled editorial rewrite and stores an approved example', async () => {
+test('heartbeat performs one controlled editorial rewrite and stores a successful example only after verified public readback', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -1578,6 +1594,9 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(examples[0].status, 'approved');
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText.slice(0, 220));
+  assert.equal(examples[0].publicEvidence.actionId, post.id);
+  assert.equal(examples[0].publicEvidence.verificationStatus, 'verified');
+  assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
 
