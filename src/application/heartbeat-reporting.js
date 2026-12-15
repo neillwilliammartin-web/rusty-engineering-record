@@ -119,6 +119,14 @@ function sumEventDetail(events, type, key) {
   }, 0);
 }
 
+function maxEventDetail(events, type, key) {
+  return events.reduce((maximum, event) => {
+    if (event.type !== type) return maximum;
+    const value = Number(event.details?.[key]);
+    return Number.isFinite(value) && value > maximum ? value : maximum;
+  }, 0);
+}
+
 function countTrueEventDetail(events, type, key) {
   return countEvents(events, event => event.type === type && event.details?.[key] === true);
 }
@@ -308,10 +316,10 @@ export function buildHeartbeatReport({
     notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen'),
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
-    unreadNotificationsReported: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
+    unreadNotificationsReported: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
     notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead'),
     notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining'),
-    notificationPostsAvailable: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
+    notificationPostsAvailable: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
     notificationPostsSelected: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
     notificationPostsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked'),
     notificationPostContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage'),

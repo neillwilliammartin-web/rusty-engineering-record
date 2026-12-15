@@ -713,6 +713,7 @@ export function createMoltbookNotificationSynchronizer({
       // markers are advisory only and must never make Rusty go quiet: only the
       // actual shared free-resource ledger may deny an AI draft.
       summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
+      summary.notificationDraftPacingAvailable = summary.notificationReplyDraftBudget > 0;
 
       if (homeReadStatus === 'failed') {
         summary.warnings.push('Moltbook /home could not be checked; public notifications will still be processed.');

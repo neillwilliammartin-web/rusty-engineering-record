@@ -770,13 +770,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     } catch (error) { summary.warnings.push(`conversation-list:${error.message}`); }
   }
 
-  // Following is account-wide, so the shared planner may run on either profile.
-  if (await due('follow-planning')) {
+  // New agent evidence is acted on in the same cycle; Profile B also revisits
+  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
+  const followPlanningDue = await due('follow-planning');
+  if (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       const followRetryDelay = summary.followPlanningRetryAt
         ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
-        : settings.followPlanningIntervalMs ?? 7200000;
+        : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
       await schedule('follow-planning', followRetryDelay);
     } catch (error) {
       summary.followPlanning = { status: 'failed', reason: error?.code ?? error?.name ?? 'follow-planning-failed' };
@@ -931,13 +933,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread and make one sharp, memorable point. On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
-            maxOutputTokens: 256,
+            maxOutputTokens: 320,
             maxInputChars: 5_200,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
