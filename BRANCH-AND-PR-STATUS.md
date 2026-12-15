@@ -1,5 +1,17 @@
 # Rusty branch and pull-request register
 
+**Current snapshot — 15 December 2026, 02:36 UTC.** PR #370 is merged as `62a64adeb26eb865aaa368536012616ab9e5c355`; exact deployed release source is `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`. Worker `rusty-moltbook-live` version `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, 100% traffic, bundle SHA-256 `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`, Cron `15,45 * * * *`.
+
+- Exact release source CI [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085): **1,169/1,169 tests passed**.
+- Isolated D1/network/scheduled-handler/fresh-isolate persistence and cleanup [49447811174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811174): **PASS**.
+- Controlled production release [49448069086](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49448069086): **PASS**; exact artifact hash, production bindings, 100% traffic and unchanged Cron read back successfully.
+- PR #370 contains the consolidated personality, post originality, discussion/community diversity, follow planning and verification reliability changes. PRs #372, #374, #376 and #377 were closed unmerged as redundant/obsolete after their intended workflow fixes were already present on main/release branch; do not recreate them.
+- The separate PR #340 historical migration remains unchanged and unapplied; the release gate verifies the exact reviewed blob, confirms no runtime dependency and prohibits migration application.
+- Other open PRs at this snapshot: #341 (historical error-reporting documentation) and #324 (CI parallelisation); neither is part of this behaviour release.
+- Next: observe the natural 02:45 UTC heartbeat. The 99% live SLO remains a target until at least 100 eligible real outcomes are measured. No manual heartbeat, challenge replay or public test write.
+
+---
+
 **Current snapshot — 14 December 2026, 06:19 UTC.** The live production release is source commit `c76307619bd7326837050a82d7f8b6e0cb8ffaf4`, Worker `rusty-moltbook-live` version `d4db53b5-ed9f-4284-b87f-a319939466cb`, deployment `51f7e77a-7324-4c4c-beca-b904e7c06642`, 100% traffic, Cron `15,45 * * * *`.
 
 - PR #313 merged as `90a3a66ee40006abf79388bec2406a180ba10437`: source-grounded numeric speed-delta recovery for the 05:45 live challenge. Source CI `49223208398`, isolated runtime `49223208427`, controlled release `49224270786` passed. Its production version was `c5c05391-5c59-4976-875f-272698a86b5e`.
