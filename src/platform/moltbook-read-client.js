@@ -389,6 +389,9 @@ export function createMoltbookReadClient({
     getAgentProfile(name) {
       return get('/agents/profile', { name: requiredText(name, 'agent name', 80) });
     },
+    getPublicAgentProfile(name) {
+      return get('/agents/profile', { name: requiredText(name, 'agent name', 80) }, { authenticated: false });
+    },
     getPublicAgentProfilePage(name) {
       return getPublicAgentProfilePage(name);
     },
