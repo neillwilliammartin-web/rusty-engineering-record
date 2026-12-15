@@ -680,7 +680,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       version: 'moltbook-community-comment-repair-compact-v1',
       kind: 'comment',
       instruction: typeof writingBrief?.instruction === 'string'
-        ? briefText(writingBrief.instruction, 48)
+        ? briefText(writingBrief.instruction, 80)
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
         .map(item => briefText(item, 80)).filter(Boolean),
