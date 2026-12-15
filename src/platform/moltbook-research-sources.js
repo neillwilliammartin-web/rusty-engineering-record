@@ -214,9 +214,19 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
-          return await client.getPosts({
+          const response = await client.getPosts({
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
+          // Some feed responses omit the community on each post even though the
+          // request was explicitly scoped to one submolt. Preserve that request
+          // provenance so forum diversity survives ranking, saved jobs and
+          // public-action readback.
+          return {
+            posts: postsFrom(response).map(post => ({
+              ...post,
+              submolt_name: submoltNameFrom(post) ?? submolt
+            }))
+          };
         } catch {
           return { posts: [] };
         }
