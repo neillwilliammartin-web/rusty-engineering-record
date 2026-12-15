@@ -827,7 +827,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             cockneyVocabulary: briefLimit <= 1_500 ? [] : Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
             inspiration: briefLimit <= 1_500 || repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
             research: briefLimit <= 1_500 ? [] : Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-              title: briefText(item?.title, 30), summary: briefText(item?.summary, 34)
+              title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
             })).filter(item => item.title || item.summary) : [],
             // A post idea may contribute a broad category only; never pass its premise into a reply.
             ideaPromptPool: briefLimit <= 1_500 || repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
