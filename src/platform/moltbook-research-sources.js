@@ -94,6 +94,21 @@ function activity(post) {
   return Math.max(0, Math.min(10, upvotes * 0.2 + comments * 0.5));
 }
 
+function isTransientPublicReadFailure(error) {
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  return ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+    [500, 502, 503, 504].includes(status);
+}
+
+async function readPublicPostsAfterTransientFailure(client, options) {
+  try {
+    return await client.getPosts(options);
+  } catch (error) {
+    if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
+    return client.getPublicPosts(options);
+  }
+}
+
 export function createMoltbookResearchSources({ client, interests = [] } = {}) {
   if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
@@ -108,7 +123,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // discard the other successful reads.
       const feedResults = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
         try {
-          return await client.getPosts({ sort, limit });
+          return await readPublicPostsAfterTransientFailure(client, { sort, limit });
         } catch {
           return null;
         }
@@ -171,9 +186,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // Treat each feed as an independent source. A single flaky new/hot
       // endpoint must not discard a healthy rising feed (or vice versa).
       const baseFeedResults = await Promise.allSettled([
-        client.getPosts({ sort: 'new', limit }),
-        client.getPosts({ sort: 'hot', limit }),
-        client.getPosts({ sort: 'rising', limit })
+        readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
+        readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),
+        readPublicPostsAfterTransientFailure(client, { sort: 'rising', limit })
       ]);
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
@@ -231,7 +246,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
-          const response = await client.getPosts({
+          const response = await readPublicPostsAfterTransientFailure(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
           // Some Moltbook feed responses omit their community field. Preserve
@@ -356,8 +371,16 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       return { available: true, post, comments: flattened };
     },
 
-    getAgentProfile(name) {
-      return client.getAgentProfile(name);
+    async getAgentProfile(name) {
+      try {
+        return await client.getAgentProfile(name);
+      } catch (error) {
+        // Profile data is public. Retry only transient network/upstream failures
+        // through the official endpoint without forwarding Rusty's bearer token.
+        if (!isTransientPublicReadFailure(error) ||
+            typeof client.getPublicAgentProfile !== 'function') throw error;
+        return client.getPublicAgentProfile(name);
+      }
     },
 
     getFollowingOverview(options) {
