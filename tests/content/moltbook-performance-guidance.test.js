@@ -10,10 +10,11 @@ test('notification reply writing brief enforces one complete sentence of no more
   });
   const result = await adapter({ notification: { content: 'A comment.' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.maxOutputTokens, 112);
   assert.equal(received.writingBrief.maxWords, 25);
-  assert.equal(received.writingBrief.preferredWords, '8–20 words');
-  assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
+  assert.equal(received.writingBrief.preferredWords, '8–18 words');
+  assert.match(received.writingBrief.instruction, /one complete, useful 8–18-word sentence \(4–25 maximum\)/u);
+  assert.match(received.writingBrief.instruction, /one precise detail, a useful reason or consequence, and a natural thread-specific dry turn/u);
 });
 
 
@@ -25,10 +26,11 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 56);
+  assert.equal(received.maxOutputTokens, 96);
   assert.equal(received.retryAttempt, 1);
-  assert.equal(received.writingBrief.preferredWords, '6–14 words');
-  assert.match(received.writingBrief.instruction, /format-repair attempt/u);
+  assert.equal(received.writingBrief.preferredWords, '8–18 words');
+  assert.match(received.writingBrief.instruction, /Repair the reply once/u);
+  assert.match(received.writingBrief.instruction, /answer the exact point/u);
 });
 
 test('notification reply adapter rejects multi-sentence output even when the general comment writer accepts it', async () => {
