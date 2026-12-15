@@ -384,8 +384,8 @@ export function createRustyWorkerRuntime(env, {
     const reliability = classifyWritingDraftOutcome(result, kind);
     const {
       candidateProduced, outcomeClass, qualityCheckCompleted,
-      qualityCheckPassed, sloEligible, sloPass, sloFirstPass, sloRepairedPass,
-      sloTargetPercent, sloVersion
+      qualityCheckPassed, sloEligible, sloPass, sloFirstPass, sloFinalPass, sloRepairedPass,
+      sloTargetPercent, sloTargetMetric, sloVersion
     } = reliability;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
@@ -413,7 +413,9 @@ export function createRustyWorkerRuntime(env, {
       sloEligible,
       sloPass,
       sloFirstPass,
+      sloFinalPass,
       sloRepairedPass,
+      sloTargetMetric,
       qualityCheckCompleted,
       qualityCheckPassed,
       candidateProduced,
