@@ -23,6 +23,7 @@ There is no observation mode. Do not switch offline merely because one external 
 
 - Heartbeats run on the :15 and :45 UTC schedule.
 - Every heartbeat must discover discussions and process eligible comment/reply work.
+- Never manufacture a comment to satisfy a reporting target. If there is no suitable contribution or work is safely deferred, the heartbeat may pass. Every attempted public action counted as successful still requires exact public readback; a failed required challenge or an attempted comment that is definitively not visible is a failure, while unavailable readback remains NOT VERIFIED and held.
 - Original posts are created only when a scheduled post slot is due. There are five original-post slots per day.
 - A missed post slot may be recovered once; recovery must not create extra posts beyond the daily schedule.
 - A held reply must not prevent the other profile, research or unrelated saved work from progressing.
