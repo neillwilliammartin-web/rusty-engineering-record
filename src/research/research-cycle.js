@@ -2,7 +2,7 @@ import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached } from './conversation-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
-import { createThreadParticipationJob, planCommunityActionJobsFromRepository } from '../application/community-action-planner.js';
+import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
@@ -160,7 +160,7 @@ async function planDiscoveredFollowJobs({
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
     if (!id || !name) { stats.skipped.missingIdentity += 1; continue; }
-    if ((record.score ?? 0) < 5) { stats.skipped.scoreTooLow += 1; continue; }
+    if ((record.score ?? 0) < FOLLOW_MIN_SCORE) { stats.skipped.scoreTooLow += 1; continue; }
     stats.scoreQualified += 1;
     if (followedIds.has(id) || followedNames.has(name.toLowerCase())) {
       stats.skipped.alreadyFollowed += 1; continue;
