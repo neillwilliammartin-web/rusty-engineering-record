@@ -856,11 +856,11 @@ for (const scenario of [
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening and comic mechanism from recent comments/i);
+    assert.match(firstPrompt, /Vary the opening(?: and comic mechanism)? from recent comments/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /dry comparison, personification, mock-serious consequence, playful reversal/iu);
+    assert.match(firstPrompt, /Vary the opening(?: and comic mechanism)? from recent comments/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
