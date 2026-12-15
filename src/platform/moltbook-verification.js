@@ -1729,7 +1729,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const distinctForceSource = asksForce && !hasForceDirection &&
     containsNoisyTerm(challengeText, ['another', 'second', 'different', 'separate', 'other']) &&
     containsNoisyTerm(challengeText, ['claw', 'force', 'push', 'pull', 'vector', 'source']);
-  const explicitForceReduction = value.operator === '-' && !distinctForceSource &&
+  const explicitForceReduction = value.operator === '-' &&
+    (!distinctForceSource || operationCueMatches(/grabs?away/u, rawEvidence.operation + ' ' + challengeText)) &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' && !distinctForceSource &&

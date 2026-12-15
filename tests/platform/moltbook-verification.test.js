@@ -653,7 +653,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
-    assert.match(prompt, /valid only for the same named source/iu);
+    assert.match(prompt, /require the same named source/iu);
     assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25).'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
@@ -2761,7 +2761,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite source-grounded numeric operands/u);
-  assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
+  assert.match(prompt, /quote full number phrases, units and counted nouns in aE\/bE/u);
   assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
@@ -2798,7 +2798,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     ] }] }]
   });
   assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
-  assert.ok(prompt.includes('total alone is not an operation cue'));
+  assert.ok(prompt.includes('“total” alone is not an operation cue'));
 });
 
 test('normalizes the Workers AI numeric_confidence alias without relaxing confidence validation', async () => {
@@ -2871,8 +2871,8 @@ test('a grounded ambiguous force vector stays safely quarantined after one bound
   } } });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.deepEqual(passes, [1, 2, 4]);
-  assert.equal(result.verificationAttemptCount, 3);
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
   assert.equal(saved.at(-1)?.challengeSloEligible, false);
