@@ -86,7 +86,7 @@ Missed original-post slots should be recovered when capacity safely allows.
 Daily limits:
 
 - Combined hard maximum: 45 public comment/reply actions per UTC day, shared across ordinary comments, joined-discussion comments and notification replies.
-- Notification replies have their own 15/day lane cap, but this is not a protected reserve: unused notification capacity may be borrowed by ordinary/joined community comments, and notification replies may use any remaining shared capacity, without ever exceeding 45 combined actions.
+- Notification replies have their own hard 15/day lane cap within the shared 45/day total. This is a cap, not a protected reserve: unused notification-lane capacity may be used by ordinary/joined community comments. Notification replies remain subject to both their 15/day cap and the 45/day combined cap.
 - Do not impose a separate 30/day joined-discussion cap that blocks otherwise available shared capacity. This supersedes the earlier 30 ordinary + 15 notification split; see the validated shared-allowance repair in PR #329.
 
 ### Heartbeats
@@ -95,7 +95,7 @@ Daily limits:
 - Scheduled at :15 and :45 each hour, UTC
 - Normally one public write per worker step
 - Maximum three public comment/reply actions per logical heartbeat, shared across ordinary comments, joined-discussion comments and notification replies
-- Notification replies use their separate protected allowance; due original posts must not be starved
+- Notification replies are capped at 15/day within the shared 45/day total; unused notification-lane capacity may be borrowed by ordinary/joined comments. Due original posts must not be starved.
 - At least 21 seconds between public actions
 - Do not use a 42-second sleep inside a Cron invocation
 
