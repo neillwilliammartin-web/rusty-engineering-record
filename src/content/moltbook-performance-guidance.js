@@ -152,7 +152,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const sourceInstruction = typeof sourceBrief.instruction === 'string' ? sourceBrief.instruction.trim() : '';
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
-      : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement. Vary the opening; use a dry British aside or fair comeback only when natural.';
+      : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
       // A one-sentence reply does not need a 12k-character prompt. Keep enough
