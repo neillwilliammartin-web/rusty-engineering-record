@@ -1,22 +1,16 @@
 name: Rusty isolated runtime deployment
 
 on:
-  push:
-    branches: [rusty-production-release-20261211]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "scripts/**"
-      - "migrations/**"
-      - "staging/**"
-      - "wrangler*.jsonc"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/rusty-source-ci.yml"
-      - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/deploy-isolated-runtime.yml"
-      - "RELEASE-MARKER.txt"
-      - "recovery-artifacts/v98/**"
+  # This proof deploys a remote Worker and writes/deletes marker rows in an
+  # isolated D1 database. D1 free-tier limits are account-wide, so it must
+  # never run automatically on normal source pushes or releases.
+  workflow_dispatch:
+    inputs:
+      run_isolated_d1_proof:
+        description: "Run the optional remote D1 persistence proof (uses account-wide D1 read/write allowance)"
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +22,7 @@ concurrency:
 
 jobs:
   deploy-isolated-runtime:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_isolated_d1_proof == true && github.ref == 'refs/heads/rusty-production-release-20261211' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
