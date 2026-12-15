@@ -632,9 +632,13 @@ test('community follow actions use the persistent budget and verified readback p
 test('uncertain community write is durably held and never blindly sent again', async () => {
   const clock = createFakeClock('2026-12-07T13:00:00.000Z');
   let submissions = 0;
+  let readbacks = 0;
   const communityActions = {
     async submit() { submissions += 1; return { accepted: true }; },
-    async readback() { return { available: false, authoritative: false, visible: null }; }
+    async readback() {
+      readbacks += 1;
+      return { available: false, authoritative: false, visible: null };
+    }
   };
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock,
@@ -655,11 +659,13 @@ test('uncertain community write is durably held and never blindly sent again', a
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal(submissions, 1);
+  assert.equal(readbacks, 1);
 
   clock.advanceBy(30000);
   const second = await runtime.run({ runId: 'uncertain-run-2', leaseMs: 60000 });
-  assert.equal(second.status, 'held'); // Readback ran, but the unresolved community action remains held.
+  assert.equal(second.status, 'held'); // The durable hold remains visible, but nextAttemptAt prevents another readback.
   assert.equal(submissions, 1);
+  assert.equal(readbacks, 1, 'do not spend D1/network work retrying readback before its recovery time');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
   assert.equal(outcome.resolution.state, 'uncertain');
   const budget = await runtime.repository.getCommunityActionBudgetSnapshot(clock.now());
