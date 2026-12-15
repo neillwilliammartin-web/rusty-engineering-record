@@ -314,6 +314,55 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
+test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+  const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-no-direction-preflight',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_no_direction_preflight',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'no-direction-preflight', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
+
+test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
+  const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
+  const interpretation = {
+    operandA: 25, operandB: 32, operator: '+', confidence: 0.99,
+    aE: 'twenty five new-otons', bE: 'thirty two neu-toons',
+    opE: 'plus', qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-noisy-neutoons-same-direction',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_neutoons_same_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'neutoons-same-direction', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 1);
+});
+
 test('compact Newton evidence still holds an ambiguous total-force direction', async () => {
   const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
