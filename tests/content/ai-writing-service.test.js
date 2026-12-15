@@ -660,7 +660,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   assert.match(repo.calls[0][3], /^ai-verification:/u);
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], 7.25);
-  assert.ok(repo.calls[0][2] < estimateWritingReservation());
+  assert.ok(repo.calls[0][2] < estimateWritingReservation({ model: '@cf/openai/gpt-oss-120b' }));
 });
 
 test('shared accounted AI runner refuses inference when the daily reservation is denied', async () => {
