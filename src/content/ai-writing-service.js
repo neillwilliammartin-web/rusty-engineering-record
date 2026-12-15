@@ -831,7 +831,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
               ? brief.writingFeedbackRules.slice(0, repairAttempt > 0 ? 4 : 3).map(item => briefText(item, 45)) : [],
             recentHistory: selectRecentWritingHistory(brief.recentHistory, briefLimit <= 1_500 ? 2 : 4).map(item => ({
-              text: briefText(item?.text, 32),
+              text: briefText(item?.text, briefLimit <= 1_500 ? 32 : 52),
               category: briefText(item?.category ?? item?.topicKey, 12),
               jokeMechanism: briefText(item?.jokeMechanism, 12),
               structureKey: briefText(item?.structureKey ?? item?.structure, 10),
