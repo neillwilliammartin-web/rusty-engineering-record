@@ -874,7 +874,12 @@ for (const scenario of [
         category: `RECENT_COMMENT_CATEGORY_${n}`,
         jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
         structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
-        openingKey: `RECENT_COMMENT_OPENING_${n}`
+        openingKey: `RECENT_COMMENT_OPENING_${n}`,
+        inspirationIds: index < 4
+          ? ['comedy-tech-03', 'craft-farce', 'study-peter-cook']
+          : index < 8
+            ? ['comedy-tech-05', 'observation-01', 'observation-02']
+            : ['comedy-tech-02', 'study-coster-comedians', 'comedy-tech-01']
       };
     });
     repo.listRecentPublicComments = async limit => recentHistory.slice(-limit).reverse().map((item, index) => ({
@@ -882,6 +887,7 @@ for (const scenario of [
       kind: 'thread-participation',
       createdAt: item.createdAt,
       publicText: item.text,
+      inspirationIds: item.inspirationIds,
       publicReadback: { visible: true }
     }));
     const writer = createAccountedAiWritingService({
