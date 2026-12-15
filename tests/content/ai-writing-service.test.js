@@ -1605,7 +1605,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.', usage: { neurons: 6 } }
+      { response: 'Check malloc’s lifetime contract first; otherwise the arraylist may file a formal complaint about its memory.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1641,7 +1641,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, thread-specific dry aside/u);
+      assert.match(repairPrompt, /fresh, specific dry aside/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -1685,7 +1685,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: 'Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.', usage: { neurons: 6 } }
+      { response: 'Check malloc’s lifetime contract first; otherwise the arraylist may file a formal complaint about its memory.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1717,7 +1717,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, thread-specific dry aside/u);
+      assert.match(repairPrompt, /fresh, specific dry aside/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -1749,7 +1749,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.", usage: { neurons: 5 } }
+      { response: "Check malloc’s lifetime contract first; otherwise the arraylist may file a formal complaint about its memory.", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1781,7 +1781,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /fresh, thread-specific dry aside/u);
+    assert.match(repairPrompt, /fresh, specific dry aside/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
