@@ -296,6 +296,7 @@ test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction'
 test('a D1 7500 during a runtime step becomes OFFLINE and stops the Cron batch', async () => {
   let calls = 0;
   const handler = createScheduledHandler({
+    preflight: async () => null,
     createRuntime: async () => ({
       async runScheduledStep() {
         calls += 1;
