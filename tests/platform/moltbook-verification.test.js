@@ -1654,7 +1654,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /exact key "confidence"/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /JSON: exactly 8 keys .* flat, no extras/iu);
   assert.match(captured.input.messages[0].content, /quote full number phrases, units and counted nouns in aE\/bE/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
 });
