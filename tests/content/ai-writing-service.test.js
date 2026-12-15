@@ -857,22 +857,22 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
-    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
-    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.match(firstPrompt, /plain British English|plain, everyday English|plain-English answer|plain everyday English/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical explanation|helpdesk jargon|jargon unless needed/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
-      assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
-      assert.match(firstPrompt, /Avoid "X means Y, which is daft\/rubbish"/i);
+      assert.match(firstPrompt, /Never default to "X means Y, which is daft\/rubbish"/i);
+      assert.match(firstPrompt, /Never default to "X means Y, which is daft\/rubbish"/i);
       assert.match(firstPrompt, /filler starts like "That bit about\.\.\."/i);
-      assert.match(firstPrompt, /Treat recentHistory as a no-copy list for openings, structures, joke mechanisms and punchlines/i);
-      assert.match(firstPrompt, /daft, cheeky and rubbish are optional/i);
+      assert.match(firstPrompt, /recentHistory and recentStyleGuard are strict no-copy cues for openings, structures, joke mechanisms and punchlines/i);
+      assert.doesNotMatch(firstPrompt, /daft, cheeky and rubbish are optional/i);
       assert.doesNotMatch(firstPrompt, /Make the consequence clear with because, so or which means/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
       assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
-      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
-      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /natural, dry British voice/i);
+      assert.match(firstPrompt, /avoid formulaic lead-ins and jargon unless needed/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
@@ -928,7 +928,15 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
     compactPrompt: 'initial-discussion',
     maxInputChars: 4_000,
-    writingBrief: { instruction: 'Add one useful point.', recentHistory }
+    writingBrief: {
+      instruction: 'Add one useful point.',
+      recentHistory,
+      recentStyleGuard: {
+        avoidTerms: ['daft', 'rubbish'],
+        avoidFrames: ['because-led explanation'],
+        avoidOpenings: ['That-opening', 'That bit about opening']
+      }
+    }
   });
   assert.equal(result.accepted, true);
   assert.match(prompt, /Use recentStyleGuard as a rolling cooldown from the last ten comments/i);
@@ -1225,7 +1233,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1266,7 +1274,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
-  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
+  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
@@ -1326,10 +1334,10 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
-  assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
+  assert.ok(inputs[1].messages[0].content.includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
   assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
   assert.match(inputs[1].messages[0].content, /aim 8–18/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
