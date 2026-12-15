@@ -315,7 +315,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 192,
+    outputTokenLimit: 256,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -1268,7 +1268,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
