@@ -1622,6 +1622,40 @@ test('normalises unambiguous Workers AI scalar and evidence wrappers without wea
   assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
 });
 
+test('normalises numeric_confidence aliases without weakening the 95 percent verification floor', async () => {
+  const numericConfidence = { ...s, numeric_confidence: 99 };
+  delete numericConfidence.confidence;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(numericConfidence) }; }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.confidence, 0.99);
+  assert.equal(result.operandA, s.operandA);
+  assert.equal(result.operandB, s.operandB);
+
+  const percentConfidence = { ...s, numeric_confidence: '99%' };
+  delete percentConfidence.confidence;
+  const percentResult = await createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(percentConfidence) }; }
+  })(c.challenge_text, { pass: 2 });
+  assert.equal(percentResult.confidence, 0.99);
+
+  const lowConfidence = { ...numericConfidence, numeric_confidence: 94 };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => lowConfidence,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true });
+    }
+  });
+  const held = await handler({ success: true, data: { verification: c } });
+  assert.equal(held.status, 'quarantined');
+  assert.equal(submissions.length, 0, '94 percent remains below the unchanged confidence floor');
+});
+
 test('rejects ambiguous nested numeric wrappers rather than guessing a scalar', async () => {
   const ambiguous = {
     ...s,
