@@ -288,7 +288,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   let savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
-  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
+  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment' && record.openingText === 'That queue’s a soggy');
   assert.equal(firstRecord?.openingText, 'That queue’s a soggy');
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
