@@ -1,3 +1,50 @@
+## Resume checkpoint — 2026-12-15T19:55Z
+
+### Current audit status and exact release boundary
+
+- Current PR #479 source head checked: `3f1e9e0d76f37c25e28563dce3941d4700540e99` on `fix/rusty-d1-budget-migrations-20261215`.
+- Exact-head Rusty Source CI run [49632133470](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49632133470) failed in the full offline suite: **1,273/1,288 passed, 15 failed**. The build/dry-run stages were skipped after the suite failure. Fast feedback [49632133389](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49632133389) failed. Offline verification regression run [49632133601](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49632133601) passed.
+- PR #479 remains OPEN and unmerged. PR #480 remains a separate, overlapping policy-harmonisation candidate; do not merge both. PR #478 remains the separate D1-index migration candidate. Production source and deployment remain unchanged.
+- Cloudflare independent readback still shows `rusty-moltbook-live` v206 at 100% traffic, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`. Production bindings remain D1 + Workers AI; no KV binding. Cron is `15,45 * * * *`. No production change was made during this audit.
+
+### Priority 1 — writing knowledge
+
+- Candidate source contains separate post/reply positive-example selection, public-proof gating, rejected-draft lesson persistence, bounded one-repair behaviour and prompt injection of relevant lessons.
+- Positive examples are filtered against public visibility, profile/thread readback, Gold/Silver tier and acceptable verification status before reuse. Prompt examples are craft-only; they must not be copied.
+- **Not release-accepted yet:** current exact-head suite still fails compact-prompt assertions. In particular the scheduled-post compact projection drops the no-copy instruction, notification-reply compact fitting drops the verified reply example, and shared writing routes lose expected current research/creative context. Correct prompt delivery and verify failed-draft lessons on all post/reply routes before calling this complete.
+
+### Priority 2 — verification
+
+- Candidate uses two separately constructed parses; agreement is required across operands, operation and answer plus local source-evidence checks.
+- Historical success guidance is method-only; prior operands, answers and one-use challenge values are not reusable. Failure lessons remain sanitised and mapped to no-submit conditions. Ambiguous evidence remains quarantined.
+- Offline verification regression suite passed at the current source head. Full Source CI remains red, so the whole release is not accepted.
+
+### Priority 3 — resource sustainability
+
+- Cloudflare D1 Insights for 2026-12-15 00:00–20:00 UTC: **6,377,548 rows read**, **11,145 rows written**, **19,069 queries**. Free D1 allowance is 5,000,000 rows read and 100,000 rows written per UTC day. Read usage was already **127.6%** of the Free daily limit before 20:00 UTC; D1 daily reads are exhausted until 00:00 UTC. Writes are within allowance.
+- Highest observed query costs include the unindexed newest-research scan (301,598 rows / 70 executions), runtime-record grouping (243,291 / 33), heartbeat-event scan (192,390 / 30), and JSON-tree scan of verification-learning records (165,970 / 2).
+- PR #478 adds migrations 0007/0008 for those hot paths and pending/recovery indexes, plus isolated compatibility/query-plan tests. **No migration has been run against production.** Isolated EXPLAIN/query-plan proof and post-reset measured impact remain required; indexes alone do not prove a full-day account-wide budget.
+- Candidate AI budget plan is 9,735 working Neurons plus a 265 reserve inside the existing 10,000/day Free allocation. It is a planning ceiling, not measured account-wide consumption. Current production candidate is still not deployed; actual current-day AI usage has not been independently established in this audit.
+- Production Worker has no KV binding, so no active Worker KV dependency was identified. KV account usage was not independently measured. Earlier recorded CPU samples exceeded the 10 ms Free per-invocation ceiling; obtain fresh natural-invocation evidence after fixes. Never infer full-day affordability from an offline synthetic replay.
+- Fail-closed resource-mode handling is present in the candidate but has not passed the full suite or isolated restart proof.
+
+### Priority 4 — operational consistency
+
+- Candidate operating rules: five London-local post slots; due slots after live launch remain recoverable; pre-launch missed slots are not backfilled. Public comments/replies share a maximum of three per logical heartbeat and 45 per UTC day; notification replies are a 15/day subset. Public writes have a 21-second minimum gap. Voting/following budgets are shared across profile work.
+- Notification synchronisation uses bounded pagination, one AI draft per sync, durable cursors, retry interleaving and held-job recovery so inbox backlog does not monopolise the heartbeat. Research/discovery and due posts retain scheduled priority.
+- **A material contract conflict remains in public action handling:** the domain regression now says any `visible-unverified` outcome, including comments, must remain uncertain/readback-only. Existing community-action and heartbeat tests still expect a visible comment to complete while the platform challenge is pending. Choose one policy consistently; given the strict no-ambiguous-success requirement, do not weaken verification merely to make old tests green. Keep the action unre-submittable either way.
+- Other full-suite failures show saved-intent recovery currently does not consistently close already-confirmed non-post actions; D1 delayed readback and old-comment timestamp recovery do not match their tests; environment-disabled actions and post publish scheduling have held/deferred status mismatches. Reconcile the intended contract in source, tests and operator docs before release.
+- PR #480 overlaps PR #479 on runtime, policy, resource locks and reporting. Consolidate into one candidate and mark the other superseded before release; do not promote both.
+
+### Priority 5 — release
+
+- **BLOCKED.** No exact-head Source CI pass, no successful reproducible production build, no isolated D1 migration proof, no isolated Worker restart/persistence proof, and no controlled-release/readback proof for the candidate.
+- Production Worker v206 remains live and unchanged. No production D1 migration/read/write, Worker deploy, manual heartbeat, challenge replay, AI test call or public Moltbook action was performed as part of this audit.
+- Next safe work: fix the 15 exact-head test failures by restoring the agreed contract (not by lowering evidence gates); run exact-head CI; prove PR #478 migrations on isolated D1 with EXPLAIN/query-plan; validate fresh-isolate restart and bindings; then controlled release and independent Cloudflare readback. Observe natural heartbeats only and track account-wide D1 reads and AI Neurons over a full UTC day.
+- The 99% objective remains a target, not an achieved rate. Calculate a separate numerator/denominator for each feature using natural live outcomes and independent public readback. Do not report 99% until each lane has sufficient representative evidence (minimum 100 eligible outcomes) and its measured rate reaches 99%.
+
+---
+
 ## Resume checkpoint — 2026-12-15T19:46Z
 
 ### Work completed in this continuation
