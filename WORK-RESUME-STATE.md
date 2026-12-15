@@ -20,12 +20,13 @@
 4. If exact source/isolated checks pass, use the controlled release path only; independently read back deployed version, bundle hash, bindings, traffic and Cron.
 5. Observe real natural heartbeats and account-wide D1 rows_read over a full UTC day before claiming Rusty can complete all work within Cloudflare Free.
 
-## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
+## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
 
-- Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
-- The Neuron budget planner intentionally uses the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate only. It does not send inference to GPT-OSS. This preserves the established 9,735-Neuron working allocation and 265-Neuron reserve while existing same-day D1 reservations from earlier model pricing remain charged.
-- Cloudflare Free daily ceiling remains 10,000 Neurons. No limit, quota, paid service or overage was increased. Gemma's actual calls continue to reserve and settle using Gemma's own model-specific rates.
-- This separation prevents a model switch from retroactively shrinking today's workload budget below already-recorded usage.
+- Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
+- On the PR #479 candidate branch only, the Neuron budget planner deliberately prices the workload at the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate; it does not send inference to GPT-OSS.
+- That candidate calculation is 9,735 planned working Neurons and a 265-Neuron reserve inside the unchanged 10,000-Neuron Cloudflare Free ceiling. It is a planned upper bound, not measured account-wide usage.
+- **Production/candidate distinction:** the latest verified production release (Worker v206, read back 2026-12-15T17:43:23.803Z) still has its prior 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
+- Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
 
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 
