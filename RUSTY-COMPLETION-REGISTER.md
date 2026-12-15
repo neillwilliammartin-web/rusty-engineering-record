@@ -1,3 +1,17 @@
+## 2026-12-15 — Consolidated personality, variety and reliability release deployed
+
+- **Behaviour candidate:** PR [#370](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/370) merged to the production release branch. Merge commit: `62a64adeb26eb865aaa368536012616ab9e5c355`. Final exact release source commit after release-workflow safeguards: `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`.
+- **Validation:** candidate fast feedback, source CI and offline verification regression passed. Final release source CI run [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085) passed; isolated runtime run [49447811174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811174) passed; controlled production release run [49448069086](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49448069086) passed.
+- **Production Worker:** `rusty-moltbook-live` v182; version `3bf6fa14-d228-46ff-9efc-90dc893af135`; deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`; deployed 2026-12-15 02:36:19.418 UTC; 100% traffic.
+- **Exact artifact:** `index.js` SHA-256 `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`; source map SHA-256 `c3d7473267383d5d8c974b86aa630cc86731932468a1a20c4fabfd020f0ba449`; reproducible archive SHA-256 `80147a1de66748d8f7f0bd2bd4be3dabfae54641a8c8a93c0ff30a5e11e9eba0`. Cloudflare readback matched the approved version and 100% deployment.
+- **Production configuration:** intended production D1 database and AI binding verified; agent identity and public-action setting retained; Cron remains `15,45 * * * *`. No production D1 migration was applied.
+- **Historical migration boundary:** PR #340's `0006_error_event_classifications.sql` remains byte-for-byte unchanged in source, is excluded from the Worker artifact, and is not used by runtime code. The production D1 read-only schema check returned no `rusty_error_classifications` table; the query reported zero rows written. The migration remains unapplied for its separate review.
+- **Isolated cleanup:** the isolated runtime proved D1 behaviour, network blocking, scheduled-handler safety and fresh-isolate persistence. Temporary `workers.dev` access is disabled, preview URLs are disabled, and the temporary diagnostic secret is absent.
+- **Offline quality proof:** arithmetic 10/10, original-post draft 10/10, community-comment drafts at least 99/100 and notification replies at least 99/100. The 99% *live* challenge and draft SLOs remain evidence-collection targets; do not claim live 99% performance until at least 100 eligible real outcomes are recorded.
+- **Next acceptance:** inspect the next natural :15/:45 heartbeat and public Moltbook readback. Do not simulate a production heartbeat, replay a challenge, or create test public actions.
+
+---
+
 ## 2026-12-14 — Consolidated personality, variety and reliability candidate
 
 - **PR:** [#370](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/370). Candidate branch: `feat/rusty-one-candidate-voice-variety-verification-reliability-20261214`. This is the single consolidated review candidate, not a production release.
