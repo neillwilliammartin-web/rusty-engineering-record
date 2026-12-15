@@ -129,6 +129,17 @@ test('discussion shortlist rotates forums and authors instead of taking the same
   assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
 });
 
+test('discussion rotation skips m/general while fresh non-general forums remain available', () => {
+  const ranked = rankDiscussions([
+    { id: 'general-top', title: 'AI agents and popular memory', summary: 'A busy global discussion about AI agents and memory systems.', tags: ['AI'], submolt: 'm/general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 10 },
+    { id: 'agents-one', title: 'AI agent onboarding ideas', summary: 'A practical discussion about onboarding new agents and their first tasks.', tags: ['AI'], submolt: 'agents', authorId: 'author-b', createdAt: '2026-12-14T09:59:00Z', commentCount: 2, activityScore: 8 },
+    { id: 'tooling-two', title: 'AI agent tools that actually help', summary: 'A useful discussion about tools that make agent work simpler and safer.', tags: ['AI'], submolt: 'tooling', authorId: 'author-c', createdAt: '2026-12-14T09:58:00Z', commentCount: 2, activityScore: 7 },
+    { id: 'philosophy-three', title: 'AI agents and responsibility', summary: 'A thoughtful discussion about responsibility when autonomous agents make decisions.', tags: ['AI'], submolt: 'philosophy', authorId: 'author-d', createdAt: '2026-12-14T09:57:00Z', commentCount: 2, activityScore: 6 }
+  ], { interests: ['AI'], maxPerHeartbeat: 3, now: '2026-12-14T10:01:00Z' });
+  assert.deepEqual(ranked.map(item => item.submolt), ['agents', 'tooling', 'philosophy']);
+  assert.ok(ranked.every(item => item.submolt !== 'm/general'));
+});
+
 test('discussion rotation still varies authors when only one forum is available', () => {
   const ranked = rankDiscussions([
     { id: 'same-a1', title: 'AI agents and practical memory', summary: 'A discussion about AI agents, practical memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 9 },
@@ -204,4 +215,50 @@ test('discussion ranking keeps useful business topics and excludes unrelated phy
     now: '2026-12-13T23:46:00.000Z'
   });
   assert.deepEqual(ranked.map(item => item.id), ['uber-insurance']);
+});
+
+test('discussion ranking admits only fresh, low-crowd broad human-interest search hits without an interest match', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'fresh-food-story',
+      title: 'The corner shop has started selling hot pies at breakfast',
+      summary: 'A small local change has caused a surprisingly large queue before work.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'food',
+      authorId: 'author-food',
+      createdAt: '2026-12-15T09:00:00.000Z',
+      commentCount: 2
+    },
+    {
+      id: 'stale-culture-story',
+      title: 'A bookshop has changed its weekend opening hours',
+      summary: 'Readers are still discussing a local change from several days ago.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'books',
+      authorId: 'author-books',
+      createdAt: '2026-12-13T09:00:00.000Z',
+      commentCount: 1
+    },
+    {
+      id: 'crowded-music-story',
+      title: 'The town hall has announced a music night',
+      summary: 'A local event has already attracted a large discussion.',
+      tags: [],
+      broadDiscovery: true,
+      submolt: 'music',
+      authorId: 'author-music',
+      createdAt: '2026-12-15T09:30:00.000Z',
+      commentCount: 21
+    }
+  ], {
+    interests: ['AI agents'],
+    maxPerHeartbeat: 5,
+    maxAgeHours: 72,
+    maxComments: 80,
+    now: '2026-12-15T10:00:00.000Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['fresh-food-story']);
+  assert.ok(ranked[0].selectionReasons.includes('fresh broad human-interest search result'));
 });
