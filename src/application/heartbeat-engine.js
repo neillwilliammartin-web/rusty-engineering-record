@@ -378,7 +378,19 @@ async function releaseDueScheduledPostRetries(input, ports, nowMs) {
   // due, release that same idempotent job. Any saved intent remains protected
   // by the readback-only recovery path and is never resubmitted here.
   if (typeof ports.storage.getPublicActionIntent !== 'function') return;
-  for (const candidate of [...input.jobs]) {
+  const candidates = new Map(input.jobs.map(candidate => [candidate.id, candidate]));
+  // Held jobs are intentionally excluded from listOpenJobs. Query the durable
+  // held-job store explicitly so eligible scheduled posts are not stranded.
+  if (typeof ports.storage.listHeldJobs === 'function') {
+    try {
+      for (const candidate of await ports.storage.listHeldJobs(200)) {
+        if (candidate?.id) candidates.set(candidate.id, candidate);
+      }
+    } catch {
+      // A failed held-job listing must not block ordinary deferred post recovery.
+    }
+  }
+  for (const candidate of candidates.values()) {
     if (candidate.kind !== 'post' || !['held', 'deferred'].includes(candidate.state) ||
         candidate.reason !== 'ai-post-ai-provider-error' ||
         !candidate.payload?.postSlotKey ||
