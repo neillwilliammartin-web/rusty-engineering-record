@@ -73,12 +73,14 @@ test('research cache incorporates local saves without another D1 history read', 
   ).length;
   assert.equal(historyReads(), 1);
 
-  await repo.saveResearchRecord({
+  const secondSaved = await repo.saveResearchRecord({
     id: 'rss-two', kind: 'rss-item', lane: 'owner_factory',
     createdAt: '2026-12-15T17:30:00.000Z', title: 'Second item'
   });
+  secondSaved.title = 'caller mutation must not leak into cache';
   const second = await repo.listResearchRecords({ kind: 'rss-item', limit: 10 });
   assert.deepEqual(second.map(item => item.id), ['rss-two', 'rss-one']);
+  assert.equal(second[0].title, 'Second item');
   assert.equal(historyReads(), 1, 'a local save should update the cached bounded view instead of rescanning D1');
 });
 
