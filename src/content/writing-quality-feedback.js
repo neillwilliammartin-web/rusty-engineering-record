@@ -15,16 +15,16 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
   'editorial-originality-below-minimum': 'Use a genuinely new angle; avoid familiar phrasing and repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
-  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
-  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Use a distinctive, thread-specific observation, dry turn or fair challenge when it fits; never force a joke.',
+  'editorial-personality-below-minimum': 'Use Rusty’s recognisable cheeky, plain-spoken British voice; avoid technical-helpdesk tone and forced slang.',
+  'editorial-reader-value-below-minimum': 'Explain why the point matters in everyday English; add a useful consequence, distinction or genuine follow-up question.',
+  'editorial-wit-and-edge-below-minimum': 'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10 without padding or breaking the sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
-  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.',
+  'editorial-personality-needs-improvement': 'Make it sound like Rusty: cheeky, plain-spoken British phrasing, not a technical-helpdesk reply; avoid forced slang or catchphrases.',
+  'editorial-reader-value-needs-improvement': 'Make the useful consequence clear in everyday English with a reason, distinction or genuine question.',
+  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline that makes the point memorable; do not just repeat the technical detail.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
