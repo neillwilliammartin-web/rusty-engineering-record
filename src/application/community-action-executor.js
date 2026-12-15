@@ -140,9 +140,51 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     try { await saveConfirmedConversationRecord({ job, now, readback, storage }); }
     catch { conversationSaved = false; }
   }
+  let followStateSaved = true;
+  let followedRecordSaved = true;
+  if (resolution.state === 'visible' && job.kind === 'follow-agent') {
+    const agentId = String(intent.payload?.agentId ?? job.payload?.agentId ?? '').trim();
+    const agentName = String(intent.payload?.agentName ?? job.payload?.agentName ?? '').trim();
+    if (!agentId || !agentName || typeof storage.saveResearchRecord !== 'function') {
+      followStateSaved = false;
+      followedRecordSaved = false;
+    } else {
+      try {
+        await storage.saveResearchRecord({
+          id: 'follow-state:' + agentId,
+          kind: 'follow-state',
+          lane: 'moltbook',
+          subjectId: agentId,
+          title: agentName,
+          status: 'already-following',
+          createdAt: now,
+          evidence: {
+            source: 'moltbook-public-following-readback',
+            alreadyFollowing: true,
+            jobId: intent.id
+          }
+        });
+      } catch { followStateSaved = false; }
+      try {
+        await storage.saveResearchRecord({
+          id: 'followed-agent:' + agentId,
+          kind: 'followed-agent',
+          lane: 'moltbook',
+          subjectId: agentId,
+          title: agentName,
+          status: 'confirmed',
+          createdAt: now,
+          evidence: { source: 'moltbook-public-following-readback', jobId: intent.id }
+        });
+      } catch { followedRecordSaved = false; }
+    }
+  }
+  const followEvidenceSaved = followStateSaved || followedRecordSaved;
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
-  else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
+  else if (resolution.state === 'visible' && job.kind === 'follow-agent' && !followEvidenceSaved) {
+    updated = transitionJob(running, 'held', { reason: 'followed-agent-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
+  } else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + WRITE_GAP_MS).toISOString());
@@ -151,8 +193,12 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     nextAttemptAt: nextRecoveryCheck(now)
   });
   await saveJob(updated, storage, jobs);
-  if (!conversationSaved) {
-    return { status: 'partial', job: updated, resolution, publicReadback: state, publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
+  if (!conversationSaved || (resolution.state === 'visible' && job.kind === 'follow-agent' && !followEvidenceSaved)) {
+    return {
+      status: 'partial', job: updated, resolution, publicReadback: state,
+      publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
+      followStateSaved, followedRecordSaved
+    };
   }
   // Readback is observation only: it must not consume a public-write gap
   // or a comment-attempt slot. The uncertain original reservation remains
