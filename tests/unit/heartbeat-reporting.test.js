@@ -645,3 +645,89 @@ test('logical heartbeat does not double-count unread inbox snapshots or repeated
   assert.equal(report.counts.notificationPostsChecked, 10);
   assert.equal(report.counts.notificationCommentsChecked, 188);
 });
+
+test('safe no-comment completion or deferral reports PASS', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-safe-no-comment',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'safe-held-work', heartbeatId: 'hb-safe-no-comment',
+      at: '2026-12-15T15:16:00.000Z', type: 'work-item-held',
+      description: 'A reply was safely deferred.',
+      details: { reason: 'draft-retry-cooldown-active' }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.match(formatHeartbeatReport(report), /Result: PASS/u);
+});
+
+test('failed verification with no visible comment reports FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-verification-failed',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'challenge-failed', heartbeatId: 'hb-verification-failed',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-held',
+      description: 'A comment was held after challenge verification failed.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: false, confirmed: false,
+        verificationRequired: true, verificationStatus: 'quarantined'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+});
+
+test('an attempted comment without public visibility confirmation reports FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-unconfirmed',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'comment-not-visible', heartbeatId: 'hb-comment-unconfirmed',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-attempted',
+      description: 'A comment attempt could not be confirmed publicly.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: true, confirmed: false,
+        resolution: 'not-visible'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-challenge-and-comment',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'challenge-failed-with-comment', heartbeatId: 'hb-challenge-and-comment',
+        at: '2026-12-15T15:15:20.000Z', type: 'public-action-held',
+        description: 'One challenge was safely held.',
+        details: {
+          actionKind: 'notification-reply', attempted: false, confirmed: false,
+          verificationRequired: true, verificationStatus: 'quarantined'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'comment-visible-after-hold', heartbeatId: 'hb-challenge-and-comment',
+        at: '2026-12-15T15:15:50.000Z', type: 'public-action-confirmed',
+        description: 'A separate community comment was confirmed visible.',
+        details: {
+          actionKind: 'ordinary-comment', attempted: true, confirmed: true,
+          resolution: 'visible'
+        }
+      })
+    ]
+  });
+  assert.equal(report.outcome, 'PASS');
+});
