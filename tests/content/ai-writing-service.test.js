@@ -858,7 +858,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /plain, everyday (?:British )?English|plain-English answer|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
@@ -956,7 +956,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney and adult humour are welcome when natural/i);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /plain, everyday (?:British )?English|plain-English answer|plain everyday English|plain language/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
@@ -1511,7 +1511,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /For ordinary topics, land one original thread-specific British dry turn or fair contrast/i);
   assert.match(prompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
   assert.match(prompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
-  assert.match(prompt, /never bolt on an unrelated joke/i);
+  assert.match(prompt, /never force slang or repeat a stock phrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
@@ -1745,7 +1745,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from this thread/u);
-    assert.match(repairPrompt, /thread-specific dry turn or fair contrast/u);
+    assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply every failed-category lesson in Brief, not as a checklist/u);
     assert.match(repairPrompt, /Use the rejected draft and one precise detail from this thread/u);
