@@ -67,6 +67,20 @@ test('confirmed daily allowance exhaustion is the only OFFLINE preflight', async
   assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
 });
 
+test('preflight reports the actual resource stored in a daily OFFLINE lock', async () => {
+  const env = d1Row({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    stoppedAt: '2026-12-15T15:50:00.000Z'
+  });
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T16:00:00.000Z')
+  });
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
+});
+
 test('unreadable or missing operation-mode state holds the invocation without declaring OFFLINE', async () => {
   const unavailable = await readOperationModePreflight({ env: {} });
   assert.equal(unavailable.skip, true);
