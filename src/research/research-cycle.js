@@ -22,7 +22,9 @@ async function loadCreativeHistory(repository) {
   if (typeof repository.listRecentPublicComments === 'function') {
     try { publicComments = await repository.listRecentPublicComments(10); }
     catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* Do not discard a valid discussion because optional history failed. */ }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Do not discard a valid discussion because optional history failed. */
+    }
   }
   const publicHistory = (Array.isArray(publicComments) ? publicComments : [])
     .filter(item => typeof item?.publicText === 'string' && item.publicText.trim())
