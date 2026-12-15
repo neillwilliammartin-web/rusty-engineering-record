@@ -2310,8 +2310,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const correction = repairAttempt === 1
       ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
       : null;
-    const lessons = buildCompactVerificationLearningGuidance(previousFailures);
-    const hasLearning = lessons.length > 0;
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
     const ocrNoiseInstruction = /[A-Z][a-z][A-Z]|([A-Za-z])\1{2,}|[A-Za-z][^\p{L}\p{N}\s][A-Za-z]/u.test(puzzle)
@@ -2334,6 +2332,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_200) return null;
     const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
+    const lessons = buildCompactVerificationLearningGuidance(previousFailures, lessonBudget);
+    const hasLearning = lessons.length > 0;
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
