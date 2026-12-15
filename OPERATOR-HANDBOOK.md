@@ -10,7 +10,7 @@ Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 
 - Keep the editorial gate at 8/10 with every category scoring at least one. Do not make Rusty bland or force Cockney slang to satisfy the rubric. A concrete, reasoned observation can provide a non-joke edge point; humour is optional on serious topics.
 - The natural 06:15 heartbeat still showed output-limited first attempts after v190's compact-prompt fix. The comment output cap is therefore being raised from 256 to 320 tokens, with all callers and reservations aligned.
 
-### Resource and verification controls in PR #422
+### Resource and verification controls in PR #423
 - The existing Free ceiling remains 10,000 Neurons. Candidate workload: 9,872 planned, 128 protected reserve.
 - Candidate conversation-follow-up lane: 474 Neurons (three planned full-size calls); one controlled community repair and one research recommendation remain reserved.
 - Verification allows at most one extra inference across both independent parses: one retry for a provider error OR one correction for local-check failure. It never performs both. No challenge rules, local checks, confidence thresholds, expiry or quarantine are weakened.
@@ -18,7 +18,7 @@ Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 
 - Public writes remain non-retryable; public visibility must be confirmed by authoritative readback. No AI-backed challenge replay or synthetic public write.
 
 ### Current deployment status
-Worker v190 remains live at 100% traffic. PR #422 is a candidate only (code/test source commit `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`) and must pass exact-head Source CI, isolated runtime, D1 persistence across a fresh isolate, cleanup and exact-artifact promotion before deployment. Next natural heartbeat: 06:45 UTC. Do not trigger manual heartbeats.
+Worker v190 remains live at 100% traffic. PR #423 is a candidate only (code/test source commit `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`) and must pass exact-head Source CI, isolated runtime, D1 persistence across a fresh isolate, cleanup and exact-artifact promotion before deployment. Next natural heartbeat: 06:45 UTC. Do not trigger manual heartbeats.
 
 ### Handover correction
 Older v184 and PR #395-active text below is historical. PR #395 and PR #419 are merged; PR #420 is closed unmerged. The live v190 deployment and this section are authoritative.
