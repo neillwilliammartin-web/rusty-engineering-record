@@ -663,7 +663,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
 });
 
 test('a successful challenge after one correction is a final pass but not a first-pass SLO success', async () => {
-  const rejectedFirst = { ...s, opE: 'an unrelated unsupported phrase' };
+  const rejectedFirst = { ...s, confidence: 0.5 };
   const saved = [];
   const passes = [];
   let submissions = 0;
