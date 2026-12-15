@@ -289,7 +289,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
         AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','follow-agent','thread-participation')
         AND json_extract(job.payload_json,'$.reason') IN (${recoverableReasons})
       ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT 200`,
-    'idx_rusty_runtime_jobs_due'
+    'idx_rusty_runtime_jobs_priority_due'
   );
   assertUsesIndex(
     database,
