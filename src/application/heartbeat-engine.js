@@ -1736,8 +1736,7 @@ export async function runHeartbeat(input, ports) {
         ? submissionResult.verificationReason.slice(0, 160) : null,
       verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
         ? submissionResult.verificationAttemptCount : 0,
-      verificationAnswerSubmitted: typeof submissionResult?.verificationAnswerSubmitted === 'string'
-        ? submissionResult.verificationAnswerSubmitted.slice(0, 32) : null,
+      verificationAnswerWasSubmitted: submissionResult?.answerSubmissionAttempted === true,
       verificationFeedback: submissionResult?.verificationFeedback &&
         typeof submissionResult.verificationFeedback === 'object'
         ? submissionResult.verificationFeedback : null,
