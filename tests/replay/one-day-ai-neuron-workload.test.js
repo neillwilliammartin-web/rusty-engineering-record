@@ -29,7 +29,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const callNumber = calls.length;
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic question');
+    const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic only');
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
     const prompt = String(input.messages?.[1]?.content ?? '');
@@ -293,7 +293,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9_766);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 278);
+  assert.equal(report.protectedReserve, 234);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
