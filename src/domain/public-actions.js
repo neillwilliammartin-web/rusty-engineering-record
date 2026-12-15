@@ -40,28 +40,15 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // A public post remains held until its challenge is confirmed. A comment
-    // that independent thread readback proves is already public is complete
-    // for the owner, while its platform verification remains separately
-    // pending. Neither state permits resubmission or positive-example capture.
-    if (intent.kind === 'post') {
-      return {
-        state: 'uncertain',
-        retryable: false,
-        reason: 'post-visible-verification-pending'
-      };
-    }
-    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind)) {
-      return {
-        state: 'visible',
-        retryable: false,
-        reason: 'public-readback-confirmed-verification-pending'
-      };
-    }
+    // Visibility and challenge completion are separate. Keep every affected
+    // public action in readback-only recovery until its required challenge is
+    // confirmed; never submit the same post or reply again.
     return {
       state: 'uncertain',
       retryable: false,
-      reason: 'public-action-visible-verification-pending'
+      reason: intent.kind === 'post'
+        ? 'post-visible-verification-pending'
+        : 'public-action-visible-verification-pending'
     };
   }
   if (publicReadback === 'visible') {
