@@ -363,7 +363,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 11 } }
+    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -410,8 +410,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 10 } },
-    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 11 } }
+    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 10 } },
+    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -521,7 +521,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.",
+        response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.",
         usage: { neurons: 14 }
       };
     } },
@@ -556,7 +556,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: "The kettle has promoted the work calendar; tea breaks now outrank every daft meeting.", usage: { neurons: 10 } }
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
