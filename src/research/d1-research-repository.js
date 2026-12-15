@@ -21,7 +21,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     for (const [key, cached] of recordCache) {
       const [kind, lane] = JSON.parse(key);
       const records = cached.records.filter(item => item.id !== record.id);
-      if ((!kind || record.kind === kind) && (!lane || storageLane === lane)) records.push(record);
+      if ((!kind || record.kind === kind) && (!lane || storageLane === lane)) records.push(structuredClone(record));
       records.sort((a, b) =>
         String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
         String(b.id).localeCompare(String(a.id))
