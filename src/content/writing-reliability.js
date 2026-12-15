@@ -3,6 +3,14 @@
  * The draft SLO denominator contains only candidates whose first attempt
  * completed the independent validator/editorial check.
  */
+const COMPLETED_FIRST_ATTEMPT_FAILURES = new Set([
+  'writing-quality-rejected',
+  'notification-reply-incomplete-or-too-long',
+  'comment-too-long',
+  'comment-incomplete-or-unpunctuated',
+  'post-incomplete-or-unpunctuated'
+]);
+
 export function classifyWritingDraftOutcome(result, kind) {
   const responseFailureClass = result?.responseDiagnostics?.failureClass ?? null;
   const skipped = result?.reason === 'no-worthy-contribution' ||
@@ -23,7 +31,7 @@ export function classifyWritingDraftOutcome(result, kind) {
   const firstAttemptQualityCheckCompleted = firstAttemptAccepted ||
     Boolean(firstAttemptDraftDiagnostics) ||
     Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
-    result?.firstAttemptFailure === 'writing-quality-rejected';
+    COMPLETED_FIRST_ATTEMPT_FAILURES.has(result?.firstAttemptFailure);
   const finalQualityCheckCompleted = result?.accepted === true ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
@@ -31,10 +39,10 @@ export function classifyWritingDraftOutcome(result, kind) {
     Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
-  const outcomeClass = result?.accepted === true ? 'passed'
-    : skipped ? 'skipped'
-      : firstAttemptQualityCheckCompleted ? 'quality-failure'
-        : 'technical-failure';
+  const outcomeClass = skipped ? 'skipped'
+    : firstAttemptQualityCheckCompleted
+      ? result?.accepted === true ? 'passed' : 'quality-failure'
+      : result?.accepted === true ? 'technical-recovery' : 'technical-failure';
   const sloEligible = ['comment', 'post'].includes(kind) &&
     firstAttemptQualityCheckCompleted && !skipped;
   return Object.freeze({
@@ -51,6 +59,6 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
     sloFirstPassTargetPercent: 99,
-    sloVersion: 6
+    sloVersion: 7
   });
 }
