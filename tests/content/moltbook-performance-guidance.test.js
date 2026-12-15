@@ -57,9 +57,15 @@ test('ordinary community comment guidance preserves the retired one-sentence 8â€
 
 
 test('comment and notification prompts request recognisable Rusty wit without forcing humour on serious topics', async () => {
-  const { moltbookWritingPlaybook, getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
+  const { createMoltbookCommentDraftAdapter, getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
-  const notifications = moltbookWritingPlaybook.notificationReplyRules.join(' ');
+  let notificationInput;
+  const adapter = createMoltbookCommentDraftAdapter(async input => {
+    notificationInput = input;
+    return { accepted: true, text: 'A complete short reply.' };
+  });
+  await adapter({ notification: { content: 'A comment.' } });
+  const notifications = notificationInput.writingBrief.rules.join(' ');
   for (const rules of [comments, notifications]) {
     assert.match(rules, /one natural British personality marker/u);
     assert.match(rules, /one clear dry comic turn/u);
