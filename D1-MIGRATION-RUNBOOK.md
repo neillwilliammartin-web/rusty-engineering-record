@@ -2,7 +2,7 @@
 
 ## Purpose and boundaries
 
-This is the controlled, separate database-migration procedure for the eleven additive indexes in migrations 0007 and 0008. It is deliberately separate from Worker deployment.
+This is the controlled, separate database-migration procedure for eleven new indexes and one deliberate redundant-index removal in migrations 0007 and 0008. It is deliberately separate from Worker deployment.
 
 - PR #478 targets the dedicated branch `rusty-d1-migration-20261215`, not `rusty-production-release-20261211`. Merging the migration PR must not trigger a Worker deployment.
 - PR #479 is the Worker source candidate. It contains no D1 migration files. Do not merge/promote it until the production indexes are applied and verified.
@@ -23,13 +23,16 @@ The isolated database is already bound as `DB` in `wrangler.isolated-runtime.jso
 
 ## Exact migration set
 
-There are eleven `CREATE INDEX IF NOT EXISTS` statements:
+There are eleven `CREATE INDEX IF NOT EXISTS` statements and one explicitly approved `DROP INDEX IF EXISTS` statement. The single removal is part of the reviewed replacement: the new `(kind, created_at DESC, id DESC)` index preserves the old `(kind, created_at DESC)` lookup prefix while adding the stable ID tie-breaker, so the older index is redundant. No other index may be dropped.
 
 **0007 — daily read efficiency**
 1. `idx_rusty_research_created_id` — `rusty_research_records`
 2. `idx_rusty_research_kind_created_id` — `rusty_research_records`
 3. `idx_rusty_runtime_type_created_id` — `rusty_runtime_records`
 4. `idx_rusty_runtime_jobs_priority_due` — `rusty_runtime_records`
+
+**One deliberate replacement in 0007**
+- `DROP INDEX IF EXISTS idx_rusty_research_kind_created` — remove only after `idx_rusty_research_kind_created_id` has been created; this is the sole approved index removal in this migration set.
 
 **0008 — remaining heartbeat read paths**
 5. `idx_rusty_runtime_heartbeat_parent_created` — `rusty_runtime_records`
@@ -64,8 +67,8 @@ These hashes identify the reviewed offline files; verify them again immediately 
 
 1. **Wait for reset.** Before any SQL, confirm the UTC day has reset and query account-wide D1 analytics. If analytics are missing, stale, or inaccessible, stop; do not infer that usage is zero.
 2. **Preflight isolated D1.** Confirm the database ID and schema. Read the existing index definitions from `sqlite_master`; if an approved index name exists with a different SQL definition, stop. Count the isolated target tables and estimate index build work. Record the starting account-wide `rowsRead` and `rowsWritten`. This validates the SQL path only: isolated row counts and DDL metadata are **not** a production cost estimate unless the isolated database has a verified production-equivalent data volume.
-3. **Apply to isolated D1 first.** Execute one approved index statement per D1 API request. Capture the response `meta.rows_read`, `meta.rows_written`, and duration for every statement. Check account-wide headroom after each statement. Stop before crossing either 75% threshold; `IF NOT EXISTS` makes a later continuation safe.
-4. **Verify isolated D1.** Confirm all eleven exact index names and SQL definitions. Run the query-plan assertions represented in `tests/persistence/d1-migration-compatibility.test.js`; the hot paths must use the intended indexes and must not regress to full history scans. Save the per-index usage report.
+3. **Apply to isolated D1 first.** Execute each approved DDL statement (eleven creates and the one specified drop) as its own D1 API request, preserving the exact order in the source migration files. Capture the response `meta.rows_read`, `meta.rows_written`, and duration for every statement. Check account-wide headroom after each statement. Stop before crossing either 75% threshold; `IF NOT EXISTS` makes a later continuation safe.
+4. **Verify isolated D1.** Confirm all eleven new index names and exact SQL definitions, and confirm only the redundant `idx_rusty_research_kind_created` index was removed. Run the query-plan assertions represented in `tests/persistence/d1-migration-compatibility.test.js`; the hot paths must use the intended indexes and must not regress to full history scans. Save the per-index usage report.
 5. **Production data-volume preflight — required before any production DDL.** Recheck account-wide usage and the remaining 25% reserve. Count each production target table with a capped query such as `SELECT COUNT(*) AS rows FROM (SELECT 1 FROM rusty_runtime_records LIMIT 100001)`; use the equivalent query for the other three target tables. Record each query's `meta.rows_read`. The cap bounds the preflight cost; a result of 100001 means the table is larger than the measured range and must not be treated as an exact count. **Stop if any table reaches the 100001 cap** unless a separate trustworthy upper bound is available without an unbounded scan. Do not plug the capped lower bound into the index-entry estimate as though it were the table's full size. Also stop if any count query is unexpectedly expensive, usage metadata is missing, or the account-wide total would cross 75% of either daily limit.
    
    Calculate a conservative index-entry estimate from the production counts:
@@ -87,7 +90,7 @@ Stop without applying further statements if any of these occurs:
 - An unexpected migration appears, especially historical 0006.
 - The isolated query plan does not use the expected index.
 
-Do not drop indexes, reset either database, import a production dump, or change database bindings as a workaround.
+Do not drop any index other than the explicitly approved `idx_rusty_research_kind_created` replacement above. Do not reset either database, import a production dump, or change database bindings as a workaround.
 
 ## Verification references
 
