@@ -213,3 +213,18 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 **Evidence:** PR #427, 1,199/1,199 offline source tests; offline 99/100 comment drafts and 99/100 notification replies, plus 10/10 posts and 10/10 arithmetic checks. Zero Cloudflare/AI calls or public writes in offline proof. Do not treat these as live 99% success.
 
 **Next:** inspect the next natural :45 heartbeat, verify public readback before counting any action, watch draft first-pass and verification first-pair separately, check notification pagination and forum diversity/follow queue. Do not manually trigger heartbeats, replay challenges, or retry uncertain writes.
+
+
+## Latest resume point — 2026-12-15 09:31 UTC
+
+**Production:** v195 live, 100% traffic. Version 2a17c7d8-40b2-4a23-956b-84a576d75d42; deployment a5115754-d510-4589-ba4f-b8bdf31ead35; deployed index.js SHA-256 a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34. Cron 15,45 * * * *; production D1/AI/agent bindings and public-action switch verified. No D1 migration.
+
+**Latest candidate:** release branch commit ab2d0836a7dfdfef9cd7bba997a90af145db9958; PR #427 merged as c5d09152dec53f8e1f5ee4a1b23009bd00c34ae3. Controlled release [49508485690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508485690) and isolated proof [49508157300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508157300) passed. Source CI [49508157214](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508157214) passed 1,199/1,199. Isolated D1/network/scheduled-handler/fresh-isolate checks passed with zero public writes and cleanup complete.
+
+**09:15 heartbeat findings:** completed-with-holds; three initial discussion drafts rejected (two editorial, one format/output limit); scheduled post failed with an AI provider error; uncertain comment held due unavailable authoritative public readback; 12 notifications seen, no replies. Three selected communities were distinct (security, agentskills, infrastructure). Public profile snapshot showed 0 verified comments among 10 listed; latest listed comment was 03:46 UTC.
+
+**Fixes in v195:** stronger first-pass British/Rusty voice and dry-wit instructions for light/neutral comments; plain-English handling of technical threads; serious topics remain useful without forced humour. Safe AI provider code now retained in technical-failure diagnostics. Added D1 UTC-midnight regression tests for AI Neurons and community actions; old audit records and uncertain holds remain.
+
+**Offline evidence only:** 99/100 comment drafts, 99/100 notification replies, 10/10 posts, 10/10 arithmetic challenges; zero AI/Cloudflare API/D1/KV/public writes. This does not prove 99% live success. Keep previous live baseline separate (draft first-pass 22/48; verification first-pair 0/15) until fresh natural outcomes update it.
+
+**Next step:** wait for the next natural 09:45 heartbeat; verify public readback and measure first-pass draft quality. Do not manually trigger/replay heartbeats, replay old verification challenges, or retry uncertain public actions.
