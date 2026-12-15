@@ -178,6 +178,43 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   return allLeaves[0];
 }
 
+function strictModelConfidence(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
+  const primary = record.confidence;
+  const hasPrimary = primary !== undefined && primary !== null;
+  const primaryScalar = hasPrimary
+    ? strictModelScalar(primary, confidenceKeys, { percentage: true }) : null;
+  const primaryLeaves = hasPrimary
+    ? uniqueStrictNumericLeaves(primary, { percentage: true }) : [];
+
+  // GPT-OSS sometimes emits a descriptive confidence object alongside a
+  // separate numeric_confidence field. Accept that explicit numeric field
+  // only when it is itself unambiguous and does not conflict with any numeric
+  // value carried by confidence. Never choose between competing scores.
+  const alternateKeys = ['numeric_confidence', 'numericConfidence']
+    .filter(key => Object.hasOwn(record, key) && record[key] !== null && record[key] !== undefined);
+  const alternateValues = [];
+  for (const key of alternateKeys) {
+    const value = record[key];
+    const scalar = strictModelScalar(value, confidenceKeys, { percentage: true });
+    const leaves = uniqueStrictNumericLeaves(value, { percentage: true });
+    if (scalar === null || !Array.isArray(leaves) || leaves.length !== 1 || leaves[0] !== scalar) return null;
+    alternateValues.push(scalar);
+  }
+  if (new Set(alternateValues).size > 1) return null;
+  if (hasPrimary && (!Array.isArray(primaryLeaves) || primaryLeaves.length > 1)) return null;
+  if (primaryScalar !== null && Array.isArray(primaryLeaves) &&
+      primaryLeaves.length === 1 && primaryLeaves[0] !== primaryScalar) return null;
+  const alternate = alternateValues.length ? alternateValues[0] : null;
+  if (primaryScalar !== null && alternate !== null && primaryScalar !== alternate) return null;
+  if (primaryScalar !== null) return primaryScalar;
+  if (alternate !== null && (!hasPrimary || (Array.isArray(primaryLeaves) && primaryLeaves.length === 0))) {
+    return alternate;
+  }
+  return null;
+}
+
 function strictModelEvidence(value, depth = 0) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   if (depth >= 4) return null;
@@ -233,10 +270,12 @@ function normalizeWorkersAiInterpretation(value) {
   const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
+  const numericConfidenceValue = record.numeric_confidence ?? record.numericConfidence;
   const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
+  const numericConfidenceShape = solverValueShape(numericConfidenceValue, confidenceKeys);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
+  const confidence = strictModelConfidence(record);
   return {
     ...record,
     operandA,
@@ -245,7 +284,8 @@ function normalizeWorkersAiInterpretation(value) {
     _solverValueShapes: {
       operandA: operandAShape,
       operandB: operandBShape,
-      confidence: confidenceShape
+      confidence: confidenceShape,
+      numericConfidence: numericConfidenceShape
     },
     aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
       strictModelEvidence(record.operandA),
@@ -1291,11 +1331,12 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const confidence = strictModelConfidence(item);
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(item.confidence, confidenceKeys)
+    confidence: solverValueShape(item.confidence, confidenceKeys),
+    numericConfidence: solverValueShape(item.numeric_confidence ?? item.numericConfidence, confidenceKeys)
   };
   return {
     ...item,
@@ -1888,12 +1929,14 @@ function summarizeSolverOutput(value, pass, challengeText) {
       operandBType: typeof item.operandB,
       operatorType: typeof item.operator,
       confidenceType: typeof item.confidence,
+      numericConfidenceType: typeof (item.numeric_confidence ?? item.numericConfidence),
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator),
       operandAShape: item._solverValueShapes?.operandA ?? null,
       operandBShape: item._solverValueShapes?.operandB ?? null,
-      confidenceShape: item._solverValueShapes?.confidence ?? null
+      confidenceShape: item._solverValueShapes?.confidence ?? null,
+      numericConfidenceShape: item._solverValueShapes?.numericConfidence ?? null
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
