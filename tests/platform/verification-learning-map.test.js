@@ -115,7 +115,7 @@ test('compact live solver prompt receives outcome-level rejection and safe-refus
     }
   );
   assert.match(capturedPrompt, /Platform rejected a previous answer: re-read the complete current challenge/u);
-  assert.match(capturedPrompt, /Force direction must be explicit/u);
+  assert.match(capturedPrompt, /Force direction explicit; otherwise hold/u);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
