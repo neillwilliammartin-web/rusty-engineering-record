@@ -863,7 +863,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
-      assert.match(firstPrompt, /On light or technical topics, translate one precise detail into a human consequence or an odd everyday comparison/i);
+      assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
       assert.match(firstPrompt, /Do not default to the formula "X means Y, which is daft\/rubbish"/i);
       assert.match(firstPrompt, /avoid filler starts such as "That bit about\.\.\."/i);
       assert.match(firstPrompt, /recentHistory as a strict no-copy list for openings, structures, joke mechanisms and punchlines/i);
@@ -1419,7 +1419,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /Add one reasoned implication in plain English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
   assert.match(prompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
-  assert.match(prompt, /translate technical detail into a human consequence rather than explaining the machinery/i);
+  assert.match(prompt, /turn one detail into a human consequence or odd comparison; do not explain the machinery/i);
   assert.match(prompt, /state a useful implication or reasoned consequence/i);
   assert.match(prompt, /On serious topics, be useful and gentle without forcing a joke/i);
   assert.match(prompt, /natural, cheeky British voice/i);
