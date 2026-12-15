@@ -266,3 +266,76 @@ test('the scheduled handler continues after a held action so unrelated work can 
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.equal(result.heartbeatStatus, 'completed');
 });
+
+
+test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction', async () => {
+  let runtimeCreations = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      runtimeCreations += 1;
+      throw new Error('runtime must not start after D1 exhaustion');
+    },
+    preflight: async () => {
+      throw Object.assign(
+        new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      );
+    },
+    logger: null
+  });
+  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  assert.equal(runtimeCreations, 0);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.offUntil, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(result.stepBatch.publicWrites, 0);
+});
+
+test('a D1 7500 during a runtime step becomes OFFLINE and stops the Cron batch', async () => {
+  let calls = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        calls += 1;
+        throw Object.assign(
+          new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        );
+      }
+    }),
+    logger: null,
+    maxStepsPerCron: 4,
+    sleep: async () => { throw new Error('no further step or wait is allowed'); }
+  });
+  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  assert.equal(calls, 1);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.reason, 'Cloudflare D1 daily row-read allowance exhausted');
+  assert.equal(result.offUntil, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.stepBatch.stepCount, 1);
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.equal(result.steps[0].ran, false);
+});
+
+test('a D1 7500 during runtime construction becomes OFFLINE without running a step', async () => {
+  let stepCalls = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      throw Object.assign(
+        new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      );
+    },
+    logger: null
+  });
+  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  assert.equal(stepCalls, 0);
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.offUntil, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.stepBatch.stepCount, 0);
+});
