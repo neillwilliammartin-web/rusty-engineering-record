@@ -65,6 +65,30 @@ test('runtime builder requires the Moltbook key and account identity', () => {
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_DEFAULT_SUBMOLT: '' })), /MOLTBOOK_DEFAULT_SUBMOLT is required/);
 });
 
+test('production runtime research adapter forwards the shared public-action throttle state', async () => {
+  const calls = [];
+  const runtime = createRustyWorkerRuntime(env(), {
+    researchCycle: async input => {
+      calls.push(input);
+      return { warnings: [], votesAttempted: 0 };
+    }
+  });
+  const publicActionState = { lastPublicWriteAt: '2026-12-15T18:34:00.000Z' };
+  const result = await runtime.ports.research.runCycle({
+    now: '2026-12-15T18:34:10.000Z',
+    workProfile: 'b',
+    publicActionState
+  });
+  assert.deepEqual(result, { warnings: [], votesAttempted: 0 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].workProfile, 'b');
+  assert.equal(calls[0].now, '2026-12-15T18:34:10.000Z');
+  assert.strictEqual(calls[0].publicActionState, publicActionState,
+    'the research vote path must share the same persisted 21-second public-action throttle state');
+  assert.ok(calls[0].sources);
+  assert.ok(calls[0].repository);
+});
+
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
   let requests = 0;
   const runtime = createRustyWorkerRuntime(env(), {
