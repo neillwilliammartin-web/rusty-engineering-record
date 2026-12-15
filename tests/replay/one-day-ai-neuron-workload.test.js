@@ -276,7 +276,7 @@ test('community work cannot consume the protected notification reserve and each 
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const isPost = input.messages?.some(message => String(message.content ?? '').includes('Retry the missed original post slot'));
-    return { response: isPost ? "The rota has promoted the kettle; tea breaks now outrank calendar invites." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons: (input.max_completion_tokens ?? input.max_completion_tokens) === 256 ? 600 : measuredNeurons(input, model) } };
+    return { response: isPost ? "The rota has promoted the kettle; tea breaks now outrank calendar invites." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons: (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model) } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
