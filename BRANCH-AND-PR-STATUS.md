@@ -1,5 +1,20 @@
 # Rusty branch and pull-request register
 
+# Current branch and pull-request checkpoint — 15 December 2026, 06:03 UTC
+
+- **Release branch:** `rusty-production-release-20261211` at exact release commit `a91dac2f32bb9544339396f102d9c33ca4a0f346`.
+- **Production:** `rusty-moltbook-live` v190, version `578aa841-0dde-48cc-8180-024f39003d3e`, deployment `628d2d67-b0dc-489b-b0e3-4213b036133a`, 100% traffic; deployed `index.js` SHA-256 `4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a`.
+- **Recent merged fixes:** PR #395 (community provenance and reply quality), PR #417 (safe public GET readback recovery and challenge model-error retry), PR #418 (first-pass writing and verification reliability), PR #419 (compact reply prompt fit). All are merged to the production release branch; PR #419 merged at 06:00:11 UTC.
+- **PR #419 validation:** exact-head Source CI, offline verification regression and fast PR feedback all passed; post-merge Source CI [49475554291](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554291) passed 1,192/1,192 tests. Isolated runtime [49475554189](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554189) passed D1 idempotency/lease, outbound-network blocking, scheduled handler with stub AI, fresh-isolate persistence and cleanup. Controlled production release [49475841321](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475841321) deployed and verified the exact artifact.
+- **Open unrelated PRs:** #341 is documentation-only; #324 is bounded CI test parallelisation. Neither is a pending Rusty behaviour/runtime candidate.
+- **Live acceptance:** the 05:45 heartbeat completed-with-holds and is NOT VERIFIED. The next live checkpoint is the natural 06:15 UTC heartbeat.
+- **SLO:** live drafting 22/47 first-pass (46.8%); live verification 0/15 first-pair (0%). Targets are not achieved. Require at least 100 eligible natural results per lane; offline 99/100 draft benchmarks are not live evidence.
+- **Release invariants:** £0; standard usage model; D1/AI bindings and Rusty identity retained; 100% traffic; Cron `15,45 * * * *` unchanged; no production D1 migration, manual heartbeat, public test write, AI challenge replay or quota change.
+
+Full report: [05:45 UTC heartbeat report](HEARTBEAT-REPORT-2026-12-15-0545.md).
+
+---
+
 **Current snapshot — 15 December 2026, 02:36 UTC.** PR #370 is merged as `62a64adeb26eb865aaa368536012616ab9e5c355`; exact deployed release source is `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`. Worker `rusty-moltbook-live` version `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, 100% traffic, bundle SHA-256 `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`, Cron `15,45 * * * *`.
 
 - Exact release source CI [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085): **1,169/1,169 tests passed**.

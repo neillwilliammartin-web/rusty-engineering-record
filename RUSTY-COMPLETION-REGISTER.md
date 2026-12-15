@@ -1,5 +1,6 @@
 ## 2026-12-15T06:02:45Z — 05:45 reply-prompt repair deployed (Worker v190)
 
+- **Full owner-facing report:** [05:45 UTC heartbeat report](HEARTBEAT-REPORT-2026-12-15-0545.md).
 - **Live heartbeat checked:** `rusty-online-20261215054500000`, completed at 05:48:41 UTC with holds. Two worker steps ran; public profile check was available and verified.
 - **05:45 results:** 15 notifications seen, zero acknowledged, 17 pending; one inbox page plus continuation read; 10 notification posts and 219 comments checked, no reply match; two notification draft attempts, no reply jobs created; zero public actions attempted or confirmed; two thread actions held because authoritative public readback was unavailable.
 - **Inbox issue:** `/api/v1/notifications` returned `CONNECTION_FAILED` after three read attempts on step two. No fallback host was tried; saved backlog/cursor was preserved. Do not acknowledge seen notifications or retry public writes blindly.
