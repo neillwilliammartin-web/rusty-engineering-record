@@ -323,9 +323,21 @@ function fitCompactWritingBrief(value, maxChars, {
     compactNotificationPrompt && maxChars <= 280 ? 0 : (compactNotificationPrompt || compactDiscussionPrompt ? 1 : 2),
     compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120
   ).map(item => ({
+    contentType: item.contentType,
     tier: item.tier,
-    text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120),
-    instruction: 'Craft only; never copy.'
+    publicationConfirmed: true,
+    verificationStatus: item.verificationStatus,
+    ...(item.contentType === 'post'
+      ? {
+          profileListed: true,
+          renderedListed: item.renderedListed,
+          profileReadbackSource: item.profileReadbackSource
+        }
+      : {
+          threadListed: true,
+          readbackSource: item.readbackSource
+        }),
+    text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120)
   }));
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
@@ -906,7 +918,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? {
         ...sanitizeWritingBriefValue(writingBrief),
-        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180),
+        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180).map(item => ({ tier: item.tier, text: briefText(item.text, 120), instruction: 'Craft only; never copy.' })),
         subject: safeContext(subject, 120),
         context: safeContext(context, 180),
         sourceText: safeContext(sourceText, 280)
@@ -1147,7 +1159,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool)
                 ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84),
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ tier: item.tier, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
               ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 32)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
@@ -1165,7 +1177,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120),
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ tier: item.tier, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 60)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
