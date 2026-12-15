@@ -239,7 +239,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
     lockedAt: now,
     resetAt: '2026-12-09T00:00:00.000Z',
     reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: '@cf/openai/gpt-oss-120b'
+    model: '@cf/google/gemma-4-26b-a4b-it'
   });
 
   const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
@@ -648,7 +648,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   const runner = createAccountedAiRunner({
     ai: { async run(model, input) {
       inferenceStarted = true;
-      assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+      assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
       assert.equal(input.max_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
