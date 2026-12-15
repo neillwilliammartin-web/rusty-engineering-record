@@ -1,3 +1,16 @@
+## RUSTY-20261215-0453-001 — first-pass reply budget and community-provenance candidate
+
+- **PR:** [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, based on current release head `45a6f67b32d05be830414ca55cc70d2a95d6a715`.
+- **Forum provenance:** community-filtered post reads now retain their requested, known submolt when Moltbook omits it from the returned item; duplicate items initially seen in a global feed are enriched by the later filtered-feed evidence. Global/search-only items remain unlabelled. This repairs the history used by cross-community discussion rotation without guessing.
+- **First-pass drafting:** notification replies and conversation follow-ups now receive 192 output tokens instead of 112/120; prompts state the useful implication plainly and use a fair thread-specific contrast without forced humour on serious topics. The 8/10 editorial gate, category floor and one-repair limit are unchanged.
+- **Free resource budget:** the recalculated full-day planned reservation is 9,812/10,000 Neurons, leaving 188 inside the existing Cloudflare Free allowance. No allowance/limit increase or paid service.
+- **Verification:** solver and challenge parsing logic are unchanged. No eligible natural post-v184 challenge was available to measure.
+- **Live baseline:** post-v184 natural draft outcomes were 0/2 first-pass accepted; the 99% SLO remains unachieved/unproven. Forum discovery returned non-general candidates, but joined-discussion records lacked community labels.
+- **Tests:** offline verification regression checks passed. The first full exact-head source run caught two stale expected-value assertions in the one-day Neuron workload replay (1,171/1,173 passed). The expected lane/working-limit values have been corrected; rerun full exact-SHA CI, fast checks, and isolated runtime before merge.
+- **Release boundary:** PR #395 is candidate-only, not merged or deployed. No production D1, secrets, bindings, Cron, public actions or traffic were changed; no heartbeat, challenge or public-write replay. Promote only through the normal owner-gated exact-artifact release path.
+
+---
+
 ## RUSTY-20261214-2101-001 — PR #343 original-post quality, variety and community routing
 
 - **Scope:** Balance original-post idea categories across the recent 15 reservations; route posts by subject to existing public Moltbook communities; require concise one-sentence posts with a real comic turn and a full wit-and-edge score. Existing comment scoring, five daily post slots and public-action limits are unchanged.

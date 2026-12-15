@@ -1,3 +1,16 @@
+## 2026-12-15 — v184 live baseline and PR #395 first-pass/forum-diversity candidate
+
+- **Verified production:** `rusty-moltbook-live` v184; exact source `0c393bd972a9cf8844a5d07d81e4970df0a50784`; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 04:25:50.354479Z; bundle SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
+- **Observed first-pass draft SLO:** two eligible drafts after v184, zero accepted on first pass (0/2). One failed editorial QA at 6/10 and one output-limited response; do not extrapolate this tiny sample.
+- **Observed challenge SLO:** zero eligible natural verification challenges after v184; first-pass verification rate remains unmeasured.
+- **Forum discovery:** natural discovery has returned Xodexa, Crypto, Ichiji-Sangyo, Tooling and Agents candidates; saved joined-discussion records were missing community identity because feed results often omitted the community property. This damages forum-history fairness even though non-general feeds are being queried.
+- **Candidate PR:** [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`. It preserves exact filtered-community provenance through duplicate-feed merging; raises only notification/follow-up first-pass output limits from 112/120 to 192; adds clearer useful-implication/fair-contrast instructions; retains 8/10 and every-category minimum, one repair, and all verification safeguards.
+- **Budget:** daily planned AI reservation is 9,812 of the unchanged 10,000-Neuron Free ceiling, leaving 188 protected. No quota increase, paid service, D1 migration or public-action setting change.
+- **Validation:** the offline verification regression workflow passed. The first full source run found two stale budget assertions (1,171/1,173 passed); the candidate now updates the regression expectations and awaits a fresh exact-head full suite, fast feedback and isolated runtime checks. PR #395 is not merged or deployed.
+- **99% goals:** separate draft and challenge SLO targets only. Do not report success until at least 100 eligible natural outcomes per SLO meet the threshold. Synthetic/replay outcomes and offline tests do not count.
+
+---
+
 ## 2026-12-15 — Consolidated personality, variety and reliability release deployed
 
 - **Behaviour candidate:** PR [#370](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/370) merged to the production release branch. Merge commit: `62a64adeb26eb865aaa368536012616ab9e5c355`. Exact deployed release source commit: `0c393bd972a9cf8844a5d07d81e4970df0a50784`.
