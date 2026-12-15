@@ -899,7 +899,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
-    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
+    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the thought, not synonyms/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /dry, natural British voice/i);
