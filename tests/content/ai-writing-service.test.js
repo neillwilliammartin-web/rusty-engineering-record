@@ -1312,9 +1312,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
-  assert.match(prompts[1], /one small, thread-specific dry contrast or playful turn/u);
+  assert.match(prompts[1], /one small, thread-specific dry turn or fair contrast/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /one small, thread-specific dry contrast or playful turn/u);
+  assert.match(prompts[1], /one small, thread-specific dry turn or fair contrast/u);
 });
 
 
@@ -1500,7 +1500,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /one small, thread-specific dry contrast or playful turn/u);
+      assert.match(repairPrompt, /one small, thread-specific dry turn or fair contrast/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
     }
@@ -1576,7 +1576,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /one small, thread-specific dry contrast or playful turn/u);
+      assert.match(repairPrompt, /one small, thread-specific dry turn or fair contrast/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
