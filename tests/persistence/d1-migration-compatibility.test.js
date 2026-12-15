@@ -20,7 +20,7 @@ function seedQueryPlanData(database) {
       (record_type, record_id, idempotency_key, parent_id, secondary_key, tertiary_key,
        attempt_number, state, priority, scheduled_at, next_attempt_at, day_utc, bucket,
        amount, created_at, updated_at, payload_json)
-    VALUES (?, ?, NULL, ?, NULL, NULL, NULL, ?, ?, ?, NULL, '2026-12-15', NULL,
+    VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, NULL, '2026-12-15', NULL,
        NULL, ?, ?, ?)
   `);
   const jobStates = ['queued', 'deferred', 'held', 'running', 'complete', 'failed'];
@@ -44,6 +44,7 @@ function seedQueryPlanData(database) {
     runtimeInsert.run(
       type,
       `plan-runtime-${i}`,
+      type === 'job' ? `plan-job-key-${i}` : null,
       type === 'heartbeat_event' ? `heartbeat-${i % 32}`
         : type === 'action_intent' ? `job-${i % 32}` : null,
       state,
@@ -100,7 +101,7 @@ function seedQueryPlanData(database) {
       createdAt
     );
     communityInsert.run(
-      `plan-community-${i}`,
+      `plan-job-key-${i * 6}:community:follow`,
       communityStates[i % communityStates.length],
       createdAt,
       createdAt
@@ -148,6 +149,7 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_intent_kind_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_id_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_idempotency'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_parent_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_parent_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_jobs_state_created'));
@@ -232,6 +234,27 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     'Pending or uncertain community reservations',
     "SELECT idempotency_key FROM rusty_community_action_reservations WHERE status IN ('pending','uncertain') ORDER BY created_at ASC,idempotency_key ASC LIMIT 50",
     'idx_rusty_community_pending_created'
+  );
+
+  const communityOwnerLookup = `SELECT r.idempotency_key,j.record_id AS owner_job_id
+    FROM rusty_community_action_reservations r
+    LEFT JOIN rusty_runtime_records j
+      ON j.record_type='job'
+     AND instr(r.idempotency_key, ':community:') > 0
+     AND j.idempotency_key=substr(r.idempotency_key,1,instr(r.idempotency_key,':community:')-1)
+    WHERE r.status IN ('pending','uncertain')
+    ORDER BY r.created_at ASC,r.idempotency_key ASC`;
+  assertUsesIndex(
+    database,
+    'Community reservation owner lookup',
+    communityOwnerLookup,
+    'idx_rusty_community_pending_created'
+  );
+  assertUsesIndex(
+    database,
+    'Community reservation job owner join',
+    communityOwnerLookup,
+    'idx_rusty_runtime_idempotency'
   );
 
   database.close();
