@@ -1949,8 +1949,11 @@ test('a continuing scheduled wake runs its own research profile after the previo
   const h = createHarness({ now });
   const profiles = [];
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-  h.ports.research = { async runCycle({ workProfile }) {
+  h.ports.research = { async runCycle({ workProfile, publicActionState }) {
     profiles.push(workProfile);
+    assert.equal(publicActionState, h.heartbeatState,
+      'research receives the same durable public-action throttle state as the heartbeat engine');
+    publicActionState.lastPublicWriteAt = now;
     return { feedItemsFound: 2, warnings: [] };
   } };
   const result = await engine.runHeartbeat({
@@ -1971,6 +1974,8 @@ test('a continuing scheduled wake runs its own research profile after the previo
   assert.equal(result.researchProfileAttempted, 'a');
   assert.equal(result.researchProfileCompleted, 'a');
   assert.equal(result.researchProfileStatus, 'completed');
+  assert.equal(h.heartbeatState.lastPublicWriteAt, now,
+    'research public actions update the state later public writes consult');
 });
 
 test('same-wake continuation resumes notification pagination when saved page work remains', async () => {
