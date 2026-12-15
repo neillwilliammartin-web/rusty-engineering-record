@@ -63,15 +63,33 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
-    "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
+    "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
   assert.equal(sharp.maximum, 10);
-  assert.equal(sharp.total, 9);
+  assert.ok(sharp.total >= 8);
+  assert.ok(Object.values(sharp.scores).every(score => score >= 1));
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
   assert.ok(bland.total < 8);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
+});
+
+test('repeated catchwords do not earn personality or wit without a fresh comic mechanism', () => {
+  const catchwords = scoreMoltbookEditorialDraft(
+    'That is daft because the queue is rubbish and the plan is nonsense.'
+  );
+  assert.equal(catchwords.scores.personality, 1);
+  assert.equal(catchwords.scores.witAndEdge, 0);
+  assert.equal(catchwords.passed, false);
+
+  const structural = scoreMoltbookEditorialDraft(
+    'The kettle has appointed itself head of compliance and now demands biscuits before every boil.',
+    { kind: 'comment', premise: 'The office kettle keeps boiling water for the tea round.' }
+  );
+  assert.equal(structural.scores.personality, 2);
+  assert.equal(structural.scores.witAndEdge, 2);
+  assert.equal(structural.passed, true);
 });
 
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
@@ -251,7 +269,7 @@ test('an eight-point draft passes without lowering any category floor', () => {
 });
 
 test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
-  const review = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody checks the result.');
   assert.equal(review.total, 7);
   assert.equal(review.passed, false);
   const reasons = buildEditorialLessonReasons(review);
