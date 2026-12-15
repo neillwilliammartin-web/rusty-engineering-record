@@ -2804,7 +2804,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
       'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
     ] }] }]
   });
-  assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
+  assert.ok(prompt.includes('quote full number phrases, units and counted nouns in aE/bE'));
   assert.ok(prompt.includes('“total” alone is not an operation cue'));
 });
 
