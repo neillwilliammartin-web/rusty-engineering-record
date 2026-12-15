@@ -1221,6 +1221,12 @@ test('research votes share the 21-second public-action gap and update heartbeat 
     async getSchedule(key) {
       if (key === 'discussions') return null;
       return baseRepository.getSchedule(key);
+    },
+    async claimVoteDecision(record) {
+      const previous = await baseRepository.listResearchRecords({ kind: 'vote-decision', limit: 500 });
+      if (previous.some(item => item.subjectId === record.subjectId)) return false;
+      await baseRepository.saveResearchRecord(record);
+      return true;
     }
   };
   const discussion = {
