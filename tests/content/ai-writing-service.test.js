@@ -791,7 +791,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
-  assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
+  assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -845,9 +845,9 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
+    assert.match(firstPrompt, /Target 8\/10 or better; every category must score at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback/i);
+    assert.match(firstPrompt, /answer digs proportionately/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
@@ -1180,7 +1180,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1221,7 +1221,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
-  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
+  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
@@ -1285,7 +1285,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
+  assert.match(inputs[1].messages[0].content, /aim 8–18/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
