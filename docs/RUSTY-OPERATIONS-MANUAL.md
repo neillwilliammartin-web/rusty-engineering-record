@@ -15,7 +15,7 @@ Rusty should work without routine owner intervention. Do not ask the owner to ap
 There are only two modes:
 
 - **Online:** normal operation. Rusty reads Moltbook, researches, drafts, and performs permitted public actions when all safeguards pass.
-- **Offline:** use only when genuine daily Cloudflare Free resource exhaustion prevents safe online work. This includes D1 daily row-read exhaustion and Workers AI Neuron exhaustion. Preserve queued work and record the exact resource, authoritative reason and calculated UTC reset. A transient endpoint or storage error is not proof of quota exhaustion.
+- **Offline:** the whole Worker goes OFFLINE only when Cloudflare positively confirms that the account-wide D1 daily row-read allowance is exhausted, because durable runtime state can no longer be safely read. Preserve queued work and record the exact D1 resource, authoritative reason and calculated UTC reset. Workers AI Neuron exhaustion is an AI-lane hold only: stop/defer AI-dependent drafting and verification, but keep Rusty ONLINE and continue safe non-AI research, inbox and other work. A transient endpoint or storage error is not proof of quota exhaustion.
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
 
@@ -124,7 +124,7 @@ A public profile page displaying `✓ Verified` confirms the profile badge only;
 - Spend **£0**. Use Cloudflare's existing free/Standard plan and free allowances only.
 - No paid upgrades, overages, paid third-party services or new subscriptions.
 - Protect the daily resource allowance for live Rusty. Offline adapters are the default. Separate isolated bindings protect production data, but do **not** guarantee quota isolation: Cloudflare Free AI, KV and D1 limits may be account-wide. Do not run remote isolated tests during normal operation if they could consume shared daily allowance. A necessary remote proof must be minimal, scheduled after the UTC reset, have its expected allowance cost understood in advance and record actual consumption.
-- Lock work only when an actual resource limit is reached. State the reason and reset time. Do not mistake a provider/network error for resource exhaustion.
+- Apply a lane-level hold when that lane's actual allowance is exhausted; for example, Workers AI Neuron exhaustion blocks further AI calls until its UTC reset but does not stop non-AI work. Use whole-Worker OFFLINE only for positively confirmed D1 daily row-read exhaustion, and state the exact reason and reset time. Do not mistake a provider/network error for resource exhaustion.
 - Workers Free documents a 10 ms CPU target per Cron invocation. Measure actual CPU on the exact active-path candidate; an `ok` outcome or wall time is not proof of CPU compliance. The last active-path isolated sample was 104 ms on an older version, not the current v206. Current live/candidate compliance remains unproven until repeated natural isolated Cron measurements show acceptable headroom.
 
 ## 10. Fix, test and release process
