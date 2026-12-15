@@ -1543,6 +1543,68 @@ test('scheduled post prompt selects the three newest approved writing examples',
   assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY/u.test(item.text)), false);
 });
 
+
+test('verified reply examples require exact public thread readback and completed verification', async () => {
+  const now = '2026-12-15T12:00:00.000Z';
+  const scores = { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 };
+  for (const scenario of [
+    { name: 'verified', verified: true, verificationStatus: 'verified', expectSaved: true },
+    { name: 'pending', verified: false, verificationStatus: 'pending', expectSaved: false }
+  ]) {
+    const h = createHarness({ now });
+    const records = [];
+    const reply = createJob({
+      id: 'reply-example-' + scenario.name,
+      idempotencyKey: 'reply-example:' + scenario.name,
+      priority: 3,
+      reason: 'reply to a new Moltbook notification',
+      kind: 'notification-reply',
+      sourceId: 'parent-post-1',
+      payload: {
+        text: 'The evidence is useful; check the public record before trusting the headline.',
+        commentDraftEditorialReview: { passed: true, tier: 'silver', total: 8, scores }
+      },
+      scheduledAt: now,
+      createdAt: now
+    });
+    h.ports.platform.readPublic = async () => ({
+      available: true,
+      visible: true,
+      verified: scenario.verified,
+      remoteId: 'public-comment-' + scenario.name,
+      verificationStatus: scenario.verificationStatus,
+      threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      evidence: 'exact comment id, parent thread, author, text, timestamp and verification matched'
+    });
+    h.ports.researchRepository = {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    };
+    const result = await engine.runHeartbeat({
+      runId: 'reply-example-run-' + scenario.name,
+      leaseMs: 60_000,
+      jobs: [reply],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+    const examples = records.filter(record => record.kind === 'writing-quality-example');
+    assert.equal(examples.length, scenario.expectSaved ? 1 : 0,
+      'only a fully verified thread-listed reply may become a reusable writing example');
+    if (scenario.expectSaved) {
+      assert.equal(result.job.state, 'completed');
+      assert.equal(examples[0].contentType, 'comment');
+      assert.equal(examples[0].lane, 'writing-quality-reply');
+      assert.equal(examples[0].tier, 'silver');
+      assert.equal(examples[0].text, reply.payload.text);
+      assert.equal(examples[0].publicEvidence.threadListed, true);
+      assert.equal(examples[0].publicEvidence.readbackSource, 'authenticated-thread-comments');
+      assert.equal(examples[0].publicEvidence.remoteId, 'public-comment-verified');
+      assert.equal(Object.hasOwn(examples[0].publicEvidence, 'profileListed'), true);
+      assert.equal(examples[0].publicEvidence.profileListed, false);
+    }
+  }
+});
+
 test('heartbeat performs one controlled editorial rewrite and stores a successful example only after verified public readback', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
