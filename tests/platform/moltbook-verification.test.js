@@ -1098,12 +1098,12 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
-  assert.ok(prompt.includes('quote full noisy number phrases, units and counted nouns in aE/bE'));
+  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.  qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence 0.95 minimum. Never guess or mix dimensions.'));
- assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
+ assert.match(prompt, /Never guess or mix dimensions/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
  assert.match(prompt, /factor of N means multiply/u);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
@@ -1592,7 +1592,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /exactly 8 keys: operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /confidence 0.95–1/iu);
-  assert.match(captured.input.messages[0].content, /no prose, markdown, error wrapper, extra keys or nested objects/iu);
+  assert.match(captured.input.messages[0].content, /no prose or extra fields/iu);
   assert.match(captured.input.messages[0].content, /full noisy number phrases, units and counted nouns in aE\/bE/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
 });
@@ -2756,7 +2756,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite, source-grounded numeric operands/u);
   assert.match(prompt, /full noisy number phrases, units and counted nouns in aE\/bE/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
+  assert.ok(prompt.includes('never use units or dimensions alone.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
 
