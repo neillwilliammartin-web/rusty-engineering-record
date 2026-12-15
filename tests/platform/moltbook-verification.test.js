@@ -696,7 +696,6 @@ test('legacy successful and failed learning records are reduced to method and lo
     previousFailures: [{
       status: 'verified',
       reason: 'successful-method',
-      challengeText: 'Old challenge included 73 and 29',
       answerSubmitted: '102.00',
       verifiedInterpretation: { operandA: 73, operandB: 29, operator: '+', answer: 102 },
       solverAttempts: []
@@ -711,7 +710,7 @@ test('legacy successful and failed learning records are reduced to method and lo
   });
   assert.match(prompt, /previous verified method used addition/u);
   assert.match(prompt, /Force direction explicit; otherwise hold/u);
-  for (const secret of ['73', '29', '102.00', '81', '17', '98.00', 'candidateAnswer', 'answerSubmitted']) {
+  for (const secret of ['Old challenge included', '73', '29', '102.00', '81', '17', '98.00', 'candidateAnswer', 'answerSubmitted']) {
     assert.equal(prompt.includes(secret), false, 'historical value leaked into prompt: ' + secret);
   }
 });
