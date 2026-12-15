@@ -194,12 +194,13 @@ test('an uncertain public action is held while Rusty remains online for the next
     runStep: async () => ({
       transportOutcome: 'timeout',
       resolution: { state: 'uncertain', retryable: false, reason: 'public-result-not-confirmed' },
-      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
+      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
     })
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
   assert.equal(first.heartbeatReport.outcome, 'PASS');
+  assert.equal(first.heartbeatReport.status, 'held');
   assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(store.state.lastLogicalHeartbeat, null);
 
@@ -219,11 +220,13 @@ test('a definitive Moltbook rejection holds that action but leaves Rusty online'
       transportOutcome: 'rejected',
       resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' },
       profileCheck: { available: true },
-      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
+      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
     })
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
+  assert.equal(first.heartbeatReport.outcome, 'FAIL');
+  assert.equal(first.heartbeatReport.status, 'held');
   assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(store.state.lastLogicalHeartbeat, null);
 });
