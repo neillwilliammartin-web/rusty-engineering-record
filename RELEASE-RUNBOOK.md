@@ -1,3 +1,17 @@
+## 2026-12-15T17:43:23.803Z — live v206 read-back; PR #479 remains candidate-only
+
+**Production is on Cloudflare Worker `rusty-moltbook-live` v206**, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, **100% traffic**. Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron remains `15,45 * * * *`; production D1 and AI bindings are present; workers.dev is disabled.
+
+- Controlled production release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) verified the exact release head and deployed bundle hash.
+- **Live setting to remember:** v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes that mandatory-comment gate and reconciles the safe-deferral PASS rule, but is not merged or deployed.
+- Cloudflare has confirmed the Free daily D1 row-read allowance is exhausted. Do not query production D1 or apply migrations before `2026-12-16T00:00:00Z`. The persisted operation-mode row was not re-read during the last live check; preserve fail-closed OFFLINE handling until reset.
+- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479) remains open/unmerged. Last observed candidate head at `2026-12-15T17:56:37Z`: `3800960ee97b22948599220dfc13771bd5d8b53d`. Last green full Source CI [49608222987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49608222987) passed 1,235/1,235 tests on earlier head `1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`, with exact-SHA proof, reproducible build and isolated build dry-runs. Later candidate changes include a legacy notification-expiry regression test and documentation updates; current exact-head CI must pass before merge.
+- Migrations 0007/0008 are not applied. No production D1 query/migration, Worker deployment, heartbeat replay, AI challenge replay or Moltbook public write has been performed for PR #479.
+
+**Next release gate:** finish full exact-head Source CI and fast feedback; after midnight run the isolated D1 migration and query-plan proof plus isolated runtime/restart/cleanup proof. Only then consider merge to the release branch and the automatic owner-gated production promotion. After release, independently verify exact version/hash, bindings, traffic and Cron; then observe natural heartbeats and account-wide D1 rows_read over a complete UTC day. Indexes and offline tests alone do not prove the daily Free allowance is sufficient.
+
+---
+
 ## 2026-12-14T19:40:48.0918858Z — PR #337 deployed as v180; canonical Moltbook host enforced
 
 **Production is ONLINE** on Worker `rusty-moltbook-live`, version `e0719087-159a-4d1a-a376-895e0454c694` (v180), deployment `8897b480-f1ca-438d-b330-f837e229de03`, at 100% traffic. Exact release source commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
