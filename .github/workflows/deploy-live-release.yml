@@ -276,15 +276,42 @@ jobs:
       - name: Dry-run upload of the exact prebuilt candidate without re-bundling
         run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
 
-      - name: Confirm this release contains no unreviewed D1 migration
+      - name: Confirm the Worker release does not apply or depend on a pending D1 backfill
         shell: bash
         run: |
+          set -euo pipefail
           git fetch origin rusty-source-integrated-20261210
-          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD | grep -q '^migrations/'; then
-            echo "::error::Unexpected D1 migration in this release; stop for separate migration review."
+          migration_paths="$(git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/ || true)"
+          if [[ -z "$migration_paths" ]]; then
+            echo "No D1 migration changes in this release."
+            exit 0
+          fi
+
+          # PR #340 reviewed this historical-only backfill, but it remains unapplied.
+          # It is deliberately excluded from the Worker release: no runtime code reads
+          # the table, the immutable Worker artifact contains only index.js and its map,
+          # and this workflow never applies D1 migrations.
+          expected_path="migrations/0006_error_event_classifications.sql"
+          expected_blob="0984559163ba6be967b5f88139769c9a6cd9ffd4"
+          if [[ "$migration_paths" != "$expected_path" ]]; then
+            echo "::error::Unexpected D1 migration change; stop for separate migration review."
+            printf '%s\n' "$migration_paths"
             exit 1
           fi
-          echo "No D1 migration changes. Existing production migrations were independently verified as applied."
+          actual_blob="$(git rev-parse "HEAD:$expected_path")"
+          if [[ "$actual_blob" != "$expected_blob" ]]; then
+            echo "::error::The pending historical migration differs from the exact reviewed PR #340 file."
+            exit 1
+          fi
+          if grep -R -n --exclude='*.test.js' 'rusty_error_classifications' src/; then
+            echo "::error::Runtime source now depends on the pending historical classification table."
+            exit 1
+          fi
+          if grep -q 'wrangler d1 migrations apply' .github/workflows/deploy-live-release.yml; then
+            echo "::error::This Worker release must not apply D1 migrations."
+            exit 1
+          fi
+          echo "PR #340 historical backfill is unchanged, excluded from the Worker bundle, and unused by runtime source. It remains unapplied for separate migration review; production D1 is not modified by this release."
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
