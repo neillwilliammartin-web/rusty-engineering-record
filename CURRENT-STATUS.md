@@ -1,3 +1,29 @@
+## Live production status — 2026-12-15T16:48Z
+
+### Production snapshot
+- `rusty-moltbook-live` remains on Worker **v206**, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, at 100% traffic. It was deployed at 15:23:18 UTC.
+- The 15:15:46 heartbeat ran on the pre-v206 version `4d5ebe3d`. Cloudflare reported `outcome=ok`, 246.6 seconds wall time and 813 ms CPU. Telemetry shows 13 outbound HTTP reads and no public POST/PUT action. Two `GET /api/v1/posts` calls returned HTTP 500 at 15:17:16 and 15:17:26. No public participation was verified; the reason for abstention cannot now be recovered from D1.
+- Natural heartbeats at 16:15:46 and 16:45:46 on v206 both failed with D1 error 7500. The stack reaches `runScheduledStep → ensureLiveStartedAt → getOperationModeState`. The 16:45 run lasted 515 ms (20 ms CPU). The preflight-only guard is insufficient when its read succeeds but consumes the final available row read before a later runtime read.
+
+### D1 resource lock
+- Cloudflare Free D1 daily row-read allowance is exhausted. Cloudflare's error states the reset is **00:00 UTC**.
+- Do not perform further D1 reads or writes before reset. No paid upgrade, overage, manual heartbeat replay, challenge replay, public test action or synthetic heartbeat.
+- Production v206 has not been updated with the runtime-boundary catch and may continue to throw 7500 until the release is promoted.
+
+### Merged release candidate
+- PR [#471](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/471) merged into `rusty-production-release-20261211` as `e5c0f0ae6725245db00914948bfde9597fd00728`. The release branch subsequently advanced to `d47a45023eceb1b43806c15bd36b8733d8bc3af7` to keep pending D1 index migrations separate.
+- Candidate code catches only D1 daily row-read error 7500 at preflight, runtime construction and runtime-step boundaries. It returns `stay-off / offline / allowance-exhausted`, includes the UTC-midnight reset, reports zero confirmed public writes and stops the Cron batch. Regression tests cover all three paths.
+- Exact PR-head checks passed: source CI `49592926747` (full offline suite and no-deploy production build), fast feedback `49592926727`, and offline verification `49592926754`. Source CI on the merged release head passed as `49593456386`.
+- Isolated runtime workflow `49593456019` deployed only the isolated Worker, then its D1 proof failed with error 7500. Network guard reported zero external fetch attempts. Temporary workers.dev exposure was disabled and the diagnostic token removed successfully. No production release occurred.
+- D1 read-efficiency migrations 0007/0008 remain separate and unapplied. Review the migration-only changes after reset; do not merge the broader heartbeat-split branch wholesale.
+
+### Acceptance status
+- The 15:15 heartbeat is **not verified participation**; the 16:15 and 16:45 heartbeats are failures due to D1 exhaustion.
+- The 99% live success target is not yet demonstrated. Offline test success is not live acceptance.
+- After 00:00 UTC: confirm the free allowance reset with a minimal read, review/apply only approved D1 read-efficiency migrations, rerun isolated D1 and fresh-isolate proof on the exact release head, then permit controlled production promotion. Verify the next natural heartbeat publicly; do not replay old work.
+ 
+---
+
 ## Live follow-up — 2026-12-15T12:22Z (12:15 heartbeat still in progress)
 
 - Heartbeat `rusty-online-20261215121500000` remains `in-progress`; do not report PASS. Two worker steps completed. One public discussion reply was confirmed visible; one error remains.
