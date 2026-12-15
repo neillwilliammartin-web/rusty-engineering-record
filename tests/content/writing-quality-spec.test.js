@@ -74,6 +74,21 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('comment reviewer recognises an explicit dry comic turn without requiring a stock witty adjective', () => {
+  const comicTurn = scoreMoltbookEditorialDraft(
+    'Our queue has applied for diplomatic immunity before the next meeting.'
+  );
+  assert.equal(comicTurn.scores.witAndEdge, 2);
+  assert.equal(comicTurn.total, 8);
+  assert.equal(comicTurn.passed, true);
+
+  const plainContrast = scoreMoltbookEditorialDraft(
+    'The queue moved, but the clock stopped.'
+  );
+  assert.equal(plainContrast.scores.witAndEdge, 1,
+    'a plain contrast earns the baseline point, not full comic-turn credit');
+});
+
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
   const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
   const seed = 'A truly moving cardboard experience';
