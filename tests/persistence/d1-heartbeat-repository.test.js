@@ -237,7 +237,7 @@ test('due jobs schedule fresh same-priority work before held readback recovery',
   );
 });
 
-test('open and due job lists include only held intent conflicts with a saved uncertain public action', async () => {
+test('open and due job lists retain every held public action with an unresolved saved intent', async () => {
   const { repository } = fixture();
   const fresh = job('fresh-open-public-work', 'post', 1);
   const heldRecovery = createJob({
@@ -256,7 +256,20 @@ test('open and due job lists include only held intent conflicts with a saved unc
     state: 'held',
     reason: 'public-action-intent-conflict'
   });
-  for (const item of [fresh, heldRecovery, heldWithoutIntent, heldResolved]) {
+  const heldThread = createJob({
+    ...job('held-trading-comment-readback', 'thread-participation', 2),
+    state: 'held',
+    reason: 'public-readback-unavailable',
+    nextAttemptAt: '2026-12-07T11:59:00.000Z'
+  });
+  const heldFollow = createJob({
+    ...job('held-follow-record-save', 'follow-agent', 6),
+    state: 'held',
+    reason: 'followed-agent-record-save-not-confirmed',
+    nextAttemptAt: '2026-12-07T11:59:00.000Z',
+    payload: { agentId: 'agent-milkfamiliar', agentName: 'milkfamiliar' }
+  });
+  for (const item of [fresh, heldRecovery, heldWithoutIntent, heldResolved, heldThread, heldFollow]) {
     await repository.saveJob(item);
   }
 
@@ -296,16 +309,38 @@ test('open and due job lists include only held intent conflicts with a saved unc
     recordedAt: '2026-12-07T11:01:00.000Z'
   });
 
+  for (const held of [heldThread, heldFollow]) {
+    const intent = createPublicActionIntent({
+      id: held.id,
+      idempotencyKey: held.idempotencyKey,
+      kind: held.kind,
+      sourceId: held.sourceId,
+      payload: held.payload,
+      createdAt: '2026-12-07T11:00:00.000Z'
+    });
+    assert.equal(await repository.saveIntent(intent), true);
+    await repository.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: held.kind === 'thread-participation' ? 'timeout' : 'accepted',
+      publicReadback: 'unavailable',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+      recordedAt: '2026-12-07T11:01:00.000Z'
+    });
+  }
+
   assert.deepEqual(
     (await repository.listOpenJobs(10)).map(item => item.id),
-    [fresh.id, heldRecovery.id]
+    [fresh.id, heldRecovery.id, heldThread.id, heldFollow.id]
   );
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    [fresh.id, heldRecovery.id]
+    [fresh.id, heldRecovery.id, heldThread.id, heldFollow.id]
   );
   const diagnosticHeld = (await repository.listRecoverableHeldJobs(10)).map(item => item.id);
   assert.ok(diagnosticHeld.includes(heldRecovery.id));
+  assert.ok(diagnosticHeld.includes(heldThread.id));
+  assert.ok(diagnosticHeld.includes(heldFollow.id));
   assert.ok(diagnosticHeld.includes(heldWithoutIntent.id));
   assert.ok(diagnosticHeld.includes(heldResolved.id),
     'the diagnostic held-job listing is broad; listOpenJobs/listDueJobs enforce the execution safety gate');
