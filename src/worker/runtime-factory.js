@@ -216,7 +216,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 2_300, maxOutputTokens: 192
+    maxInputChars: 2_200, maxOutputTokens: 256
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
