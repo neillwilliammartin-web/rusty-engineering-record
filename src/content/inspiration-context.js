@@ -126,7 +126,7 @@ export function buildInspirationContext({
   const selectionLimit = Math.max(0, maxInspiration);
   // Reserve room for different kinds of creative study before filling the
   // remaining slots with a stable varied selection from the whole library.
-  for (const kind of ['comedy-technique', 'performer-study', 'cockney-character', 'cockney-language']) {
+  for (const kind of ['comedian-technique', 'comedy-technique', 'performer-study', 'cockney-character', 'cockney-language']) {
     if (selected.length >= selectionLimit) break;
     const candidate = rankedAvailable.find(entry => entry.item.kind === kind && !selectedIds.has(entry.item.id));
     if (candidate) {
