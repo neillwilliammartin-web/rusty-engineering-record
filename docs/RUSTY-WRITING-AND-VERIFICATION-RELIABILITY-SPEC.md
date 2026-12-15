@@ -137,7 +137,7 @@ The ZIP's 23-test result is historical evidence only. It is not counted as a tes
 
 ## 9. Operational reliability targets
 
-The operating target is **at least 99%** for both challenge verification and final public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target.
+The two first-pass content SLOs are **at least 99% challenge verification** and **at least 99% public-draft quality**. These are separate service-level objectives (SLOs), not claims that current performance already meets the target. The separate ≥99% operational-completion and public-verification targets for every department are defined in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`; they must use their own eligible denominator and must never be blended into these first-pass content rates.
 
 ### Challenge verification SLO
 - **First-pass pass** = Moltbook confirms the current challenge after the first two independent source-grounded parses agree, all local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success. This is the primary 99% challenge SLO.
