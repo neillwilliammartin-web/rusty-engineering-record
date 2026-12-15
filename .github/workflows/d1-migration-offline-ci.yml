@@ -28,7 +28,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
-          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
