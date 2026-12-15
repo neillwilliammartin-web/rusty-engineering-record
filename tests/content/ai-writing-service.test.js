@@ -899,7 +899,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
-    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
@@ -967,7 +967,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1511,7 +1511,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening and structure/i);
-  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
   assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
   assert.match(prompt, /on serious topics, be useful and gentle/i);
