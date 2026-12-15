@@ -862,6 +862,7 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
       assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
       assert.match(firstPrompt, /Use a fresh, thread-specific dry aside, pointed understatement, absurdly specific comparison or cheeky comeback only when it grows naturally from the thread/i);
