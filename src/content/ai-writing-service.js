@@ -343,6 +343,14 @@ function fitCompactWritingBrief(value, maxChars, {
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
     rules: briefStrings(source.rules, 2, 48),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
+    successfulExamples: compactVerifiedWritingExamples(source.successfulExamples,
+      compactNotificationPrompt || compactDiscussionPrompt ? 1 : 3,
+      compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120).map(item => ({
+        contentType: item.contentType,
+        tier: item.tier,
+        text: briefText(item.text, compactNotificationPrompt ? 56 : compactDiscussionPrompt ? 72 : 120),
+        instruction: 'Study craft only; never copy wording.'
+      })),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
@@ -410,6 +418,26 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
+  if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
+  if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
+  if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard) {
+    compact.recentStyleGuard = {
+      window: compact.recentStyleGuard.window,
+      avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
+      avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
+      avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
+      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36)
+    };
+  }
+  if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) compact.recentHistory = compact.recentHistory.slice(0, 1);
+  if (JSON.stringify(compact).length > maxChars && compact.successfulExamples?.length) {
+    compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
+      contentType: item.contentType, tier: item.tier, text: briefText(item.text, 36),
+      instruction: 'Study craft only; never copy wording.'
+    }));
+  }
   return compact;
 }
 
