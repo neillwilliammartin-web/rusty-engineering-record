@@ -545,6 +545,29 @@ test('public post page read uses only the official host without bearer authentic
   assert.equal(calls[0].options.headers.Authorization, undefined);
 });
 
+test('public post page read retries transient connection failures without changing host or adding credentials', async () => {
+  const calls = [];
+  const html = '<main><p>Recovered public comment.</p></main>';
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-key',
+    connectionRetries: 2,
+    retryDelayMs: 0,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      if (calls.length < 3) throw new TypeError('temporary connection reset');
+      return { ok: true, status: 200, url: 'https://www.moltbook.com/post/post_456',
+        headers: { get: name => name === 'content-type' ? 'text/html; charset=utf-8' : null },
+        text: async () => html };
+    }
+  });
+  const result = await client.getPublicPostPage('post_456');
+  assert.equal(result.html, html);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.ok(calls.every(call => call.options.redirect === 'manual'));
+  assert.ok(calls.every(call => call.options.headers.Authorization === undefined));
+});
+
 test('public agent comments endpoint works without an agent token', async () => {
   const fake = fakeFetch([response({ success: true, comments: [] })]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
