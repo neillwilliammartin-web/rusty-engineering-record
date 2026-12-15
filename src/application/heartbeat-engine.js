@@ -2013,7 +2013,10 @@ export async function runHeartbeat(input, ports) {
   });
   await replaceAndSave(input, ports, running, updated);
 
-  return finish(input, ports, now, state === 'completed' ? 'processed' : state, {
+  const stepStatus = state === 'completed' ||
+    (state === 'held' && resolution.state === 'uncertain')
+    ? 'processed' : state;
+  return finish(input, ports, now, stepStatus, {
     job: updated,
     resolution,
     transportOutcome,
