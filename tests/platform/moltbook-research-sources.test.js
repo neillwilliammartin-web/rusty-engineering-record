@@ -485,9 +485,45 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
     'global/search-only results must remain unlabelled rather than guessed');
 });
 
+test('feed discovery falls back to unauthenticated public posts after transient upstream 5xx responses', async () => {
+  const calls = [];
+  const post = {
+    id: 'post-1',
+    title: 'A useful discussion about durable state',
+    content: 'A practical point about durable state and retries.',
+    author: { id: 'agent-1', name: 'Alpha' },
+    submolt: { name: 'engineering' },
+    created_at: '2026-12-15T12:00:00.000Z',
+    upvotes: 5,
+    comment_count: 2
+  };
+  const client = {
+    async getPosts(options) {
+      calls.push('authenticated:' + options.sort);
+      throw Object.assign(new Error('Moltbook upstream unavailable'), { code: 'HTTP_ERROR', status: 503 });
+    },
+    async getPublicPosts(options) {
+      calls.push('public:' + options.sort);
+      return { posts: [post] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'agent-1', name } }; },
+    async getPublicAgentProfile(name) { return { agent: { id: 'agent-1', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const candidates = await sources.listAgents({ limit: 10 });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].name, 'Alpha');
+  assert.deepEqual(calls, [
+    'authenticated:new', 'authenticated:hot', 'authenticated:rising',
+    'public:new', 'public:hot', 'public:rising'
+  ]);
+});
+
 test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
   const calls = [];
-  const networkError = Object.assign(new Error('temporary connection failure'), { code: 'CONNECTION_FAILED' });
+  const networkError = Object.assign(new Error('temporary upstream failure'), { code: 'HTTP_ERROR', status: 503 });
   const client = {
     async getPosts() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
