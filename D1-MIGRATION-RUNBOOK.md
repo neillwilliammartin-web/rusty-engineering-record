@@ -1,0 +1,75 @@
+# Rusty D1 index migration runbook — 2026-12-15
+
+## Purpose and boundaries
+
+This is the controlled, separate database-migration procedure for the eleven additive indexes in migrations 0007 and 0008. It is deliberately separate from Worker deployment.
+
+- PR #478 targets the dedicated branch `rusty-d1-migration-20261215`, not `rusty-production-release-20261211`. Merging the migration PR must not trigger a Worker deployment.
+- PR #479 is the Worker source candidate. It contains no D1 migration files. Do not merge/promote it until the production indexes are applied and verified.
+- The production release workflow must never apply D1 migrations.
+- Do not run `wrangler d1 migrations apply` against the default `migrations/` directory. Historical migration 0006 is intentionally not part of this index change and must remain unapplied.
+- No D1 SQL is permitted before `2026-12-16T00:00:00Z`. The 15 December account-wide Free read allowance was exhausted.
+- D1 Free limits are 5,000,000 rows read and 100,000 rows written per UTC day. Preserve at least 25% headroom: keep the day's total below 3,750,000 rows read and 75,000 rows written, including all other D1 databases in the account.
+- The account currently has 10/10 D1 database slots in use. Do not create another database and do not delete or modify any Barry Onions database.
+
+## Approved databases
+
+| Purpose | Database | ID |
+|---|---|---|
+| Isolated proof first | `rusty-isolated-clean-test-20261210` | `beef045c-1d5a-416d-b76b-0468a1065167` |
+| Production, only after isolated proof | `rusty-balls-v1-live` | `7d3e71bd-77c5-4840-9e72-f38686a900b6` |
+
+The isolated database is already bound as `DB` in `wrangler.isolated-runtime.jsonc`. Reuse it; do not create a replacement database. The restore-scratch database is not the target.
+
+## Exact migration set
+
+There are eleven `CREATE INDEX IF NOT EXISTS` statements:
+
+**0007 — daily read efficiency**
+1. `idx_rusty_research_created_id` — `rusty_research_records`
+2. `idx_rusty_research_kind_created_id` — `rusty_research_records`
+3. `idx_rusty_runtime_type_created_id` — `rusty_runtime_records`
+4. `idx_rusty_runtime_jobs_priority_due` — `rusty_runtime_records`
+
+**0008 — remaining heartbeat read paths**
+5. `idx_rusty_runtime_heartbeat_parent_created` — `rusty_runtime_records`
+6. `idx_rusty_runtime_action_parent_created` — `rusty_runtime_records`
+7. `idx_rusty_runtime_jobs_state_created` — `rusty_runtime_records`
+8. `idx_rusty_runtime_pending_notifications` — `rusty_runtime_records`
+9. `idx_rusty_runtime_notification_retry_cursor` — `rusty_runtime_records`
+10. `idx_rusty_usage_pending_created` — `rusty_usage_reservations`
+11. `idx_rusty_community_pending_created` — `rusty_community_action_reservations`
+
+The SQL in `migrations/0007_daily_read_efficiency.sql` and `migrations/0008_remaining_heartbeat_read_paths.sql` is the source of truth. Do not rewrite or broaden the predicates during application.
+
+## Required order
+
+1. **Wait for reset.** Before any SQL, confirm the UTC day has reset and query account-wide D1 analytics. If analytics are missing, stale, or inaccessible, stop; do not infer that usage is zero.
+2. **Preflight isolated D1.** Confirm the database ID and schema. Read the existing index definitions from `sqlite_master`; if an approved index name exists with a different SQL definition, stop. Count the target table rows and estimate index build work. Record the starting account-wide `rowsRead` and `rowsWritten`.
+3. **Apply to isolated D1 first.** Execute one approved index statement per D1 API request. Capture the response `meta.rows_read`, `meta.rows_written`, and duration for every statement. Check account-wide headroom after each statement. Stop before crossing either 75% threshold; `IF NOT EXISTS` makes a later continuation safe.
+4. **Verify isolated D1.** Confirm all eleven exact index names and SQL definitions. Run the query-plan assertions represented in `tests/persistence/d1-migration-compatibility.test.js`; the hot paths must use the intended indexes and must not regress to full history scans. Save the per-index usage report.
+5. **Only then consider production.** Recheck account-wide usage and the remaining 25% reserve. Apply the same exact statements to `rusty-balls-v1-live`, one at a time, recording per-statement metadata and stopping if the threshold would be crossed. If the work cannot fit safely in one UTC day, pause and resume after the next reset.
+6. **Record migration history.** After all statements in each migration file exist with the exact expected definitions, use a temporary Wrangler config whose `migrations_dir` contains only copies of migration 0007 and 0008 (same filenames). Run `wrangler d1 migrations apply <database-name> --remote --config <temporary-config>` to record only those two migrations. Never point this command at the full default directory. Verify that 0007 and 0008 are recorded and 0006 remains unapplied.
+7. **Final verification.** Recheck all eleven indexes, query plans, migration records, and account-wide D1 usage. Save before/after usage, per-index `rows_read`/`rows_written`, and the exact migration-source SHA in the completion register. Do not deploy the Worker as part of this procedure.
+
+## Stop conditions
+
+Stop without applying further statements if any of these occurs:
+
+- UTC daily reset is not confirmed.
+- Account-wide D1 analytics cannot be read or do not provide a trustworthy current-day total.
+- Projected or actual daily usage would exceed 75% of either Free allowance.
+- An index name exists with a different SQL definition.
+- A D1 API response omits usage metadata or reports an error.
+- An unexpected migration appears, especially historical 0006.
+- The isolated query plan does not use the expected index.
+
+Do not drop indexes, reset either database, import a production dump, or change database bindings as a workaround.
+
+## Verification references
+
+- Cloudflare D1 migrations: https://developers.cloudflare.com/d1/reference/migrations/
+- Cloudflare D1 metrics and analytics: https://developers.cloudflare.com/d1/observability/metrics-analytics/
+- Cloudflare D1 pricing and row accounting: https://developers.cloudflare.com/d1/platform/pricing/
+
+The current CI proves the SQL and query plans against the offline SQLite test database. It does **not** prove remote isolated or production D1 application. Those are separate post-reset gates.
