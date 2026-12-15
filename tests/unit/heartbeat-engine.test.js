@@ -66,6 +66,13 @@ test('closes a queued action with an already-confirmed public outcome without re
     actionId: queued.id,
     transportOutcome: 'accepted',
     publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
+      readbackAt: now, evidence: 'independent-thread-readback-confirmed'
+    },
+    submissionEvidence: { status: 201, remoteId: 'moltbook-comment-queued-reply', submittedAt: now },
     resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
   });
 
@@ -76,7 +83,7 @@ test('closes a queued action with an already-confirmed public outcome without re
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed', JSON.stringify(result));
+  assert.equal(result.status, 'held', JSON.stringify(result)); // Confirmed no-send is a safe hold.
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.reason, 'public-readback-already-confirmed');
   assert.equal(h.platform.writes.length, 0);
@@ -695,7 +702,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
         if (options.kind === 'writing-draft-learning') return learnedDrafts;
         if (options.kind === 'writing-quality-example') return [];
         return mixedResearchHistory;
-      }
+      },
+      async saveResearchRecord(record) { return record; }
     } });
   assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.platform.writes.length, 1);
@@ -864,7 +872,10 @@ test('failed idea learning storage never repeats an already visible public post'
   const savedDraft = await ideaRepository.savePostDraft(draft);
   ideaRepository.recordIdeaPerformance = async () => { throw new Error('offline learning store'); };
   const input = { runId: 'run-learning-fail-1', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 };
-  const ports = { ...h.ports, ideaRepository, ideaCards };
+  const ports = {
+    ...h.ports, ideaRepository, ideaCards,
+    researchRepository: { async saveResearchRecord(record) { return record; } }
+  };
   const first = await engine.runHeartbeat(input, ports);
   assert.equal(first.status, 'processed', JSON.stringify(first));
   assert.equal(first.job.state, 'completed');
@@ -1296,7 +1307,11 @@ test('heartbeat timestamps public readback after the exact platform submission',
     return {
     available: true,
     visible: true,
+    verified: true,
     remoteId: submission.remoteId,
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     verificationStatus: 'verified',
     evidence: 'public-post-id-content-author-time-and-verification-confirmed'
     };
