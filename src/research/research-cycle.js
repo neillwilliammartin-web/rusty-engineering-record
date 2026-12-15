@@ -181,7 +181,19 @@ async function planDiscoveredFollowJobs({
     stats.evidenceQualified += 1;
     try {
       stats.profilesChecked += 1;
-      const profile = await sources.getAgentProfile(name);
+      let profile;
+      try {
+        profile = await sources.getAgentProfile(name);
+      } catch (error) {
+        const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+        const recoverableReadFailure = ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+          [401, 403, 500, 502, 503, 504].includes(status);
+        if (!recoverableReadFailure || typeof sources.getPublicAgentProfile !== 'function') throw error;
+        // Profile reads are public GETs. Retry the same profile without auth
+        // only for transport/auth/server read failures; never change write rules.
+        profile = await sources.getPublicAgentProfile(name);
+        summary.warnings.push('follow-planning-profile-public-fallback:' + id);
+      }
       const agent = publicProfileAgent(profile);
       if (!agent || String(agent.id ?? '') !== id ||
           String(agent.name ?? '').toLowerCase() !== name.toLowerCase()) {
