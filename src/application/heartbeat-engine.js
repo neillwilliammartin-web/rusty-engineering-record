@@ -1194,7 +1194,7 @@ export async function runHeartbeat(input, ports) {
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: researchRecords
           .filter(item => item.kind === 'writing-quality-example' && item.status === 'approved')
-          .slice(-3).map(item => ({
+          .slice(0, 3).map(item => ({
             tier: item.tier === 'gold' ? 'gold' : 'silver',
             text: String(item.text ?? '').slice(0, 220)
           })).filter(item => item.text),
