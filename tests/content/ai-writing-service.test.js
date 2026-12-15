@@ -1426,9 +1426,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
-  assert.match(prompts[1], /fresh, thread-specific dry aside/u);
+  assert.match(prompts[1], /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /fresh, thread-specific dry aside/u);
+  assert.match(prompts[1], /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
 });
 
 
