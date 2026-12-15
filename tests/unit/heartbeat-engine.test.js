@@ -593,7 +593,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.'
+    'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
