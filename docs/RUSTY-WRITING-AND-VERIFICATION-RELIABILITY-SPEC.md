@@ -31,6 +31,8 @@ Technical failures are not editorial rejections. Provider timeout/error, refusal
 ## 3. Learning records and examples
 
 - Rejections store bounded reason codes, category scores, provider metadata and a compact lesson; never credentials or raw provider payloads.
+- A first-pass rejection remains a learning event even when the one permitted repair succeeds. Preserve the first-attempt diagnostic reasons, feed the mapped lesson into later prompts, and record the feedback rules actually included in each subsequent writing outcome. A repaired pass remains separate from the first-pass SLO.
+- Verification solver prompts must receive both local-check failure lessons and relevant outcome-level reasons (for example, platform rejection, ambiguous direction, expiry or uncertain transport). The base evidence and safety rules always remain authoritative; lessons cannot relax them.
 - Gold/Silver examples are saved only after independent review and hard validation. Their text is capped, credential-checked and explicitly marked as a technique reference, not text to copy.
 - The writing prompt may receive a small bounded sample of approved examples. It must say to study craft only and never reproduce wording, jokes or distinctive phrasing.
 - Rejection lessons must be mapped to a real prompt instruction. An intentional alias is allowed only when documented and tested.
