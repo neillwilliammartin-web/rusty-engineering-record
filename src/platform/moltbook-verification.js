@@ -1726,9 +1726,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
+  const forceSourceTokens = normalizeCueTokens(challengeText);
   const distinctForceSource = asksForce && !hasForceDirection &&
-    containsNoisyTerm(challengeText, ['another', 'second', 'different', 'separate', 'other']) &&
-    containsNoisyTerm(challengeText, ['claw', 'force', 'push', 'pull', 'vector', 'source']);
+    forceSourceTokens.some((token, index) =>
+      ['another', 'second', 'different', 'separate', 'other'].includes(token) &&
+      forceSourceTokens.slice(index + 1, index + 4).some(candidate =>
+        ['claw', 'force', 'push', 'pull', 'vector', 'source'].includes(candidate)
+      )
+    );
   const explicitForceReduction = value.operator === '-' &&
     (!distinctForceSource || operationCueMatches(/grabs?away/u, rawEvidence.operation + ' ' + challengeText)) &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
