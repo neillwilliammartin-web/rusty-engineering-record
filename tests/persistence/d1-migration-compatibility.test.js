@@ -165,7 +165,7 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   ).all().map((row) => row.name);
   assert.ok(runtimeIndexes.includes('idx_rusty_post_slots_day_schedule'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_type_created_id'));
-  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_job_open_due'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_jobs_priority_due'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_idempotency'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_parent_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_parent_created'));
@@ -224,7 +224,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     database,
     'Open heartbeat jobs',
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state IN ('queued','deferred') ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 50",
-    'idx_rusty_runtime_job_open_due'
+    'idx_rusty_runtime_jobs_priority_due'
   );
 
   const recoverableReasons = [
@@ -279,7 +279,7 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     database,
     'Actual open-job query used by each heartbeat',
     actualOpenJobsQuery,
-    'idx_rusty_runtime_job_open_due'
+    'idx_rusty_runtime_jobs_priority_due'
   );
   assertUsesIndex(
     database,
