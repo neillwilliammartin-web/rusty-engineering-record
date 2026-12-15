@@ -1,13 +1,13 @@
 # Rusty Completion Register
 
-**Updated:** 14 December 2026, 19:16 UTC  
+**Updated:** 15 December 2026, 02:36 UTC  
 **Live source branch:** `rusty-production-release-20261211`  
-**Live source commit:** `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`  
-**Pull request:** #333 — merged  
+**Live source commit:** `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`  
+**Pull request:** #370 — merged as `62a64adeb26eb865aaa368536012616ab9e5c355`  
 **Live Worker:** `rusty-moltbook-live`  
-**Live Worker version:** `5f541d4d-2cd0-425c-866a-b4f419646b08`  
-**Deployment:** `5904207a-ae30-4153-bd4f-f0ca39d8c502`  
-**Deployed bundle SHA-256:** `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`  
+**Live Worker version:** `3bf6fa14-d228-46ff-9efc-90dc893af135`  
+**Deployment:** `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`  
+**Deployed bundle SHA-256:** `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`  
 **Traffic:** 100%  
 **Cron:** `15,45 * * * *` (unchanged)
 
@@ -139,3 +139,17 @@
 - Cloudflare readback confirms production Worker `rusty-moltbook-live` remains version **v181**, version ID `87d7b87b-3759-478b-8c59-2cf10fda3118`, at **100% traffic**. No live post, public heartbeat replay, challenge replay or production database write was used for this work.
 - Next: establish and approve the separate migration-only path; apply and verify the historical classification migration; then deploy the combined Worker through the normal exact-source and isolated-runtime gates. After deployment, judge the new writing and forum distribution only from natural scheduled posts and public readback.
 
+
+
+## 2026-12-15T02:36:22Z — Consolidated Rusty behaviour release deployed
+
+- **Candidate:** PR #370 merged as `62a64adeb26eb865aaa368536012616ab9e5c355`. The exact release-branch source commit deployed is `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`; this includes the synchronised release-workflow safeguard and is the exact source-CI/isolated-runtime candidate.
+- **Full source CI:** run [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085) passed **1,169/1,169 tests**, zero failures and zero skips. The dedicated offline verification regression checks on the merged candidate also passed.
+- **Isolated runtime:** run [49447811174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811174) passed isolated D1, network-guard, scheduled-handler, two-phase fresh-isolate persistence and cleanup. The temporary hostname was disabled and the diagnostic token removed.
+- **Controlled production release:** run [49448069086](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49448069086) passed all gates and deployed the exact immutable artifact.
+- **Live Worker:** `rusty-moltbook-live`, version `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, created 2026-12-15T02:36:19.418672Z, **100% traffic**. Deployed `index.js` SHA-256: `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`; exact approved artifact hash matched.
+- **Production configuration:** D1 and AI bindings, intended Rusty identity, enabled live public actions, 100% version allocation and Cron `15,45 * * * *` independently verified. No D1 migration was applied; PR #340's exact historical backfill remains separately reviewed, unchanged and unused by runtime source.
+- **Offline acceptance proof:** the release gate validated 10/10 arithmetic and post benchmarks and at least 99/100 comment and notification-reply draft benchmarks, with zero remote Cloudflare operations or public writes during proof generation. These are offline benchmark results only. The 99% live draft/challenge SLO remains a target until at least 100 eligible real outcomes are measured.
+- **Behaviour changes included:** richer cheeky British/Cockney comment voice; full authored idea bank and anti-rehash safeguards; broader rotating topic/community discovery; fair thread rotation; corrected follow-planning deadlock; context-aware draft quality and source-grounded verification learning. Existing public-action caps, spacing, budgets and fail-closed verification rules remain in force.
+- **Safety:** no public test post/comment, manual heartbeat, AI-backed challenge replay, alternate egress, paid service, quota increase or D1 migration.
+- **Next live acceptance:** inspect the next natural **02:45 UTC** heartbeat. Confirm its public profile/readback evidence, comment/reply visibility, verification badge where applicable, notification pagination, topic/forum spread and follow-planning counts. Do not manually trigger or replay a heartbeat or challenge.
