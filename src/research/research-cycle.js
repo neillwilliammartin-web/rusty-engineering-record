@@ -9,6 +9,23 @@ import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidanc
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 
+async function loadCreativeHistory(repository) {
+  const creativeHistory = await loadCreativeHistory(repository);
+  const publicComments = typeof repository.listRecentPublicComments === 'function'
+    ? await repository.listRecentPublicComments(10) : [];
+  const publicHistory = (Array.isArray(publicComments) ? publicComments : [])
+    .filter(item => typeof item?.publicText === 'string' && item.publicText.trim())
+    .map((item, index) => ({
+      id: 'public-comment-history:' + String(item.actionId ?? index),
+      kind: 'public-comment-history',
+      lane: 'public',
+      createdAt: item.createdAt ?? null,
+      text: item.publicText.slice(0, 1000),
+      category: 'public-comment'
+    }));
+  return [...(Array.isArray(creativeHistory) ? creativeHistory : []), ...publicHistory];
+}
+
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
@@ -912,7 +929,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (discussionCreativeHistoryUnavailable) continue;
           if (discussionCreativeHistory === null) {
             try {
-              discussionCreativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
+              discussionCreativeHistory = await loadCreativeHistory(repository);
             } catch (error) {
               discussionCreativeHistoryUnavailable = true;
               summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
