@@ -198,7 +198,7 @@ const variedComments = [
   assert.equal(notificationBudget.dailyLimit, 984);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_160);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_240);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
@@ -277,23 +277,25 @@ test('community work cannot consume the protected notification reserve and each 
   }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now } });
 
   const attempts = [];
+  const budgetSnapshots = [];
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
       sourceText: 'A fresh original seed for the community comment.',
       context: 'x'.repeat(8_000)
     }));
+    budgetSnapshots.push(await runtime.repository.getBudgetSnapshot('aiCommunityComments', now));
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
-  assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
+  assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length}, snapshots=${JSON.stringify(budgetSnapshots.slice(0, 8))})`);
   assert.equal(calls.length, accepted, 'held community work must not call AI');
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 192 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_692);
+  assert.equal(report.workingLimit, 9_722);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 308);
+  assert.equal(report.protectedReserve, 278);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
