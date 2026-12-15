@@ -914,7 +914,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Respect recentStyleGuard: avoid listed terms, frames and openings; change the thought, not synonyms/i
-      : /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
+      : /Respect recentStyleGuard: avoid listed terms, frames and openings; avoid listed inspiration IDs and choose a different comic device/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
