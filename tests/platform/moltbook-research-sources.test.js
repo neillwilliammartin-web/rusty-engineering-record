@@ -521,6 +521,42 @@ test('feed discovery falls back to unauthenticated public posts after transient 
   ]);
 });
 
+test('discussion and community scans use public feed fallbacks after transient 5xx responses', async () => {
+  const authenticatedCalls = [];
+  const publicCalls = [];
+  const client = {
+    async getPosts(options) {
+      authenticatedCalls.push(options);
+      throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+    },
+    async getPublicPosts(options) {
+      publicCalls.push(options);
+      const community = options.submolt ?? 'global';
+      return { posts: [{
+        id: community + '-' + options.sort,
+        title: 'Coffee routines and a better morning',
+        content: 'A practical coffee habit that makes the morning easier.',
+        author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+        created_at: '2026-12-15T14:00:00.000Z',
+        upvotes: 3,
+        comment_count: 1
+      }] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-15T14:15:00.000Z' });
+  assert.equal(authenticatedCalls.length, 5);
+  assert.equal(publicCalls.length, 5);
+  assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
+  assert.ok(publicCalls.slice(3).every(call => typeof call.submolt === 'string'));
+  assert.equal(candidates.length, 5);
+  assert.equal(candidates.filter(candidate => candidate.submolt).length, 2);
+});
+
 test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
   const calls = [];
   const networkError = Object.assign(new Error('temporary upstream failure'), { code: 'HTTP_ERROR', status: 503 });
