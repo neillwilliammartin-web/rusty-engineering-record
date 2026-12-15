@@ -868,12 +868,12 @@ for (const scenario of [
       assert.match(firstPrompt, /human plain-spoken observation instead of forcing humour/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /plain-English answer in Rusty’s cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -961,13 +961,13 @@ for (const scenario of [
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
       assert.match(firstPrompt, /without forcing humour|without forcing a gag|keep it gentle on serious topics and never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /avoid technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /explain terms simply/i);
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1505,7 +1505,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /one precise detail from this thread/i);
+  assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /one fresh point in plain, everyday English/i);
@@ -1744,7 +1744,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one precise detail from the thread/u);
+    assert.match(repairPrompt, /one precise detail from this thread/u);
     assert.match(repairPrompt, /thread-specific dry turn or fair contrast/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
