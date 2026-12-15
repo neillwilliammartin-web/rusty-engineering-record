@@ -1,3 +1,17 @@
+## 15 December 2026 — policy-harmony audit candidate
+
+**Completed on branch `fix/rusty-policy-harmony-20261215` (not production):**
+- Removed the code-level requirement that each official heartbeat publish a new comment to pass. Safe no-op/held wakes can complete; attempted public actions still need exact public readback.
+- Removed the unused per-heartbeat comment environment flag and deleted the obsolete every-minute live-observation Wrangler config; deployment-config tests guard against reintroduction.
+- Shared 8/10 editorial threshold now drives post-writer diagnostics instead of a separate hard-coded 9/10.
+- Offline resource locks now retain their exact resource and scheduled preflight reports D1 exhaustion as D1, not Workers AI. D1 is account-wide OFFLINE; AI Neuron exhaustion is AI-lane-specific.
+- Current policy text updated across README, AGENTS, heartbeat reporting standard, operator handbook, frozen specification, operations manual, status, handover, decision log and changelog.
+- Compact AI prompts now describe natural British voice with Cockney phrasing only when it fits. Verification budget commentary explicitly includes bounded retry/repair calls inside the same 30-call cap.
+
+**Still gated:** full exact-SHA source CI and fast feedback; isolated D1/runtime/restart proof; PR review; later natural live acceptance. No production deployment, D1 read/migration, AI replay, heartbeat replay or public Moltbook write was performed. Live D1 allowance remains exhausted for 15 December and the next daily reset is 00:00 UTC on 16 December.
+
+---
+
 ## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
 
 - Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
