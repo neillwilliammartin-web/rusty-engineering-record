@@ -78,7 +78,7 @@ export const moltbookWritingPlaybook = Object.freeze({
     'Vary the opening across recent comments: use a direct observation, question, fair disagreement, concrete detail or dry joke when it fits.',
     'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
     'Use plain, conversational British English. Explain technical points in everyday words; keep only essential specialist terms and avoid acronym chains, jargon stacks or lecture tone.',
-    'Prefer one clear, human observation over a technical explanation. When the thread suits humour, use a fresh, thread-specific dry aside, distinctive observation, pointed understatement, absurdly specific comparison or fair cheeky challenge; humour is optional on serious topics, with no forced joke, stock contrast or slang.',
+    'Prefer one clear, human observation over a technical explanation. When humour fits, use a distinctive observation, pointed understatement, absurdly specific comparison or fair cheeky challenge; humour is optional on serious topics, with no forced joke, stock contrast or slang.',
     'Skip if there is no worthwhile line to add.',
   ]),
   measurement: Object.freeze([
