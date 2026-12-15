@@ -214,20 +214,39 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
-          return await client.getPosts({
+          const response = await client.getPosts({
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
+          // Some Moltbook feed responses omit their community field. Preserve
+          // the verified community used for the request so forum rotation can
+          // still distinguish these posts during ranking.
+          return { posts: postsFrom(response).map(post => ({
+            ...post,
+            submolt_name: submoltNameFrom(post) ?? submolt
+          })) };
         } catch {
           return { posts: [] };
         }
       }));
       const seenIds = new Set();
-      const posts = [...baseResponses, ...searchResponses, ...communityResponses].flatMap(postsFrom).filter(post => {
+      const uniquePosts = items => items.filter(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
         seenIds.add(id);
         return true;
-      }).sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
+      });
+      // Reserve the small, deliberately sampled community pool before the
+      // much larger global feeds. A newest-first global sort previously
+      // allowed 150 general-feed posts to evict every non-general forum item.
+      const communityPosts = uniquePosts(communityResponses.flatMap(postsFrom));
+      const globalPosts = uniquePosts([...baseResponses, ...searchResponses].flatMap(postsFrom));
+      const newestFirst = (a, b) =>
+        Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
+      const candidateLimit = Math.min(150, Math.max(1, Math.floor(limit) * 3));
+      const posts = [
+        ...communityPosts.sort(newestFirst),
+        ...globalPosts.sort(newestFirst)
+      ].slice(0, candidateLimit);
       return posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
