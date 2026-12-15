@@ -267,7 +267,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
   assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
   assert.match(writerInput.writingBrief.instruction, /one natural British personality marker/u);
-  assert.match(writerInput.writingBrief.instruction, /one clear dry comic turn/u);
+  assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
   assert.match(writerInput.writingBrief.instruction, /take a clear point of view/u);
   assert.match(writerInput.writingBrief.instruction, /translate technical points into everyday British English/u);
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
