@@ -262,10 +262,25 @@ jobs:
           [[ -n "$phase_one_instance" ]] || { echo "::error::D1 replay did not return the writer isolate identity."; exit 1; }
           echo "RUSTY_ISOLATED_PHASE_ONE_INSTANCE=$phase_one_instance" >> "$GITHUB_ENV"
 
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-network.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/network-self-test")"
+          # This endpoint is read-only and blocks outbound requests. Retry only a
+          # Cloudflare-generated 1042 edge response (the request did not reach a Worker).
+          status=""
+          for attempt in $(seq 1 6); do
+            status="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/isolated-network.json" -w '%{http_code}' -D "$RUNNER_TEMP/isolated-network-headers.txt" -H "$user_agent" -H "$header" "$base/network-self-test")"
+            echo "Network guard attempt $attempt: HTTP $status"
+            if [[ "$status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-network.json"; then
+              sleep 5
+              continue
+            fi
+            break
+          done
           echo "Network guard HTTP $status"
           show_summary "$RUNNER_TEMP/isolated-network.json"
-          [[ "$status" == "200" ]] || exit 1
+          [[ "$status" == "200" ]] || {
+            cat "$RUNNER_TEMP/isolated-network-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-network.json" || true
+            exit 1
+          }
           if ! jq -e '.ok == true and .publicWritesEnabled == false and .communityActionsDisabled == true and .networkGuardEnabled == true and .injectedFetchCalls == 0 and .blockedOutboundAttempts > 0' "$RUNNER_TEMP/isolated-network.json" >/dev/null; then
             echo "::error::Network-guard proof did not meet its safety assertions."
             exit 1
