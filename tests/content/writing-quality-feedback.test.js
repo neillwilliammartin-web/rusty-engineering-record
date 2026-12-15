@@ -9,7 +9,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
     { diagnosticReasons: ['editorial-specificity-below-minimum'] }
   ]);
   assert.equal(rules.length, 3);
-  assert.match(rules[0], /dry, unexpected turn tied to the thread/u);
+  assert.match(rules[0], /thread-specific cheeky observation, everyday comparison or dry punchline/u);
   assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /concrete detail/u);
 });
@@ -31,8 +31,8 @@ test('shared writing feedback retains several category-specific improvement less
     ] }
   ]);
   assert.equal(rules.length, 4);
-  assert.match(rules[0], /cheeky, opinionated British bloke chatting naturally/u);
-  assert.match(rules[1], /specific dry turn, relatable comparison or playful disagreement/u);
+  assert.match(rules[0], /natural dry, cheeky British voice/u);
+  assert.match(rules[1], /thread-specific dry observation or fair challenge/u);
   assert.match(rules[2], /precise detail/u);
-  assert.match(rules[3], /useful consequence, distinction or fair challenge/u);
+  assert.match(rules[3], /useful implication explicit/u);
 });
