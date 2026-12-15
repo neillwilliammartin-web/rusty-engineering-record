@@ -1128,7 +1128,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
- assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence >=0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.ok(prompt.includes('Return confidence >=0.95 only when operands and operation cue are unambiguous; otherwise hold without guessing. Never mix dimensions or inflate confidence.'));
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
  assert.match(prompt,/confidence >=0.95/iu);
@@ -1161,7 +1161,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Addition/subtraction need compatible dimensions. Multiply explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('qE quotes the exact final question; opE quotes the exact source cue/symbol for +, -, * or /.'));
- assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence >=0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.ok(prompt.includes('Return confidence >=0.95 only when operands and operation cue are unambiguous; otherwise hold without guessing. Never mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.ok(prompt.includes('Keep compounds whole (twenty-five=25)'));
  assert.match(prompt, /factor of N means multiply/u);
