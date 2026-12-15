@@ -387,7 +387,8 @@ export function createMoltbookReadClient({
       return get('/notifications', { limit: boundedInteger(limit, 50, 1, 100, 'limit'), cursor });
     },
     getAgentProfile(name) {
-      return get('/agents/profile', { name: requiredText(name, 'agent name', 80) });
+      // Other agents' profiles are public; never send Rusty's bearer key for this lookup.
+      return get('/agents/profile', { name: requiredText(name, 'agent name', 80) }, { authenticated: false });
     },
     getPublicAgentProfilePage(name) {
       return getPublicAgentProfilePage(name);
