@@ -893,6 +893,101 @@ for (const scenario of [
   });
 }
 
+for (const scenario of [
+  { name: 'notification replies', purpose: 'notification-reply', compactPrompt: true },
+  { name: 'initial discussion comments', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
+]) {
+  test(`${scenario.name} preserve complete editorial repair guidance in compact prompts`, async () => {
+    const repo = repository();
+    const inputs = [];
+    const outputs = [
+      { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
+      { response: 'That duplicate API call is a daft photocopier; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
+    ];
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+      repository: repo, clock, enforceEditorialScore: true
+    });
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: scenario.purpose,
+      subject: 'Join discussion: an unchecked API response causes duplicate actions',
+      context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
+      sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
+      writingBrief: {
+        instruction: 'Answer the actual point in one useful sentence.',
+        writingFeedbackRules: [
+          'PERSONALITY_LESSON: cheeky British voice.',
+          'READER_VALUE_LESSON: state useful consequence.',
+          'WIT_LESSON: thread-specific dry turn.',
+          'PLAIN_LANGUAGE_LESSON: translate jargon.'
+        ],
+        recentHistory: Array.from({ length: 8 }, (_, index) => {
+          const n = String(index + 1).padStart(2, '0');
+          return {
+            createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+            text: `RECENT_COMMENT_TEXT_${n}`,
+            category: `RECENT_COMMENT_CATEGORY_${n}`,
+            jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+            structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
+            openingKey: `RECENT_COMMENT_OPENING_${n}`
+          };
+        })
+      },
+      compactPrompt: scenario.compactPrompt,
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
+    });
+
+    assert.equal(result.accepted, true);
+    assert.equal(result.repairAttempts, 1);
+    assert.equal(inputs.length, 2);
+    const firstPrompt = inputs[0].messages[0].content;
+    assert.match(firstPrompt, /Target 8\/10 or better/iu);
+    assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
+    assert.match(firstPrompt, /sharp, proportionate comeback/i);
+    assert.match(firstPrompt, /challenge claims and reasoning/i);
+    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
+    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
+    assert.match(firstPrompt, /Vary the opening.*observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney and adult humour are welcome when natural/i);
+    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English|plain language/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /dry, memorable turn the default/i);
+      assert.match(firstPrompt, /without forcing humour|without forcing a gag/i);
+      assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
+      assert.match(firstPrompt, /translate specialist ideas into plain language/i);
+      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
+    }
+    const repairPrompt = inputs[1].messages[0].content;
+    assert.match(repairPrompt, /Vary the opening from recent comments/i);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(repairPrompt, /one precise thread detail|Use one precise detail from the thread/i);
+      assert.match(repairPrompt, /specific dry turn tied to the thread/i);
+      assert.match(repairPrompt, /failed-category lesson/i);
+      assert.match(repairPrompt, /one precise detail from the thread/i);
+    }
+    assert.ok(repairPrompt.includes('PERSONALITY_LESSON: cheeky British voice.'));
+    assert.ok(repairPrompt.includes('READER_VALUE_LESSON: state useful consequence.'));
+    assert.ok(repairPrompt.includes('WIT_LESSON: thread-specific dry turn.'));
+    assert.ok(repairPrompt.includes('PLAIN_LANGUAGE_LESSON: translate jargon.'));
+    assert.match(repairPrompt, /8\/10/iu);
+    assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
+    assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+    assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  });
+}
+
+
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
   const repo = repository();
   let prompt = '';
