@@ -18,11 +18,8 @@ CREATE INDEX IF NOT EXISTS idx_rusty_runtime_job_open_due
     record_type, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC
   )
   WHERE record_type = 'job' AND state IN ('queued', 'deferred');
-CREATE INDEX IF NOT EXISTS idx_rusty_runtime_action_intent_kind_created
-  ON rusty_runtime_records(
-    json_extract(payload_json, '$.intent.kind'), created_at DESC, record_id DESC
-  )
-  WHERE record_type = 'action_intent';
+-- Public-action history uses the record_type/created_at index for ordered limited reads;
+-- the allowed-kind predicate is intentionally evaluated in the same bounded SQL query.
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_heartbeat_id_created
   ON rusty_runtime_records(
     json_extract(payload_json, '$.heartbeatId'), created_at DESC
