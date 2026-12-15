@@ -13,7 +13,7 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(firstPass.sloTargetPercent, 99);
 
   const repaired = classifyWritingDraftOutcome({
-    accepted: true, text: 'A repaired comment.', repairAttempts: 1
+    accepted: true, text: 'A repaired comment.', firstAttemptFailure: 'writing-quality-rejected', repairAttempts: 1
   }, 'comment');
   assert.equal(repaired.sloEligible, true);
   assert.equal(repaired.sloPass, true);
@@ -22,7 +22,8 @@ test('completed draft checks expose the 99 percent target and separate first-pas
 
   const rejected = classifyWritingDraftOutcome({
     accepted: false, reason: 'writing-quality-rejected',
-    draftDiagnostics: { valid: false, reasons: ['editorial-score-below-threshold'] }
+    firstAttemptFailure: 'writing-quality-rejected',
+    firstAttemptDiagnostics: { valid: false, reasons: ['editorial-score-below-threshold'] }
   }, 'comment');
   assert.equal(rejected.sloEligible, true);
   assert.equal(rejected.sloPass, false);
@@ -62,10 +63,37 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.sloEligible, false);
   assert.equal(result.sloPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 5);
+  assert.equal(result.sloVersion, 6);
 });
 
-test('an explicit first-attempt editorial rejection stays eligible when the repair reservation is denied', () => {
+
+test('a later repair review cannot make an output-limited first attempt eligible', () => {
+  const result = classifyWritingDraftOutcome({
+    accepted: false,
+    reason: 'writing-quality-rejected',
+    firstAttemptFailure: 'ai-response-output-limited',
+    firstAttemptDiagnostics: { reasons: ['output-limit'] },
+    draftDiagnostics: {
+      valid: false,
+      editorialReview: {
+        total: 7,
+        scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 1 }
+      }
+    },
+    repairAttempts: 1
+  }, 'comment');
+  assert.equal(result.candidateProduced, true);
+  assert.equal(result.firstAttemptQualityCheckCompleted, false);
+  assert.equal(result.finalQualityCheckCompleted, true);
+  assert.equal(result.qualityCheckCompleted, false);
+  assert.equal(result.sloEligible, false);
+  assert.equal(result.sloPass, false);
+  assert.equal(result.sloRepairedPass, false);
+  assert.equal(result.outcomeClass, 'technical-failure');
+  assert.equal(result.sloVersion, 6);
+});
+
+test('an explicit first-attempt editorial rejection stays eligible when repair reservation is denied', () => {
   const result = classifyWritingDraftOutcome({
     accepted: false,
     reason: 'exhausted',
@@ -78,6 +106,8 @@ test('an explicit first-attempt editorial rejection stays eligible when the repa
     },
     repairAttempts: 1
   }, 'comment');
+  assert.equal(result.firstAttemptQualityCheckCompleted, true);
+  assert.equal(result.finalQualityCheckCompleted, false);
   assert.equal(result.qualityCheckCompleted, true);
   assert.equal(result.sloEligible, true);
   assert.equal(result.sloPass, false);
