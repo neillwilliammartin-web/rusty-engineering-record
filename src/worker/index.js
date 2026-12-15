@@ -13,30 +13,50 @@ function nextUtcMidnight(nowMs) {
   )).toISOString();
 }
 
-function activeDailyAllowanceLock(state, nowMs) {
-  if (state?.stopReason !== 'allowance-exhausted') return null;
-  const resetMs = Date.parse(state.offUntil ?? '');
-  const stoppedAtMs = [state.stoppedAt, state.pausedAt]
-    .map(value => Date.parse(value ?? ''))
-    .find(Number.isFinite);
-  // The lock timestamp is authoritative. A stale or malformed offUntil must
-  // never unlock a current-day resource exhaustion early.
-  const resetAt = Number.isFinite(stoppedAtMs)
-    ? nextUtcMidnight(stoppedAtMs)
-    : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
-  // Let the scheduler normalize and persist a bounded fallback reset when an
-  // explicit exhaustion marker has lost both timestamps.
-  if (!resetAt) return null;
-  if (Date.parse(resetAt) <= nowMs) return null;
-  const d1RowsExhausted = state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit';
+function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
+  if (state?.stopReason === 'allowance-exhausted') {
+    const resetMs = Date.parse(state.offUntil ?? '');
+    const stoppedAtMs = [state.stoppedAt, state.pausedAt]
+      .map(value => Date.parse(value ?? ''))
+      .find(Number.isFinite);
+    // The lock timestamp is authoritative. A stale or malformed offUntil must
+    // never unlock a current-day resource exhaustion early.
+    const resetAt = Number.isFinite(stoppedAtMs)
+      ? nextUtcMidnight(stoppedAtMs)
+      : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
+    // Let the scheduler normalize and persist a bounded fallback reset when an
+    // explicit exhaustion marker has lost both timestamps.
+    if (!resetAt || Date.parse(resetAt) <= nowMs) return null;
+    const d1RowsExhausted = state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit';
+    return {
+      resource: d1RowsExhausted
+        ? 'Cloudflare D1 daily row-read allowance'
+        : 'Cloudflare Workers AI daily Neuron allowance',
+      reason: d1RowsExhausted
+        ? 'Cloudflare D1 daily row-read allowance exhausted'
+        : 'Cloudflare Workers AI daily Neuron allowance exhausted',
+      resetAt
+    };
+  }
+
+  // The AI writer persists this exact lock when Cloudflare confirms Neuron
+  // exhaustion. Read it in the same indexed preflight query so later wakes
+  // remain OFFLINE until UTC midnight without spending a second D1 read.
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const lockedAtMs = Date.parse(aiQuotaLock?.lockedAt ?? '');
+  const resetAtMs = Date.parse(aiQuotaLock?.resetAt ?? '');
+  const expectedResetAt = nextUtcMidnight(nowMs);
+  if (aiQuotaLock?.dayUtc !== today ||
+      aiQuotaLock?.reason !== 'cloudflare-daily-neuron-quota-exhausted' ||
+      !Number.isFinite(lockedAtMs) ||
+      new Date(lockedAtMs).toISOString().slice(0, 10) !== today ||
+      !Number.isFinite(resetAtMs) ||
+      new Date(resetAtMs).toISOString() !== expectedResetAt ||
+      resetAtMs <= nowMs) return null;
   return {
-    resource: d1RowsExhausted
-      ? 'Cloudflare D1 daily row-read allowance'
-      : 'Cloudflare Workers AI daily Neuron allowance',
-    reason: d1RowsExhausted
-      ? 'Cloudflare D1 daily row-read allowance exhausted'
-      : 'Cloudflare Workers AI daily Neuron allowance exhausted',
-    resetAt
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
+    resetAt: expectedResetAt
   };
 }
 
@@ -93,11 +113,18 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
   try {
     const row = await db.prepare(
-      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
-    ).bind('operation_mode', 'singleton').first();
+      `SELECT operation_mode.payload_json,
+              ai_quota_lock.payload_json AS ai_quota_lock_payload_json
+       FROM rusty_runtime_records AS operation_mode
+       LEFT JOIN rusty_runtime_records AS ai_quota_lock
+         ON ai_quota_lock.record_type='ai_quota_lock' AND ai_quota_lock.record_id=?
+       WHERE operation_mode.record_type=? AND operation_mode.record_id=?`
+    ).bind(new Date(nowMs).toISOString().slice(0, 10), 'operation_mode', 'singleton').first();
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
-    const resourceLock = activeDailyAllowanceLock(state, nowMs);
+    const aiQuotaLock = row.ai_quota_lock_payload_json
+      ? JSON.parse(row.ai_quota_lock_payload_json) : null;
+    const resourceLock = activeDailyAllowanceLock(state, aiQuotaLock, nowMs);
     if (!resourceLock) return null;
     return {
       skip: true,
