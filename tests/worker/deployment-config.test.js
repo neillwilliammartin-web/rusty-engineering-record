@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createReleaseRuntime } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
@@ -8,7 +8,7 @@ import { createD1 } from '../helpers/d1.js';
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
 
 
-test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
+test('the live release runtime always enables the independent editorial gate', async () => {
   let options = null;
   const runtime = {
     repository: { async getOperationModeState() { return { mode: 'online' }; } }
@@ -68,7 +68,7 @@ test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
-  assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, 'true');
+  assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined);
   assert.equal(liveConfig.vars.RUSTY_ISOLATED_NO_NETWORK, undefined, 'the isolated network kill switch must never leak into production config');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(liveConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');
@@ -76,6 +76,10 @@ test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.preview_urls, false);
 });
 
+
+test('retired live observation configuration cannot be deployed accidentally', () => {
+  assert.equal(existsSync(new URL('../../wrangler.live-observation.jsonc', import.meta.url)), false);
+});
 
 const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
 
