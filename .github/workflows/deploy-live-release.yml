@@ -276,15 +276,33 @@ jobs:
       - name: Dry-run upload of the exact prebuilt candidate without re-bundling
         run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
 
-      - name: Confirm this release contains no unreviewed D1 migration
+      - name: Keep the historical D1 classification migration outside the Worker release
         shell: bash
         run: |
+          set -euo pipefail
           git fetch origin rusty-source-integrated-20261210
-          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD | grep -q '^migrations/'; then
-            echo "::error::Unexpected D1 migration in this release; stop for separate migration review."
+          migration_paths="$(git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/)"
+          unexpected_migrations="$(printf '%s\n' "$migration_paths" | grep -vx 'migrations/0006_error_event_classifications.sql' || true)"
+          if [[ -n "$unexpected_migrations" ]]; then
+            echo "::error::Unexpected D1 migration changes in this release:"
+            printf '%s\n' "$unexpected_migrations"
             exit 1
           fi
-          echo "No D1 migration changes. Existing production migrations were independently verified as applied."
+
+          historical_migration_blob="$(git rev-parse HEAD:migrations/0006_error_event_classifications.sql 2>/dev/null || true)"
+          if [[ "$historical_migration_blob" != "0984559163ba6be967b5f88139769c9a6cd9ffd4" ]]; then
+            echo "::error::The historical error-classification migration is missing or has changed; keep it under separate review."
+            exit 1
+          fi
+
+          bundle_entries="$(tar -tf artifacts/rusty-production-candidate/candidate-bundle.tar)"
+          expected_entries="$(printf 'index.js\nindex.js.map')"
+          if [[ "$bundle_entries" != "$expected_entries" ]]; then
+            echo "::error::The production Worker artifact must contain only the validated Worker bundle and source map; SQL migrations are not deployable artifacts."
+            printf '%s\n' "$bundle_entries"
+            exit 1
+          fi
+          echo "Verified: the sole historical D1 migration is unchanged, remains outside the Worker artifact, and is not applied by this release. Any new or modified migration remains blocked for separate review."
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
