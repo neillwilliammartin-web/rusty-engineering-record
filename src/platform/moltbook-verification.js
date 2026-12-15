@@ -1278,7 +1278,8 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty',
+    'confidenceScore', 'confidence_score', 'numeric_confidence', 'numericConfidence'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
@@ -1291,11 +1292,36 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+
+  // Live Workers AI responses can return a descriptive confidence object and
+  // the scalar confidence under numeric_confidence. Accept the alias only
+  // when the descriptive object contains no competing numeric value.
+  const confidenceSources = [
+    ['confidence', item.confidence],
+    ['numeric_confidence', item.numeric_confidence],
+    ['numericConfidence', item.numericConfidence],
+    ['confidence_score', item.confidence_score],
+    ['confidenceScore', item.confidenceScore]
+  ].filter(([, value]) => value !== undefined && value !== null);
+  const confidenceValues = confidenceSources
+    .map(([, value]) => strictModelScalar(value, confidenceKeys, { percentage: true }));
+  const confidenceSourceConflict = confidenceSources.some(([name, value]) => {
+    if (name === 'confidence' && obj(value)) {
+      const leaves = uniqueStrictNumericLeaves(value, { percentage: true });
+      return !Array.isArray(leaves) || leaves.length > 1;
+    }
+    return false;
+  });
+  const distinctConfidenceValues = [...new Set(confidenceValues.filter(Number.isFinite))];
+  const confidenceConflict = confidenceSourceConflict || distinctConfidenceValues.length > 1;
+  const confidence = confidenceConflict ? null :
+    (distinctConfidenceValues.length === 1 ? distinctConfidenceValues[0] : null);
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(item.confidence, confidenceKeys)
+    confidence: solverValueShape(item.confidence, confidenceKeys),
+    numericConfidence: solverValueShape(item.numeric_confidence ?? item.numericConfidence, confidenceKeys),
+    confidenceConflict
   };
   return {
     ...item,
@@ -2159,7 +2185,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Keep compound numbers whole (twenty-five=25). Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
-      'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE/bE/opE/qE; no nested objects.',
+      'JSON object only, with exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. operandA, operandB and confidence must be raw JSON numbers (confidence >=0.95), never nested objects or text; aE/bE/opE/qE are strings.',
       'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
@@ -2175,7 +2201,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 256,
+      max_tokens: 320,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
@@ -2312,7 +2338,7 @@ export function createMoltbookVerificationHandler({
           challengeReliabilityClass,
           challengeSloEligible,
           challengeSloPass: challengeReliabilityClass === 'passed',
-          challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.slice(0, 2).length === 2 && verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks === true),
+          challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.length >= 2 && verificationAttempts[0]?.pass === 1 && verificationAttempts[1]?.pass === 2 && verificationAttempts[0]?.acceptedByLocalChecks === true && verificationAttempts[1]?.acceptedByLocalChecks === true,
           challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
           challengeSloTargetPercent: 99,
           challengeSloVersion: 3,
