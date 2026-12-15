@@ -2245,8 +2245,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       }
       const record = obj(value);
       if (!record) return '';
-      if (['text', 'output_text'].includes(record.type) && typeof record.text === 'string') {
-        return record.text.trim();
+      if (['text', 'output_text'].includes(record.type)) {
+        const textValues = ['text', 'output_text']
+          .filter(key => typeof record[key] === 'string')
+          .map(key => record[key].trim())
+          .filter(Boolean);
+        const uniqueTextValues = [...new Set(textValues)];
+        return uniqueTextValues.length === 1 ? uniqueTextValues[0] : '';
       }
       const candidates = ['text', 'output_text', 'content', 'message', 'response', 'result', 'json']
         .filter(key => Object.hasOwn(record, key))
