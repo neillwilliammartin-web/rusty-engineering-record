@@ -85,16 +85,19 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
+  const repairBudget = await runtime.repository.getBudgetSnapshot('aiCommunityCommentRepairs', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 114);
   assert.equal(researchBudget.workingLimit, 114);
-  assert.equal(conversationBudget.dailyLimit, 306);
-  assert.equal(conversationBudget.workingLimit, 306);
+  assert.equal(conversationBudget.dailyLimit, 474);
+  assert.equal(conversationBudget.workingLimit, 474);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9735);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 265);
+  assert.equal(repairBudget.dailyLimit, 113);
+  assert.equal(repairBudget.workingLimit, 113);
+  assert.equal(totalAiBudget.workingLimit, 9872);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 128);
   assert.equal(requests, 0);
 });
 
@@ -157,7 +160,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxOutputTokens, 320);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -1082,7 +1085,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9735);
+  assert.equal(total.committed, 9872);
   assert.equal(total.remaining, 0);
 });
 
