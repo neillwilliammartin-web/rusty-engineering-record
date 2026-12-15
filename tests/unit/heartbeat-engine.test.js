@@ -14,7 +14,7 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
-test('visible but unverified comments stay in readback-only recovery instead of completed', () => {
+test('visible comments complete for the owner while visible posts await challenge verification', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -22,7 +22,7 @@ test('visible but unverified comments stay in readback-only recovery instead of 
       createdAt: '2026-12-15T19:00:00.000Z'
     });
     const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
-    assert.equal(result.state, 'uncertain', kind);
+    assert.equal(result.state, kind === 'post' ? 'uncertain' : 'visible', kind);
     assert.equal(result.retryable, false, kind);
     assert.match(result.reason, /verification-pending/u, kind);
   }
