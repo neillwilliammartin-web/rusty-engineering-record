@@ -116,10 +116,14 @@ function createLimits() {
       emergencyReserve: AI_DAILY_BUDGET.safetyReserve
     },
     aiScheduledPosts: { dailyLimit: AI_DAILY_BUDGET.aiScheduledPosts, parent: 'aiNeurons' },
-    aiCommunityComments: { dailyLimit: AI_DAILY_BUDGET.aiCommunityComments, parent: 'aiNeurons' },
-    aiCommunityCommentRepairs: { dailyLimit: AI_DAILY_BUDGET.aiCommunityCommentRepairs, parent: 'aiNeurons' },
-    aiConversationReturns: { dailyLimit: AI_DAILY_BUDGET.aiConversationReturns, parent: 'aiNeurons' },
-    aiInitialDiscussionComments: { dailyLimit: AI_DAILY_BUDGET.aiInitialDiscussionComments, parent: 'aiNeurons' },
+    aiCommunityWriting: { dailyLimit: AI_DAILY_BUDGET.aiCommunityWriting, parent: 'aiNeurons' },
+    // The child lanes remain separately attributed but draw from one shared
+    // ordinary-comment pool so a small lane estimate cannot block safe work.
+    aiCommunityComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiCommunityCommentRepairs: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiConversationReturns: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
+    // Notification replies keep their own protected reservation.
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
