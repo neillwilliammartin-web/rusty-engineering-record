@@ -880,7 +880,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
             ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 48)) : [],
-          draftToRepair: briefText(brief.draftToRepair, 80)
+          draftToRepair: briefText(brief.draftToRepair, 80),
+          recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => briefText(item?.text, 32))
         }
       : compactNotificationPrompt
         ? briefLimit <= 1_500
