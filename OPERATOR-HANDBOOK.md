@@ -642,7 +642,7 @@ Read the singleton `operation_mode` record in production D1 and the matching hea
 - the timestamp of a positively recorded allowance-exhaustion lock, where present;
 - the last heartbeat ID and active logical heartbeat.
 
-If Rusty is OFFLINE, say so clearly and confirm the active daily Workers AI allowance-exhaustion lock and its UTC reset. The scheduler returns Rusty ONLINE after the reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
+If Rusty is OFFLINE, say so clearly and confirm the active Cloudflare D1 daily row-read exhaustion lock and its UTC reset. Workers AI Neuron exhaustion is an AI-lane hold and does not put the whole Worker OFFLINE. The scheduler returns Rusty ONLINE after the D1 reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
 
 ### Step 3 — Read the saved heartbeat report and events
 
