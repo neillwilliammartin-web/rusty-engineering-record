@@ -108,7 +108,28 @@ function qualifyingFollowEvidence(record, now) {
     : null;
 }
 
+async function readFollowPlanningRecords(repository, kind, summary) {
+  const read = () => repository.listResearchRecords({ kind, limit: 2000 });
+  try {
+    return await read();
+  } catch (firstError) {
+    // These are read-only D1 lookups. Retry one transient storage failure so a
+    // single dropped query cannot cancel an otherwise healthy research cycle.
+    summary.warnings.push('follow-planning-' + kind + '-read-retry:' +
+      (firstError?.code ?? firstError?.name ?? 'read-failed'));
+    try {
+      return await read();
+    } catch (secondError) {
+      summary.warnings.push('follow-planning-' + kind + '-read-failed:' +
+        (secondError?.code ?? secondError?.name ?? 'read-failed'));
+      throw secondError;
+    }
+  }
+}
+
 async function planDiscoveredFollowJobs({
+  now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
+}) {async function planDiscoveredFollowJobs({
   now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
 }) {
   if (typeof sources.getAgentProfile !== 'function' ||
@@ -141,10 +162,22 @@ async function planDiscoveredFollowJobs({
   }
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
-    repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 }),
-    repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 }),
-    repository.listResearchRecords({ kind: 'follow-state', limit: 2000 }),
-    repository.listOpenJobs()
+    readFollowPlanningRecords(repository, 'agent-candidate', summary),
+    readFollowPlanningRecords(repository, 'followed-agent', summary),
+    readFollowPlanningRecords(repository, 'follow-state', summary),
+    (async () => {
+      try { return await repository.listOpenJobs(); }
+      catch (firstError) {
+        summary.warnings.push('follow-planning-open-jobs-read-retry:' +
+          (firstError?.code ?? firstError?.name ?? 'read-failed'));
+        try { return await repository.listOpenJobs(); }
+        catch (secondError) {
+          summary.warnings.push('follow-planning-open-jobs-read-failed:' +
+            (secondError?.code ?? secondError?.name ?? 'read-failed'));
+          throw secondError;
+        }
+      }
+    })()
   ]);
   const followedIds = new Set(followedRecords.map(record => String(record.subjectId ?? '')));
   const followedNames = new Set(observedFollowingNames
@@ -177,6 +210,7 @@ async function planDiscoveredFollowJobs({
       profileMismatch: 0, profileNotEligible: 0, profileReadFailed: 0
     }
   };
+  summary.followPlanning = stats;
   const followCandidates = [];
   const profilesByAgentId = {};
 
@@ -804,7 +838,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
       await schedule('follow-planning', followRetryDelay);
     } catch (error) {
-      summary.followPlanning = { status: 'failed', reason: error?.code ?? error?.name ?? 'follow-planning-failed' };
+      summary.followPlanning = {
+        ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
+        status: 'failed',
+        reason: error?.code ?? error?.name ?? 'follow-planning-failed',
+        detail: String(error?.message ?? 'follow-planning-failed').slice(0, 240)
+      };
       summary.warnings.push('follow-planning:' + error.message);
     }
   }
