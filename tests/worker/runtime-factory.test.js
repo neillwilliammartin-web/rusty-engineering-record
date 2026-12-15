@@ -256,7 +256,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+    clock: { now: () => '2026-12-14T08:00:00.000Z' },
+    enforceEditorialScore: true
   });
   await runtime.repository.saveJob({
     id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
