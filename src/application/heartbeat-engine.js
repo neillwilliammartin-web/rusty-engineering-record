@@ -1770,7 +1770,7 @@ export async function runHeartbeat(input, ports) {
       contentType: 'post',
       tier: review.tier,
       scores: review.scores ?? null,
-      text: job.payload.text.trim().replace(/\\s+/gu, ' ').slice(0, 220),
+      text: job.payload.text.trim().slice(0, 220),
       publicEvidence: {
         actionId: intent.id,
         remoteId: publicReadbackEvidence.remoteId,
