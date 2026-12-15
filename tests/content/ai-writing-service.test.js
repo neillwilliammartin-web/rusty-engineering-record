@@ -856,7 +856,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
-  assert.match(requests[1].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -1553,7 +1553,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /on serious topics, be useful and do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, never more than 25, with terminal punctuation/i);
+  assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
