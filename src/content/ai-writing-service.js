@@ -673,7 +673,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
-        feedbackItems: compactNotificationPrompt ? (repairAttempt > 0 ? 4 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt > 0),
         preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
         compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
@@ -832,7 +832,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             // A post idea may contribute a broad category only; never pass its premise into a reply.
             ideaPromptPool: briefLimit <= 1_500 || repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-              ? brief.writingFeedbackRules.slice(0, repairAttempt > 0 ? 2 : 3).map(item => briefText(item, 80)) : [],
+              ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
             ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
             recentHistory: selectRecentWritingHistory(brief.recentHistory, briefLimit <= 1_500 ? 1 : 4).map(item => ({
               text: briefText(item?.text, briefLimit <= 1_500 ? 32 : 52),
@@ -844,7 +844,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           }
         : compactDiscussionPrompt
           ? {
-              instruction: briefText(brief.instruction, repairAttempt > 0 ? 180 : 220),
+              instruction: briefText(brief.instruction, repairAttempt > 0 ? 320 : 360),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
