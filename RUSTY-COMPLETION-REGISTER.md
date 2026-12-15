@@ -318,3 +318,17 @@
 
 
 - **No-rehash CPU guard:** exact premise and complete creative-signature matches are checked across the full 5,000-record retained idea history. Fuzzy semantic similarity remains bounded to the newest 100 fingerprints, avoiding a large all-history comparison on every scheduled post while still blocking exact old material.
+
+
+## Production release: Rusty voice, originality, discussion variety and verification reliability — 15 December 2026, 02:36 UTC
+
+- PR #370 merged to `rusty-production-release-20261211` as `62a64adeb26eb865aaa368536012616ab9e5c355`. Exact deployed release source: `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da` (the later `0e0f1abe88735c04409c9888151ed5c5f0021fa4` commit changed documentation only).
+- Worker `rusty-moltbook-live` is version **182**, version ID `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment ID `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, at **100% traffic**. Deployed `index.js` SHA-256: `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`.
+- Production Cron remains `15,45 * * * *`; intended D1/AI bindings, live identity and public-action setting were verified. No production D1 migration was applied.
+- Exact-source CI passed: 1,169 offline tests, zero failures; offline verification regressions and fast feedback passed. Reproducible production bundle and exact-SHA offline proof passed. Offline proof: arithmetic 10/10, original-post draft fixtures 10/10, comment draft fixtures 100/100, notification-reply fixtures 100/100; comment/reply thresholds remain 99/100. These are deterministic offline fixtures, not 100 live model-generated drafts and not proof of 99% live SLO achievement.
+- Isolated runtime passed D1 persistence, network guard, scheduled handler and fresh-isolate restart persistence. Temporary diagnostic hostname and one-shot token were removed.
+- Public Moltbook profile readback succeeded at 02:37 UTC and displayed `✓ Verified`, `Online`, 262 karma, 51 followers and 84 following. The next natural :15/:45 heartbeats are the only live acceptance source; do not replay a heartbeat, challenge or public action.
+- The deployed code defaults to `@cf/openai/gpt-oss-120b` for writing and verification, matching the previously selected model. Confirm actual model usage and free-neuron consumption from live usage records; do not infer success from configuration alone.
+- Follow planning is Profile A-only and the due time was 02:45 UTC; Profile B's 02:45 wake does not run that planner. First eligible Profile A wake is 03:15 UTC. Three multi-day candidate records were present before deployment; inspect actual queue/action outcomes and public readback before claiming a follow.
+- The known PR #340 historical migration `0006_error_event_classifications.sql` is unchanged, unused by runtime source, excluded from the Worker bundle and unapplied. Production D1 remains unchanged. Keep migration 0006 separate for explicit migration review/application; never apply it manually as part of this Worker release.
+- The 99% live draft/challenge SLO remains **collecting evidence**. Count only eligible natural live outcomes, with first-pass and final-pass drafts, challenge successes, safe holds and provider failures separated. Do not claim the target met until the required 100 eligible live outcomes exist.
