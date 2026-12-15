@@ -2657,9 +2657,14 @@ export function createMoltbookVerificationHandler({
           attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
           attempts[0].evidence?.question === attempts[1].evidence?.question));
 
+    const sourceOperationFamilies = Object.entries(OPERATOR_INFERENCE_CUES)
+      .filter(([, pattern]) => operationCueMatches(pattern, challenge.challengeText))
+      .map(([operator]) => operator);
+    const uniqueSourceOperationCue = sourceOperationFamilies.length === 1;
     const safeAmbiguityFailure = attempts.flatMap(item => item.localCheckFailures ?? [])
       .find(failure => ['force-direction-ambiguous', 'multiple-or-conflicting-operation-cues'].includes(failure));
-    if (safeAmbiguityFailure && !first && !second) {
+    if (safeAmbiguityFailure && !first && !second &&
+        (safeAmbiguityFailure === 'force-direction-ambiguous' || !uniqueSourceOperationCue)) {
       return finish({
         status: 'quarantined',
         verified: false,
@@ -2667,6 +2672,10 @@ export function createMoltbookVerificationHandler({
         reason: safeAmbiguityFailure
       });
     }
+    // A parser can mistake a conjunction or OCR fragment for a second cue.
+    // If a separate, token-grounded pass confirms exactly one source operation
+    // family, allow the single bounded correction below to fix the model read.
+    // Multiple genuine source cues and missing cues still remain quarantined.
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
