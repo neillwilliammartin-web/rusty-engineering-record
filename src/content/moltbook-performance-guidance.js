@@ -146,7 +146,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 3_200,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 64),
+      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 112),
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
         kind: 'comment',
@@ -160,7 +160,10 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
           : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase. Skip if there is no worthwhile reply.'
       })
     });
-    if (draft?.accepted !== true) return draft;
+    if (draft?.accepted !== true) {
+      const lengthFailure = ['comment-too-long', 'comment-incomplete-or-unpunctuated', 'reply-format-check-failed'].includes(draft?.reason);
+      return lengthFailure ? { ...draft, reason: 'notification-reply-incomplete-or-too-long' } : draft;
+    }
     const draftDiagnostics = inspectMoltbookNotificationReplyDraft(draft.text);
     if (!draftDiagnostics.valid) {
       return { ...draft, accepted: false, reason: 'reply-format-check-failed', draftDiagnostics };
