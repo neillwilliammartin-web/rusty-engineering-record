@@ -237,8 +237,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(commentPrompt, /Vary the opening from recent comments/u);
-  assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
+  assert.match(commentPrompt, /Vary opening, angle, comic device and sentence shape using recentStyleGuard/u);
+  assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -252,7 +252,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
-  assert.match(postPrompt, /fresh, fair contrast and genuinely dry turn tied to the premise/u);
+  assert.match(postPrompt, /Choose one fresh mechanism.*make the final phrase land/u);
+  assert.match(postPrompt, /Avoid stock explanatory frames/u);
+  assert.match(postPrompt, /Words such as “daft”, “rubbish”, “nonsense” or “cheeky” are not punchlines/u);
   assert.equal(aiCalls[1].input.max_completion_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
@@ -895,7 +897,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Add one exact thread detail and a new consequence, counterpoint or pointed question/);
+  assert.match(prompt, /Add one exact thread detail and a genuinely new observation, consequence or fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
