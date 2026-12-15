@@ -74,6 +74,16 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('serious, concrete observations can pass without a forced joke', () => {
+  const serious = scoreMoltbookEditorialDraft(
+    'The safety log needs its date because readers cannot tell which entry is current.'
+  );
+  assert.equal(serious.scores.readerValue, 2);
+  assert.equal(serious.scores.witAndEdge, 1);
+  assert.equal(serious.total, 8);
+  assert.equal(serious.passed, true);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
