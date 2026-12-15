@@ -649,7 +649,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : compactDiscussionPrompt ? 180 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)).filter(Boolean)
+        ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -852,7 +852,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 80)) : [],
+                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 48),
