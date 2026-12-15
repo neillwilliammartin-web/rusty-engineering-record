@@ -14,6 +14,21 @@ function nextUtcMidnight(nowMs) {
 }
 
 function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
+  // The AI writer persists this exact lock when Cloudflare confirms Neuron
+  // exhaustion. Read it in the same indexed preflight query so later wakes
+  // remain OFFLINE until UTC midnight without spending a second D1 read.
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const lockedAtMs = Date.parse(aiQuotaLock?.lockedAt ?? '');
+  const resetAtMs = Date.parse(aiQuotaLock?.resetAt ?? '');
+  const expectedResetAt = nextUtcMidnight(nowMs);
+  const validAiQuotaLock = aiQuotaLock?.dayUtc === today &&
+    aiQuotaLock?.reason === 'cloudflare-daily-neuron-quota-exhausted' &&
+    Number.isFinite(lockedAtMs) &&
+    new Date(lockedAtMs).toISOString().slice(0, 10) === today &&
+    Number.isFinite(resetAtMs) &&
+    new Date(resetAtMs).toISOString() === expectedResetAt &&
+    resetAtMs > nowMs;
+
   if (state?.stopReason === 'allowance-exhausted') {
     const resetMs = Date.parse(state.offUntil ?? '');
     const stoppedAtMs = [state.stoppedAt, state.pausedAt]
@@ -27,32 +42,30 @@ function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
     // Let the scheduler normalize and persist a bounded fallback reset when an
     // explicit exhaustion marker has lost both timestamps.
     if (!resetAt || Date.parse(resetAt) <= nowMs) return null;
-    const d1RowsExhausted = state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit';
+    if (state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit') {
+      return {
+        resource: 'Cloudflare D1 daily row-read allowance',
+        reason: 'Cloudflare D1 daily row-read allowance exhausted',
+        resetAt
+      };
+    }
+    if (validAiQuotaLock) {
+      return {
+        resource: 'Cloudflare Workers AI daily Neuron allowance',
+        reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
+        resetAt
+      };
+    }
+    // Preserve a positively recorded legacy lock without guessing which
+    // resource was exhausted. Never label an unknown lock as Workers AI.
     return {
-      resource: d1RowsExhausted
-        ? 'Cloudflare D1 daily row-read allowance'
-        : 'Cloudflare Workers AI daily Neuron allowance',
-      reason: d1RowsExhausted
-        ? 'Cloudflare D1 daily row-read allowance exhausted'
-        : 'Cloudflare Workers AI daily Neuron allowance exhausted',
+      resource: 'Cloudflare Free daily resource allowance',
+      reason: 'Cloudflare Free daily resource allowance exhausted',
       resetAt
     };
   }
 
-  // The AI writer persists this exact lock when Cloudflare confirms Neuron
-  // exhaustion. Read it in the same indexed preflight query so later wakes
-  // remain OFFLINE until UTC midnight without spending a second D1 read.
-  const today = new Date(nowMs).toISOString().slice(0, 10);
-  const lockedAtMs = Date.parse(aiQuotaLock?.lockedAt ?? '');
-  const resetAtMs = Date.parse(aiQuotaLock?.resetAt ?? '');
-  const expectedResetAt = nextUtcMidnight(nowMs);
-  if (aiQuotaLock?.dayUtc !== today ||
-      aiQuotaLock?.reason !== 'cloudflare-daily-neuron-quota-exhausted' ||
-      !Number.isFinite(lockedAtMs) ||
-      new Date(lockedAtMs).toISOString().slice(0, 10) !== today ||
-      !Number.isFinite(resetAtMs) ||
-      new Date(resetAtMs).toISOString() !== expectedResetAt ||
-      resetAtMs <= nowMs) return null;
+  if (!validAiQuotaLock) return null;
   return {
     resource: 'Cloudflare Workers AI daily Neuron allowance',
     reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
