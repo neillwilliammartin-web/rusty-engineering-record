@@ -74,6 +74,28 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
+    { kind: 'comment', premise: 'The plan assigns a compliance officer to check the equipment.' }
+  );
+  assert.equal(review.scores.witAndEdge, 2);
+  assert.equal(review.scores.personality, 2);
+  assert.equal(review.passed, true);
+  assert.doesNotMatch('The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
+    /\\b(?:but|yet|however|instead)\\b/iu);
+});
+
+test('a serious, useful reply can pass without adding a joke', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The safety log needs its date because readers cannot tell which entry is current; who can confirm it?',
+    { kind: 'comment', premise: 'A serious discussion about checking the safety log and its date.' }
+  );
+  assert.equal(review.scores.readerValue, 2);
+  assert.equal(review.scores.witAndEdge, 1, 'a relevant question is enough on a serious topic');
+  assert.equal(review.passed, true);
+});
+
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
   const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
   const seed = 'A truly moving cardboard experience';
