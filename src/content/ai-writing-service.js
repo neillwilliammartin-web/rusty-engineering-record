@@ -768,17 +768,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         };
       }
     }
-   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
-      purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
+   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = compactNotificationPrompt && failureReason === 'ai-response-output-limited'
+      ? repairedCommentOutputLimit
+      : Math.min(maxOutputTokens, purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
-      const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
+      const outputLimitedNotificationRepair = compactNotificationPrompt && failureReason === 'ai-response-output-limited';
+      const repairPurpose = communityRepair ? 'community-comment-repair'
+        : outputLimitedNotificationRepair ? 'notification-reply-repair' : purpose;
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
-        : Math.min(maxOutputTokens, repairedCommentOutputLimit);
+        : outputLimitedNotificationRepair ? repairedCommentOutputLimit
+          : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
         ? [
             // Preserve the editor's exact category feedback first. It is the
@@ -1044,6 +1048,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'conversation-follow-up': 'aiConversationReturns',
       'initial-discussion-comment': 'aiInitialDiscussionComments',
       'notification-reply': 'aiNotificationReplies',
+      'notification-reply-repair': 'aiNotificationReplyRepairs',
       'research-recommendation': 'aiResearchRecommendations'
     };
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
