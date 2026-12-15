@@ -1,5 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-120b';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
