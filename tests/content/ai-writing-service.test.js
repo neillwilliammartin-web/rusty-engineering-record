@@ -1413,7 +1413,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /one fresh point in plain, everyday English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
   assert.match(prompt, /memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
-  assert.match(prompt, /never bolt on a joke or formulaic contrast/i);
+  assert.match(prompt, /never bolt on an unrelated joke/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });

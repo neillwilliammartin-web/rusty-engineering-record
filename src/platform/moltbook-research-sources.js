@@ -196,12 +196,24 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? availableSearchTerms[((searchWindow % availableSearchTerms.length) + availableSearchTerms.length) % availableSearchTerms.length]
         : BROAD_DISCUSSION_SEARCH_TERMS[(searchWindow + 1) % BROAD_DISCUSSION_SEARCH_TERMS.length];
       const searchTerms = [...new Set([broadSearchOne, interestSearch, broadSearchTwo])].slice(0, 3);
-      const searchResponses = typeof client.search === 'function'
+      const searchResults = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
-            try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
-            catch { return null; }
+            try {
+              return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
+            } catch {
+              return { query, response: null };
+            }
           }))
         : [];
+      const searchResponses = searchResults.map(item => item.response);
+      const broadSearchTerms = new Set([broadSearchOne, broadSearchTwo]);
+      // Keep the deliberate broad-search provenance separate from the configured
+      // interest query. The ranker may admit only fresh, low-crowd broad hits.
+      const broadDiscoveryIds = new Set(searchResults
+        .filter(item => broadSearchTerms.has(item.query))
+        .flatMap(item => postsFrom(item.response))
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
 
       // The global feed is heavily weighted towards m/general. Sample two
       // verified, non-general communities per 15-minute window so ranking has
@@ -252,8 +264,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
+        const broadDiscovery = broadDiscoveryIds.has(id);
         const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
-        if (!matched.length && !communityPrompt) return [];
+        if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -261,6 +274,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
           authorName: author?.name ?? null,
