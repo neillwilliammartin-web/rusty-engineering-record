@@ -307,7 +307,7 @@ jobs:
             echo "::error::Runtime source now depends on the pending historical classification table."
             exit 1
           fi
-          if grep -q 'wrangler d1 migrations apply' .github/workflows/deploy-live-release.yml; then
+          if grep -Eq '^[[:space:]]*(run:[[:space:]]*)?wrangler d1 migrations apply([[:space:]]|$)' .github/workflows/deploy-live-release.yml; then
             echo "::error::This Worker release must not apply D1 migrations."
             exit 1
           fi
