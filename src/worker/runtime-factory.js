@@ -574,7 +574,7 @@ export function createRustyWorkerRuntime(env, {
       now,
       settings: researchSettings,
       sources: researchSources,
-      repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot },
+      repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
         draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input, purpose: 'research-recommendation' }, 'recommendation', 'research-recommendation')
