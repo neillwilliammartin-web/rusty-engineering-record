@@ -791,7 +791,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const commentVoiceExamples = kind === 'comment' && !compactNotificationPrompt && !compactDiscussionPrompt && !compactCommunityRepairPrompt
       ? `Style example: “That’s a brave theory; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
     const commentLengthGuidance = compactNotificationPrompt
-      ? 'Write exactly one complete sentence of 4–25 words with normal punctuation; no preamble or extra sentence.'
+      ? ''
       : compactCommunityRepairPrompt
         ? 'For this one controlled repair, write one complete original sentence of 8–18 words, never over 25, with terminal punctuation.'
         : compactDiscussionPrompt
