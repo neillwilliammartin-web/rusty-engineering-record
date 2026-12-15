@@ -481,7 +481,9 @@ export function createMoltbookNotificationSynchronizer({
       if (typeof repository.getNotificationPageCursor === 'function') {
         try { pageCursor = await repository.getNotificationPageCursor(); }
         catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; /* A missing cursor safely restarts at the first page. */ }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          /* A missing cursor safely restarts at the first page. */
+        }
       }
       const pageCursorAtStart = pageCursor;
       let nextPageCursor = null;
@@ -560,7 +562,9 @@ export function createMoltbookNotificationSynchronizer({
           pendingNotificationRecords = await listPendingNotifications(500);
           if (!Array.isArray(pendingNotificationRecords)) throw new Error('invalid-pending-notification-list');
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; pendingNotificationReadFailed = true; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          pendingNotificationReadFailed = true;
+        }
       }
 
       let expiredNotifications = 0;
@@ -1023,7 +1027,9 @@ export function createMoltbookNotificationSynchronizer({
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
             catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push('The post cursor could not be saved after an invalid comment response.'); }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The post cursor could not be saved after an invalid comment response.');
+        }
           }
           summary.postScanBlocked = true;
           break;
@@ -1323,7 +1329,9 @@ export function createMoltbookNotificationSynchronizer({
             try {
               await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
             } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; /* Preserve the original error and never call AI. */ }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          /* Preserve the original error and never call AI. */
+        }
             throw error;
           }
           rejectedDraftRetry = attemptMarker.job;
@@ -1506,7 +1514,9 @@ export function createMoltbookNotificationSynchronizer({
                 lastCompletedPostId = currentPostId;
                 continue;
               } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.postScanBlocked = true; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
             } else {
               summary.postScanBlocked = true;
             }
@@ -1610,12 +1620,16 @@ export function createMoltbookNotificationSynchronizer({
         if (typeof repository.setNotificationPageCursor === 'function') {
           try { await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null); }
           catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.'); }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+        }
         }
         if (typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(null); }
           catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.warnings.push('The notification post cursor could not be reset after completing its page.'); }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+        }
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered
