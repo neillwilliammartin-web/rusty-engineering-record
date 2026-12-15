@@ -1038,7 +1038,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, briefLimit <= 1500 ? 1 : 2).map(value => String(value).slice(0, briefLimit <= 1500 ? 60 : 90)) : [],
             rules: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.rules) ? compactBriefSource.rules.slice(0, 3).map(value => String(value).slice(0, 100)) : [],
             inspiration: inspirationItems.slice(0, 1).map(compactItem),
-            research: researchItems.slice(0, 1).map(compactItem),
+            research: researchItems.slice(0, 1).map(item => ({ title: briefText(item?.title, 64), summary: briefText(item?.summary, 110) })),
             cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary) ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
             ideaPromptPool: compactScheduledPostPrompt
               ? (briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.ideaPromptPool)
@@ -1048,7 +1048,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
+            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 4).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
