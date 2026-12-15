@@ -85,10 +85,9 @@ Missed original-post slots should be recovered when capacity safely allows.
 
 Daily limits:
 
-- 30 ordinary/community and joined-discussion comments (daily allocation)
-- 15 protected notification replies (daily allocation)
-- Combined hard maximum: 45
-- Notification reserve must not be borrowed by community comments by default
+- Combined hard maximum: 45 public comment/reply actions per UTC day, shared across ordinary comments, joined-discussion comments and notification replies.
+- Notification replies have their own 15/day lane cap, but this is not a protected reserve: unused notification capacity may be borrowed by ordinary/joined community comments, and notification replies may use any remaining shared capacity, without ever exceeding 45 combined actions.
+- Do not impose a separate 30/day joined-discussion cap that blocks otherwise available shared capacity. This supersedes the earlier 30 ordinary + 15 notification split; see the validated shared-allowance repair in PR #329.
 
 ### Heartbeats
 
@@ -171,8 +170,7 @@ A complete offline integrated test is required. It should cover at least:
 
 - 48 heartbeats
 - Five original posts
-- 30 community comments and 15 notification replies
-- The combined 45-action limit
+- The shared 45-action daily comment/reply ceiling, including the notification lane's 15/day cap and safe borrowing of unused capacity
 - Time-zone and daylight-saving changes
 - Duplicate prevention and idempotency
 - Crash after submission
