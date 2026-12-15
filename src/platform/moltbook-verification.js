@@ -1726,10 +1726,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
-  const explicitForceReduction = value.operator === '-' &&
+  const distinctForceSource = asksForce &&
+    /(?:another|second|different|separate|other)\\w{0,20}(?:claw|force|push|pull|vector|source)/u.test(normalizeCueTokens(challengeText).join(''));
+  const explicitForceReduction = value.operator === '-' && !distinctForceSource &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
-  const explicitForceIncrease = value.operator === '+' &&
+  const explicitForceIncrease = value.operator === '+' && !distinctForceSource &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
