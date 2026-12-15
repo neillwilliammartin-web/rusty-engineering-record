@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'Check the saved response before retrying; otherwise one timeout can quietly print the same invoice twice.', usage: { neurons: 12 } }
+      { response: 'A retry without a saved result is a photocopier on autopilot; check first, or the same action gets printed twice.', usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -969,7 +969,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.equal(result.accepted, true);
   assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
-  assert.match(prompt, /"avoidFrames":\["because-led explanation"\]/);
+  assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the angle/i);
 });
@@ -1460,7 +1460,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'No original receipt, no confident verdict; otherwise we are auditing a photocopy and calling it the till.', usage: { neurons: 12 } };
+      return { response: 'Without the receipt, we're asking the till to testify from memory; even a dodgy geezer needs proof.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
