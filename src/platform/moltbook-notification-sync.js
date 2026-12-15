@@ -1165,9 +1165,12 @@ export function createMoltbookNotificationSynchronizer({
           const standardJobId = deterministicId('notification-reply', id);
           const shortV1JobId = deterministicId('notification-reply-short-v1', id);
           const shortV2JobId = deterministicId('notification-reply-short-v2', id);
-          let existingJob = notification.replyJobId && typeof repository.getJob === 'function'
-            ? await repository.getJob(notification.replyJobId) : null;
-          if (!existingJob && typeof repository.getJob === 'function') {
+          const linkedJobProvided = Object.hasOwn(notification, 'linkedReplyJob');
+          let existingJob = linkedJobProvided ? notification.linkedReplyJob ?? null : null;
+          if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
+            existingJob = await repository.getJob(notification.replyJobId);
+          }
+          if (!existingJob && !notification.replyJobId && typeof repository.getJob === 'function') {
             existingJob = await repository.getJob(standardJobId);
           }
           let jobId = standardJobId;
