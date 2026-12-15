@@ -2230,7 +2230,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 256,
+      max_tokens: 320,
       // GPT-OSS is not listed as JSON Mode supported; enforce the exact shape locally.
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
