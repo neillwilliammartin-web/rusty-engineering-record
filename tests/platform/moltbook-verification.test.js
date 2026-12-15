@@ -939,7 +939,7 @@ test('controlled correction prompt includes the current local-check lesson and a
   assert.match(prompt, /Correct once from source/iu);
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('qE quotes the exact final question.'));
+  assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
 
@@ -1068,10 +1068,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
- assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence 0.95 minimum. Never guess or mix dimensions.'));
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence 0.95 minimum/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1097,10 +1097,10 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns'));
+  assert.ok(prompt.includes('Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('qE quotes the exact final question. opE quotes the exact source cue or symbol for +, -, * or /.'));
+ assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
