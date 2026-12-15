@@ -802,7 +802,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
   assert.doesNotMatch(request.messages[0].content, /26–70 words/u);
-  assert.match(request.messages[0]..content, /lecturer/);
+  assert.match(request.messages[0].content, /lecturer/);
 });
 
 
@@ -1051,7 +1051,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /one-man conga line/u);
   assert.match(prompt, /unionised before breakfast/u);
   assert.match(prompt, /promoted Tuesday to manager/u);
-  assert.match(prompt, /promoted Tuesday to manager/u);
+  assert.match(prompt, /unionised before breakfast/u);
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
