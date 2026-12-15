@@ -3,8 +3,8 @@ import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbook
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
-export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
-export const DEFAULT_VERIFICATION_MODEL = '@cf/openai/gpt-oss-120b';
+export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 export const DEFAULT_AI_RUN_TIMEOUT_MS = 45_000;
@@ -1040,7 +1040,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ],
         max_tokens: outputTokenLimit,
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
-        reasoning_effort: 'low',
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
     } catch (error) {
