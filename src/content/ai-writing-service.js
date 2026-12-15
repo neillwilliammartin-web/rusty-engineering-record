@@ -808,7 +808,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 180 : 160) : Math.min(420, Math.max(220, Math.floor((inputLimit - 800) * 0.28)))
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(480, Math.max(300, Math.floor((inputLimit - 800) * 0.30)))
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -821,7 +821,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
         feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
-        preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt > 0),
+        preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
         compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
         compactNotificationPrompt,
@@ -985,13 +985,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
-              ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
-                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
+              instruction: briefText(brief.instruction, 48),
+              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
+                phrase: briefText(item?.phrase, 16), meaning: briefText(item?.meaning, 20)
+              })) : [],
+              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
+                kind: briefText(item?.kind, 18), guidance: briefText(item?.guidance, 32)
+              })) : [],
+              research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
+                title: briefText(item?.title, 40), summary: briefText(item?.summary, 48)
+              })).filter(item => item.title || item.summary) : [],
+              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 60)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 32),
-                category: briefText(item?.category ?? item?.topicKey, 20),
-                jokeMechanism: briefText(item?.jokeMechanism, 20)
+                category: briefText(item?.category ?? item?.topicKey, 14),
+                jokeMechanism: briefText(item?.jokeMechanism, 14)
               }))
             }
           : {
