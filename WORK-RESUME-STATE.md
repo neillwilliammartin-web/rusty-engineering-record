@@ -1,3 +1,15 @@
+## Resume checkpoint — 2026-12-15T20:22Z — uncertain community status correction
+
+- Current PR #479 source head: `feebeb968ad88b4e5ed4b9623a115714295c471b`; PR #479 remains open/unmerged. Production remains untouched.
+- Exact-head offline verification regression workflow [49637345768](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637345768) PASSED on this head. Full source CI [49637345712](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637345712) and fast feedback [49637345756](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637345756) are queued; do not claim full-suite success until both finish.
+- The preceding exact-head full suite passed 1,287/1,288 tests. The single remaining failure was confirmed: `executeCommunityActionJob` persisted an uncertain accepted write as a held job, but returned `status: processed` whenever the outcome and budget rows were saved. That misreported a safe hold as completion. The source now derives its reported status from the persisted job state: completed→processed, deferred→deferred, held→held, otherwise partial. This preserves the no-blind-resubmit rule and lets the heartbeat report a safe hold accurately.
+- The existing regression test `uncertain community write is durably held and never blindly sent again` covers the original mismatch (first result must be held, job must remain held, one submission only, uncertainty reservation retained). Await exact-head full CI for confirmation.
+- D1 index review: PR #478 migrations 0007/0008 add indexes for newest research, ordered runtime records, due/recoverable jobs, heartbeat events, action intents, pending notifications/cursors, pending AI reservations and uncertain community reservations. The migration compatibility suite includes SQLite EXPLAIN QUERY PLAN checks for the measured hot queries and actual open-job/recovery queries. This is a strong isolated proof design, but not evidence of production migration or of a full-day D1 budget. No production migration or D1 query was run.
+- No production reads/writes, Workers AI calls, KV operations, heartbeat replays, public actions or deployments were performed in this stage. The previous recorded production D1 read exhaustion remains a hard stop until the next UTC reset.
+- Next: confirm exact-head full and fast CI; then continue the independent resource review and isolated D1 migration/query-plan plus fresh-isolate restart/persistence proof. Keep PR #478 separate from PR #479 until both are green and reviewed. No production release until all gates pass.
+
+---
+
 ## Resume checkpoint — 2026-12-15T20:20Z — D1 index proof and writing CI refresh
 
 - PR #479 source head: `330570b55d6529d1e5f03763ae6ea46521acfa79`. PR #478 D1-index head: `0951b5a3addbec8ce8e0b0ada45edf3859bbd81c`. Both remain open and unmerged; production remains untouched.
