@@ -200,11 +200,15 @@ jobs:
           # this side-effect-free authenticated preflight; never replay a D1
           # proof as part of the retry.
           route_status=""
-          for attempt in $(seq 1 6); do
+          for attempt in $(seq 1 18); do
             route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
             echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
             [[ "$route_status" == "405" ]] && break
-            sleep 5
+            if [[ "$route_status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-route.json"; then
+              sleep 5
+              continue
+            fi
+            break
           done
           if [[ "$route_status" != "405" ]]; then
             echo "::error::Authenticated diagnostic route did not become available after bounded propagation retries."
