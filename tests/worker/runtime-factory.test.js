@@ -296,6 +296,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.sloPass, true);
   assert.equal(firstRecord?.sloFinalPass, true);
   assert.equal(firstRecord?.sloTargetMetric, 'first-pass-draft-quality');
+  assert.equal(firstRecord?.sloFinalPass, true);
+  assert.equal(firstRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(firstRecord?.sloTargetPercent, 99);
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
@@ -321,6 +323,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
+  assert.equal(latestRecord?.sloFinalPass, true);
+  assert.equal(latestRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(latestRecord?.sloFinalPass, true);
   assert.equal(latestRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(latestRecord?.sloTargetPercent, 99);
@@ -409,6 +413,11 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   });
   const outcome = outcomes.find(record => record.purpose === 'community-comment' && record.repairAttempts === 1);
   assert.equal(outcome?.firstPass, false);
+  assert.equal(outcome?.sloPass, false);
+  assert.equal(outcome?.sloFirstPass, false);
+  assert.equal(outcome?.sloFinalPass, true);
+  assert.equal(outcome?.sloRepairedPass, true);
+  assert.equal(outcome?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(outcome?.sloPass, false);
   assert.equal(outcome?.sloFirstPass, false);
   assert.equal(outcome?.sloFinalPass, true);
