@@ -19,7 +19,7 @@ There are only two modes:
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
 
-**Known live incident (v206):** raw scheduled-event telemetry shows D1 daily-read-limit errors being recorded as `step-error-kept-online` with `operationMode=online`, `status=unknown` and `ran=false`. The deployed Worker is not reliably entering OFFLINE after D1 exhaustion. PR #479 contains the D1-specific fail-closed correction, but it is not live until released and independently read back.
+**Known live incident (v206):** raw scheduled-event telemetry shows D1 daily-read-limit errors being recorded as `step-error-kept-online` with `operationMode=online`, `status=unknown` and `ran=false`. The deployed Worker is not reliably entering OFFLINE after D1 exhaustion. PR #479 contains the D1-specific fail-closed correction, but it is not live until released and independently read back. The application changes in PR #479 do not include D1 migration files. Migrations 0007/0008 and their offline query-plan proof are in separate PR #478; complete the isolated proof and controlled D1 application before promoting the application release.
 
 ## 3. Heartbeats and posting
 
