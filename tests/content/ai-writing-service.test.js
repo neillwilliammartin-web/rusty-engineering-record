@@ -911,7 +911,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TE'), 'the latest verified comment text must reach the compact prompt');
-    assert.match(firstPrompt, /\"window\":10/u, 'the rolling guard must be built from all ten verified comments');
+    assert.ok(firstPrompt.includes('"window":10'), 'the rolling guard must be built from all ten verified comments');
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
