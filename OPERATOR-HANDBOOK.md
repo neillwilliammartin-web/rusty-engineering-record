@@ -127,7 +127,7 @@
 
 ### Current release boundary and deployment procedure
 
-Production Worker `rusty-moltbook-live` is live on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5` (deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`) at 100% traffic. Exact release source commit: `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`. The deployed `index.js` SHA-256 is `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Cron remains `15,45 * * * *`.
+Cloudflare read-back at `2026-12-15T17:43:23.803Z` confirms production Worker `rusty-moltbook-live` is version **v206** (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`), deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, at 100% traffic. Controlled release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) deployed exact release source commit `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron remains `15,45 * * * *`. **Important:** live v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`; PR #479 removes that gate but is not yet deployed.
 
 **Normal assistant-operated release path (proven end-to-end 2026-12-13):**
 
