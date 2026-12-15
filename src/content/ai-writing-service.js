@@ -517,16 +517,40 @@ function fitCompactWritingBrief(value, maxChars, {
   // the example to disappear from the model prompt.
   if (compactNotificationPrompt && compact.successfulExamples?.length &&
       JSON.stringify(compact).length > maxChars) {
+    // Keep the small set of ingredients the notification route actually uses:
+    // one verified craft example, one fresh research cue, the selected comedy
+    // technique and a minimal ten-comment cooldown. Drop raw history first.
     compact.voice = [];
     compact.rules = [];
-    compact.inspiration = [];
-    compact.research = [];
-    compact.cockneyVocabulary = [];
-    compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    delete compact.recentStyleGuard;
-    compact.instruction = briefText(source.instruction, 36);
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 40);
+    compact.instruction = briefText(source.instruction, 28);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 28);
+    compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
+      tier: item.tier,
+      text: briefText(item.text, 36),
+      instruction: 'Craft only; never copy.'
+    }));
+    compact.research = compact.research?.slice(0, 1).map(item => ({
+      title: briefText(item.title, 32), summary: briefText(item.summary, 18)
+    })) ?? [];
+    compact.inspiration = compact.inspiration?.slice(0, 1).map(item => ({
+      kind: briefText(item.kind, 20), guidance: briefText(item.guidance, 18)
+    })) ?? [];
+    compact.cockneyVocabulary = compact.cockneyVocabulary?.slice(0, 1).map(item => ({
+      phrase: briefText(item.phrase, 12), meaning: briefText(item.meaning, 14)
+    })) ?? [];
+    compact.ideaPromptPool = compact.ideaPromptPool?.slice(0, 1).map(item => ({
+      category: briefText(item.category, 12)
+    })) ?? [];
+    if (compact.recentStyleGuard) {
+      compact.recentStyleGuard = {
+        window: compact.recentStyleGuard.window,
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 1, 12),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+      };
+    }
   }
   // Optional craft references never displace the task's required source text.
   // For the other compact routes, remove the example only as a last resort.
@@ -1296,7 +1320,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 420, {
+      compactBrief = fitCompactWritingBrief(compactBrief, 480, {
         instructionLimit: 36, feedbackLimit: 40, feedbackItems: 1,
         preserveFeedback: true, preserveHistory: false,
         compactNotificationPrompt: true
