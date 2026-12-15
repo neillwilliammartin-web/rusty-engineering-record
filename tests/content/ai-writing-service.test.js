@@ -1579,7 +1579,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?', usage: { neurons: 6 } }
+      { response: "Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?", usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
