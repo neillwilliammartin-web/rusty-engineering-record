@@ -40,7 +40,13 @@ function seedQueryPlanData(database) {
       : type === 'notification'
         ? (i % 2 === 0 ? 'pending' : 'acknowledged')
         : 'saved';
-    const payload = JSON.stringify({ retry: i % 2 === 0, heartbeatId: `heartbeat-${i % 32}` });
+    const payload = JSON.stringify({
+      retry: i % 2 === 0,
+      heartbeatId: `heartbeat-${i % 32}`,
+      ...(type === 'action_intent' ? {
+        intent: { kind: ['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent'][i % 5] }
+      } : {})
+    });
     runtimeInsert.run(
       type,
       `plan-runtime-${i}`,
@@ -187,6 +193,21 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     "SELECT payload_json FROM rusty_research_records WHERE kind='agent-candidate' ORDER BY created_at DESC, id DESC LIMIT 50",
     'idx_rusty_research_kind_created_id'
   );
+
+  assertUsesIndex(
+    database,
+    'Public action history filtered by allowed intent kind',
+    `SELECT intent.payload_json AS intent_payload_json,
+            outcome.payload_json AS outcome_payload_json
+       FROM rusty_runtime_records AS intent
+       LEFT JOIN rusty_runtime_records AS outcome
+         ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+       WHERE intent.record_type='action_intent'
+         AND json_extract(intent.payload_json,'$.intent.kind') IN
+           ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
+       ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT 50`,
+    'idx_rusty_runtime_action_intent_kind_created'
+  );
   assertUsesIndex(
     database,
     'Open heartbeat jobs',
@@ -215,6 +236,20 @@ test('measured D1 research and heartbeat query plans use their supporting indexe
     database,
     'Pending notifications',
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification' AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_pending_notifications'
+  );
+
+  assertUsesIndex(
+    database,
+    'Pending notifications with linked reply jobs',
+    `SELECT notification.payload_json AS notification_payload_json,
+            reply_job.payload_json AS linked_reply_job_payload_json
+       FROM rusty_runtime_records AS notification
+       LEFT JOIN rusty_runtime_records AS reply_job
+         ON reply_job.record_type='job'
+        AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
+       WHERE notification.record_type='notification' AND notification.state='pending'
+       ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT 500`,
     'idx_rusty_runtime_pending_notifications'
   );
   assertUsesIndex(
