@@ -627,7 +627,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               try {
                 drafted = await writing.draftComment({
                   purpose: 'conversation-follow-up',
-                  maxOutputTokens: 256,
+                  maxOutputTokens: 320,
                   subject: `Continue discussion: ${threadContext.title}`,
                   context: JSON.stringify({ ...threadContext, researchContext: creativeContext.research }),
                   sourceText: String(latest.content ?? latest.text).slice(0, 800),
@@ -937,7 +937,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
-            maxOutputTokens: 256,
+            maxOutputTokens: 320,
             maxInputChars: 5_200,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
