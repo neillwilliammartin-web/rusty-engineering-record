@@ -576,6 +576,9 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
+  assert.equal(result.firstAttemptDiagnostics.editorialReview.passed, false);
+  assert.equal(result.firstAttemptDiagnostics.editorialReview.total < 8, true);
+  assert.ok(Object.keys(result.firstAttemptDiagnostics.editorialReview.scores).length > 0);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
   assert.ok(firstPrompt.includes('A kettle has more authority than the work calendar'), 'first pass must retain the approved premise');
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
