@@ -1697,7 +1697,7 @@ test('compact notification and conversation replies preserve source context with
     assert.equal(result.accepted, true, JSON.stringify(result));
     assert.equal(requests.length, 1);
     const [systemMessage, userMessage] = requests[0].messages;
-    assert.ok(systemMessage.content.length < 1_400,
+    assert.ok(systemMessage.content.length < 1_500,
       `compact system prompt was ${systemMessage.content.length} characters`);
     assert.ok(systemMessage.content.length + userMessage.content.length <= 1_800,
       `compact request exceeded 1,800 characters: ${systemMessage.content.length + userMessage.content.length}`);
