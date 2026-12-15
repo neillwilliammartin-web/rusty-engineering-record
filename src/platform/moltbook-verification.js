@@ -2164,10 +2164,6 @@ function sanitiseLearningAttempt(item) {
 
 function findStructuredSolverPayload(value, depth = 0) {
   if (depth >= 4) return null;
-  if (typeof value === 'string') {
-    const parsed = parseJson(value);
-    return parsed ? findStructuredSolverPayload(parsed, depth + 1) : null;
-  }
   const record = obj(value);
   if (!record) return null;
   const operandKeys = [
