@@ -1364,9 +1364,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
-  assert.match(prompts[1], /fresh, thread-specific dry aside/u);
-  assert.match(prompts[1], /Keep Rusty dry, cheeky and naturally British/u);
-  assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
+  assert.match(prompts[1], /fresh, specific dry aside/u);
+  assert.match(prompts[1], /Apply the failed-category lessons in Brief/u);
 });
 
 
