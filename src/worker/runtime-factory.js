@@ -89,11 +89,12 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: AI_BUDGET_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
-function calculateAiDailyBudget() {
+export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
+  if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI budget model is required');
   const allocation = {};
   for (const item of AI_DAILY_WORKLOAD) {
     allocation[item.bucket] = item.calls * estimateWritingReservation({
-      model: item.model,
+      model,
       maxInputChars: item.maxInputChars,
       maxOutputTokens: item.maxOutputTokens
     });
