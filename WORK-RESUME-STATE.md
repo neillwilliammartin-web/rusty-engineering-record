@@ -6,9 +6,10 @@
 - D1 and AI bindings present; public actions enabled; live-test false; Cron `15,45 * * * *`; workers.dev disabled.
 - Live v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes that gate, but it is not merged/deployed. Keep this distinction explicit.
 - Cloudflare Free daily D1 row-read allowance is exhausted. Do not read production D1 until `2026-12-16T00:00:00Z`. Do not assume the persisted operation-mode row was independently re-read; preserve fail-closed OFFLINE handling.
+- Separate CPU gate remains open: the documented Free Cron target is 10 ms per invocation; the last active-path isolated sample was 104 ms on older version `de069389-a874-4cf7-bbe3-35d80a35e4e0`. This is not a v206 measurement, but no newer exact-version active-path sample proves compliance. Do not promote another release until repeated natural isolated Cron measurements on the exact candidate establish acceptable CPU headroom. No paid fallback or required-work reduction.
 
 ### Candidate and checks
-- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, remains open/unmerged. Latest observed head `0979e767a3155fcf9719e9d06ddddd50ca8c5de5` at `2026-12-15T17:44:22Z`.
+- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, remains open/unmerged. Fetch the current exact PR head before trusting any check result; commits change the candidate and invalidate earlier checks.
 - Offline verification regressions passed on that head. Full Source CI and fast PR feedback were in progress at the last check.
 - PR includes D1 migrations 0007/0008, reduced public-action-history reads, set-based stale-run inspection, D1-versus-AI lock reason accuracy, 8/10 post-writer threshold wording, shared 45/day comment/reply accounting, two-mode documentation, safe default Wrangler config, and removal of the mandatory-comment-per-heartbeat gate.
 - The default Wrangler JSONC parser regression was fixed in `tests/worker/deployment-config.test.js`; rerun full exact-head checks to prove it.
