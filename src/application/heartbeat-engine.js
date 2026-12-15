@@ -621,6 +621,7 @@ export async function runHeartbeat(input, ports) {
     try {
       profileCheck = await ports.platform.checkPublicProfile();
     } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
       profileCheck = {
         available: false,
         reason: 'public-profile-check-failed',
@@ -1621,6 +1622,7 @@ export async function runHeartbeat(input, ports) {
     transportOutcome = submissionResult?.accepted === true ? 'accepted'
       : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
       transportOutcome = 'disabled';
       submissionResult = { notSent: true, reason: 'public-actions-disabled' };
@@ -1686,6 +1688,7 @@ export async function runHeartbeat(input, ports) {
         readbackAt: now
       };
     } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
       refreshClock();
       publicReadback = 'unavailable';
       publicReadbackEvidence = {
