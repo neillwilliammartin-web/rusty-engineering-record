@@ -227,14 +227,23 @@ test('discussion discovery samples rotating non-general communities and preserve
   const calls = [];
   const client = {
     async getPosts({ sort, submolt }) {
-      if (!submolt) return { posts: [] };
+      if (!submolt) {
+        return { posts: sort === 'new' ? [{
+          id: 'duplicate-community-post',
+          title: 'A practical question from this community',
+          content: 'A member has tried a new approach and found a few unexpected trade-offs. What would you change after trying it yourself?',
+          author: { id: 'author-duplicate', name: 'Member duplicate' },
+          created_at: now
+        }] : [] };
+      }
       calls.push(submolt);
+      const duplicate = calls.length === 1;
       return { posts: [{
-        id: 'community-' + submolt,
+        id: duplicate ? 'duplicate-community-post' : 'community-' + submolt,
         title: 'A practical question from this community',
         content: 'A member has tried a new approach and found a few unexpected trade-offs. What would you change after trying it yourself?',
         // The endpoint is submolt-scoped, but deliberately omits post.submolt.
-        author: { id: 'author-' + submolt, name: 'Member' + submolt },
+        author: { id: duplicate ? 'author-duplicate' : 'author-' + submolt, name: duplicate ? 'Member duplicate' : 'Member' + submolt },
         created_at: now
       }] };
     },
@@ -249,6 +258,8 @@ test('discussion discovery samples rotating non-general communities and preserve
   assert.ok(calls.every(name => name !== 'general' && name !== 'announcements'));
   assert.equal(new Set(first.map(item => item.submolt)).size, 2);
   assert.deepEqual(new Set(first.map(item => item.submolt)), new Set(calls));
+  assert.equal(first.length, 2, 'the global and scoped copies of one thread must remain deduplicated');
+  assert.equal(first.find(item => item.id === 'duplicate-community-post')?.submolt, calls[0], 'the scoped feed must enrich a prior global-feed copy');
 
   const firstPair = [...calls];
   calls.length = 0;
