@@ -2886,8 +2886,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /OCR, units and counted nouns/u);
   assert.ok(prompt.includes('units alone are not operands.'));
   assert.ok(prompt.includes('a count may scale one quantity.'));
-  assert.match(prompt, /OCR noise rule: ignore random casing and inserted punctuation/u);
-  assert.match(prompt, /confidence must be a JSON number from 0\.95 to 1\.0/u);
+  assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
+  assert.match(prompt, /numeric operands\/confidence, string evidence; flat, no extras/u);
 });
 
 
