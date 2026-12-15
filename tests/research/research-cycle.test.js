@@ -847,10 +847,15 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
     createdAt: now, evidencePosts: posts
   });
   let profileReads = 0;
+  let publicProfileReads = 0;
   const sources = {
     async getFollowingOverview() { return { observedAgentNames: [] }; },
-    async getAgentProfile(name) {
+    async getAgentProfile() {
       profileReads++;
+      throw Object.assign(new Error('temporary profile connection failure'), { code: 'CONNECTION_FAILED' });
+    },
+    async getPublicAgentProfile(name) {
+      publicProfileReads++;
       return { agent: { id: 'agent-b', name, is_claimed: true, is_active: true } };
     }
   };
@@ -865,6 +870,8 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
   assert.deepEqual(result.followPlanning.heldReasons, []);
   assert.equal(result.followPlanning.remainingFollowSlots, 2);
   assert.equal(profileReads, 1);
+  assert.equal(publicProfileReads, 1);
+  assert.ok(result.warnings.some(warning => warning.includes('profile-public-fallback')));
   assert.equal(jobs[0].kind, 'follow-agent');
 });
 
