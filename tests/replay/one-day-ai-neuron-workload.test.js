@@ -29,7 +29,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const callNumber = calls.length;
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic question');
+    const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic only');
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
     const prompt = String(input.messages?.[1]?.content ?? '');
@@ -124,24 +124,24 @@ const variedComments = [
     }));
   }
 
-  // Twenty ordinary community comments plus three separate conversation returns.
+  // Twenty ordinary community comments plus three separately budgeted conversation returns.
   for (let index = 0; index < 20; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'community-comment', maxOutputTokens: 120,
+      purpose: 'community-comment', maxOutputTokens: 192,
       subject: `Ordinary comment ${index + 1}`, sourceText: `A real discussion point ${index + 1}.`,
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 3; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'conversation-follow-up', maxOutputTokens: 120,
+      purpose: 'conversation-follow-up', maxOutputTokens: 192,
       subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'initial-discussion-comment', maxOutputTokens: 120,
+      purpose: 'initial-discussion-comment', maxOutputTokens: 192,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
@@ -160,7 +160,7 @@ const variedComments = [
   // Ten daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 256
+    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 384
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 15; index += 1) {
@@ -198,7 +198,7 @@ const variedComments = [
   assert.equal(notificationBudget.dailyLimit, 1_056);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_160);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
@@ -291,9 +291,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 192 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_812);
+  assert.equal(report.workingLimit, 9_855);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 188);
+  assert.equal(report.protectedReserve, 145);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -301,7 +301,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(communityBudget.dailyLimit, 2_320);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 1_056);
+  assert.equal(notificationBudget.dailyLimit, 984);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 1_056);
 
@@ -314,9 +314,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(calls.length, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
   const notificationCall = calls[calls.length - 1];
-  const notificationUsed = notificationCall.input.max_tokens === 192
-    ? 600
-    : measuredNeurons(notificationCall.input, notificationCall.model);
+  const notificationUsed = notificationCall.input.max_tokens === 192 ? 600 : measuredNeurons(notificationCall.input, notificationCall.model);
   assert.equal(report.used, communityUsed + notificationUsed);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(notificationBudget.used, notificationUsed);
@@ -332,7 +330,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 9_812 - nextDayUsage);
+  assert.equal(report.remaining, 9_855 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);
