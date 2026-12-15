@@ -922,7 +922,7 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one exact detail from the thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1474,9 +1474,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write one original Moltbook discussion comment in plain British English/i);
+  assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
   assert.match(prompt, /one precise thread detail/i);
-  assert.match(prompt, /one useful point/i);
+  assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening and structure/i);
   assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
