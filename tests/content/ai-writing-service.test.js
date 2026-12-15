@@ -71,7 +71,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/openai/gpt-oss-120b');
-    assert.equal(input.max_tokens, 256);
+    assert.equal(input.max_tokens, 320);
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -315,7 +315,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 256,
+    outputTokenLimit: 320,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -732,7 +732,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_tokens, 256);
+  assert.equal(request.max_tokens, 320);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -788,7 +788,7 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
+  assert.deepEqual(requests.map(request => request.max_tokens), [320, 320]);
   assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
@@ -847,30 +847,32 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback/i);
-    assert.match(firstPrompt, /challenge claims and reasoning/i);
+    assert.match(firstPrompt, /natural point of view/i);
+    assert.match(firstPrompt, /why it matters/i);
+    assert.match(firstPrompt, /dry observation|fair challenge|useful question/i);
+    assert.match(firstPrompt, /challenge claims, not people/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.match(firstPrompt, /Vary the opening/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
-    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
+    assert.match(firstPrompt, /dry observation|fair challenge|useful question/i);
+    assert.match(firstPrompt, /Cockney is optional/i);
+    assert.match(firstPrompt, /plain, everyday British English|plain-English answer in Rusty’s natural/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
-      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
-      assert.match(firstPrompt, /natural British touch such as daft, cheeky or rubbish/i);
-      assert.match(firstPrompt, /Make the consequence clear with because, so or which means/i);
+      assert.match(firstPrompt, /On light topics, add a fresh dry observation or absurdly specific comparison/i);
+      assert.match(firstPrompt, /contraction or familiar British phrase/i);
+      assert.match(firstPrompt, /say why it matters/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
-      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
-      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
-      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
-      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /On light topics, add a fresh dry observation or absurdly specific comparison/i);
+      assert.match(firstPrompt, /plain-English answer in Rusty’s natural/i);
+      assert.match(firstPrompt, /Avoid jargon and technical-helpdesk language unless needed/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1212,7 +1214,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 256);
+  assert.equal(inputs[0].max_tokens, 320);
   assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
@@ -1270,7 +1272,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 256);
+  assert.equal(inputs[0].max_tokens, 320);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
