@@ -19,6 +19,11 @@ function repository(initial = createOperationModeState(), initialReports = []) {
       state = { ...structuredClone(next), version: expectedVersion + 1 };
       return { saved: true, state: structuredClone(state) };
     },
+    async saveOperationModeStateAfterReadLimit(next, expectedVersion) {
+      if (state.version !== expectedVersion) return { saved: false, reason: 'operation mode version conflict' };
+      state = { ...structuredClone(next), version: expectedVersion + 1 };
+      return { saved: true, state: structuredClone(state), readbackPerformed: false };
+    },
     async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
     async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
     async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
