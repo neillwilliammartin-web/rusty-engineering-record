@@ -428,6 +428,9 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.remoteId, 'reply-99');
+  assert.equal(result.threadListed, true,
+    'the exact comment was found in the saved target thread');
+  assert.equal(result.readbackSource, 'authenticated-thread-comments');
 });
 
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
