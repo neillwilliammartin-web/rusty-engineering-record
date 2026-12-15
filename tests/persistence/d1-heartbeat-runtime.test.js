@@ -75,6 +75,7 @@ test('scheduled runtime fails closed offline when D1 daily reads are exhausted b
   assert.equal(result.heartbeatStatus, 'allowance-exhausted');
   assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
   assert.equal(result.reason, 'daily-resource-allowance-exhausted');
+  assert.equal(result.state.resource, 'Cloudflare D1 daily row-read allowance');
 });
 
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
