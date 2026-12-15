@@ -1,4 +1,6 @@
-export const MAX_CONVERSATION_FOLLOW_UPS = 3;
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
+
+export const MAX_CONVERSATION_FOLLOW_UPS = COMMENT_POLICY.MAX_CONVERSATION_FOLLOW_UPS;
 export const CONVERSATION_END_MARKER = '[END]';
 export const CONVERSATION_SKIP_MARKER = '[SKIP]';
 
