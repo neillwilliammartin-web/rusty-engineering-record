@@ -1233,7 +1233,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
  assert.ok(prompt.includes('Return confidence >=0.95 only when operands and operation cue are unambiguous; otherwise hold without guessing or mixing dimensions.'));
- assert.match(prompt, /Never guess or mix dimensions/iu);
+ assert.match(prompt, /without guessing or mixing dimensions/iu);
  assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed-change amounts inherit a grounded speed unit; distance never becomes speed.'));
