@@ -849,7 +849,7 @@ for (const scenario of [
     assert.equal(result.firstAttemptDiagnostics.editorialReview.scores.witAndEdge, 0);
     assert.ok(result.editorialReview?.passed, 'the accepted repair must carry its own final editorial score');
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /FIRST-PASS QUALITY: include a natural but\/yet\/instead\/however contrast or a genuine question/iu);
+    assert.match(firstPrompt, /FIRST-PASS QUALITY: use a natural but\/yet\/instead\/however contrast or a genuine question/iu);
     assert.match(firstPrompt, /on light threads make it a fresh, thread-specific dry turn/iu);
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
@@ -884,7 +884,7 @@ for (const scenario of [
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
-    assert.match(repairPrompt, /FIRST-PASS QUALITY: include a natural but\/yet\/instead\/however contrast or a genuine question/iu);
+    assert.match(repairPrompt, /FIRST-PASS QUALITY: use a natural but\/yet\/instead\/however contrast or a genuine question/iu);
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
