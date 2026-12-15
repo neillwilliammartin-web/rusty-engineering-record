@@ -296,14 +296,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
       // An interrupted action can be left with its job queued after an earlier
-      // recovery/retry path. Inspect intents owned by open jobs and by any job
-      // that still has a pending resource/community reservation, not only jobs
-      // whose state happens to be "running".
-      const openJobRows=await all(
-        `SELECT record_id FROM rusty_runtime_records
-         WHERE record_type='job' AND state IN ('queued','deferred','running')
-         ORDER BY created_at ASC,record_id ASC LIMIT 2000`
-      );
+      // recovery/retry path. Include open jobs and jobs with unresolved resource
+      // reservations, but build the owner set inside D1 and join outcomes/owners
+      // in one bounded round trip rather than materialising IDs and issuing N+1
+      // reads for every intent.
       const reservations=await all(
         `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
          FROM rusty_usage_reservations WHERE status IN ('pending','unknown')
@@ -317,38 +313,48 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            ON j.record_type='job'
           AND substr(r.idempotency_key,1,
                 length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
-              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:' 
+              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
          WHERE r.status IN ('pending','uncertain')
          ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
-      const actionOwnerIds=[...new Set([
-        ...runningIds,
-        ...openJobRows.map((row)=>row.record_id),
-        ...reservations.map((reservation)=>reservation.job_id).filter(Boolean),
-        ...communityReservations.map((reservation)=>reservation.owner_job_id).filter(Boolean)
-      ])];
-      const intentRows=[];
-      for(let offset=0;offset<actionOwnerIds.length;offset+=90) {
-        const chunk=actionOwnerIds.slice(offset,offset+90);
-        intentRows.push(...await all(
-          `SELECT record_id,parent_id,payload_json FROM rusty_runtime_records
-           WHERE record_type='action_intent' AND parent_id IN (${chunk.map(()=>'?').join(',')})
-           ORDER BY created_at ASC,record_id ASC`,...chunk
-        ));
-      }
-      const actions=[];
-      for(const row of intentRows) {
-        const record=parse(row);
-        const outcome=await get('action_outcome',row.record_id);
-        const owner=await get('job',row.parent_id);
-        actions.push({
-          actionId:row.record_id,jobId:row.parent_id,jobState:owner?.state??null,
+      const intentRows=await all(
+        `WITH action_owners(record_id) AS (
+           SELECT record_id FROM rusty_runtime_records
+            WHERE record_type='job' AND state IN ('queued','deferred','running')
+           UNION
+           SELECT job_id FROM rusty_usage_reservations
+            WHERE status IN ('pending','unknown') AND job_id IS NOT NULL
+           UNION
+           SELECT j.record_id FROM rusty_community_action_reservations r
+           JOIN rusty_runtime_records j
+             ON j.record_type='job'
+            AND substr(r.idempotency_key,1,
+                  length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
+                = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
+            WHERE r.status IN ('pending','uncertain')
+         )
+         SELECT intent.record_id,intent.parent_id,intent.payload_json,
+                owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+         FROM rusty_runtime_records AS intent
+         JOIN action_owners ON action_owners.record_id=intent.parent_id
+         LEFT JOIN rusty_runtime_records AS owner
+           ON owner.record_type='job' AND owner.record_id=intent.parent_id
+         LEFT JOIN rusty_runtime_records AS outcome
+           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+         WHERE intent.record_type='action_intent'
+         ORDER BY intent.created_at ASC,intent.record_id ASC`
+      );
+      const actions=intentRows.map((row)=>{
+        const record=parse({payload_json:row.payload_json});
+        const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
+        return {
+          actionId:row.record_id,jobId:row.parent_id,jobState:row.owner_state??null,
           intent:clone(record.intent),
           intentCreatedAt:record.savedAt,
           resolution:outcome?.resolution??null,
           outcomeRecorded:!!outcome
-        });
-      }
+        };
+      });
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
