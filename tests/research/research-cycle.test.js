@@ -1593,7 +1593,7 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
 });
 
 test('research follow-planning propagates nested D1 daily read exhaustion to the scheduler', async t => {
-  const { repository } = await temporaryRepository(t);
+  const { repository: baseRepository } = await temporaryRepository(t);
   const error = Object.assign(
     new Error('follow planning storage failed', {
       cause: new Error('repository wrapper failed', {
@@ -1605,7 +1605,10 @@ test('research follow-planning propagates nested D1 daily read exhaustion to the
     }),
     { code: 'STORAGE_READ_FAILED' }
   );
-  repository.listResearchRecords = async () => { throw error; };
+  const repository = {
+    ...baseRepository,
+    async listResearchRecords() { throw error; }
+  };
   repository.getCommunityActionBudgetSnapshot = async () => ({
     dayUtc: '2026-12-15',
     buckets: { ordinary_comment: { committed: 0 } }
