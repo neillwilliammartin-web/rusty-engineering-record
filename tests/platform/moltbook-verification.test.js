@@ -1096,10 +1096,10 @@ test('controlled correction prompt includes the current local-check lesson and a
   assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('Force direction explicit') || prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
+ assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
   assert.ok(prompt.includes('Force direction explicit') || prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
+ assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
