@@ -1179,83 +1179,74 @@ test('replaces an unsupported operand quote only with the unique source-grounded
  assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
 });
 
-test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
- let prompt='';
- const solver=createWorkersAiChallengeSolver({async run(_model,request){
-   prompt=request.messages[0].content;
-   return {response:JSON.stringify(s)};
- }});
- const parsed=await solver(c.challenge_text,{pass:1});
- assert.equal(parsed.operandA,20);
- assert.match(prompt,/distractor/iu);
- assert.ok(prompt.includes('Add/subtract only compatible dimensions. Force vectors need explicit same/opposite direction'));
- assert.ok(prompt.includes('Speed changes inherit units only when source-grounded.'));
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
- assert.ok(prompt.includes('Confidence >=0.95 only when operands and one operation cue are unambiguous; otherwise hold.'));
- assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
-  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
- assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
- assert.match(prompt,/confidence >=0.95/iu);
- assert.ok(prompt.includes('Return one flat JSON object with exactly 8 keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence; no prose.'));
- assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
+test('AI solver prompt preserves OCR, operation, dimension and evidence safeguards', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
+    prompt = request.messages[0].content;
+    return { response: JSON.stringify(s) };
+  } });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.match(prompt, /distractor/iu);
+  assert.match(prompt, /Read OCR noise by ignoring case, punctuation and spaces inserted inside words/iu);
+  assert.match(prompt, /TwEnTtY FiV e/iu);
+  assert.match(prompt, /Choose exactly two distinct numeric source operands/iu);
+  assert.match(prompt, /gains X more.*one baseline and one increase amount/iu);
+  assert.match(prompt, /Force vectors need explicit same\\/opposite direction/iu);
+  assert.match(prompt, /Speed changes inherit units only when source-grounded/iu);
+  assert.match(prompt, /Confidence >=0\\.95 only when operands and one operation cue are unambiguous/iu);
+  assert.match(prompt, /Return one flat JSON object with exactly 8 keys/iu);
+  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
 });
 
 test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
- let prompt = '';
- const solver = createWorkersAiChallengeSolver({
-   async run(_model, request) {
-     prompt = request.messages[0].content;
-     return { response: JSON.stringify(s) };
-   }
- });
- await solver(c.challenge_text, {
-   pass: 2,
-   previousFailures: [{
-     challengeText: 'sanitised prior challenge',
-     solverAttempts: [{
-       localCheckFailures: [
-         'operand-or-question-evidence-not-grounded',
-         'force-direction-ambiguous',
-         'multiple-or-conflicting-operation-cues'
-       ]
-     }]
-   }]
- });
- assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
- assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
-  assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
- assert.ok(prompt.includes('Add/subtract only compatible dimensions. Force vectors need explicit same/opposite direction'));
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
- assert.ok(prompt.includes('Confidence >=0.95 only when operands and one operation cue are unambiguous; otherwise hold.'));
- assert.match(prompt, /without guessing or mixing dimensions/iu);
- assert.match(prompt, /Keep compound numbers whole/iu);
- assert.match(prompt, /Factor of N multiplies/u);
- assert.ok(prompt.includes('Speed changes inherit units only when source-grounded.'));
- assert.match(prompt, /Choose two distinct finite source operands/u);
- assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
+    prompt = request.messages[0].content;
+    return { response: JSON.stringify(s) };
+  } });
+  await solver(c.challenge_text, {
+    pass: 2,
+    previousFailures: [{
+      challengeText: 'sanitised prior challenge',
+      solverAttempts: [{
+        localCheckFailures: [
+          'operand-or-question-evidence-not-grounded',
+          'force-direction-ambiguous',
+          'multiple-or-conflicting-operation-cues'
+        ]
+      }]
+    }]
+  });
+  assert.match(prompt, /Rule: Force direction explicit; otherwise hold/iu);
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
+  assert.match(prompt, /Rule: Quote exact source phrases/iu);
+  assert.match(prompt, /Add\\/subtract only compatible dimensions/iu);
+  assert.match(prompt, /Force vectors need explicit same\\/opposite direction/iu);
+  assert.match(prompt, /qE is the exact final question; opE is the exact unique source operation cue\\/symbol/iu);
+  assert.match(prompt, /Confidence >=0\\.95/iu);
+  assert.match(prompt, /Never guess or mix dimensions/iu);
+  assert.match(prompt, /Keep compound numbers whole/iu);
+  assert.match(prompt, /Counts scale only when the source says so/iu);
+  assert.match(prompt, /Speed changes inherit units only when source-grounded/iu);
+  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
 });
 
 test('verification solver stays within the 1,800-character prompt budget at maximum challenge size', async () => {
- let calls = 0;
- let prompt = '';
- const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
-   calls += 1;
-   prompt = request.messages[0].content;
-   return { response: JSON.stringify(s) };
- } });
- assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
- assert.equal(calls, 0);
- const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
- assert.equal(parsed.operandA, 20);
- assert.ok(prompt.length <= 1_800, `verification prompt was ${prompt.length} characters`);
- assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
- assert.equal(calls, 1);
+  let calls = 0;
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
+    calls += 1;
+    prompt = request.messages[0].content;
+    return { response: JSON.stringify(s) };
+  } });
+  assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
+  assert.equal(calls, 0);
+  const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.ok(prompt.length <= 1_800, \`verification prompt was \${prompt.length} characters\`);
+  assert.equal(await solver('\\u0000'.repeat(400), { pass: 1 }), null);
+  assert.equal(calls, 1);
 });
 
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
