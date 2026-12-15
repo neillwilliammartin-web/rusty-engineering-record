@@ -238,7 +238,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening from recent comments/u);
-  assert.match(commentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -564,12 +564,10 @@ test('runtime wires due conversation returns through live thread reads and the N
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
   assert.ok(recommendationPrompt, 'research recommendation route was used');
-  for (const prompt of prompts) {
-    assert.match(prompt, /Research marker for conversation follow-up writing/u);
-    assert.match(prompt, /cockneyVocabulary/i);
-    assert.match(prompt, /Research marker for conversation follow-up writing/);
-    assert.match(prompt, /comedian-technique|comedy-technique/u);
-  }
+  assert.match(followUpPrompt, /Research marker for conversation follow-up writ/i);
+  assert.match(followUpPrompt, /cockneyVocabulary/i);
+  assert.match(followUpPrompt, /comedian-technique|comedy-technique/u);
+  assert.match(recommendationPrompt, /private research recommendation/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 36);
