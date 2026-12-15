@@ -105,6 +105,50 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(requests, 0);
 });
 
+test('community writing lanes share one capped pool without borrowing notification or verification reserves', async () => {
+  const now = '2026-12-15T08:17:00.000Z';
+  const runtime = createRustyWorkerRuntime(env(), { clock: { now: () => now } });
+
+  // Reproduce the two measured live lanes: the initial-discussion lane was
+  // almost full, and conversation returns had settled above their old estimate.
+  const initial = await runtime.repository.reserveUsage(
+    'aiInitialDiscussionComments', 1_004.65, 'live-like-initial-usage', now
+  );
+  assert.equal(initial.ok, true);
+  await runtime.repository.settleUsage(initial.reservation.id, 1_004.65, { usageSource: 'measured' });
+
+  const conversation = await runtime.repository.reserveUsage(
+    'aiConversationReturns', 200, 'live-like-conversation-estimate', now
+  );
+  assert.equal(conversation.ok, true);
+  await runtime.repository.settleUsage(conversation.reservation.id, 333.99, { usageSource: 'measured' });
+
+  const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
+  assert.equal(pooled.dailyLimit, 4_033);
+  assert.equal(pooled.used, 1_338.64);
+  assert.ok(pooled.remaining > 206);
+
+  // This is the exact pre-inference reservation that was rejected live:
+  // 205.35 remained in the old child lane against a 206-Neuron estimate.
+  const nextDiscussion = await runtime.repository.reserveUsage(
+    'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
+  );
+  assert.equal(nextDiscussion.ok, true, JSON.stringify(nextDiscussion));
+
+  // Public notification replies and verification challenges retain their
+  // separate reserved allowances and do not share the ordinary-comment pool.
+  const notification = await runtime.repository.reserveUsage(
+    'aiNotificationReplies', 93, 'protected-notification-reply', now
+  );
+  const verification = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 118, 'protected-verification-parse', now
+  );
+  assert.equal(notification.ok, true);
+  assert.equal(verification.ok, true);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_023);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_570);
+});
+
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
   const blocked = createRustyWorkerRuntime(env(), { fetchImpl: async () => { throw new Error('must not send'); } });
   assert.equal(blocked.ports.communityActions ?? null, null);
