@@ -93,7 +93,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 426);
   // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9722);
+  assert.equal(totalAiBudget.workingLimit, 9692);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 308);
   assert.equal(requests, 0);
 });
@@ -1079,7 +1079,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9722);
+  assert.equal(total.committed, 9692);
   assert.equal(total.remaining, 0);
 });
 
