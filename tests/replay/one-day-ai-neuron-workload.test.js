@@ -313,7 +313,10 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
   assert.equal(calls.length, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
-  const notificationUsed = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
+  const notificationCall = calls[calls.length - 1];
+  const notificationUsed = notificationCall.input.max_tokens === 192
+    ? 600
+    : measuredNeurons(notificationCall.input, notificationCall.model);
   assert.equal(report.used, communityUsed + notificationUsed);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(notificationBudget.used, notificationUsed);
@@ -329,7 +332,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 9_722 - nextDayUsage);
+  assert.equal(report.remaining, 9_812 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);

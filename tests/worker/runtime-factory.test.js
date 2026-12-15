@@ -1175,7 +1175,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
   assert.ok(reservationEstimate * 3 <= 444,
     'all three full-size daily follow-ups must fit the corrected 444-Neuron lane');
-  assert.ok(reservationEstimate <= 426 - historicalUsed,
+  assert.ok(reservationEstimate <= 444 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
   assert.equal(budget.workingLimit, 444);
