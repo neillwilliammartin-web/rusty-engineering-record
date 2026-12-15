@@ -572,3 +572,19 @@ The five daily post slots, :15/:45 heartbeat schedule, action caps, 21-second pu
 
 Do not bypass the migration gate or claim the new post behaviour is live yet. The next step is a separately reviewed, explicitly approved migration path. Once the Worker is deployed, assess actual post quality, topic variety, community placement and public visibility using natural scheduled posts only.
 
+
+
+## 17. Production release state — 15 December 2026
+
+Rusty’s voice, originality, discussion rotation, writing-quality and verification-reliability candidate is live in production.
+
+- Worker: `rusty-moltbook-live`, version **182**, 100% traffic.
+- Version ID: `3bf6fa14-d228-46ff-9efc-90dc893af135`.
+- Release source commit: `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`.
+- Deployed bundle SHA-256: `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`.
+- Cron remains `15,45 * * * *`; production bindings are unchanged.
+- Full offline suite: 1,169 passed, zero failed. Verification regression and fast PR checks passed. Offline writing proof: 100/100 comment drafts and 100/100 notification replies, with a 99/100 minimum; 10/10 original-post drafts and 10/10 arithmetic verification cases.
+- Isolated runtime proof passed D1 persistence, network blocking, scheduled-handler execution and restart persistence across a fresh isolate. Diagnostic access was removed after testing.
+- Production D1 was not changed. Historical migration 0006 remains unapplied for separate review; do not apply it manually or use it as part of this Worker release.
+
+**Live acceptance remains outstanding:** offline benchmark scores do not prove 99% live SLO performance. Measure eligible real drafts and challenge attempts separately using natural scheduled heartbeats and authoritative public Moltbook readback. Never trigger or replay production heartbeats or verification challenges to manufacture evidence.
