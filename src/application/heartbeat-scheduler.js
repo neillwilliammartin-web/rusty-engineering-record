@@ -317,9 +317,16 @@ export async function runScheduledHeartbeatStep({
         }
       }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
       let saved = locked;
-      // A best-effort CAS write may succeed even when reads are exhausted;
-      // failure leaves this wake fail-closed and the next wake hits the read gate.
-      try { saved = await persist(repository, persisted, locked); } catch { /* D1 may reject all further requests today. */ }
+      // Never call the normal saver here: it reads before and after its CAS.
+      // Use the repository's single version-checked write when available. If
+      // D1 refuses that write too, this wake still stays OFFLINE in memory and
+      // the Worker preflight will fail closed on every later wake until reset.
+      try {
+        if (typeof repository.saveOperationModeStateAfterReadLimit === 'function') {
+          const result = await repository.saveOperationModeStateAfterReadLimit(locked, persisted.version ?? 0);
+          if (result?.saved === true) saved = result.state ?? locked;
+        }
+      } catch { /* D1 may reject writes as well; never attempt a follow-up read. */ }
       return {
         action: 'stay-off',
         ran: false,
