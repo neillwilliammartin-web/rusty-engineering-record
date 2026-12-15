@@ -304,7 +304,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
   assert.equal(notificationBudget.dailyLimit, 1_105);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 1_066);
+  assert.equal(notificationBudget.remaining, 1_105);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
