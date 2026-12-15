@@ -45,7 +45,9 @@ async function refreshHeartbeatReportFromEvents(repository, heartbeatId, updated
     profileCheck: existing.profileCheck ?? null,
     evidence: existing.evidence ?? {}
   });
-  await repository.saveHeartbeatReport({ ...existing, ...refreshed, updatedAt });
+  const saved = { ...existing, ...refreshed, updatedAt };
+  await repository.saveHeartbeatReport(saved);
+  return saved;
 }
 
 const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
@@ -541,6 +543,7 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  let finalHeartbeatReport = null;
   if (['a', 'b'].includes(researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
     const profile = researchProfileAttempted;
     const completed = result.researchProfileCompleted === profile;
@@ -559,7 +562,7 @@ export async function runScheduledHeartbeatStep({
               ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
         }
       });
-      await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
+      finalHeartbeatReport = await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Research telemetry must not stop the scheduled timetable. */
@@ -571,6 +574,13 @@ export async function runScheduledHeartbeatStep({
     logicalHeartbeatId: heartbeat.id,
     workerRunId,
     heartbeatStatus: status,
+    ...(finalHeartbeatReport ? {
+      heartbeatReport: {
+        status: finalHeartbeatReport.status,
+        outcome: finalHeartbeatReport.outcome,
+        text: finalHeartbeatReport.plainEnglish ?? null
+      }
+    } : {}),
     operationMode: savedState.mode,
     firstOfficialHeartbeatAt: savedState.firstOfficialHeartbeatAt ?? null,
     logicalHeartbeatClosed,
