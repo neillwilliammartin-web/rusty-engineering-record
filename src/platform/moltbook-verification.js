@@ -226,24 +226,70 @@ function solverValueShape(value, allowedKeys, depth = 0) {
   };
 }
 
+const MODEL_CONFIDENCE_KEYS = [
+  'value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence',
+  'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'
+];
+
+function selectStrictModelConfidence(record) {
+  const fields = [
+    ['confidence', record.confidence],
+    ['numeric_confidence', record.numeric_confidence],
+    ['numericConfidence', record.numericConfidence],
+    ['confidence_score', record.confidence_score],
+    ['confidenceScore', record.confidenceScore]
+  ];
+  const candidates = [];
+  let ambiguousNumericContainer = false;
+  for (const [key, raw] of fields) {
+    if (raw === undefined || raw === null) continue;
+    const value = strictModelScalar(raw, MODEL_CONFIDENCE_KEYS, { percentage: true });
+    if (Number.isFinite(value)) {
+      candidates.push({ key, raw, value });
+      continue;
+    }
+    // Descriptive metadata (for example { label: "high" }) may sit beside
+    // the actual numeric_confidence field. A container that hides multiple
+    // numeric leaves is different: hold instead of ignoring the ambiguity.
+    const leaves = uniqueStrictNumericLeaves(raw, { percentage: true });
+    if (leaves === null || leaves.length > 1) ambiguousNumericContainer = true;
+  }
+  const distinct = [...new Set(candidates.map(item => item.value))];
+  const firstDefined = fields.find(([, raw]) => raw !== undefined && raw !== null);
+  if (ambiguousNumericContainer || distinct.length > 1) {
+    return {
+      value: null,
+      raw: firstDefined?.[1] ?? null,
+      source: 'conflict',
+      conflict: true
+    };
+  }
+  const selected = candidates[0] ?? null;
+  return {
+    value: selected?.value ?? null,
+    raw: selected?.raw ?? firstDefined?.[1] ?? null,
+    source: selected?.key ?? null,
+    conflict: false
+  };
+}
+
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'confidence_estimate'];
-  const confidenceValue = record.confidence ?? record.numeric_confidence ?? record.numericConfidence;
+  const confidenceSelection = selectStrictModelConfidence(record);
   const evidenceA = strictModelEvidence(record.aE ?? record.operandAEvidence);
   const evidenceB = strictModelEvidence(record.bE ?? record.operandBEvidence);
   const operandAShape = solverValueShape(record.operandA, operandKeys) ?? solverValueShape(evidenceA, []);
   const operandBShape = solverValueShape(record.operandB, operandKeys) ?? solverValueShape(evidenceB, []);
-  const confidenceShape = solverValueShape(confidenceValue, confidenceKeys);
+  const confidenceShape = solverValueShape(confidenceSelection.raw, MODEL_CONFIDENCE_KEYS);
   const operandA = record.operandA === undefined
     ? (evidenceA ? parseLeadingNumberEvidence(evidenceA) : null)
     : strictModelScalar(record.operandA, operandKeys);
   const operandB = record.operandB === undefined
     ? (evidenceB ? parseLeadingNumberEvidence(evidenceB) : null)
     : strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(confidenceValue, confidenceKeys, { percentage: true });
+  const confidence = confidenceSelection.value;
   return {
     ...record,
     operandA,
@@ -252,7 +298,9 @@ function normalizeWorkersAiInterpretation(value) {
     _solverValueShapes: {
       operandA: operandAShape,
       operandB: operandBShape,
-      confidence: confidenceShape
+      confidence: confidenceShape,
+      confidenceSource: confidenceSelection.source,
+      confidenceConflict: confidenceSelection.conflict
     },
     aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
       strictModelEvidence(record.operandA),
@@ -2133,10 +2181,8 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Those phrases still pass the strict local evidence parser before use.
   const hasEvidenceA = ['aE', 'operandAEvidence'].some(key => strictModelEvidence(record[key]) !== null);
   const hasEvidenceB = ['bE', 'operandBEvidence'].some(key => strictModelEvidence(record[key]) !== null);
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'confidence_estimate'];
-  const hasConfidence = ['confidence', 'numeric_confidence', 'numericConfidence'].some(key =>
-    Object.hasOwn(record, key) && strictModelScalar(record[key], confidenceKeys, { percentage: true }) !== null
-  );
+  const confidenceSelection = selectStrictModelConfidence(record);
+  const hasConfidence = confidenceSelection.value !== null || confidenceSelection.conflict;
   const hasOperator = ['operator', 'op'].some(key =>
     typeof record[key] === 'string' && Boolean(record[key].trim())
   );
@@ -2197,12 +2243,23 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
-    const contentText = value => {
+    const contentText = (value, depth = 0) => {
       if (typeof value === 'string') return value.trim();
-      if (!Array.isArray(value)) return '';
-      return value.filter(part => part && typeof part === 'object' &&
-        ['text', 'output_text'].includes(part.type) && typeof part.text === 'string')
-        .map(part => part.text.trim()).filter(Boolean).join('\n');
+      if (depth >= 4) return '';
+      if (Array.isArray(value)) {
+        return value.map(part => contentText(part, depth + 1)).filter(Boolean).join('\n');
+      }
+      const record = obj(value);
+      if (!record) return '';
+      if (['text', 'output_text'].includes(record.type) && typeof record.text === 'string') {
+        return record.text.trim();
+      }
+      const candidates = ['text', 'output_text', 'content', 'message', 'response', 'result', 'json']
+        .filter(key => Object.hasOwn(record, key))
+        .map(key => contentText(record[key], depth + 1))
+        .filter(Boolean);
+      const unique = [...new Set(candidates)];
+      return unique.length === 1 ? unique[0] : '';
     };
     const outputText = Array.isArray(r?.output) ? r.output
       .filter(item => item && typeof item === 'object' &&
