@@ -74,13 +74,13 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Each allocation is calculated from the actual model reservation formula,
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 10, // Five originals plus one repair allowance each. maxInputChars: 4_299, maxOutputTokens: 320 },
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Two follow-ups and all fifteen permitted notification replies retain full one-sentence output while protecting the 384-token challenge solver.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 18, // Fifteen public replies plus three repair allowances. maxInputChars: 1_800, maxOutputTokens: 256 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
