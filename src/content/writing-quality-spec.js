@@ -320,6 +320,9 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
     tier: item.tier,
     text: String(item.text).trim().slice(0, 220),
     publicationConfirmed: true,
+    profileListed: item.publicEvidence.profileListed === true,
+    renderedListed: item.publicEvidence.renderedListed === true,
+    profileReadbackSource: item.publicEvidence.profileReadbackSource,
     verificationStatus: item.publicEvidence.verificationStatus,
     instruction: 'Publicly read back and verified example. Study craft only; never copy wording, jokes or distinctive phrasing.'
   }));
