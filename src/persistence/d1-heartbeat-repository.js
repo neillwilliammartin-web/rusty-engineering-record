@@ -917,20 +917,39 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const sharedCommentArgs = usesCommentReplyBudget
         ? [day, day, estimate, limits.commentReplyAttempts.workingLimit]
         : [];
+      const legacyCommunityUsageSql = limits.aiCommunityWriting
+        ? `UNION ALL
+          SELECT 'aiCommunityWriting' AS bucket,
+            CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+          FROM rusty_usage_reservations r
+          WHERE day_utc=? AND bucket IN (
+            'aiCommunityComments','aiCommunityCommentRepairs',
+            'aiConversationReturns','aiInitialDiscussionComments'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+          )`
+        : '';
       const sql=`INSERT INTO rusty_usage_reservations
         (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
         SELECT ?,?,?,?,NULL,?,?, 'pending',?,?
         WHERE NOT EXISTS (
           SELECT 1 FROM (${union}) cap
           LEFT JOIN (
-            SELECT json_each.value AS bucket,SUM(CASE WHEN status='settled' THEN actual
-              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS committed
-            FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=? GROUP BY json_each.value
+            SELECT bucket,SUM(amount) AS committed FROM (
+              SELECT json_each.value AS bucket,
+                CASE WHEN status='settled' THEN actual
+                  WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+              FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=?
+              ${legacyCommunityUsageSql}
+            ) GROUP BY bucket
           ) used ON used.bucket=cap.bucket
           WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
         )
         ${sharedCommentGuard}`;
-      const result=await run(sql,id,bucket,JSON.stringify(chain),estimate,owner,day,timestamp,timestamp,...capArgs,day,estimate,...sharedCommentArgs);
+      const legacyCommunityArgs = limits.aiCommunityWriting ? [day] : [];
+      const result=await run(sql,id,bucket,JSON.stringify(chain),estimate,owner,day,timestamp,timestamp,...capArgs,day,...legacyCommunityArgs,estimate,...sharedCommentArgs);
       if(!(result.meta?.changes??result.changes??0)) return {ok:false,reason:'exhausted'};
       return {ok:true,reservation:{id,bucket,chain,estimate,jobId:owner,dayUtc:day,status:'pending'}};
     },
@@ -950,11 +969,29 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getBudgetSnapshots(at) {
       const timestamp = iso(at ?? now(), 'now');
       const day = timestamp.slice(0, 10);
-      const rowsForDay = await all(`SELECT json_each.value AS bucket,status,
-        SUM(CASE WHEN status='settled' THEN actual
-          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+      const legacyCommunityRows = limits.aiCommunityWriting
+        ? `UNION ALL
+          SELECT 'aiCommunityWriting' AS bucket,status,
+            SUM(CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+          FROM rusty_usage_reservations r
+          WHERE day_utc=? AND bucket IN (
+            'aiCommunityComments','aiCommunityCommentRepairs',
+            'aiConversationReturns','aiInitialDiscussionComments'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+          )
+          GROUP BY status`
+        : '';
+      const rowsForDay = await all(`SELECT bucket,status,SUM(amount) AS amount FROM (
+        SELECT json_each.value AS bucket,status,
+          CASE WHEN status='settled' THEN actual
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
         FROM rusty_usage_reservations,json_each(chain_json)
-        WHERE day_utc=? GROUP BY json_each.value,status`, day);
+        WHERE day_utc=?
+        ${legacyCommunityRows}
+      ) GROUP BY bucket,status`, ...(limits.aiCommunityWriting ? [day,day] : [day]));
       // Aggregate the grouped D1 rows once. The previous bucket-by-row nested
       // loop repeated the same scan for every budget bucket on each heartbeat.
       const totalsByBucket = new Map();
@@ -987,9 +1024,27 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bucket=text(bucketName,'bucket');
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       const timestamp=iso(at??now(),'now'),day=timestamp.slice(0,10),limit=limits[bucket];
-      const rowsForDay=await all(`SELECT status,SUM(CASE WHEN status='settled' THEN actual
-        WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
-        FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=? AND json_each.value=? GROUP BY status`,day,bucket);
+      const legacyCommunityRows = bucket === 'aiCommunityWriting'
+        ? `UNION ALL
+          SELECT status,SUM(CASE WHEN status='settled' THEN actual
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+          FROM rusty_usage_reservations r
+          WHERE day_utc=? AND bucket IN (
+            'aiCommunityComments','aiCommunityCommentRepairs',
+            'aiConversationReturns','aiInitialDiscussionComments'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+          )
+          GROUP BY status`
+        : '';
+      const rowsForDay = await all(`SELECT status,SUM(amount) AS amount FROM (
+        SELECT status,CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=? AND json_each.value=?
+        ${legacyCommunityRows}
+      ) GROUP BY status`, ...(bucket === 'aiCommunityWriting' ? [day,bucket,day] : [day,bucket]));
       const totals={used:0,pending:0,uncertain:0};
       for(const row of rowsForDay) {
         if(row.status==='settled') totals.used+=row.amount??0;
