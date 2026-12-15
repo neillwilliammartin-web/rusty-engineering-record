@@ -12,6 +12,13 @@ function readJsonc(path) {
 
 const defaultConfig = readJsonc('../../wrangler.jsonc');
 const liveConfig = readJsonc('../../wrangler.production-live.jsonc');
+const packageManifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+
+test('production deployment cannot bypass the exact-source controlled release workflow', () => {
+  assert.equal(packageManifest.scripts['deploy:live'], undefined,
+    'a direct Wrangler live-deploy script would bypass source-CI and isolated-runtime release gates');
+});
+
 
 
 test('the live release runtime always enables independent editorial review', async () => {
