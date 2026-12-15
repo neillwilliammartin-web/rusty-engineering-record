@@ -1455,7 +1455,7 @@ export async function runHeartbeat(input, ports) {
             }
           });
           const retry = technicalRetries < 1 && reason !== 'ai-response-refused';
-          const nextAttemptAt = retry ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          const nextAttemptAt = retry ? nextOfficialCronWake(nowMs) : null;
           const updated = retry ? recreateJob(job, {
             state: 'deferred', reason: 'ai-post-' + reason, nextAttemptAt,
             payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1, postDraftAttemptCount: repairsUsed }
@@ -1472,7 +1472,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
             payload: { ...job.payload, postDraftAttemptCount: repairsUsed + 1, postDraftQaFeedback: { errors: qualityErrors } }
@@ -1484,7 +1484,7 @@ export async function runHeartbeat(input, ports) {
         }
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-          : reason === 'ai-request-failed' ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          : reason === 'ai-request-failed' ? nextOfficialCronWake(nowMs) : null;
         const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
         const updated = nextAttemptAt
           ? transitionJob(base, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
@@ -1516,7 +1516,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
             reason: 'ai-post-draft-repair-retry',
