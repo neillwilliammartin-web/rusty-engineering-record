@@ -2296,7 +2296,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       rawResponseLength: raw.length,
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
       structuredPayloadFound: Boolean(rawParsed),
-      structuredPayloadDirect: Boolean(structuredPayload),
+      structuredPayloadDirect: [
+        message?.parsed, message?.content, r?.response, r?.result?.response, r
+      ].some(candidate => {
+        const record = obj(candidate);
+        return Boolean(record && findStructuredSolverPayload(record) === record);
+      }),
       parseFailed: !parsed,
       promptCharacters: prompt.length,
       learningRuleCount: completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0,
