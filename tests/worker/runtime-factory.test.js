@@ -284,6 +284,49 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
 });
 
 
+test('runtime persists post-repair lessons outside the legacy notification allow-list', async () => {
+  const outputs = [
+    'The API integration architecture configuration still needs a human to check it.',
+    "That kettle needs a proper check, or it'll be promoted to chief fire marshal.",
+    'Why does the office kettle get a promotion before anyone checks the wiring?'
+  ];
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: outputs.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T19:48:00.000Z' }
+  });
+
+  const repaired = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'The office kettle keeps tripping the breaker',
+    context: 'The discussion says the office kettle keeps tripping the breaker and nobody has inspected it.'
+  });
+  assert.equal(repaired.accepted, true, JSON.stringify(repaired.draftDiagnostics));
+  assert.equal(repaired.repairAttempts, 1);
+  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('editorial-plain-language-below-minimum'));
+
+  const lessons = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
+  });
+  assert.ok(lessons.some(item => item.diagnosticReasons?.includes('editorial-plain-language-below-minimum')),
+    'a model-actionable plain-language lesson survives the legacy notification-only filter');
+
+  const next = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A team checking its office equipment',
+    context: 'The discussion asks whether simple equipment checks should happen before faults disrupt the team.'
+  });
+  assert.equal(next.accepted, true, JSON.stringify(next.draftDiagnostics));
+  const nextPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
+  assert.match(nextPrompt, /Use everyday British English/u,
+    'the saved plain-language lesson reaches the next relevant comment prompt');
+});
+
 test('runtime persists a safe provider failure category without storing the raw provider message', async () => {
   const runtime = createRustyWorkerRuntime(env({
     AI: { async run() {
