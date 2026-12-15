@@ -1394,16 +1394,6 @@ export async function runHeartbeat(input, ports) {
       }
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
-    if (draft.editorialReview?.passed === true && ['gold', 'silver'].includes(draft.editorialReview.tier)) {
-      await persistPostDraftRecord(ports, {
-        id: 'writing-quality-example:post:' + savedDraft.draftId,
-        kind: 'writing-quality-example', lane: 'writing-quality', subjectId: job.id,
-        createdAt: now, status: 'approved', contentType: 'post',
-        tier: draft.editorialReview.tier, scores: draft.editorialReview.scores,
-        text: String(savedDraft.text ?? '').slice(0, 220),
-        instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
-      });
-    }
     const {
       postDraftAttemptCount: _postDraftAttemptCount,
       postDraftQaFeedback: _postDraftQaFeedback,
@@ -1420,6 +1410,15 @@ export async function runHeartbeat(input, ports) {
       ideaTheme: postSlotName,
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
+      postDraftEditorialReview: draft.editorialReview && typeof draft.editorialReview === 'object' ? {
+        passed: draft.editorialReview.passed === true,
+        tier: ['gold', 'silver'].includes(draft.editorialReview.tier) ? draft.editorialReview.tier : null,
+        scores: draft.editorialReview.scores && typeof draft.editorialReview.scores === 'object'
+          ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+            .filter(key => Number.isFinite(draft.editorialReview.scores[key]))
+            .map(key => [key, draft.editorialReview.scores[key]]))
+          : null
+      } : null,
       postDraftOpening: savedDraft.openingKey,
       postDraftStructure: savedDraft.structureKey,
       postDraftMechanism: savedDraft.mechanismKey,
@@ -1745,6 +1744,45 @@ export async function runHeartbeat(input, ports) {
     resolution
   });
 
+  // A quality-approved draft is not a successful-writing example until the
+  // exact submitted post is publicly listed and any required challenge passed.
+  let writingQualityExampleSaved = null;
+  const review = job.payload?.postDraftEditorialReview;
+  const verifiedPublicPost = job.kind === 'post' &&
+    resolution.state === 'visible' &&
+    publicReadback === 'visible' &&
+    publicReadbackEvidence?.available === true &&
+    publicReadbackEvidence?.visible === true &&
+    ['verified', 'not-required'].includes(publicReadbackEvidence.verificationStatus) &&
+    typeof publicReadbackEvidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(publicReadbackEvidence.remoteId);
+  if (verifiedPublicPost && review?.passed === true &&
+      ['gold', 'silver'].includes(review.tier) &&
+      typeof job.payload?.postDraftId === 'string' && job.payload.postDraftId &&
+      typeof job.payload?.text === 'string' && job.payload.text.trim()) {
+    writingQualityExampleSaved = await persistPostDraftRecord(ports, {
+      id: 'writing-quality-example:post:' + job.payload.postDraftId,
+      kind: 'writing-quality-example',
+      lane: 'writing-quality',
+      subjectId: job.id,
+      createdAt: now,
+      status: 'approved',
+      contentType: 'post',
+      tier: review.tier,
+      scores: review.scores ?? null,
+      text: job.payload.text.trim().replace(/\\s+/gu, ' ').slice(0, 220),
+      publicEvidence: {
+        actionId: intent.id,
+        remoteId: publicReadbackEvidence.remoteId,
+        verificationStatus: publicReadbackEvidence.verificationStatus,
+        readbackAt: publicReadbackEvidence.readbackAt ?? now,
+        evidence: typeof publicReadbackEvidence.evidence === 'string'
+          ? publicReadbackEvidence.evidence.slice(0, 240) : 'exact-public-readback-confirmed'
+      },
+      instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+    });
+  }
+
   let creativeUseRecordSaved = null;
   if (job.kind === 'post' && resolution.state === 'visible' && typeof ports.storage.saveResearchRecord === 'function' &&
       Array.isArray(job.payload?.creativeInspirationIds)) {
@@ -1837,6 +1875,7 @@ export async function runHeartbeat(input, ports) {
       ? { verificationReason: submissionResult.verificationReason } : {}),
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
     ...(ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved }),
-    ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved })
+    ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved }),
+    ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
   });
 }
