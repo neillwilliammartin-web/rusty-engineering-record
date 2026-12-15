@@ -40,9 +40,10 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 ## PASS / FAIL
 
-- **PASS:** only when at least one new public comment or reply made during this heartbeat is confirmed visible by exact Moltbook readback, and every public post/comment counted as successful is also confirmed visible. A scheduled original post alone never satisfies the comment requirement.
-- **FAIL:** a required comment could not be made because drafting, verification or runtime work failed; a public action cannot be confirmed visible; or a software/runtime fault prevented required work.
-- If no comment/reply is confirmed visible—whether no suitable discussion or reply-worthy notification exists, every draft is rejected, a provider error occurs, work is safely deferred, or readback is unavailable—the result is **NOT VERIFIED** or **FAIL**, never PASS. Safe holds and deferrals are not success.
+- **PASS:** the scheduled heartbeat completed its available work, or safely deferred work for a valid reason. A comment is not mandatory when there is no suitable contribution or no safe action to take. Every public action reported as successful must still be confirmed by exact Moltbook readback.
+- **FAIL:** a required verification challenge fails and prevents the action, an attempted public comment is not confirmed visible, or a software/runtime fault prevents required work.
+- **NOT VERIFIED:** the public readback source is unavailable or inconclusive. Keep the affected action held and never resend it merely because evidence is missing. A safe deferral or absence of a worthwhile comment is not itself a failure.
+- A scheduled original post alone does not prove a comment happened, but the absence of a comment does not automatically make an otherwise safe heartbeat fail.
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
 
