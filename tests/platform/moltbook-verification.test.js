@@ -2013,7 +2013,7 @@ test('each failed verification interpretation is durably taught before its repai
 
 
 test('normalizes raw multi-part AI values at the final handler boundary before source-grounded force verification', async () => {
-  const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNnAnCe FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const rawStructuredAnswer = {
     operandA: [50, { unit: 'newtons' }],
     operandB: [{ value: '25' }, 'newtons'],
