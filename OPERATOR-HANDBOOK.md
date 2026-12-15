@@ -1,5 +1,35 @@
 # Latest verified production release — 2026-12-15T04:25:50.354479Z
 
+## Current operating contract — 2026-12-15 06:31 UTC
+
+Production after PR #421 promotion is Cloudflare Worker v191 at 100% traffic.
+- Release branch merge commit: `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; PR #421 merged at 2026-12-15T06:29:09Z.
+- Source CI run `49479635757` and isolated-runtime run `49479635816` passed; controlled production-release run `49479959168` succeeded.
+- Worker version ID: `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`.
+- Deployment ID: `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, created 2026-12-15T06:31:51.382089Z, 100% traffic.
+- Exact production bundle SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- The latest natural heartbeat report remains `rusty-online-20261215061500000`, which predates v191. No post-v191 heartbeat sample has been observed yet.
+
+### Reliability targets and measured baseline
+- Drafting first-pass baseline: **23/50 = 46.0%**. Two technical output-limit failures are excluded from the quality denominator. The 99% first-pass target is not achieved.
+- Verification first-pair baseline: **0/15 = 0%**. The 99% first-pair target is not achieved.
+- Keep the editorial gate at 8/10 with every category scoring at least one. Do not make Rusty bland or force Cockney slang. A concrete, reasoned observation can provide a non-joke edge point; humour is optional on serious topics.
+- PR #421's v191 prompt improvement is live. The follow-on PR #424 raises first-pass comment output headroom to320 tokens and tightens compact prompts further.
+
+### Resource and verification controls in PR #424
+- Existing Free ceiling remains 10,000 Neurons. Candidate workload: 9,872 planned,128 protected reserve.
+- Candidate conversation-follow-up lane:474 Neurons (three planned full-size calls); one controlled community repair and one research recommendation remain reserved.
+- Verification allows at most one extra inference across both independent parses: one provider retry OR one local-check correction. It never performs both. The two-parse requirement, evidence checks, confidence, expiry and quarantine remain unchanged.
+- First-pair SLO counts only the original independent parses. A recovery call never turns a failed first pair into a first-pair success.
+- Public writes remain non-retryable; public visibility must be confirmed by authoritative readback. No AI-backed challenge replay or synthetic public write.
+
+### Current deployment status
+Worker v191 remains live at100% traffic. PR #424 is a candidate only and must pass exact-head Source CI, isolated runtime, fresh-isolate D1 persistence, cleanup and exact-artifact promotion before deployment. Next natural heartbeat:06:45 UTC. Do not trigger manual heartbeats.
+
+### Handover correction
+Older v184/v190 snapshots below are historical. PR #395, #419 and #421 are merged; PR #420 is closed unmerged; PR #422 and #423 are closed superseded.
+
+
 - **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
 - **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
 - **Exact deployed bundle:** `index.js` SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
