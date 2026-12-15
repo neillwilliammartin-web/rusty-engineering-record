@@ -1,3 +1,14 @@
+## Resume checkpoint — 2026-12-15T20:20Z — D1 index proof and writing CI refresh
+
+- PR #479 source head: `330570b55d6529d1e5f03763ae6ea46521acfa79`. PR #478 D1-index head: `0951b5a3addbec8ce8e0b0ada45edf3859bbd81c`. Both remain open and unmerged; production remains untouched.
+- Latest PR #479 exact-head source CI is running: [49636883287](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636883287); fast feedback [49636883625](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636883625); offline verification [49636883616](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636883616). Offline verification passed for this head.
+- PR #478's previous full suite exposed a test-only index-name mismatch: SQLite selected the real migration index `idx_rusty_community_budget_day_bucket_status`, while the assertion expected the nonexistent `idx_rusty_community_day_bucket_status`. The PR #478 branch now asserts the actual index name. Exact-head source CI [49636816276](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816276) and fast feedback [49636816424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816424) are still running; do not mark the migration accepted until both complete.
+- A preceding PR #479 suite reached 1,287/1,288 tests. Its only failure was the uncertain-community-write persistence assertion (expected held job state, observed processed). Source handling explicitly selects `held` for an uncertain public outcome and persists via `updateJob`; confirm the exact failing assertion and persisted state on the latest head before changing logic. Never relax the no-blind-retry rule.
+- No production D1 reads/writes, migrations, AI calls, KV operations, heartbeat replays, public actions or deployments were performed during this checkpoint. Isolated migration/query-plan and fresh-isolate restart proof remain outstanding.
+- Next: collect both current full-suite results; resolve any exact-head failures by root cause; then complete isolated migration compatibility, D1 query-plan, restart/persistence, and measured resource checks before any release consideration.
+ 
+---
+
 ## Resume checkpoint — 2026-12-15T19:58Z — compact-prompt repair in CI
 
 - Candidate branch head: `359a62465c8ac8b93be5d92d05f1b9005de52263` (PR #479 remains open/unmerged).
