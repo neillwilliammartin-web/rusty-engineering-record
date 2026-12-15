@@ -1569,14 +1569,18 @@ export function createMoltbookNotificationSynchronizer({
               commentPageStates.set(currentPostId, retryState);
               pendingCommentPagePostIds.add(currentPostId);
             } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.postScanBlocked = true; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
           } else {
             summary.postScanBlocked = true;
           }
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
             catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; summary.postScanBlocked = true; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
           }
           if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           if (summary.postScanBlocked) break;
