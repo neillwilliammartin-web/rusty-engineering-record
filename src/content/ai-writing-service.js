@@ -655,9 +655,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
+    const recentCommentStyleHistory = recentPublicCommentHistory.length
+      ? recentPublicCommentHistory.map(item => {
+          const matchingBriefEntry = Array.isArray(writingBrief?.recentHistory)
+            ? writingBrief.recentHistory.find(entry =>
+                (item.actionId && entry?.actionId === item.actionId) ||
+                (typeof entry?.text === 'string' && entry.text === item.text))
+            : null;
+          return {
+            ...item,
+            inspirationIds: item.inspirationIds?.length
+              ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
+          };
+        })
+      : writingBrief?.recentHistory;
     const recentCommentStyleGuard = kind === 'comment'
-      ? buildRecentCommentStyleGuard(recentPublicCommentHistory.length
-        ? recentPublicCommentHistory : writingBrief?.recentHistory)
+      ? buildRecentCommentStyleGuard(recentCommentStyleHistory)
       : null;
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
@@ -1083,7 +1096,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 2, 16),
         avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 3, 40),
         avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 40),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 2, 48)
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 4, 48)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
