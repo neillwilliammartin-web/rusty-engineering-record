@@ -270,13 +270,11 @@ test('the captured live two-claw force total remains quarantined without directi
 
   // Identical independent parses with no source operation cue are deterministic;
   // stop after two and quarantine without redundant correction calls.
-  assert.equal(solverCalls, 2);
+  assert.equal(solverCalls, 0, 'ambiguous force direction is rejected before model inference');
   assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.some(item =>
-    item.localCheckFailures?.includes('operation-evidence-not-recognised') ||
-    item.localCheckFailures?.includes('force-direction-ambiguous')
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
