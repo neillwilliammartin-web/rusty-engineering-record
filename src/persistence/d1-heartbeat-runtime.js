@@ -10,7 +10,7 @@ import { createD1CommunityActionBudgetRepository } from '../research/d1-communit
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
-import { lockOperationModeUntilMidnight } from '../application/operation-mode.js';
+import { D1_DAILY_ROW_READ_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -73,7 +73,7 @@ function isD1DailyReadLimitError(error) {
 }
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
-  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at);
+  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
   return {
     action: 'stay-off',
     ran: false,
