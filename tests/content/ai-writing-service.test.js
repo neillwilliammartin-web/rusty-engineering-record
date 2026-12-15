@@ -340,9 +340,9 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const repo = repository();
   let calls = 0;
   const outputs = [
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 9 } },
+    { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 9 } },
     { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+    { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return outputs.shift(); } },
@@ -1578,7 +1578,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
 for (const historical of [
   {
     name: 'reader value and wit need improvement',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1605,7 +1605,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?', usage: { neurons: 6 } }
+      { response: 'Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1654,7 +1654,7 @@ for (const historical of [
   {
     name: '13:16 reader-value and wit rejection',
     expectedAccepted: true,
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1685,7 +1685,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: 'Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1732,7 +1732,7 @@ for (const historical of [
 for (const historical of [
   {
     name: '15:16 reader-value and wit failure',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
@@ -1749,7 +1749,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?", usage: { neurons: 5 } }
+      { response: "Check malloc’s lifetime contract before trusting the arraylist; dangling memory makes a dreadful houseguest.", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
