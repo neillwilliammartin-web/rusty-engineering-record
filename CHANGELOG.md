@@ -1,3 +1,15 @@
+## RUSTY-20261215-1743-001 — full consistency audit, live boundary refresh and candidate-only repairs
+
+- **Audit read-back:** Cloudflare API read at `2026-12-15T17:43:23.803Z` confirmed Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic, D1/AI bindings and Cron `15,45 * * * *`. Controlled release run `49575043149` identifies exact release source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc` and deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
+- **Live/candidate distinction:** deployed v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes this mandatory per-heartbeat gate and updates the PASS policy, but remains open/unmerged and has not been deployed.
+- **Confirmed resource lock:** Cloudflare Free daily D1 row-read allowance is exhausted. Production D1 reads remain paused until `2026-12-16T00:00:00Z`; no migration or production D1 query was performed.
+- **Candidate source:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`. At the audit handover the exact candidate head was `0979e767a3155fcf9719e9d06ddddd50ca8c5de5`; offline verification regression checks passed, while Source CI and fast feedback were still running. Subsequent handover/documentation commits update the candidate branch; always validate the current exact PR head, not the earlier SHA.
+- **Repairs recorded:** D1 indexes and set-based recovery/history reads; D1-versus-AI resource-lock wording and persistent reason; 8/10 editorial threshold wording; shared 45/day public comment/reply limit and 15/day notification lane cap; removal of mandatory comment-per-heartbeat gate; ONLINE/OFFLINE and safe-deferral documentation; inert default Wrangler config and retirement of the unsafe old observation config.
+- **Validation boundary:** the first full suite exposed a JSONC parser mismatch in `tests/worker/deployment-config.test.js`; the test was updated to parse JSONC and assert the inert default configuration. The next full exact-head Source CI must pass before the candidate is considered validated.
+- **Safety:** no production D1 migration/query, Worker deployment, heartbeat replay, AI challenge replay, Moltbook public write, paid service, quota increase or Barry Onions change.
+
+---
+
 ## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
 
 - Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
