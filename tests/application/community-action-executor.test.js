@@ -187,7 +187,7 @@ test('readback recovery saves a durable followed-agent record without resubmitti
     id: 'follow-422ef54b-75cf-402c-bde1-c58168eb2c6a',
     idempotencyKey: 'follow-agent:422ef54b-75cf-402c-bde1-c58168eb2c6a',
     priority: 6,
-    state: 'held',
+    state: 'queued',
     reason: 'followed-agent-record-save-not-confirmed',
     nextAttemptAt: '2026-12-15T10:47:31.112Z',
     kind: 'follow-agent',
