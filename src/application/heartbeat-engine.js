@@ -79,13 +79,17 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
     : job?.payload?.text ?? job?.payload?.commentText;
   const stableDraftId = isPost ? job?.payload?.postDraftId : job?.id;
   const remoteId = evidence?.remoteId;
+  const listingConfirmed = isPost
+    ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
+      ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+    : evidence?.threadListed === true &&
+      ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
   const exactPublicProof = Boolean(contentType) &&
     resolution?.state === 'visible' &&
     publicReadback === 'visible' &&
     evidence?.available === true &&
     evidence?.visible === true &&
-    evidence?.profileListed === true &&
-    evidence?.renderedListed !== false &&
+    listingConfirmed &&
     ['verified', 'not-required'].includes(evidence.verificationStatus) &&
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
   if (!exactPublicProof || review?.passed !== true ||
@@ -104,7 +108,7 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
     contentType,
     tier: review.tier,
     scores: review.scores ?? null,
-    text: text.trim().replace(/\\s+/gu, ' ').slice(0, 220),
+    text: text.trim().slice(0, 220),
     publicEvidence: {
       available: true,
       visible: true,
@@ -113,8 +117,9 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
       verificationStatus: evidence.verificationStatus,
       profileListed: evidence.profileListed === true,
       renderedListed: typeof evidence.renderedListed === 'boolean' ? evidence.renderedListed : null,
-      profileReadbackSource: typeof evidence.profileReadbackSource === 'string' ? evidence.profileReadbackSource : 'unknown',
-      readbackSource: typeof evidence.readbackSource === 'string' ? evidence.readbackSource : 'unknown',
+      profileReadbackSource: typeof evidence.profileReadbackSource === 'string' ? evidence.profileReadbackSource : null,
+      threadListed: evidence.threadListed === true,
+      readbackSource: typeof evidence.readbackSource === 'string' ? evidence.readbackSource : null,
       readbackAt: evidence.readbackAt ?? now,
       evidence: typeof evidence.evidence === 'string'
         ? evidence.evidence.slice(0, 240) : 'exact-public-readback-confirmed'
@@ -336,6 +341,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       ? readback.verificationStatus : 'unknown',
     ...(typeof readback?.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
     ...(typeof readback?.renderedListed === 'boolean' ? { renderedListed: readback.renderedListed } : {}),
+    ...(readback?.threadListed === true ? { threadListed: true } : {}),
     ...(typeof readback?.profileVerificationStatus === 'string'
       ? { profileVerificationStatus: readback.profileVerificationStatus } : {}),
     ...(typeof readback?.apiVerificationStatus === 'string'
@@ -1775,6 +1781,7 @@ export async function runHeartbeat(input, ports) {
           ? result.verificationStatus : 'unknown',
         ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
         ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
+        ...(result?.threadListed === true ? { threadListed: true } : {}),
         ...(typeof result?.profileVerificationStatus === 'string'
           ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
         ...(typeof result?.apiVerificationStatus === 'string'
