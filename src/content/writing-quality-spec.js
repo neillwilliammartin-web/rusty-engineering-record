@@ -252,3 +252,73 @@ export function buildWritingLessonInstruction(reasons = []) {
     .filter(reason => Object.hasOwn(WRITING_LESSON_GUIDANCE, reason)))];
   return unique.map(reason => WRITING_LESSON_GUIDANCE[reason]).join(' ');
 }
+
+
+/**
+ * Extract only a complete, independent editorial pass suitable for a public
+ * success library. The model's own self-assessment is never sufficient.
+ */
+export function sanitiseWritingExampleReview(result) {
+  const review = result?.editorialReview ??
+    result?.draftDiagnostics?.editorialReview ??
+    result?.firstAttemptDiagnostics?.editorialReview ??
+    (result && typeof result === 'object' && result.passed === true ? result : null);
+  if (!review || review.passed !== true || !['gold', 'silver'].includes(review.tier) ||
+      !review.scores || typeof review.scores !== 'object') return null;
+  const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
+    .filter(category => Number.isFinite(review.scores[category]) &&
+      review.scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory &&
+      review.scores[category] <= 2)
+    .map(category => [category, review.scores[category]]));
+  if (Object.keys(scores).length !== EDITORIAL_SCORE_CATEGORIES.length) return null;
+  const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+  if (total < EDITORIAL_SCORE_RULES.minimumTotal ||
+      total > EDITORIAL_SCORE_RULES.maximumTotal ||
+      (Number.isFinite(review.total) && review.total !== total) ||
+      (review.tier === 'gold' && total !== EDITORIAL_SCORE_RULES.goldMinimum) ||
+      (review.tier === 'silver' && total < EDITORIAL_SCORE_RULES.silverMinimum)) return null;
+  return Object.freeze({ passed: true, tier: review.tier, total, scores: Object.freeze(scores) });
+}
+
+/**
+ * Return recent examples only when exact public readback and verification
+ * evidence were saved with the example. Legacy entries without that receipt
+ * are intentionally excluded. Active examples expire after 90 days.
+ */
+export function selectReusableWritingExamples(records = [], contentType, now = new Date().toISOString(), limit = 3) {
+  if (!['post', 'comment'].includes(contentType) || !Array.isArray(records)) return [];
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) return [];
+  const cutoff = nowMs - 90 * 24 * 60 * 60 * 1000;
+  const normalise = value => String(value ?? '').toLocaleLowerCase('en-GB')
+    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+  const seen = new Set();
+  const eligible = records.filter(item => {
+    if (item?.kind !== 'writing-quality-example' || item.status !== 'approved' ||
+        item.contentType !== contentType || !['gold', 'silver'].includes(item.tier) ||
+        typeof item.text !== 'string' || !item.text.trim()) return false;
+    const createdAt = Date.parse(item.createdAt ?? '');
+    const evidence = item.publicEvidence;
+    const readbackAt = Date.parse(evidence?.readbackAt ?? '');
+    if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
+        !evidence || typeof evidence.actionId !== 'string' || !evidence.actionId ||
+        typeof evidence.remoteId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) ||
+        !['verified', 'not-required'].includes(evidence.verificationStatus) ||
+        !Number.isFinite(readbackAt) || readbackAt < cutoff || readbackAt > nowMs + 5 * 60_000 ||
+        typeof evidence.evidence !== 'string' || !evidence.evidence.trim()) return false;
+    const fingerprint = normalise(item.text);
+    if (!fingerprint || seen.has(fingerprint)) return false;
+    seen.add(fingerprint);
+    return true;
+  }).sort((left, right) =>
+    (Date.parse(right.createdAt ?? '') || 0) - (Date.parse(left.createdAt ?? '') || 0) ||
+    String(right.id ?? '').localeCompare(String(left.id ?? ''))
+  );
+  return eligible.slice(0, Math.max(0, Math.min(24, Math.floor(limit)))).map(item => ({
+    tier: item.tier,
+    text: String(item.text).trim().slice(0, 220),
+    publicationConfirmed: true,
+    verificationStatus: item.publicEvidence.verificationStatus,
+    instruction: 'Publicly read back and verified example. Study craft only; never copy wording, jokes or distinctive phrasing.'
+  }));
+}
