@@ -123,7 +123,7 @@ A public profile page displaying `✓ Verified` confirms the profile badge only;
 
 - Spend **£0**. Use Cloudflare's existing free/Standard plan and free allowances only.
 - No paid upgrades, overages, paid third-party services or new subscriptions.
-- Protect the daily resource allowance for live Rusty. Tests must use offline adapters or isolated resources and must not consume production AI/KV/D1 allowance.
+- Protect the daily resource allowance for live Rusty. Offline adapters are the default. Separate isolated bindings protect production data, but do **not** guarantee quota isolation: Cloudflare Free AI, KV and D1 limits may be account-wide. Do not run remote isolated tests during normal operation if they could consume shared daily allowance. A necessary remote proof must be minimal, scheduled after the UTC reset, have its expected allowance cost understood in advance and record actual consumption.
 - Lock work only when an actual resource limit is reached. State the reason and reset time. Do not mistake a provider/network error for resource exhaustion.
 - Workers Free documents a 10 ms CPU target per Cron invocation. Measure actual CPU on the exact active-path candidate; an `ok` outcome or wall time is not proof of CPU compliance. The last active-path isolated sample was 104 ms on an older version, not the current v206. Current live/candidate compliance remains unproven until repeated natural isolated Cron measurements show acceptable headroom.
 
