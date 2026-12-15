@@ -278,7 +278,9 @@ export async function runScheduledHeartbeatStep({
       // D1 is the durable safety ledger. Once its daily read allowance is
       // exhausted, Rusty cannot safely inspect jobs or action history. This
       // is a genuine resource lock, unlike ordinary Moltbook/network errors.
-      const current = await repository.getOperationModeState();
+      // The operation-mode snapshot was already saved before runStep.
+      // Reuse it: another D1 read is guaranteed to fail after error 7500.
+      const current = persisted;
       const locked = lockOperationModeUntilMidnight({
         ...current,
         activeLogicalHeartbeat: null,
