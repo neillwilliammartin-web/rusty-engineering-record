@@ -544,7 +544,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 4 : 3)
         .map(item => briefText(item, 80)).filter(Boolean),
-      draftToRepair: briefText(writingBrief?.draftToRepair, 80)
+      draftToRepair: briefText(writingBrief?.draftToRepair, 80),
+      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 1).map(item => ({
+        text: briefText(item?.text, 72),
+        category: briefText(item?.category ?? item?.topicKey, 16),
+        jokeMechanism: briefText(item?.jokeMechanism, 16),
+        openingKey: briefText(item?.openingKey, 16)
+      }))
     } : compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
       kind: 'comment',
@@ -676,7 +682,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         feedbackLimit: compactNotificationPrompt || compactCommunityRepairPrompt ? 48 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
         feedbackItems: compactNotificationPrompt || compactCommunityRepairPrompt ? (repairAttempt > 0 ? 4 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || ((compactNotificationPrompt || compactCommunityRepairPrompt) && repairAttempt > 0),
-        preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
+        preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt || compactCommunityRepairPrompt,
         compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
         compactNotificationPrompt
       });
