@@ -543,7 +543,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefText(writingBrief.instruction, 48)
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
-        .map(item => briefText(item, 40)).filter(Boolean),
+        .map(item => briefText(item, 80)).filter(Boolean),
       draftToRepair: briefText(writingBrief?.draftToRepair, 80)
     } : compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
@@ -817,7 +817,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: typeof brief.instruction === 'string'
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 40)) : [],
+            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) : [],
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
@@ -832,7 +832,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             // A post idea may contribute a broad category only; never pass its premise into a reply.
             ideaPromptPool: briefLimit <= 1_500 || repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-              ? brief.writingFeedbackRules.slice(0, repairAttempt > 0 ? 2 : 3).map(item => briefText(item, 45)) : [],
+              ? brief.writingFeedbackRules.slice(0, repairAttempt > 0 ? 2 : 3).map(item => briefText(item, 80)) : [],
             ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
             recentHistory: selectRecentWritingHistory(brief.recentHistory, briefLimit <= 1_500 ? 1 : 4).map(item => ({
               text: briefText(item?.text, briefLimit <= 1_500 ? 32 : 52),
@@ -852,7 +852,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 40)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 80)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 32),
