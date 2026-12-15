@@ -1193,11 +1193,25 @@ export async function runHeartbeat(input, ports) {
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: researchRecords
-          .filter(item => item.kind === 'writing-quality-example' && item.status === 'approved')
+          .filter(item => {
+            if (item.kind !== 'writing-quality-example' || item.status !== 'approved' ||
+                !['gold', 'silver'].includes(item.tier) || typeof item.text !== 'string' || !item.text.trim()) return false;
+            const evidence = item.publicEvidence;
+            return Boolean(
+              evidence && typeof evidence.actionId === 'string' && evidence.actionId &&
+              typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
+              ['verified', 'not-required'].includes(evidence.verificationStatus) &&
+              Number.isFinite(Date.parse(evidence.readbackAt)) &&
+              typeof evidence.evidence === 'string' && evidence.evidence.trim()
+            );
+          })
+          .sort((left, right) => (Date.parse(right.createdAt ?? '') || 0) - (Date.parse(left.createdAt ?? '') || 0))
           .slice(0, 3).map(item => ({
-            tier: item.tier === 'gold' ? 'gold' : 'silver',
-            text: String(item.text ?? '').slice(0, 220)
-          })).filter(item => item.text),
+            tier: item.tier,
+            text: String(item.text).trim().slice(0, 220),
+            publicationConfirmed: true,
+            verificationStatus: item.publicEvidence.verificationStatus
+          })),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
           researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
           'post'
