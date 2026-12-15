@@ -715,6 +715,40 @@ test('agent discovery keeps more candidates than the daily follow limit and skip
   assert.equal(result.followPlanning.candidatesEligible, 4);
 });
 
+test('D1 daily row-read exhaustion is not retried during follow planning', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  let dailyLimitReads = 0;
+  const repository = {
+    ...baseRepository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'agent-candidate') {
+        dailyLimitReads += 1;
+        throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
+      }
+      return baseRepository.listResearchRecords(query);
+    },
+    async saveJob(job) { return baseRepository.saveJob(job); },
+    async listOpenJobs() { return baseRepository.listOpenJobs(); },
+    async getCommunityActionBudgetSnapshot(at) {
+      return { dayUtc: at.slice(0, 10), buckets: { follow: { remaining: 3 }, ordinary_comment: { remaining: 45 } } };
+    }
+  };
+  const sources = {
+    async listAgents() { return []; },
+    async getAgentProfile() { return null; },
+    async getFollowingOverview() { return { complete: true, observedAgentNames: [] }; }
+  };
+  await assert.rejects(
+    runAutonomousResearchCycle({
+      now: '2026-12-15T15:15:00.000Z',
+      settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+      sources, repository, ownAgentName: 'Rusty'
+    }),
+    /exceeded D1's free tier daily row read limit/
+  );
+  assert.equal(dailyLimitReads, 1, 'a confirmed free-tier limit must not trigger a second D1 read');
+});
+
 test('research queues a selective follow from repeated evidence without requiring a comment-side following signal', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
