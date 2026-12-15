@@ -1,0 +1,796 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runScheduledHeartbeatStep } from '../../src/application/heartbeat-scheduler.js';
+import {
+  createOperationModeState,
+  startOnlineMode,
+  resumeOperationMode
+} from '../../src/application/operation-mode.js';
+
+function repository(initial = createOperationModeState(), initialReports = []) {
+  let state = structuredClone(initial);
+  if (!Number.isInteger(state.version)) state.version = 0;
+  const reports = new Map(initialReports.map(report => [report.heartbeatId, structuredClone(report)]));
+  const events = [];
+  return {
+    async getOperationModeState() { return structuredClone(state); },
+    async saveOperationModeState(next, expectedVersion) {
+      if (state.version !== expectedVersion) throw new Error('operation mode version conflict');
+      state = { ...structuredClone(next), version: expectedVersion + 1 };
+      return { saved: true, state: structuredClone(state) };
+    },
+    async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
+    async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
+    async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
+    async listHeartbeatEvents(id) { return structuredClone(events.filter(event => event.heartbeatId === id)); },
+    get state() { return structuredClone(state); },
+    get reports() { return structuredClone([...reports.values()]); },
+    get events() { return structuredClone(events); }
+  };
+}
+
+test('normal timetable starts on :15 and :45 slots and persists a logical heartbeat ID', async () => {
+  const store = repository();
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T15:15:00.000Z',
+    runId: 'worker-15',
+    runStep: async (input) => ({
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:15:10.000Z' },
+      received: input
+    })
+  });
+  assert.equal(result.action, 'start-normal-heartbeat');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
+  const next = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T15:45:00.000Z',
+    runId: 'worker-45',
+    runStep: async () => ({
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:45:10.000Z' }
+    })
+  });
+  assert.equal(next.action, 'start-normal-heartbeat');
+});
+
+test('recently delayed Cron wake honours its scheduled slot but stale wakes are not replayed', async () => {
+  const store = repository();
+  let received;
+  const delayed = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:16:30.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'delayed-wake',
+    runStep: async input => {
+      received = input;
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:16:35.000Z' } };
+    }
+  });
+  assert.equal(delayed.action, 'start-normal-heartbeat');
+  assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
+  assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
+  assert.equal(received.workProfile, 'a');
+  assert.equal(received.requireCommentPerHeartbeat, true);
+  assert.equal(received.commentConfirmedThisWake, false);
+
+  const staleStore = repository();
+  const stale = await runScheduledHeartbeatStep({
+    repository: staleStore,
+    at: '2026-12-11T03:21:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'stale-wake',
+    runStep: async () => { throw new Error('a stale scheduled wake must not run'); }
+  });
+  assert.equal(stale.action, 'wait-for-normal-slot');
+  assert.equal(stale.ran, false);
+});
+
+test('online heartbeat spans Worker runs and waits for the next official slot after completion', async () => {
+  const state = startOnlineMode(createOperationModeState(), '2026-12-07T15:00:00.000Z');
+  const store = repository(state);
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:00:00.000Z', runId: 'worker-1',
+    runStep: async input => ({
+      received: input,
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:00:05.000Z' }
+    })
+  });
+  assert.equal(first.operationMode, 'online');
+  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207150000000');
+
+  const second = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:01:00.000Z', runId: 'worker-2',
+    runStep: async input => ({
+      received: input,
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:01:05.000Z' }
+    })
+  });
+  assert.equal(second.action, 'continue-logical-heartbeat');
+  assert.equal(second.result.received.logicalHeartbeatId, first.result.received.logicalHeartbeatId);
+  assert.equal(second.operationMode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+
+  const wait = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:05:00.000Z',
+    runStep: async () => { throw new Error('must not run'); }
+  });
+  assert.equal(wait.action, 'wait-for-normal-slot');
+  assert.equal(wait.operationMode, 'online');
+});
+
+test('a :45 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
+  const oldHeartbeat = {
+    id: 'rusty-online-20261207151500000',
+    scheduledSlot: '2026-12-07T15:15:00.000Z',
+    startedAt: '2026-12-07T15:15:00.000Z',
+    mode: 'online'
+  };
+  const initial = createOperationModeState();
+  initial.activeLogicalHeartbeat = oldHeartbeat;
+  initial.pendingNormalSlots = ['2026-12-07T15:30:00.000Z'];
+  initial.lastStartedSlot = oldHeartbeat.scheduledSlot;
+  const oldReport = {
+    heartbeatId: oldHeartbeat.id, status: 'in-progress', startedAt: oldHeartbeat.startedAt,
+    updatedAt: oldHeartbeat.startedAt, finishedAt: null, problems: [], whatHappened: 'Work remains queued.'
+  };
+  const store = repository(initial, [oldReport]);
+  let seen;
+  const due = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:45:00.000Z', runId: 'worker-current',
+    runStep: async input => {
+      seen = input;
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:49:00.000Z' } };
+    }
+  });
+  assert.equal(due.action, 'start-normal-heartbeat');
+  assert.equal(due.logicalHeartbeatClosed, true);
+  assert.equal(seen.isContinuation, false);
+  assert.equal(seen.workProfile, 'b');
+  assert.equal(seen.requireCommentPerHeartbeat, true);
+  assert.equal(seen.commentConfirmedThisWake, false);
+  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
+  assert.deepEqual(store.state.pendingNormalSlots, []);
+  assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
+  assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
+    ['logical-heartbeat-slot-window-ended']);
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+});
+
+test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw new Error('Profile check failed.'); }
+  });
+  assert.equal(first.action, 'step-error-kept-online');
+  assert.equal(first.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
+  assert.match(store.events.at(-1).details.reason, /Profile check failed/);
+
+  const resumed = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-after-fix',
+    runStep: async input => ({
+      received: input,
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:15:10.000Z' }
+    })
+  });
+  assert.equal(resumed.operationMode, 'online');
+  assert.equal(resumed.result.received.logicalHeartbeatId, first.logicalHeartbeatId);
+});
+
+test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T16:00:00.000Z', runId: 'worker-uncertain-action',
+    runStep: async () => ({
+      transportOutcome: 'timeout',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-result-not-confirmed' },
+      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
+    })
+  });
+  assert.equal(first.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
+  assert.equal(store.state.lastLogicalHeartbeat, null);
+
+  const next = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-after-uncertain-action',
+    runStep: async input => ({ received: input, heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:15:10.000Z' } })
+  });
+  assert.equal(next.operationMode, 'online');
+  assert.equal(next.logicalHeartbeatId, first.logicalHeartbeatId);
+});
+
+test('a definitive Moltbook rejection holds that action but leaves Rusty online', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T16:00:00.000Z', runId: 'worker-definitive-rejection',
+    runStep: async () => ({
+      transportOutcome: 'rejected',
+      resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' },
+      profileCheck: { available: true },
+      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
+    })
+  });
+  assert.equal(first.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
+  assert.equal(store.state.lastLogicalHeartbeat, null);
+});
+
+test('live evidence never takes Rusty offline; only resource exhaustion can', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T17:00:00.000Z'));
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T17:15:00.000Z',
+    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T17:15:10.000Z' } }),
+    observationEvidence: {
+      liveMoltbookVerified: true, fullCycleVerified: true,
+      publicProfileVerified: true, postsVerified: true, commentsVerified: true,
+      notificationsVerified: true, resourceAccountingVerified: true,
+      noUnresolvedErrors: true, noUnfinishedHeartbeat: true
+    }
+  });
+  assert.equal(first.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+});
+
+test('daily resource exhaustion is the only event that takes Rusty offline until midnight', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:15:20.000Z' } })
+  });
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.firstOfficialHeartbeatAt, '2026-12-08T00:15:00.000Z');
+  assert.equal(store.state.mode, 'offline');
+  const reset = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-08T00:00:00.000Z',
+    runStep: async () => { throw new Error('first official slot is 00:15'); }
+  });
+  assert.equal(reset.action, 'wait-for-normal-slot');
+  assert.equal(reset.state.mode, 'online');
+});
+
+test('an unexpected online exception is recorded without pausing or taking Rusty offline', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:15:00.000Z',
+    runStep: async () => { throw new Error('Moltbook public profile could not be checked'); }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  assert.equal(result.reason, 'Moltbook public profile could not be checked');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.reason, 'Moltbook public profile could not be checked');
+  assert.equal(failure.details.operationMode, 'online');
+});
+
+test('midnight does not stop an online heartbeat; the normal :15 timetable continues', async () => {
+  const online = startOnlineMode(createOperationModeState(), '2026-12-07T23:30:00.000Z');
+  const store = repository({
+    ...online,
+    activeLogicalHeartbeat: {
+      id: 'rusty-online-20261207234500000',
+      scheduledSlot: '2026-12-07T23:45:00.000Z',
+      startedAt: '2026-12-07T23:45:00.000Z',
+      mode: 'online'
+    },
+    lastStartedSlot: '2026-12-07T23:45:00.000Z'
+  }, [{ heartbeatId: 'rusty-online-20261207234500000', status: 'in-progress', startedAt: '2026-12-07T23:45:00.000Z', updatedAt: '2026-12-07T23:59:00.000Z', whatHappened: 'Online heartbeat is still running.' }]);
+  const handover = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-08T00:00:00.000Z',
+    runId: 'worker-midnight-handover',
+    runStep: async input => ({
+      received: input,
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-08T00:00:10.000Z' }
+    })
+  });
+  assert.equal(handover.action, 'continue-logical-heartbeat');
+  assert.equal(handover.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(store.reports[0].status, 'in-progress');
+
+  const firstOfficial = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-08T00:15:00.000Z',
+    runId: 'worker-first-official',
+    runStep: async input => ({
+      received: input,
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-08T00:15:10.000Z' }
+    })
+  });
+  assert.equal(firstOfficial.action, 'start-normal-heartbeat');
+  assert.equal(firstOfficial.operationMode, 'online');
+  assert.equal(firstOfficial.result.received.scheduledSlot, '2026-12-08T00:15:00.000Z');
+});
+
+test('a stale online heartbeat closes at its 30-minute deadline and starts the current slot', async () => {
+  const oldHeartbeat = { id: 'rusty-online-20261208224500000', mode: 'online', scheduledSlot: '2026-12-08T22:45:00.000Z', startedAt: '2026-12-08T22:47:10.346Z' };
+  const initial = {
+    ...startOnlineMode(createOperationModeState(), '2026-12-08T22:45:00.000Z'),
+    activeLogicalHeartbeat: oldHeartbeat,
+    pendingNormalSlots: ['2026-12-09T01:15:00.000Z']
+  };
+  const oldReport = { heartbeatId: oldHeartbeat.id, status: 'in-progress', startedAt: oldHeartbeat.startedAt, updatedAt: '2026-12-09T00:46:57.000Z', finishedAt: null, whatHappened: 'Online heartbeat was waiting for safe work.' };
+  const store = repository(initial, [oldReport]);
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T01:15:00.000Z',
+    runStep: async input => {
+      assert.equal(input.operationMode, 'online');
+      assert.equal(input.scheduledSlot, '2026-12-09T01:15:00.000Z');
+      return { heartbeatReport: { status: 'in-progress' } };
+    }
+  });
+  assert.equal(result.action, 'start-normal-heartbeat');
+  assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209011500000');
+  assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
+  assert.equal(store.state.lastLogicalHeartbeat.id, oldHeartbeat.id);
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.deepEqual(store.state.pendingNormalSlots, []);
+  assert.equal(store.reports[0].status, 'completed-with-holds');
+  assert.equal(store.reports[0].finishedAt, '2026-12-09T01:15:00.000Z');
+});
+
+test('three-comment cap closes the logical heartbeat so deferred comments can run on the next Cron wake', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T16:15:00.000Z',
+    runId: 'worker-comment-cap-first',
+    runStep: async (input) => ({
+      ...input,
+      result: { reason: 'three-comment-per-heartbeat-limit-reached' },
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:15:10.000Z' }
+    })
+  });
+  assert.equal(first.action, 'start-normal-heartbeat');
+  assert.equal(first.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'three-comment-per-heartbeat-limit-reached');
+
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T16:45:00.000Z',
+    runId: 'worker-comment-cap-second',
+    runStep: async (input) => ({
+      ...input,
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:45:10.000Z' }
+    })
+  });
+  assert.equal(second.action, 'start-normal-heartbeat');
+  assert.equal(second.ran, true);
+  assert.notEqual(second.logicalHeartbeatId, first.logicalHeartbeatId);
+  assert.equal(second.result.isContinuation, false);
+});
+
+
+
+test('normal heartbeat receives a 30-minute slot deadline and closes without consuming the next profile slot', async () => {
+  const store = repository();
+  let received = null;
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'worker-reaches-logical-heartbeat-deadline',
+    runStep: async input => {
+      received = input;
+      return {
+        logicalHeartbeatDeadlineReached: true,
+        heartbeatFinishedAt: '2026-12-11T03:45:01.000Z',
+        heartbeatReport: {
+          status: 'completed-with-holds',
+          finishedAt: '2026-12-11T03:45:01.000Z'
+        }
+      };
+    }
+  });
+
+  assert.equal(received.deadlineAt, '2026-12-11T03:45:00.000Z');
+  assert.equal(received.deadlineReason, 'logical-heartbeat-slot-window-ended');
+  assert.equal(result.action, 'logical-heartbeat-slot-window-ended');
+  assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.finishedAt, '2026-12-11T03:45:01.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'logical-heartbeat-slot-window-ended');
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+});
+
+test('a normal heartbeat reaching its 30-minute slot boundary closes with holds and starts the next slot fresh', async () => {
+  const oldHeartbeat = {
+    id: 'rusty-online-20261209134500000',
+    scheduledSlot: '2026-12-09T13:45:00.000Z',
+    startedAt: '2026-12-09T13:45:00.000Z',
+    mode: 'online'
+  };
+  const initial = createOperationModeState();
+  initial.activeLogicalHeartbeat = oldHeartbeat;
+  initial.lastStartedSlot = oldHeartbeat.scheduledSlot;
+  const oldReport = {
+    heartbeatId: oldHeartbeat.id,
+    status: 'in-progress',
+    startedAt: oldHeartbeat.startedAt,
+    updatedAt: '2026-12-09T14:00:00.000Z',
+    finishedAt: null,
+    problems: [],
+    whatHappened: 'Some work was waiting safely.'
+  };
+  const store = repository(initial, [oldReport]);
+  let received;
+
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T14:15:00.000Z',
+    runId: 'worker-after-heartbeat-slot-window',
+    runStep: async input => {
+      received = input;
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T14:15:10.000Z' } };
+    }
+  });
+
+  assert.equal(result.action, 'start-normal-heartbeat');
+  assert.equal(result.ran, true);
+  assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(received.isContinuation, false);
+  assert.notEqual(received.logicalHeartbeatId, oldHeartbeat.id);
+  assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
+  assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
+    ['logical-heartbeat-slot-window-ended']);
+  assert.equal(store.events.some(event => event.type === 'logical-heartbeat-slot-window-ended'), true, JSON.stringify(store.events));
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+});
+
+test('scheduled wrapper exposes public writes and conservative gaps to the Cron safety timer', async () => {
+  const store = repository();
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T17:15:00.000Z',
+    runId: 'worker-write-gap-forwarding',
+    runStep: async () => ({
+      publicWrites: 1,
+      conservativeWriteGapStartedAt: '2026-12-09T17:15:05.000Z',
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T17:15:05.000Z' }
+    })
+  });
+  assert.equal(result.publicWrites, 1);
+  assert.equal(result.conservativeWriteGapStartedAt, '2026-12-09T17:15:05.000Z');
+});
+
+
+test('each :15 and :45 logical heartbeat performs a fresh inbox check while preserving the durable cursor', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T18:15:00.000Z',
+    runId: 'worker-notification-check-first',
+    runStep: async input => {
+      assert.equal(input.isContinuation, false);
+      assert.equal(input.notificationSyncSummary, null);
+      return {
+        notificationSync: { available: true, notificationsSeen: 4 },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:15:05.000Z' }
+      };
+    }
+  });
+  assert.equal(first.operationMode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.available, true);
+  const firstHeartbeatId = first.logicalHeartbeatId;
+
+  let secondInput = null;
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T18:45:00.000Z',
+    runId: 'worker-notification-check-second',
+    runStep: async input => {
+      secondInput = input;
+      assert.equal(input.isContinuation, false);
+      assert.equal(input.notificationSyncSummary, null);
+      return {
+        notificationSync: { available: true, notificationsSeen: 2 },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:45:05.000Z' }
+      };
+    }
+  });
+  assert.equal(second.ran, true);
+  assert.notEqual(second.logicalHeartbeatId, firstHeartbeatId);
+  assert.equal(secondInput.wakeSlot, '2026-12-09T18:45:00.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-09T18:45:00.000Z');
+});
+
+
+test('safe-work-pending keeps the logical heartbeat open so another bounded step can run', async () => {
+  const store = repository();
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-09T17:15:00.000Z',
+    runId: 'worker-safe-work-pending',
+    runStep: async () => ({
+      status: 'safe-work-pending',
+      reason: 'notification-reply-needs-a-safe-draft',
+      researchProfileCompleted: 'a',
+      heartbeatReport: {
+        status: 'completed-with-holds',
+        finishedAt: '2026-12-09T17:15:08.000Z'
+      }
+    })
+  });
+
+  assert.equal(result.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209171500000');
+  assert.equal(store.state.lastLogicalHeartbeat, null);
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
+});
+
+test('normalizes second-level scheduled timestamps to one minute-stable inbox wake key', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:45:50.000Z',
+    wakeAt: '2026-12-11T04:45:46.000Z',
+    runId: 'wake-minute-first',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'b');
+      assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
+      return {
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:45:52.000Z' }
+      };
+    }
+  });
+  assert.equal(first.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
+
+  let secondInput = null;
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:45:58.000Z',
+    wakeAt: '2026-12-11T04:45:54.000Z',
+    runId: 'wake-minute-continuation',
+    runStep: async input => {
+      secondInput = input;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:46:00.000Z' } };
+    }
+  });
+  assert.equal(second.action, 'continue-logical-heartbeat');
+  assert.equal(secondInput.isContinuation, true);
+  assert.equal(secondInput.wakeSlot, '2026-12-11T04:45:00.000Z');
+  assert.equal(secondInput.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
+});
+
+test('A and B research profiles run in separate logical heartbeats on :15 and :45 slots', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:05.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'wake-a',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'a');
+      assert.equal(input.isContinuation, false);
+      assert.deepEqual(input.researchProfilesCompleted, []);
+      return {
+        researchProfileCompleted: 'a',
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:10.000Z' }
+      };
+    }
+  });
+  assert.equal(first.action, 'start-normal-heartbeat');
+  const firstHeartbeatId = first.logicalHeartbeatId;
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:15:00.000Z');
+
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:05.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
+    runId: 'wake-b',
+    runStep: async input => {
+      assert.equal(input.isContinuation, false);
+      assert.equal(input.workProfile, 'b');
+      assert.deepEqual(input.researchProfilesCompleted, []);
+      assert.equal(input.notificationSyncSummary, null);
+      return {
+        researchProfileCompleted: 'b',
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:10.000Z' }
+      };
+    }
+  });
+  assert.equal(second.action, 'start-normal-heartbeat');
+  assert.equal(second.logicalHeartbeatClosed, true);
+  assert.notEqual(second.logicalHeartbeatId, firstHeartbeatId);
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['b']);
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:45:00.000Z');
+
+  const sameWake = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:25.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
+    runId: 'wake-b-step-2',
+    runStep: async input => {
+      assert.deepEqual(input.researchProfilesCompleted, ['b']);
+      assert.equal(input.workProfile, 'b');
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:30.000Z' } };
+    }
+  });
+  assert.equal(sameWake.action, 'continue-logical-heartbeat');
+});
+
+
+test('held notification completion preserves the profile outcome and refreshes its stored report', async () => {
+  const heartbeatId = 'rusty-online-20261211041500000';
+  const store = repository(createOperationModeState(), [{
+    heartbeatId, startedAt: '2026-12-11T04:15:00.000Z',
+    updatedAt: '2026-12-11T04:15:10.000Z',
+    finishedAt: '2026-12-11T04:15:12.000Z',
+    scheduledSlot: '2026-12-11T04:15:00.000Z',
+    status: 'completed-with-holds', pendingWork: [], problems: [],
+    resourceUsage: {}, profileCheck: null, evidence: {}
+  }]);
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:15:05.000Z',
+    wakeAt: '2026-12-11T04:15:00.000Z',
+    runId: 'profile-a-held-notification',
+    runStep: async input => ({
+      researchProfileAttempted: 'a',
+      researchProfileCompleted: 'a',
+      researchProfileStatus: 'completed-with-warnings',
+      research: { feedItemsFound: 12, feedScans: [{ feedId: 'self' }], followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warnings: ['one feed unavailable'] },
+      heartbeatStatus: 'safe-work-pending',
+      reason: 'notification-reply-needs-a-safe-draft',
+      heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:15:12.000Z' }
+    })
+  });
+  assert.equal(result.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211041500000',
+    'a held notification must not close the logical heartbeat before the next profile wake');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.followPlanning.jobsQueued, 1);
+  assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
+  const storedReport = store.reports.find(report => report.heartbeatId === heartbeatId);
+  assert.equal(storedReport.counts.researchProfilesAttempted, 1);
+  assert.equal(storedReport.counts.researchProfilesCompleted, 1);
+  assert.equal(storedReport.proof.researchProfiles[0].profile, 'a');
+  assert.equal(storedReport.proof.researchProfiles[0].feedItemsFound, 12);
+});
+
+test('persists unfinished inbox pagination flags for the next bounded worker step', async () => {
+  const store = repository();
+  const firstSlot = '2026-12-12T09:15:00.000Z';
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: firstSlot,
+    runId: 'inbox-page-first-step',
+    runStep: async input => ({
+      notificationSync: {
+        available: true,
+        wakeSlot: input.wakeSlot,
+        postsRemainingInPage: true,
+        commentPagesRemaining: true,
+        notificationPagesRemaining: true,
+        paginationCursorUnavailable: false
+      },
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:05.000Z' }
+    })
+  });
+
+  const saved = store.state.activeLogicalHeartbeat.notificationSyncSummary;
+  assert.equal(saved.postsRemainingInPage, true);
+  assert.equal(saved.commentPagesRemaining, true);
+  assert.equal(saved.notificationPagesRemaining, true);
+  assert.equal(saved.paginationCursorUnavailable, false);
+
+  let continuation = null;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-12T09:15:10.000Z',
+    runId: 'inbox-page-second-step',
+    runStep: async input => {
+      continuation = input.notificationSyncSummary;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:15.000Z' } };
+    }
+  });
+  assert.equal(continuation.postsRemainingInPage, true);
+  assert.equal(continuation.commentPagesRemaining, true);
+  assert.equal(continuation.notificationPagesRemaining, true);
+});
+
+test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
+  const store = repository();
+  const slot = '2026-12-11T03:15:00.000Z';
+  let firstInput;
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:10.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-first-step',
+    runStep: async input => {
+      firstInput = input;
+      return {
+        job: { kind: 'thread-participation', id: 'visible-comment-1' },
+        resolution: { state: 'visible' },
+        publicWrites: 1,
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
+      };
+    }
+  });
+  assert.equal(firstInput.workProfile, 'a');
+  assert.equal(firstInput.requireCommentPerHeartbeat, true);
+  assert.equal(firstInput.commentConfirmedThisWake, false);
+  assert.equal(first.operationMode, 'online');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
+
+  let secondInput;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:16:00.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-second-step',
+    runStep: async input => {
+      secondInput = input;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:16:05.000Z' } };
+    }
+  });
+  assert.equal(secondInput.isContinuation, true);
+  assert.equal(secondInput.requireCommentPerHeartbeat, true);
+  assert.equal(secondInput.commentConfirmedThisWake, true);
+});
+
+test('readback of an older visible comment does not satisfy the current wake comment requirement', async () => {
+  const store = repository();
+  const slot = '2026-12-11T03:45:00.000Z';
+  let continuation;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:10.000Z',
+    wakeAt: slot,
+    runId: 'older-comment-readback',
+    runStep: async input => {
+      continuation = input;
+      return {
+        job: { kind: 'thread-participation', id: 'comment-from-previous-wake', createdAt: '2026-12-11T03:15:20.000Z' },
+        resolution: { state: 'visible' },
+        publicWrites: 0,
+        reconciledExistingReservation: true,
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:20.000Z' }
+      };
+    }
+  });
+  assert.equal(continuation.commentConfirmedThisWake, false);
+  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? [], []);
+});
+
+test('both official research slots require a publicly confirmed comment before passing', async () => {
+  for (const [slot, profile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const store = repository();
+    let seen;
+    await runScheduledHeartbeatStep({
+      repository: store,
+      at: new Date(Date.parse(slot) + 5_000).toISOString(),
+      wakeAt: slot,
+      runId: 'comment-policy-' + profile,
+      runStep: async input => {
+        seen = input;
+        return { heartbeatReport: { status: 'in-progress', finishedAt: new Date(Date.parse(slot) + 10_000).toISOString() } };
+      }
+    });
+    assert.equal(seen.workProfile, profile);
+    assert.equal(seen.requireCommentPerHeartbeat, true);
+    assert.equal(seen.commentConfirmedThisWake, false);
+  }
+});

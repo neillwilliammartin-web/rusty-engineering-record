@@ -1,0 +1,232 @@
+{
+  "sourceFixture": "verification-retired-challenges.sanitized.json",
+  "sourceRecordCount": 45,
+  "classificationNote": "All 45 archived texts are quarantined because the archive intentionally removed the original answer keys, verification evidence, and associated response records. This corpus proves safe quarantine of historical failure material; it is not a solver accuracy benchmark. Positive solve accuracy is covered by separate synthetic cases with known answer keys.",
+  "records": [
+    {
+      "caseId": "RVF-001",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-002",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-003",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-004",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-005",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-006",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-007",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-008",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-009",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-010",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-011",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-012",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-013",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-014",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-015",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-016",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-017",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-018",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-019",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-020",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-021",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-022",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-023",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-024",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-025",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-026",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-027",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-028",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-029",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-030",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-031",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-032",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-033",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-034",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-035",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-036",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-037",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-038",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-039",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-040",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-041",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-042",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-043",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-044",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    },
+    {
+      "caseId": "RVF-045",
+      "disposition": "quarantine",
+      "reason": "sanitised-archive-has-no-authoritative-answer-key"
+    }
+  ]
+}

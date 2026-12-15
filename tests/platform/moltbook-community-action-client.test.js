@@ -1,0 +1,902 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMoltbookCommunityActionClient, MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES } from '../../src/platform/moltbook-community-action-client.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+
+function response(data, { status = 200 } = {}) {
+  return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(data) };
+}
+
+function fakeFetch(queue) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    const next = queue.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return { fetchImpl, calls };
+}
+
+function intent(kind, payload, id = 'action-1') {
+  return createPublicActionIntent({ id, idempotencyKey: `key-${id}`, kind,
+    sourceId: payload.agentId ?? payload.threadId ?? payload.targetId, payload, createdAt: '2026-12-07T12:00:00.000Z' });
+}
+
+function readClient(overrides = {}) {
+  return {
+    async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; },
+    async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
+    async getPostComments() { return { success: true, data: { comments: [] } }; },
+    ...overrides
+  };
+}
+
+test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
+  const fake = fakeFetch([response({ success: true, data: { following: true } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(result.accepted, true);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/Agent_Two/follow');
+  assert.equal(fake.calls[0].options.method, 'POST');
+  assert.equal(fake.calls[0].options.redirect, 'manual');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer fake-secret');
+  assert.equal(fake.calls[0].options.body, undefined);
+});
+
+test('an explicit already-following 409 is a confirmed idempotent no-op', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'already_following' }, { status: 409 })]);
+  let feedReads = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    readClient: readClient({ async getFollowingOverview() { feedReads += 1; throw new Error('partial feed should not be needed'); } }),
+    fetchImpl: fake.fetchImpl
+  });
+  const follow = intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' });
+  const submission = await client.submit(follow);
+  assert.equal(submission.accepted, true);
+  assert.equal(submission.alreadyFollowing, true);
+  assert.equal(submission.code, 'ALREADY_FOLLOWING');
+  const readback = await client.readback(follow, submission);
+  assert.equal(readback.available, true);
+  assert.equal(readback.authoritative, true);
+  assert.equal(readback.visible, true);
+  assert.equal(readback.alreadyFollowing, true);
+  assert.equal(readback.evidence, 'follow-endpoint-confirmed-already-following');
+  assert.equal(feedReads, 0);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('an unrelated follow conflict is not mislabeled as already-following', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'follow temporarily unavailable' }, { status: 409 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(result.accepted, false);
+  assert.equal(result.alreadyFollowing, undefined);
+});
+
+test('an explicit already-following 409 is a confirmed idempotent no-op', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'already_following' }, { status: 409 })]);
+  let feedReads = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    readClient: readClient({ async getFollowingOverview() { feedReads += 1; throw new Error('partial feed should not be needed'); } }),
+    fetchImpl: fake.fetchImpl
+  });
+  const follow = intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' });
+  const submission = await client.submit(follow);
+  assert.equal(submission.accepted, true);
+  assert.equal(submission.alreadyFollowing, true);
+  assert.equal(submission.code, 'ALREADY_FOLLOWING');
+  const readback = await client.readback(follow, submission);
+  assert.equal(readback.available, true);
+  assert.equal(readback.authoritative, true);
+  assert.equal(readback.visible, true);
+  assert.equal(readback.alreadyFollowing, true);
+  assert.equal(readback.evidence, 'follow-endpoint-confirmed-already-following');
+  assert.equal(feedReads, 0);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('an unrelated follow conflict is not mislabeled as already-following', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'follow temporarily unavailable' }, { status: 409 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(result.accepted, false);
+  assert.equal(result.alreadyFollowing, undefined);
+});
+
+test('discussion comment uses content and optional parent_id only', async () => {
+  const fake = fakeFetch([response({ success: true, data: { comment: { id: 'comment-1' } } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await client.submit(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', parentCommentId: 'parent_1', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts/post_123/comments');
+  assert.deepEqual(JSON.parse(fake.calls[0].options.body), { content: 'A useful contribution.', parent_id: 'parent_1' });
+});
+
+test('comment without a parent omits parent_id', async () => {
+  const fake = fakeFetch([response({ success: true })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await client.submit(intent('thread-participation', { threadId: 'post_123', commentText: 'Top-level comment.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
+  assert.deepEqual(JSON.parse(fake.calls[0].options.body), { content: 'Top-level comment.' });
+});
+
+test('follow readback confirms a positive partial-feed match but never treats absence as proof', async () => {
+  const fake = fakeFetch([response({ success: true })]);
+  const positive = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getFollowingOverview() { return { complete: false, observedAgentNames: ['Agent_Two'] }; }
+  }), fetchImpl: fake.fetchImpl });
+  const negative = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const follow = intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' });
+  assert.deepEqual(await positive.readback(follow), { available: true, authoritative: true, visible: true, evidence: 'agent-observed-in-following-feed' });
+  const absent = await negative.readback(follow);
+  assert.equal(absent.available, false);
+  assert.equal(absent.authoritative, false);
+});
+
+test('comment readback falls back to public thread comments after an authenticated geo block', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('Moltbook returned HTTP 403.'), {
+        status: 403, failureCategory: 'geo_blocked', endpoint: '/api/v1/posts/post_123/comments'
+      });
+    },
+    async getPublicPostComments(postId, options) {
+      assert.equal(postId, 'post_123');
+      assert.equal(options.limit, 100);
+      return { success: true, data: { comments: [{
+        id: 'c-public', content: 'A useful contribution.', post_id: 'post_123',
+        parent_id: null, created_at: '2026-12-07T12:00:03.000Z',
+        author: { id: 'rusty-id', name: 'Rusty' }, verification_status: 'verified'
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'c-public', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'verified', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'c-public');
+  assert.equal(result.readbackSource, 'public-thread-comments');
+});
+
+test('comment readback requires matching text, own identity and recent timestamp', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{ id: 'c1', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z', verification_status: 'verified', author: { id: 'rusty-id' } }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
+  assert.equal(result.visible, true);
+  assert.equal(result.commentId, 'c1');
+});
+
+test('comment readback can confirm an exact public profile comment when thread readback fails', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments', retryAttempts: 2
+      });
+    },
+    async getAgentComments(name, options) {
+      assert.equal(name, 'Rusty');
+      assert.equal(options.limit, 100);
+      return { success: true, data: { comments: [{
+        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123',
+        created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    remoteId: 'c-profile', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.remoteId, 'c-profile');
+  assert.equal(result.verified, true);
+});
+
+test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments', retryAttempts: 2
+      });
+    },
+    async getPublicPostComments(postId, options) {
+      assert.equal(postId, 'post_123');
+      assert.equal(options.limit, 100);
+      return { success: true, post_id: postId, comments: [{
+        id: 'c-public', post_id: postId, content: 'A useful contribution.',
+        created_at: '2026-12-07T12:00:03.000Z',
+        verification_status: 'pending',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    remoteId: 'c-public', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'pending', verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.remoteId, 'c-public');
+});
+
+test('exact profile-feed comment confirms visibility when the feed omits parent metadata', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
+    },
+    async getAgentComments() {
+      return { success: true, data: { comments: [{
+        id: 'nested-comment-123', content: 'A useful contribution.', post_id: 'post_123',
+        created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
+        // Profile feed omits parent_id even for nested comments.
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', parentCommentId: 'parent_456', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+});
+
+test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
+    },
+    async getAgentComments() {
+      return { success: true, data: { comments: [{
+        id: 'nested-comment-123', content: 'A useful contribution.', post_id: 'post_123',
+        parent_id: 'different-parent', created_at: '2026-12-07T12:00:03.000Z',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', parentCommentId: 'parent_456', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.found, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
+});
+
+test('profile-feed absence is not proof and thread readback errors retain redacted endpoint diagnostics', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED',
+        endpoint: '/api/v1/posts/post_123/comments?token=do-not-store',
+        retryAttempts: 2,
+        platformError: 'Bearer secret-token rejected',
+        platformHint: 'check api_key=super-secret',
+        responseBodyKind: 'json',
+        responsePreview: '{"token":"super-secret","error":"connection failed"}'
+      });
+    },
+    async getAgentComments() { return { success: true, data: { comments: [] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }));
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.primaryReadbackError.errorEndpoint, '/api/v1/posts/post_123/comments');
+  assert.equal(result.primaryReadbackError.retryAttempts, 2);
+  assert.match(result.primaryReadbackError.platformError, /Bearer \[redacted\]/u);
+  assert.doesNotMatch(JSON.stringify(result), /secret-token|super-secret|do-not-store/u);
+});
+
+test('comment readback never treats an absent or partial comment list as proof of non-visibility', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+});
+
+test('a follow verification challenge is passed to the shared solver and requires confirmed success', async () => {
+  const fake = fakeFetch([response({ success: true, data: { verification: { verification_code: 'follow-code', challenge_text: 'What is 2 + 3?' } } })]);
+  const handled = [];
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl,
+    verificationHandler: async result => { handled.push(result); return { status: 'verified', verified: true }; }
+  });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(handled.length, 1);
+  assert.equal(handled[0].data.verification.verification_code, 'follow-code');
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.verified, true);
+});
+
+test('verification challenges stay unresolved when no safe solver is supplied', async () => {
+  const fake = fakeFetch([response({ success: true, data: { verification: { verification_code: 'fake', challenge_text: 'fake challenge' } } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
+  assert.equal(result.accepted, true);
+  assert.equal(result.verificationRequired, true);
+  assert.equal(result.verificationStatus, 'unresolved');
+  assert.equal(result.verified, false);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES.challengeSolving, true);
+});
+
+test('unsafe identifiers, unsupported action kinds and malformed comments are rejected before HTTP', async () => {
+  const fake = fakeFetch([response({ success: true })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await assert.rejects(() => client.submit(intent('follow-agent', { agentId: 'id', agentName: '../evil' })), /unsupported characters/);
+  await assert.rejects(() => client.submit(intent('thread-participation', { threadId: 'post', commentText: ' ' })), /commentText/);
+  await assert.rejects(() => client.submit(intent('ordinary-comment', { threadId: 'post', commentText: 'Nope' })), /Only follow-agent/);
+  assert.equal(fake.calls.length, 0);
+});
+
+test('server errors and timeouts are marked uncertain, never as definitely unsent', async () => {
+  const server = fakeFetch([response({ success: false }, { status: 503 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: server.fetchImpl });
+  await assert.rejects(() => client.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' })), error => error.code === 'SERVER_OUTCOME_UNKNOWN');
+  const timeout = fakeFetch([Object.assign(new Error('timed out'), { name: 'TimeoutError' })]);
+  const timeoutClient = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: timeout.fetchImpl });
+  await assert.rejects(() => timeoutClient.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' })), error => error.code === 'TIMEOUT');
+});
+
+test('HTTP 429 and authentication errors are returned as explicit rejections, not retried', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'rate limited' }, { status: 429 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' }));
+  assert.equal(result.accepted, false);
+  assert.equal(result.rejected, true);
+});
+
+test('a 2xx response without explicit success is treated as uncertain', async () => {
+  const fake = fakeFetch([response({ data: { id: 'maybe-created' } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await assert.rejects(() => client.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' })), error => error.code === 'SUCCESS_NOT_CONFIRMED');
+});
+
+test('write redirects that could change the method are held as uncertain and never followed', async () => {
+  const fake = fakeFetch([{
+    ok: false, status: 302,
+    headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/agents/Agent_Two/follow' : null },
+    text: async () => ''
+  }]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await assert.rejects(
+    client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' })),
+    error => error.code === 'REDIRECT_REJECTED'
+  );
+  assert.equal(fake.calls.length, 1);
+  assert.equal(fake.calls[0].options.redirect, 'manual');
+});
+
+test('write redirects to the bare hostname are rejected without forwarding the bearer key', async () => {
+  const fake = fakeFetch([{
+    ok: false, status: 307,
+    headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/agents/Agent_Two/follow' : null },
+    text: async () => ''
+  }]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await assert.rejects(
+    client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' })),
+    error => error.code === 'REDIRECT_REJECTED'
+  );
+  assert.equal(fake.calls.length, 1);
+  assert.equal(fake.calls[0].options.method, 'POST');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer fake-secret');
+  assert.equal(fake.calls[0].options.redirect, 'manual');
+});
+
+test('thread comments are refused before network access when AI-writing proof is missing', async () => {
+  const fake = fakeFetch([]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  await assert.rejects(() => client.submit(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A pre-written comment.'
+  })), /AI-writing record is missing/u);
+  assert.equal(fake.calls.length, 0);
+});
+
+
+test('public comment readback accepts a visible comment when the submission confirms no challenge was required', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'c-no-challenge', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
+      author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+      reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    verificationRequired: false, verificationStatus: 'not-required', verified: true, remoteId: 'c-no-challenge'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'not-required');
+  assert.equal(result.remoteId, 'c-no-challenge');
+  assert.equal(result.evidence, 'matching-public-comment-and-no-challenge-required-confirmed');
+});
+
+test('public comment readback does not treat a visible pending challenge as verified', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'c-pending', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
+      verification_status: 'pending', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+      reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    verificationRequired: true, verificationStatus: 'quarantined', verified: false, remoteId: 'c-pending'
+  });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+});
+
+test('community comment readback reports public visibility separately while verification is pending', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'c-pending', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
+      verification_status: 'pending', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', aiWriting: {
+    provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+    reservationId: 'test-reservation', usageVerified: true
+  } }));
+  assert.equal(result.visible, true);
+  assert.equal(result.found, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+});
+
+
+test('thread comment verification challenge is solved before the action is considered verified', async () => {
+  const fake = fakeFetch([response({
+    success: true,
+    data: { comment: { id: 'comment-needs-verification', created_at: '2026-12-07T12:00:04.000Z' }, verification: {
+      verification_code: 'comment-code',
+      challenge_text: 'What is 2 + 3?'
+    } }
+  })]);
+  const handled = [];
+  const contexts = [];
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl,
+    verificationHandler: async (result, context) => {
+      handled.push(result);
+      contexts.push(context);
+      return { status: 'verified', verified: true };
+    }
+  });
+  const result = await client.submit(intent('thread-participation', {
+    threadId: 'post_123',
+    commentText: 'A properly supported comment.',
+    parentCommentId: 'parent_1',
+    aiWriting: {
+      provider: 'cloudflare-workers-ai',
+      model: '@cf/openai/gpt-oss-120b',
+      neurons: 12,
+      reservationId: 'comment-verification-reservation',
+      usageVerified: true
+    }
+  }));
+  assert.equal(fake.calls.length, 1);
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts/post_123/comments');
+  assert.deepEqual(JSON.parse(fake.calls[0].options.body), {
+    content: 'A properly supported comment.',
+    parent_id: 'parent_1'
+  });
+  assert.equal(handled.length, 1);
+  assert.equal(handled[0].data.verification.verification_code, 'comment-code');
+  assert.equal(contexts[0].submittedAt, '2026-12-07T12:00:04.000Z');
+  assert.equal(contexts[0].createdAt, '2026-12-07T12:00:04.000Z');
+  assert.equal(result.submittedAt, '2026-12-07T12:00:04.000Z');
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.verified, true);
+});
+
+test('only documented community actions are enabled; subscriptions, bulk follows and unsupported public actions stay disabled', async () => {
+  assert.deepEqual(MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES, {
+    followAgent: true,
+    createDiscussionComment: true,
+    replyToComment: true,
+    createPost: false,
+    vote: true,
+    subscribe: false,
+    deleteOrUndo: false,
+    challengeSolving: true,
+    liveEnabledByDefault: false
+  });
+  const fake = fakeFetch([]);
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  for (const kind of ['subscribe', 'bulk-follow', 'create-post', 'direct-message', 'ordinary-comment']) {
+    await assert.rejects(
+      () => client.submit(intent(kind, { threadId: 'post_123', commentText: 'Not allowed' }, 'blocked-' + kind)),
+      /Only follow-agent, thread-participation and supported vote actions are allowed/u
+    );
+  }
+  assert.equal(fake.calls.length, 0);
+});
+
+test('the action allowlist refuses subscriptions, original posts, deletes and private messages before HTTP', async () => {
+  const fake = fakeFetch([]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const unsupported = [
+    ['subscribe', { submolt: 'general' }],
+    ['create-post', { title: 'No', content: 'No' }],
+    ['delete-or-undo', { actionId: 'previous-action' }],
+    ['direct-message', { recipient: 'Agent', content: 'No' }],
+    ['send-message', { recipient: 'Agent', content: 'No' }]
+  ];
+  for (const [kind, payload] of unsupported) {
+    await assert.rejects(
+      () => client.submit(intent(kind, { threadId: 'post-1', ...payload }, `blocked-${kind}`)),
+      /Only follow-agent, thread-participation and supported vote actions are allowed/u,
+      `${kind} must remain outside the public write allowlist`
+    );
+  }
+  assert.equal(fake.calls.length, 0, 'no blocked action may reach Moltbook');
+});
+
+
+test('vote transport supports post upvote/downvote and comment upvote once using documented routes', async () => {
+  const fake = fakeFetch([
+    response({ success: true, data: { voted: true } }),
+    response({ success: true, data: { voted: true } }),
+    response({ success: true, data: { voted: true } })
+  ]);
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const cases = [
+    ['post', 'post-1', 'up', '/posts/post-1/upvote'],
+    ['post', 'post-2', 'down', '/posts/post-2/downvote'],
+    ['comment', 'comment-3', 'up', '/comments/comment-3/upvote']
+  ];
+  for (const [targetType, targetId, direction, expectedPath] of cases) {
+    const result = await client.submit(intent('vote', { targetType, targetId, direction }, 'vote-' + targetId));
+    assert.equal(result.accepted, true);
+    assert.equal(result.voteAccepted, true);
+    assert.equal(result.targetId, targetId);
+    assert.equal(result.direction, direction);
+    assert.equal(fake.calls.at(-1).url.pathname, '/api/v1' + expectedPath);
+    assert.equal(fake.calls.at(-1).options.method, 'POST');
+    assert.equal(fake.calls.at(-1).options.body, undefined);
+  }
+  assert.equal(fake.calls.length, 3);
+});
+
+test('vote transport treats HTTP 409 as already voted and refuses unsupported comment downvote', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'Already voted' }, { status: 409 })]);
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const already = await client.submit(intent('vote', {
+    targetType: 'post', targetId: 'post-1', direction: 'up'
+  }, 'vote-already'));
+  assert.equal(already.accepted, true);
+  assert.equal(already.alreadyVoted, true);
+  assert.equal(already.voteAccepted, false);
+  await assert.rejects(() => client.submit(intent('vote', {
+    targetType: 'comment', targetId: 'comment-1', direction: 'down'
+  }, 'unsupported-comment-downvote')), /not supported/u);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('vote transport preserves rate-limit response and never retries it', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'Rate limited', retry_after_seconds: 30 }, { status: 429 })]);
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const result = await client.submit(intent('vote', {
+    targetType: 'post', targetId: 'post-1', direction: 'down'
+  }, 'vote-rate-limited'));
+  assert.equal(result.accepted, false);
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.retryAfterSeconds, 30);
+  assert.equal(fake.calls.length, 1);
+});
+
+
+test('thread comment submission persists the platform creation timestamp', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const fake = fakeFetch([response({ success: true, data: { comment: { id: 'comment-created-at', created_at: createdAt } } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('thread-participation', {
+    threadId: 'post_123',
+    commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }));
+  assert.equal(result.accepted, true);
+  assert.equal(result.submittedAt, createdAt);
+  assert.equal(result.result.data.comment.id, 'comment-created-at');
+});
+
+test('comment readback uses the accepted submission timestamp instead of the old job creation time', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-live', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: createdAt,
+      verification_status: 'pending', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-live',
+    submittedAt: createdAt,
+    verificationRequired: true,
+    verificationStatus: 'pending',
+    verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.remoteId, 'comment-live');
+  assert.equal(result.verificationStatus, 'pending');
+});
+
+test('comment readback rejects a matching comment attached to the wrong parent', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-wrong-parent', post_id: 'post_123', parent_id: 'another-comment',
+      content: 'A useful contribution.', created_at: createdAt,
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'verified', verified: true });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+});
+
+
+test('exact comment ID remains authoritative when recovery happens outside the five-minute timestamp window', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-exact-old', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-exact-old',
+    recordedAt: '2026-12-13T02:46:01.000Z',
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'comment-exact-old');
+});
+
+test('readback ignores later outcome-recorded time when no exact comment ID exists', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-by-time', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { recordedAt: '2026-12-07T13:00:00.000Z' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'comment-by-time');
+});
+
+test('exact comment ID does not bypass author identity checks', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-exact-wrong-author', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'someone-else' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { remoteId: 'comment-exact-wrong-author' });
+  assert.equal(result.available, true, 'the read API responded, but this comment is not Rusty\'s submission');
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-author-mismatch');
+});
+
+test('an exact comment ID on a different post cannot confirm the intended action', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-wrong-post', post_id: 'post_other', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-wrong-post',
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-post-mismatch');
+});
+
+
+test('configured Rusty identity lets comment readback proceed when the /agents/me endpoint fails', async () => {
+  let ownProfileCalls = 0;
+  let threadReadbacks = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getOwnProfile() {
+        ownProfileCalls += 1;
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/me', retryAttempts: 2
+        });
+      },
+      async getPostComments(postId, options) {
+        threadReadbacks += 1;
+        assert.equal(postId, 'post_123');
+        assert.equal(options.sort, 'new');
+        return { success: true, data: { comments: [{
+          id: 'c-live', content: 'A fresh comment.', post_id: 'post_123',
+          created_at: '2026-12-13T14:17:12.000Z', verification_status: 'quarantined',
+          author: { id: 'rusty-id', name: 'Rusty' }
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A fresh comment.'
+  }), {
+    remoteId: 'c-live',
+    submittedAt: '2026-12-13T14:17:10.000Z',
+    verificationRequired: true,
+    verificationStatus: 'quarantined',
+    verified: false
+  });
+  assert.equal(ownProfileCalls, 0, 'configured identity avoids the failing /agents/me request');
+  assert.equal(threadReadbacks, 1, 'the public thread is still read back by exact post ID');
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false, 'a visible unverified comment must not be counted as verified');
+  assert.equal(result.verificationStatus, 'quarantined');
+  assert.equal(result.remoteId, 'c-live');
+});
+
+
+test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
+  const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
+    '<div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
+    '<p>That is a proper public readback, mate.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getPublicPostComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getAgentComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getPublicPostPage(postId) { assert.equal(postId, 'post_123'); return { url: 'https://www.moltbook.com/post/post_123', html }; }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123',
+    commentText: 'That is a proper public readback, mate.' }),
+    { remoteId: 'comment-html', verificationRequired: true, verificationStatus: 'pending', verified: false });
+  assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
+  assert.equal(result.verified, true); assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.remoteId, 'comment-html');
+});
+
+test('public post-page readback refuses to attribute another agent\'s matching text to Rusty', async () => {
+  const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>That is a proper public readback, mate.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({ async getPostComments() { throw new Error('network down'); },
+      async getPublicPostComments() { throw new Error('network down'); }, async getAgentComments() { throw new Error('network down'); },
+      async getPublicPostPage() { return { html }; } }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123',
+    commentText: 'That is a proper public readback, mate.' }));
+  assert.equal(result.available, false); assert.equal(result.visible, false);
+});
+
+test('comment readback uses the unauthenticated public agent-comments endpoint when both authenticated reads fail', async () => {
+  let publicProfileCalls = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() {
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments'
+        });
+      },
+      async getAgentComments() {
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/Rusty/comments'
+        });
+      },
+      async getPublicAgentComments(name, options) {
+        publicProfileCalls += 1;
+        assert.equal(name, 'Rusty');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [{
+          id: 'c-public-profile',
+          content: 'A useful contribution.',
+          post: { id: 'post_123' },
+          created_at: '2026-12-07T12:00:03.000Z',
+          verification_status: 'pending'
+          // Public agent-comments feed is scoped to Rusty's profile and omits author/parent fields.
+        }] };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'pending', verified: false
+  });
+  assert.equal(publicProfileCalls, 1);
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
+});

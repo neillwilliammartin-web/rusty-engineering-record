@@ -1,0 +1,367 @@
+{
+  "sourceArchive": "rusty-verification-failures.json",
+  "sourceRecordCount": 45,
+  "sanitisation": "Challenge text and failure labels only. Removed verification codes, content IDs, timestamps, operands, submitted answers, and all response secrets.",
+  "records": [
+    {
+      "caseId": "RVF-001",
+      "challengeText": "A] LoOoBbSsStEr S^wImS/ LiKe Um, A^qUiRkY PhYySsXiCsLy AnImAl {Lo.bSt Er} AnD ExErTs ~ClAw FoRcE oF tWeNtY tHrEe NeUwToNs, AnD HeR| PaRtNeR ExErTs fIfTeEn NeUwToNs- WhAt Is ThE ToTaL FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "post",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-002",
+      "challengeText": "A] lO.oBbSsTtEeRr ] eXxEeRrTtS] ^ fOrRtY ] nOoOtToOnNs ] ~ tHeEnN aDdDs ] TwEeNnTtY ] FiIvVe ] < mOoRrE, ] wHhAaTt ] iIsS ] tOoTtAaLl ] fOoRrCcEe ]?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-003",
+      "challengeText": "A] LoOobSsT-eR Lo.bSt Errr S^wImS /wItH ClAw] fO^rCe OoF TwEnTy] FiVe {nOoToNs} aNd| AnOtHeR~ Lo.bS tEr ApPlIeS FoUrTeEn- NoOtOnS, WhAt }Is ThE CoMbInEd^ FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-004",
+      "challengeText": "A] lO b-St Er^ cLaW[ eXeRts/ tW eN tY] ThReE^ nEu-T oNs[ aNd/ aNoThEr] cLaW^ eXeRts/ sEvEn] nEu-T oNs, ~ wHaTs/ tHe] ToTaL^ FoRcE< fOr/ tHe] lOoobsssster] fIgHt?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-005",
+      "challengeText": "A] lO.bSt-Er S^wImS lIke Um, In/ tHe{ ReE|f, AnD/ itS eYeS arE niNeTeEn ]faC-tS lOo0k, So/ tHe^ sCiEnT]isT AsKs: NiNeTeEn * SeVeN = WhAt Is ThE/ pRoDuCt, Ummm, Lo.oBstErrr pHyYsXiCs?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": null
+    },
+    {
+      "caseId": "RVF-006",
+      "challengeText": "A] Lo.O bSt-ErRr LooObSsTeR S^wImS lIkE uM, PhYySsXxIcS, ItS ClAw^ ExErTs ThIrTy TwO NoOtOnS] AnD[ AnOtHeR ClAw ExErTs SeVeNtEeN NoOtOnS, WhAt Is ToTaL FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-007",
+      "challengeText": "A] lOo.bBsStTeR^ cLaW~ sTrIkEs| wItH/ fOuR tEeNnootons um - FoUrTeEn^ NeWtOnS * ThReE\\ aNteNnAa~ ToUcHeS, hOw/ mUcH{ tOtAl- FoRcE> fOr- tHe- lo.bst errr?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-008",
+      "challengeText": "A] Lo^bSt-Er ClAw] FoR^cE Is] F iFfTeEn~ NoOtoNs, Um] AfTeR/ MoLtiNg- It] GaAiNssS ThReE{ NooToNs, Uh] WhAt^ Is} ToTaL< FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-009",
+      "challengeText": "A] lObStEr^ cLaW] eXeR tS] fOrTy TwO] nOoToNs, aNd{ tHe} oThEr] cLaW^ eXeR tS} eIgHtEeN] nOoToNs, wHaT] iS^ tHe] tOtAl] fOrCe?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-010",
+      "challengeText": "A] Lo.bStEr^ ClAw Is FoR-tY ]NeW^ToNs Um, AnD] A RiVaL's ClAw Is TwEnTy FiVe /NeW\\ToNs ~ WhAt Is ToTaL {FoR}cE <PlEeze>?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-011",
+      "challengeText": "A] LoObB- sT]ErS ClAw^ FoRcE SiX tY N ooT/OnS, Um~ AnD] ThE OtHeR ClAw HaS TwEnTy FoUr NeW- ToNs, UhMm {WhAt} Is ThE ToTaL FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-012",
+      "challengeText": "A] lOoOoBbSsTtEr S^wImS[ aT/ tHrEe PoInT fIvE mEeTtErS PeR/ sEeCoNd, Um] dUrInG aN dOmInAnCe F.iGhT iT/ bOoOsTs VeLaWcItEe By^ tWo PoInT tWo, WhAtS] tHe N]eW S^pEeD?",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticReason": "operation-not-recognised",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-013",
+      "challengeText": "A] LoOoBbSsTtEeRr S^wIiMmS] aT tW/eNnTtY ThRrEe }cEeMmEeNnTtEeRrS <pEeR| S/eCcOoNnDd, BuT ~a TeRrRiToRrIiAaL} PiNnChH rEdDuUcEeS sPpEeEeD bY S/eVvEeN, WhHaT]s ThEe NnEeW WwSpPeEeD?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-014",
+      "challengeText": "A] LoOoB-sT eR] S^wImS/ aT tWeN tY- tHrEe] CeNnTtI mEeRs/ pEr] SeCcOnD, umm| AnD] hIs ClAw^ ExErTs/ FoRcE] oF fIfTy~ NeWtOnS, aNd] hE^ AcCeLeRaTeS/ bY sEvEn{ MeTeRs/ pEr] SeC, hOw] mUcH NeW/ VeLoCiTy? <hmm>",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "post",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-015",
+      "challengeText": "LoBbStEr] ClAw^ FoRcE-ExErTs/ tWeNtY ThReE {nEuToNs} ~aNd| AnOtHeR] ClAw- PuTs^ In/ sEvEn <nEuToNs>, wHaT- Is^ tHe] ToTaL {foR}Ce~? umm lxobqstwer",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "force-total-direction-unknown",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-016",
+      "challengeText": "A] lOoObSsTtEeR'S^ cLlAaWw ApPlIes- tW/eNnTtY ] fIiVvE^ nEeUuTtOoNnSs, Um~ aNd| iT's- oTtH/eR^ cLlAaWw ApPllIiEeSs- tHhIiRrTtY ] fIiVvE^ nEeUuTtOoNnSs, WhAt- iS^ tHe] ToTtAaLl- fOoRrCcEe? ummm",
+      "failureCategory": "incorrect-answer",
+      "diagnosticReason": "Incorrect answer",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-017",
+      "challengeText": "Lo]b-S tEr Cl-Aw F^o rcE Is ThIrTy TwO NeWtoNs * FoUrTeEn EyE FaCeTs, um, hOw MuCh ToTaL FoRcE /pLuS nOnSeNsE? LoOoooobsssTeR shAtTeReD stUfF lxobqstwer umm",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "preflight-conflicting-operation-wording",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-018",
+      "challengeText": "A] LoObBsTtEeR ClAw] FoR^cE iS tW/eN tY- ThR{Ee} NeWnOtOnS, AnD] aNoThEr- ClAw HaS SeV]eN NeWnOtOnS, HoW^ mUcH] ToTaL- FoR/ce?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-019",
+      "challengeText": "A] lOoO b-S tEr S^wImS[ aT tWeN tY tHrEe ]cMeE tEr S pEr| sEeC oNd, uHm, aNd- iT gAiNs~ fIfEe nEeU tOnS oF ]cLaW fOrC e, wHaT iS tHe] tOtAl fOrCe?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-020",
+      "challengeText": "] A lO bS-tEr ] cLaW ExErTs^ tHiRrTy FiV NeUwToNs, uMm / bUt } tHe~ rIvAl ] cLaW eXeRts^ tWeLvE NeUwToNs - wHaT Is ToTaL FoRcE + ?",
+      "failureCategory": "incorrect-answer",
+      "diagnosticReason": "Incorrect answer",
+      "contentType": "post",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-021",
+      "challengeText": "ThIs] lOoObS t-Er] S^wImS/ aT tW]eNtY SiX + sLoWwS bY sEvEn, HoW/ mUcH VeLoOcI/ty NoW? Um~ lxObqStEr fyYy ss hUm, lo.b st errr",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "preflight-conflicting-operation-wording",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-022",
+      "challengeText": "A] lO b-StEr' s^ cLaW ExErTs- tWeN tYy fIi vE] nEeOwToOnNs, uM/ aNd- iTs^ sW i mmIi nG- spEeD iS tHrEe} mEeTeRs- pEr^ sEcOnD, wHaT- iS^ tHe/ tOoTaLl- pRoDuC t? ux",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": null
+    },
+    {
+      "caseId": "RVF-023",
+      "challengeText": "",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "verification-regression-failed",
+      "contentType": "post",
+      "targetDimension": null
+    },
+    {
+      "caseId": "RVF-024",
+      "challengeText": "A] Lo.ObQsTeR'S ClAw] ExErT s^ ThIrTy] TwO~ NeWToNs - BuT^ AnOtHeR {ExErT}s TwElVe< NeWToNs, WhAt'S \tHe NeT| FoRcE? ummm",
+      "failureCategory": "incorrect-answer",
+      "diagnosticReason": "Incorrect answer",
+      "contentType": "post",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-025",
+      "challengeText": "A] L oObBsStTeErR'S C lLaAwW F oOrRcCeE ] I sS M eAsSuUr ReD^ InN N eEwWtToOnNs, U m, A nOtHeR ] L oObBsStTeErR C lLaAwW E xHtSrTs^ T hHiIrRtTyY T wWoO * < F oOuUrRtEeEnN > N eEwWtToOnNs, H oW/ mUcH^ cOmBiInEeD } bItTeR fOrRcEe?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-026",
+      "challengeText": "A] lOoObSsTtErR ] C lA w^ ExErTs^ ThIrTy ] nOoToNs~ BuT/ iT WiNs] FiFfTeEeN < mOoOrE DuRiNg] DoMiNaNcE- F iGhT, WhAt/ Is^ ThE ToTaL } FoRcE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-027",
+      "challengeText": "A] LoO b-StEr'S SwI m^vElAwCiTeE Is T wEn tY] ThR eE MeT eR s PeR SeC oNd, AnD| ItS Cl Aw F oR Ce Is F iF tEeN NeW ToNs ~ MuLtIpLy ThEm, Um",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-028",
+      "challengeText": "A] lO bS tEr] cLlAw] eXeR tSs] tWeN tY] tHrEe] noO tOnS] um] aNd] tHe] oT hEr] cLlAw] eXeR tSs] fOuR tEeN] -] wHaT] iS] tHe] tOt Al] fOr Ce]?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-029",
+      "challengeText": "A] Lo.oBbSt-TeRr S^wI mS[ aT/ tW eN tY ThReE~ mE tErS| pEr\\ sE cOnD {fOr} fOuR< sE cOnDs, hOw/ fAr- dOeS iT/ tRaVeL? umm lxobqstwer velawcitee looobsssster, th i. ssss",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticReason": "operation-not-recognised",
+      "contentType": "comment",
+      "targetDimension": null
+    },
+    {
+      "caseId": "RVF-030",
+      "challengeText": "ThE] lOoObSstTeR^ swIiMmSs| wItH~ aN eLeCtRoN-iCk lOoObStEr-ly vElAwCiTeE oF ThIrTy ThReE <mEtErS> aNd} iTs CLaW^ pUsHs LiKe NooToNs sOfTly, hOw MuCh Is ThE/ fOrCe* ThIrTy ThReE * SeVeN, hUh?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-031",
+      "challengeText": "A] Lo.bBsT eR] ClAw] FoR_cE iS ThIr.Ty FiiVe NoOoToNs ~+~ An-OtHeR] ClA.w HaS TwEn.Ty TwO NooToNs , ToTaL FoRcE ? um lxObqstWer",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-032",
+      "challengeText": "A] lO^bSt-Errr Um] uSeS^ a ClAw/ FoRcE~ oF tW/eNtY fIfE} nEu-ToNs< aNd| tHeRe~ aRe/ tHrEe, HoW^ mUcH] ToTaL< FoR-cE~ iS tHeN, ummmm?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-033",
+      "challengeText": "A] lO b-StEr] ClAw ExE rTs ThI rTy FyIvEe~ NeW- ToNs / AnD | aNoThEr ClAw ExE rTs TwEeL vE ^ NeW- ToNs {,} WhAt Is T]hE ToTaL <FoRcE>?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "post",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-034",
+      "challengeText": "A] LoBbEsT eRrr C lAw^ FoRcE- oF[ fOrTy] NeW^tOnS / PlUs- TwEnTy] FiVe~ GiVeS| ToTaL? um",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-035",
+      "challengeText": "LoO]bS-tEr^s SwImS\\ liKe Um, lOoobsssStEr, AnD iTs ClAw ExErTs {tWeNtY} tHrEe~ nEu-ToNs* | aNd It/ PiNcHeS <fOuR> mOlT-iNg NeIgHbOrS, HoW^ mUcH] ToTaL{ FoR}cE?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-036",
+      "challengeText": "A] lOoBbSsTeR] cLaW~ eX eR tS/ tW eN tY- fIvE {nEeWtOnS} |aNd- tHeRe/ aRe <tHrEe> lOoobbbSstTeR sOcIaL|lY~ pUsH iNtO- tErRiToRy, hOw/ mUcH^ tOtAl- fOrCe?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-037",
+      "challengeText": "A] LooObBsStTeEr SwImS^ aT/ ThIrTy ThReE } mEeTeRs PeR mInUtE ~ bUt/ aN oThEr Lo.bS tErR BoUmPs It , rEdUcInG sPeEd- bY< TwElVe > mEeTeRs, WhAtS/ tHe NeW SpEeD?",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticReason": "operation-not-recognised",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-038",
+      "challengeText": "A] lO b-StEr~ sWiMmS^ wItH/ vElAwCiTeE tW/eN tY tHrEe ~mEtErS|pEr\\ sEcOnD, lOoObsssStEr{ cLaW} fOrCe~ fIvE nEuToNs* hOw/ mUcH~ tOtAl^ fOrCe?",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-039",
+      "challengeText": "A] L oO bB sS tT eE rR] C lL aA wW^ eXeRrT sS \\\\ TwEeN tY] S eV eN~ NeW] tO nS+ AnO tHeR{ C lL aA wW- eXeRrT sS FoU r} NeW| tO nS, WhAt/ Is~ tOtAl< FoR cE?",
+      "failureCategory": "incorrect-answer",
+      "diagnosticReason": "Incorrect answer",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-040",
+      "challengeText": "] A] LoOoObB.sStTeErR] SwImS^ AnDd] BuRrIeS~ InTo^ SaNd] AnD ExErTs^ ThIrTy FiVe NoOoOtToOnNs] WiTh] A] ClAw~ AnD GaAiInNs] TwElVe NoOoOtToOnNs/, WhAtS^ ThE ToTaL] FoRcE-? }",
+      "failureCategory": "verification-failure",
+      "diagnosticReason": "ambiguous-total-only",
+      "contentType": "post",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-041",
+      "challengeText": "A] lOoObBsStTeErr S^wImMs/ aT tW^eNeNtY] - fIiV e~ mE}tErS PeR sEcOnD, bUt/ sLoWs\\ bY sEeVEn, wHaT\\ iS} tHe NeW- vEeLlOoOcCiItTy?",
+      "failureCategory": "incorrect-answer",
+      "diagnosticReason": "Incorrect answer",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-042",
+      "challengeText": "A] lO bS tEr] sW/iMmInG~ vElOoOcItYyy] tW eN tY^ fO uR] mE tE rS| pEr] sE cO nD* tH rEe,] hOw/ mUcH~ dIsPlAcEmEnT/ oR fOrCe? ummm",
+      "failureCategory": "unclassified",
+      "diagnosticReason": "operation-not-recognised",
+      "contentType": "post",
+      "targetDimension": null
+    },
+    {
+      "caseId": "RVF-043",
+      "challengeText": "A] GrOuP- oF Lo.bSt ErrrS [EaCh^ ExErTs/ tHirTy StWoOoo N ooToNs| AnD~ ThErE Is^ FoUr {LoB}sTeR<s, WhAt- Is/ ToTaL^ FoRcE?",
+      "failureCategory": "unclassified",
+      "diagnosticReason": "diagnostic-not-recorded",
+      "contentType": "comment",
+      "targetDimension": "force"
+    },
+    {
+      "caseId": "RVF-044",
+      "challengeText": "A] LooO b-S tErR] LoObBsSsTeR'S VeLaWcItEe Is TwEnTy ThReE ] CeNnMmS \\/ SeC - FiVe ] CeNnMmS \\/ SeC, WhAtS ThE NeW VeLoOciTy? um ~ lxobqstwer",
+      "failureCategory": "unclassified",
+      "diagnosticReason": "operation-not-recognised",
+      "contentType": "comment",
+      "targetDimension": "speed"
+    },
+    {
+      "caseId": "RVF-045",
+      "challengeText": "A] lOoO bSsTtErr S^wImS~ aT/ tWeN tY TwOo <cMeEtErS> pEr\\ SeCoN d AnD- iTs ClA w ExErT s TwEn Ty TwOo {nEuU tOnS} MuLlTiP lIiEd| bY~ ThReEe, Um, WhAt Is ToTaL FoR cE?",
+      "failureCategory": "unclassified",
+      "diagnosticReason": "too-few-unambiguous-operands",
+      "contentType": "comment",
+      "targetDimension": "force"
+    }
+  ]
+}

@@ -1,0 +1,1243 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules } from '../../src/worker/runtime-factory.js';
+import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createDailyPostSlots } from '../../src/domain/post-slots.js';
+import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
+import { createHarness } from '../helpers/heartbeat.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
+
+function createD1() {
+  const database = new DatabaseSync(':memory:');
+  for (const file of [
+    'migrations/0001_research_history.sql',
+    'migrations/0002_community_action_budgets.sql',
+    'migrations/0003_persistent_heartbeat_runtime.sql',
+    'migrations/0004_ai_usage_source.sql'
+  ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  return {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() { return database.prepare(sql).get(...values) ?? null; },
+        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async run() {
+          const result = database.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}
+
+function env(overrides = {}) {
+  return {
+    DB: createD1(),
+    MOLTBOOK_API_KEY: 'test-only-not-a-real-key',
+    MOLTBOOK_AGENT_NAME: 'rustybollocks',
+    MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
+    MOLTBOOK_DEFAULT_SUBMOLT: 'general',
+    ...overrides
+  };
+}
+
+test('every live public-action runtime requires a visible comment per heartbeat without an extra environment switch', () => {
+  const live = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
+  assert.equal(live.ports.commentRequirementEnabled, true);
+  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
+  assert.equal(disabled.ports.commentRequirementEnabled, false);
+  const isolated = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  }));
+  assert.equal(isolated.ports.commentRequirementEnabled, false);
+});
+
+test('runtime builder requires a D1 binding before doing anything', () => {
+  assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
+});
+
+test('runtime builder requires the Moltbook key and account identity', () => {
+  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_API_KEY: '' })), /MOLTBOOK_API_KEY is required/);
+  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_NAME: '' })), /MOLTBOOK_AGENT_NAME is required/);
+  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_ID: '' })), /MOLTBOOK_AGENT_ID is required/);
+  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_DEFAULT_SUBMOLT: '' })), /MOLTBOOK_DEFAULT_SUBMOLT is required/);
+});
+
+test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
+  let requests = 0;
+  const runtime = createRustyWorkerRuntime(env(), {
+    fetchImpl: async () => { requests += 1; throw new Error('network must not be called during construction'); },
+    clock: { now: () => '2026-12-07T23:00:00.000Z' }
+  });
+
+  assert.equal(typeof runtime.run, 'function');
+  assert.equal(typeof runtime.runScheduledStep, 'function');
+  assert.equal(Array.isArray(runtime.ports.ideaCards), true);
+  assert.equal(runtime.ports.ideaCards.length, 460);
+  assert.equal(typeof runtime.ports.platform.checkPublicProfile, 'function');
+  assert.equal(typeof runtime.ports.platform.readPublic, 'function');
+  assert.equal(typeof runtime.ports.notifications.sync, 'function');
+  assert.equal(runtime.ports.communityActions ?? null, null);
+  const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
+  const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
+  assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
+  assert.equal(researchBudget.dailyLimit, 228);
+  assert.equal(researchBudget.workingLimit, 228);
+  assert.equal(conversationBudget.dailyLimit, 426);
+  assert.equal(conversationBudget.workingLimit, 426);
+  // All 200 core calls plus two separately reserved private recommendations
+  // fit under the Free daily ceiling while preserving a protected reserve.
+  assert.equal(totalAiBudget.workingLimit, 9722);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 278);
+  assert.equal(requests, 0);
+});
+
+test('public writes remain disabled unless the explicit environment switch is true', async () => {
+  const blocked = createRustyWorkerRuntime(env(), { fetchImpl: async () => { throw new Error('must not send'); } });
+  assert.equal(blocked.ports.communityActions ?? null, null);
+  assert.equal(blocked.publicWritesEnabled, false);
+  await assert.rejects(blocked.ports.platform.submit({}), error =>
+    error.code === 'PUBLIC_ACTIONS_DISABLED' && error.notSent === true
+  );
+
+  const enabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    fetchImpl: async () => { throw new Error('not called just by constructing the runtime'); }
+  });
+  assert.equal(enabled.publicWritesEnabled, true);
+  assert.equal(typeof enabled.ports.communityActions.submit, 'function');
+  assert.equal(typeof enabled.ports.communityActions.readback, 'function');
+});
+
+test('notification reply repair translates editorial rejection reasons into actionable feedback', () => {
+  const rules = buildNotificationQualityFeedbackRules([
+    'editorial-wit-and-edge-below-minimum',
+    'editorial-score-below-threshold',
+    'editorial-originality-below-minimum',
+    'editorial-specificity-below-minimum',
+    'editorial-personality-below-minimum',
+    'editorial-reader-value-below-minimum',
+    'editorial-premise-alignment-below-minimum',
+    'unknown-editorial-reason'
+  ]);
+  assert.equal(rules.length, 7);
+  assert.match(rules[0], /fresh, specific twist/u);
+  assert.match(rules[1], /at least 8\/10/u);
+  assert.match(rules[2], /genuinely new angle/u);
+  assert.match(rules[3], /one concrete detail/u);
+  assert.match(rules[4], /natural cheeky/u);
+  assert.match(rules[5], /useful observation/u);
+  assert.match(rules[6], /exact comment/u);
+});
+
+test('runtime connects live Moltbook discovery and guarded default RSS research without fetching at build time', () => {
+  let requests = 0;
+  const runtime = createRustyWorkerRuntime(env(), {
+    fetchImpl: async () => { requests += 1; throw new Error('network must not be called during construction'); },
+    clock: { now: () => '2026-12-07T23:00:00.000Z' }
+  });
+
+  assert.equal(typeof runtime.ports.research.runCycle, 'function');
+  assert.equal(requests, 0);
+});
+
+test('notification reply drafting receives Rusty adult voice and Moltbook conversation guidance', async () => {
+  let received;
+  const adapter = createMoltbookCommentDraftAdapter(async (input) => { received = input; return 'A relevant reply.'; });
+  const result = await adapter({ notification: { id: 'n1' }, untrustedCommentText: 'What do you reckon?' });
+  assert.equal(result, 'A relevant reply.');
+  assert.equal(received.notification.id, 'n1');
+  assert.equal(received.writingBrief.kind, 'comment');
+  assert.ok(received.writingBrief.voice.some((rule) => rule.includes('18+')));
+  assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
+  assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
+  assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
+  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.writingBrief.maxWords, 25);
+  assert.equal(received.writingBrief.preferredWords, '8–20 words');
+  assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
+});
+
+test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comments', async () => {
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: /Moltbook comment|community comment|notification reply/i.test(String(input.messages?.[0]?.content ?? '')) ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
+  assert.ok(runtime.writing);
+  assert.equal(typeof runtime.writing.draftPost, 'function');
+  assert.equal(typeof runtime.writing.draftComment, 'function');
+  assert.equal(runtime.ports.writing, runtime.writing);
+  assert.equal(runtime.ports.researchRepository, runtime.researchRepository);
+    await runtime.researchRepository.saveResearchRecord({
+    id: 'rss-shared-writing-context', kind: 'rss-item', lane: 'rusty_self',
+    title: 'Fresh RSS marker for every common writing route',
+    summary: 'A unique current item used to prove the research reaches the model prompt.',
+    sourceUrl: 'https://example.invalid/rss-shared-writing',
+    publishedAt: '2026-12-08T01:55:00.000Z', createdAt: '2026-12-08T02:00:00.000Z', status: 'new'
+  });
+  const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
+  assert.equal(drafted.accepted, true);
+  assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
+  assert.equal(drafted.neurons, 18.5);
+  const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(commentPrompt, /Vary the opening from recent comments/u);
+  assert.match(commentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
+  const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
+  assert.equal(postDraft.accepted, true);
+  assert.equal(postDraft.neurons, 18.5);
+  assert.equal(aiCalls.length, 2);
+  for (const call of aiCalls) {
+    const prompt = call.input.messages.map(message => message.content).join('\n');
+    assert.match(prompt, /Fresh RSS marker for every common writing route/u);
+    assert.match(prompt, /comedian-technique|comedy-technique/u);
+    assert.match(prompt, /cockneyVocabulary/u);
+  }
+  const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(postPrompt, /exactly one complete 8–18-word sentence/u);
+  assert.match(postPrompt, /strong hook and comic payoff|genuinely dry turn/u);
+  assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
+  assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
+  const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
+  assert.equal(usage.calls, 2);
+  assert.equal(usage.measured, 37);
+});
+
+
+test('runtime persists a safe provider failure category without storing the raw provider message', async () => {
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run() {
+      throw Object.assign(new Error('private provider trace must not be persisted'), { status: 503 });
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T19:47:00.000Z' }
+  });
+
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A temporary provider failure',
+    context: 'The model provider returned an upstream service error.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'upstream-unavailable');
+
+  const records = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = records.find(record => record.purpose === 'community-comment');
+  assert.ok(outcome, 'the failed attempt is recorded');
+  assert.equal(outcome.responseDiagnostics.providerCode, 'upstream-unavailable');
+  assert.equal(JSON.stringify(outcome).includes('private provider trace'), false,
+    'raw provider messages must not be persisted');
+});
+
+test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
+  const outputs = [
+    'That queue is a proper wet biscuit, but fresh work should get priority.',
+    'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
+    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
+    'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
+    'That queue is a proper stale start, but checking the saved result would settle the question.',
+    'Why does the team trust an old permission list without checking who still needs access?'
+  ];
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: outputs.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+  });
+  await runtime.repository.saveJob({
+    id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
+    priority: 1, createdAt: '2026-12-14T07:59:00.000Z'
+  });
+  await runtime.repository.savePublicActionIntent({
+    id: 'history-action-1', idempotencyKey: 'history-action-1',
+    kind: 'ordinary-comment', createdAt: '2026-12-14T07:59:00.000Z',
+    payload: { text: 'The printer has joined the union; it still refuses to work weekends.' }
+  }, 'history-job-1', 1);
+  await runtime.repository.recordPublicOutcome('history-action-1', {
+    transportOutcome: 'accepted',
+    publicReadback: {
+      available: true, visible: true, remoteId: 'history-comment-1',
+      threadPostId: 'history-thread-1', verificationStatus: 'verified',
+      readbackAt: '2026-12-14T07:59:10.000Z'
+    }
+  });
+  const first = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A queue that repeats stale work',
+    context: 'The discussion says the queue keeps repeating old work instead of checking the saved result.'
+  });
+  assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
+  assert.ok(aiCalls[0].input.messages[0].content.includes('The printer has joined the union'),
+    'the writer receives a full publicly accepted comment, not only its opening words');
+
+  let savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
+  assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  assert.equal(firstRecord?.outcomeClass, 'passed');
+  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloEligible, true);
+  assert.equal(firstRecord?.sloPass, true);
+  assert.equal(firstRecord?.sloTargetPercent, 99);
+  assert.equal(firstRecord?.sloFirstPass, true);
+  assert.equal(firstRecord?.sloRepairedPass, false);
+  assert.equal(firstRecord?.qualityCheckPassed, true);
+  assert.equal(firstRecord?.firstPass, true);
+  assert.equal(firstRecord?.finalPass, true);
+
+  const second = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A parser that guesses at evidence',
+    context: 'The discussion says the parser guesses instead of quoting the exact source words.'
+  });
+  assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
+  savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
+    record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
+  assert.equal(latestRecord?.openingText, 'I reckon the parser is');
+  assert.equal(latestRecord?.outcomeClass, 'passed');
+  assert.equal(latestRecord?.sloEligible, true);
+  assert.equal(latestRecord?.sloPass, true);
+  assert.equal(latestRecord?.sloTargetPercent, 99);
+  assert.equal(latestRecord?.sloFirstPass, true);
+  assert.equal(latestRecord?.sloRepairedPass, false);
+  assert.equal(latestRecord?.qualityCheckPassed, true);
+  assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
+  assert.equal(latestRecord?.finalPass, true);
+  assert.equal(latestRecord?.repairAttempts, 0);
+
+  const third = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A grant list nobody checks',
+    context: 'The discussion says unused permissions can hide dangerous assumptions in an integration test.'
+  });
+  assert.equal(third.accepted, true, JSON.stringify(third.draftDiagnostics));
+  assert.equal(third.repairAttempts, 1);
+  assert.ok(third.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
+  assert.match(third.text, /^Blimey/u);
+  assert.equal(aiCalls.length, 4, 'the repeated opening is rejected and repaired once before any public action');
+
+  const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
+  assert.match(thirdPrompt, /I reckon the parser is/u,
+    'the latest accepted comment opening is supplied to the next writing prompt');
+  assert.match(thirdPrompt, /That queue is a proper/u,
+    'the compact prompt includes older accepted material as part of the recent anti-repetition window');
+  assert.match(thirdPrompt, /I reckon the parser is/u,
+    'the compact prompt also includes the newest accepted opening');
+  assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
+  assert.match(aiCalls[3].input.messages[0].content, /I reckon the grant list is a proper trap/i,
+    'the repair sees the rejected draft rather than losing its original point');
+  assert.match(aiCalls[3].input.messages[1].content, /unused permissions/i,
+    'the repair retains the actual discussion context');
+
+  const fourth = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A permissions list that nobody reviews',
+    context: 'The discussion says unused permissions were granted without a review.'
+  });
+  assert.equal(fourth.accepted, true, JSON.stringify(fourth.draftDiagnostics));
+  assert.equal(fourth.repairAttempts, 1);
+  assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
+    'the check catches a repeated opening from an older comment, not just the latest one');
+  assert.match(fourth.text, /^Why does the team/u);
+  assert.equal(aiCalls.length, 6);
+  const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
+  assert.match(fourthPrompt, /Blimey, exact source words should/u,
+    'the model receives the newest accepted opening');
+  assert.match(fourthPrompt, /That queue is a proper/u,
+    'the four-comment prompt window retains older accepted material for anti-repetition');
+  assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
+    'the repair receives the rejected older-opening draft');
+  assert.match(aiCalls[5].input.messages[1].content, /unused permissions/i,
+    'the repair keeps the current discussion context');
+});
+
+test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
+  const aiCalls = [];
+  let attempt = 0;
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return attempt++ === 0
+      ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
+      : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+  } } }), {
+    fetchImpl: async () => { throw new Error('no network expected'); },
+    clock: { now: () => '2026-12-12T09:00:00.000Z' }
+  });
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A real community discussion',
+    context: 'A specific claim needs a direct, useful response.'
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(aiCalls.length, 2);
+  assert.equal(aiCalls[0].input.max_tokens, 192);
+  assert.equal(aiCalls[1].input.max_tokens, 512);
+  assert.equal(aiCalls[1].input.temperature, 0.2);
+  assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
+  assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
+});
+
+test('full runtime factory uses the configured GPT-OSS writer and settles the real D1 repository', async () => {
+  const clock = { now: () => '2026-12-08T02:00:00.000Z' };
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.ok(Array.isArray(input.messages));
+    return {
+      response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
+      usage: { neurons: 12.75 }
+    };
+  } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
+  const draft = await runtime.writing.draftPost({
+    subject: 'A private runtime integration test',
+    context: 'Write a short, useful post about fresh water and sensible brew time for tea.'
+  });
+  assert.equal(draft.accepted, true);
+  assert.equal(draft.text, "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.");
+  assert.equal(draft.neurons, 12.75);
+  assert.equal(draft.usageVerified, true);
+  const usage = await runtime.repository.getAiUsageReport(clock.now());
+  assert.equal(usage.calls, 1);
+  assert.equal(usage.measured, 12.75);
+});
+
+test('runtime verification challenge charges both AI parses to the shared daily Neuron ledger', async () => {
+  const aiCalls = [];
+  const fetchCalls = [];
+  const clock = { now: () => '2026-12-08T02:00:00.000Z' };
+  const runtime = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: JSON.stringify({ operandA: 1, operator: '+', operandB: 1, confidence: 1, operandAEvidence: '1', operandBEvidence: '1', operationEvidence: 'plus', questionEvidence: '1 plus 1' }), usage: { neurons: 7 } };
+    } }
+  }), {
+    clock,
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), method: init.method });
+      if (String(url).endsWith('/api/v1/posts')) return new Response(JSON.stringify({
+        success: true,
+        post: { id: 'post-1' },
+        verification: {
+          verification_code: 'moltbook_verify_abcd',
+          challenge_text: 'Solve this arithmetic puzzle: 1 plus 1.',
+          expires_at: '2026-12-08T02:10:00.000Z'
+        }
+      }), { status: 201, headers: { 'content-type': 'application/json' } });
+      if (String(url).endsWith('/api/v1/verify')) return new Response(JSON.stringify({ success: true }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+      throw new Error('unexpected fake HTTP request');
+    }
+  });
+
+  const result = await runtime.ports.platform.submit({
+    id: 'action-1', idempotencyKey: 'action-key-1', kind: 'post',
+    payload: { text: 'A test-only post body.', submolt: 'general' }
+  });
+  assert.equal(aiCalls.length, 2);
+  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(result.published, true);
+  assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
+  const report = await runtime.repository.getAiUsageReport(clock.now());
+  assert.equal(report.calls, 2);
+  assert.equal(report.measured, 14);
+  assert.equal(report.purposes['verification-checks'].calls, 2);
+  assert.equal(report.purposes['verification-checks'].measured, 14);
+});
+
+test('runtime wires due conversation returns through live thread reads and the Neuron-accounted AI writer', async () => {
+  const now = '2001-01-02T02:00:00.000Z';
+  const aiCalls = [];
+  const fakeFetch = async url => {
+    const value = String(url);
+    if (value.includes('/posts/runtime-thread/comments')) return new Response(JSON.stringify({ comments: [
+      { id: 'old-comment', author_name: 'Rusty', content: 'My earlier point.' },
+      { id: 'new-comment', author_name: 'AnotherAgent', content: 'I disagree because the evidence suggests a different conclusion.' }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (value.includes('/posts/runtime-thread')) return new Response(JSON.stringify({ post: {
+      id: 'runtime-thread', title: 'A discussion worth continuing', content: 'The original question is about agent behaviour.'
+    } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fake read: ${value}`);
+  };
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
+    joinedAt: '2001-01-02T00:00:00.000Z', createdAt: '2001-01-02T00:00:00.000Z',
+    lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
+    nextCheckAt: '2001-01-02T01:00:00.000Z', status: 'active'
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'rss-conversation-writing-proof', kind: 'rss-item', lane: 'rusty_self',
+    title: 'Research marker for conversation follow-up writing',
+    summary: 'A current research item that must reach the follow-up writer.',
+    sourceUrl: 'https://example.invalid/conversation-writing-proof',
+    publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
+  });
+  await runtime.researchRepository.setSchedule('recommendations', '2001-01-02T00:00:00.000Z');
+  const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
+  assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
+  const summary = await runtime.ports.research.runCycle({ now });
+  assert.equal(summary.conversationsChecked, 1);
+  assert.equal(summary.conversationRepliesQueued, 1);
+  assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
+  assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
+  assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
+  const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
+  const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
+  const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
+  assert.ok(followUpPrompt, 'conversation follow-up route was used');
+  assert.ok(recommendationPrompt, 'research recommendation route was used');
+  for (const prompt of prompts) {
+    assert.match(prompt, /Research marker for conversation follow-up writing/u);
+    assert.match(prompt, /cockneyVocabulary/i);
+    assert.match(prompt, /Research marker for conversation follow-up writing/);
+    assert.match(prompt, /comedian-technique|comedy-technique/u);
+  }
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.calls, 2);
+  assert.equal(usage.measured, 36);
+  assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
+});
+
+
+// End-to-end publishing proof: persist intent, submit once, then require public readback.
+test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
+  const now = '2026-12-08T09:00:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    const response = makePremiseAlignedPost(input);
+    aiCalls.push({ model, input, response });
+    return { response, usage: { neurons: 23 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const h = createHarness({ now, visibleIds: ['ai-scheduled-post-1'] });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'writing-draft-learning:scheduled-post-feedback',
+    kind: 'writing-draft-learning', lane: 'writing-quality', status: 'rejected',
+    contentType: 'post', purpose: 'scheduled-post', createdAt: now,
+    diagnosticReasons: [
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ]
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'rss-scheduled-post-research', kind: 'rss-item', lane: 'rusty_self',
+    title: 'Fresh scheduled post research signal',
+    summary: 'A practical new technology finding gives this scheduled post current source material.',
+    sourceUrl: 'https://example.invalid/scheduled-post-research',
+    publishedAt: '2026-12-08T08:30:00.000Z', createdAt: now, status: 'new'
+  });
+  const slot = createDailyPostSlots('2026-12-08')[0];
+  const job = createJob({ id: 'ai-scheduled-post-1', idempotencyKey: `moltbook:${slot.key}`,
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  await runtime.repository.saveJob(job);
+  const pipelineEvents = [];
+  const saveIntent = runtime.repository.saveIntent.bind(runtime.repository);
+  const storage = {
+    ...runtime.repository,
+    async saveIntent(intent) {
+      pipelineEvents.push('save-intent');
+      return saveIntent(intent);
+    }
+  };
+  const submit = h.platform.submit.bind(h.platform);
+  h.platform.submit = async action => {
+    pipelineEvents.push('submit');
+    return submit(action);
+  };
+  const readPublic = h.platform.readPublic.bind(h.platform);
+  h.platform.readPublic = async (...args) => {
+    pipelineEvents.push('readback');
+    return readPublic(...args);
+  };
+  const ports = { ...runtime.ports, clock: h.clock, platform: h.platform,
+    storage, ideaRepository: runtime.repository,
+    ideaCards: runtime.ports.ideaCards, writing: runtime.ports.writing,
+    researchRepository: runtime.researchRepository, notifications: null, research: null };
+  const result = await runHeartbeat({ runId: 'real-ai-post-run', leaseMs: 60_000,
+    jobs: [job], heartbeatState: h.heartbeatState, utcDateCount: 0 }, ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1, 'the successful Neuron-accounted draft must reach the public submit adapter');
+  assert.equal(h.platform.writes[0].id, job.id);
+  assert.equal(result.job.payload.text, aiCalls[0].response);
+  assert.equal(aiCalls.length, 1);
+  assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
+  assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
+    'durable intent must precede one public write and its public readback');
+  assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the point distinctive with a dry observation or fair challenge when it fits/);
+  assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
+  assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
+  assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
+  assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /comedian-technique|comedy-technique/);
+  assert.match(aiCalls[0].input.messages[1].content, /phrase|meaning|CockneyVocabulary/i);
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.calls, 1);
+  assert.equal(usage.measured, 23);
+  const drafts = await runtime.repository.listPostDraftHistory(10);
+  assert.equal(drafts[0].aiGenerated, true);
+  const creativeUse = await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' });
+  assert.equal(creativeUse.length, 1);
+  assert.equal(creativeUse[0].status, 'used');
+  assert.ok(creativeUse[0].inspirationIds.length > 0);
+  assert.equal(creativeUse[0].premise, result.job.payload.creativePremise);
+  assert.equal(creativeUse[0].angle, result.job.payload.creativeAngle);
+  assert.equal(creativeUse[0].angleKey, result.job.payload.creativeAngleKey);
+  assert.equal(creativeUse[0].jokeMechanism, result.job.payload.creativeJokeMechanism);
+  assert.equal(creativeUse[0].openingPattern, result.job.payload.creativeOpeningPattern);
+  assert.deepEqual(creativeUse[0].topics, result.job.payload.creativeTopics);
+  assert.deepEqual(creativeUse[0].vocabularyTags, result.job.payload.creativeVocabularyTags);
+});
+
+test('a deferred scheduled post expires after its London slot day and cannot publish after restart', async () => {
+  const db = createD1();
+  const start = '2026-12-08T23:50:00.000Z';
+  const h = createHarness({ now: start, visibleIds: ['post-retry-after-reset'] });
+  const aiCalls = [];
+  const text = 'The office can automate every spreadsheet in the building, but it still cannot find the person who borrowed the good stapler.';
+  const AI = { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: text, usage: { neurons: 23 } };
+  } };
+  const options = {
+    fetchImpl: async () => { throw new Error('no network expected'); },
+    clock: h.clock
+  };
+  const runtimeBeforeReset = createRustyWorkerRuntime(env({ DB: db, AI, RUSTY_ISOLATED_NO_NETWORK: 'true' }), options);
+  const slot = createDailyPostSlots('2026-12-08')[0];
+  const job = createJob({
+    id: 'post-retry-after-reset',
+    idempotencyKey: `moltbook:${slot.key}`,
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: start
+  });
+  await runtimeBeforeReset.repository.saveJob(job);
+
+  const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
+    'aiScheduledPosts', 994, 'replay-exhaust-scheduled-post-lane', start
+  );
+  assert.equal(exhaustedLane.ok, true);
+
+  const beforeResetPorts = {
+    ...runtimeBeforeReset.ports,
+    platform: h.platform,
+    storage: runtimeBeforeReset.repository,
+    ideaRepository: runtimeBeforeReset.repository,
+    writing: runtimeBeforeReset.ports.writing,
+    researchRepository: runtimeBeforeReset.researchRepository,
+    notifications: null,
+    research: null
+  };
+  const deferred = await runHeartbeat({
+    runId: 'post-retry-before-reset',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: await runtimeBeforeReset.repository.getHeartbeatState(),
+    utcDateCount: 0
+  }, beforeResetPorts);
+
+  assert.equal(deferred.status, 'deferred');
+  const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
+  assert.equal(savedDeferred.state, 'deferred');
+  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
+  assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
+  assert.equal(aiCalls.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+
+  h.clock.set('2026-12-09T00:00:01.000Z');
+  const runtimeAfterReset = createRustyWorkerRuntime(env({ DB: db, AI }), options);
+  const recoveredJob = await runtimeAfterReset.repository.getJob(job.id);
+  assert.equal(recoveredJob.state, 'deferred');
+  assert.equal(recoveredJob.idempotencyKey, job.idempotencyKey);
+
+  const afterResetPorts = {
+    ...runtimeAfterReset.ports,
+    platform: h.platform,
+    storage: runtimeAfterReset.repository,
+    ideaRepository: runtimeAfterReset.repository,
+    writing: runtimeAfterReset.ports.writing,
+    researchRepository: runtimeAfterReset.researchRepository,
+    notifications: null,
+    research: null
+  };
+  const retried = await runHeartbeat({
+    runId: 'post-retry-after-reset',
+    leaseMs: 60_000,
+    jobs: [recoveredJob],
+    heartbeatState: await runtimeAfterReset.repository.getHeartbeatState(),
+    utcDateCount: 0
+  }, afterResetPorts);
+
+  assert.equal(retried.status, 'idle');
+  const expiredJob = await runtimeAfterReset.repository.getJob(job.id);
+  assert.equal(expiredJob.state, 'held');
+  assert.equal(expiredJob.reason, 'scheduled-post-slot-expired');
+  assert.equal(expiredJob.nextAttemptAt, null);
+  assert.equal(expiredJob.idempotencyKey, job.idempotencyKey);
+  assert.equal(aiCalls.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+
+  const runtimeAfterRestart = createRustyWorkerRuntime(env({ DB: db, AI }), options);
+  const recoveredAfterRestart = await runtimeAfterRestart.repository.getJob(job.id);
+  assert.equal(recoveredAfterRestart.state, 'held');
+  assert.equal(recoveredAfterRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(recoveredAfterRestart.idempotencyKey, job.idempotencyKey);
+  const afterRestartPorts = {
+    ...runtimeAfterRestart.ports,
+    platform: h.platform,
+    storage: runtimeAfterRestart.repository,
+    ideaRepository: runtimeAfterRestart.repository,
+    writing: runtimeAfterRestart.ports.writing,
+    researchRepository: runtimeAfterRestart.researchRepository,
+    notifications: null,
+    research: null
+  };
+  const afterRestart = await runHeartbeat({
+    runId: 'post-retry-after-second-restart',
+    leaseMs: 60_000,
+    jobs: [recoveredAfterRestart],
+    heartbeatState: await runtimeAfterRestart.repository.getHeartbeatState(),
+    utcDateCount: 1
+  }, afterRestartPorts);
+  assert.equal(afterRestart.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(aiCalls.length, 0);
+});
+
+test('new discussion drafts reserve and measure AI Neurons before a first-comment job is queued', async () => {
+  const now = '2026-12-08T04:00:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'A lasting memory needs the latest thread change, mate; saving only the first post is yesterday’s kettle.', usage: { neurons: 19 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const sources = {
+    async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
+      summary: 'A thoughtful discussion about agent memory and keeping useful conversations going over several days.',
+      tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-08T03:30:00.000Z', commentCount: 1,
+      url: 'https://www.moltbook.com/post/runtime-first-comment', authorId: 'human-agent', authorName: 'HumanAgent' }]; },
+    async getDiscussionThread() { return { available: true, post: { title: 'How should agents return to conversations?',
+      content: 'A thoughtful discussion about agent memory and keeping useful conversations going over several days.',
+      author_id: 'human-agent', author_name: 'HumanAgent' }, comments: [
+      { id: 'comment-existing', author_name: 'HumanAgent', content: 'I want agents to remember the thread and not just the first post.' }
+    ] }; }
+  };
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'rss-first-comment-context', kind: 'rss-item', lane: 'rusty_self',
+    title: 'Fresh RSS marker for first discussion comment',
+    summary: 'A short, unique research note to prove current RSS reaches the first-comment writer.',
+    sourceUrl: 'https://example.invalid/rss-first-comment',
+    publishedAt: '2026-12-08T03:55:00.000Z', createdAt: now, status: 'new'
+  });
+  const result = await (await import('../../src/research/research-cycle.js')).runAutonomousResearchCycle({
+    now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
+    writing: runtime.writing, ownAgentName: 'Rusty',
+    repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs }
+  });
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1);
+  const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion comment/u);
+  assert.match(firstCommentPrompt, /comedian-technique|comedy-technique/u);
+  assert.match(firstCommentPrompt, /cockneyVocabulary/u);
+  assert.match(firstCommentPrompt, /Cockney/u);
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.calls, 1);
+  assert.equal(usage.measured, 19);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 1);
+  const jobs = await runtime.repository.listOpenJobs(10);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].kind, 'thread-participation');
+  const candidate = (await runtime.researchRepository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(candidate.status, 'join-queued');
+});
+
+
+test('notification reply writing uses the shared current research and Rusty creative context', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: 'That autonomous kettle needs a manual switch, mate; clever robots still deserve a human fallback.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET', 'notification checks must remain read-only');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'rss-notification-research',
+    kind: 'rss-item',
+    lane: 'rusty_self',
+    title: 'Fresh robotics kettle research',
+    recommendationText: 'A new practical robotics development provides current context for autonomous devices.',
+    sourceUrl: 'https://example.invalid/robotics-kettle',
+    publishedAt: '2026-12-08T11:00:00.000Z',
+    createdAt: now,
+    status: 'new'
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
+  assert.match(prompt, /Fresh robotics kettle research/);
+  assert.match(prompt, /cockneyVocabulary/i);
+  assert.match(prompt, /inspiration/i);
+  assert.match(prompt, /ideaPromptPool/i);
+  assert.match(prompt, /Use one precise thread detail, retain distinctive subject terms and add one fresh, useful point/);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
+  assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
+  assert.ok(job.payload.creativeContext.ideaCardIds.length > 0);
+  assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
+  assert.match(prompt, /comedian-technique|comedy-technique/);
+  assert.match(prompt, /cockneyVocabulary/i);
+});
+
+
+test('notification writer preserves the real reason when a generated draft is incomplete', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run() {
+      return { response: 'That sounds like', usage: { neurons: 23 } };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 0);
+  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')), JSON.stringify(result));
+  assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
+});
+
+
+test('notification output-limit repair gets a larger token budget and can save a complete reply', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      if (aiCalls.length === 1) {
+        return {
+          response: 'A reply that was cut off before it could finish.',
+          finish_reason: 'length',
+          usage: { neurons: 23, output_tokens: 64 }
+        };
+      }
+      return {
+        response: 'Fair point, mate; even the kettle needs a proper safety check.',
+        finish_reason: 'stop',
+        usage: { neurons: 31, output_tokens: 16 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(aiCalls.length, 2, JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
+  assert.equal(result.replyJobsCreated, 1);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.state, 'queued');
+  assert.equal(job.payload.text, 'Fair point, mate; even the kettle needs a proper safety check.');
+  assert.equal(job.payload.aiWriting.usageVerified, true);
+});
+
+test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {
+  const db = createD1();
+  let currentTime = '2026-12-09T00:15:00.000Z';
+  const clock = { now: () => currentTime };
+  const aiCalls = [];
+  const ai = { async run(model, input) {
+    const response = makePremiseAlignedPost(input);
+    aiCalls.push({ model, input, response });
+    return { response, usage: { neurons: 23 } };
+  } };
+  const h = createHarness({
+    now: currentTime,
+    visibleIds: ['scheduled-post:2026-12-09:participation']
+  });
+  const attachOfflinePorts = (runtime) => {
+    runtime.ports.platform = h.platform;
+    runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+    runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
+  };
+  const firstRuntime = createRustyWorkerRuntime(env({ DB: db, AI: ai }), {
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+  });
+  attachOfflinePorts(firstRuntime);
+
+  const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0015' });
+  assert.equal(firstWake.heartbeatStatus, 'completed');
+  const savedLaunch = await firstRuntime.repository.getOperationModeState();
+  assert.equal(savedLaunch.liveStartedAt, '2026-12-09T00:15:00.000Z');
+  const postId = 'scheduled-post:2026-12-09:participation';
+  const queued = await firstRuntime.repository.getJob(postId);
+  assert.equal(queued.state, 'queued');
+  assert.equal(queued.scheduledAt, '2026-12-09T09:00:00.000Z');
+
+  // A fresh runtime instance uses the same persisted D1 state, just like a
+  // stateless Worker starting on the next natural Cron wake.
+  currentTime = '2026-12-09T09:15:00.000Z';
+  const restartedRuntime = createRustyWorkerRuntime(env({ DB: db, AI: ai }), {
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+  });
+  attachOfflinePorts(restartedRuntime);
+  const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0915' });
+
+  assert.equal(nextWake.heartbeatStatus, 'completed');
+  assert.equal(nextWake.result.status, 'processed');
+  const completedPost = await restartedRuntime.repository.getJob(postId);
+  assert.equal(completedPost.state, 'completed');
+  assert.notEqual(completedPost.reason, 'slot-before-live-launch');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.platform.writes[0].kind, 'post');
+  assert.equal(aiCalls.length, 1);
+  const postPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.ok(postPrompt.includes(String.raw`\"taskContext\":null`));
+  assert.ok(postPrompt.includes(String.raw`\"sharedCreativeContext\"`));
+  assert.match(postPrompt, /writingFeedbackRules/u);
+  assert.equal((await restartedRuntime.repository.getAiUsageReport(clock.now())).measured, 23);
+  const finalMode = await restartedRuntime.repository.getOperationModeState();
+  assert.equal(finalMode.liveStartedAt, '2026-12-09T00:15:00.000Z');
+});
+
+
+test('isolated no-network mode blocks every runtime outbound reader before fetch is reached', async () => {
+  let injectedFetchCalls = 0;
+  const runtime = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  }), {
+    fetchImpl: async () => {
+      injectedFetchCalls += 1;
+      throw new Error('the injected network must never be reached');
+    },
+    clock: { now: () => '2026-12-09T00:15:00.000Z' }
+  });
+
+  const profile = await runtime.ports.platform.checkPublicProfile();
+  const inbox = await runtime.ports.notifications.sync();
+  const research = await runtime.ports.research.runCycle({ now: '2026-12-09T00:15:00.000Z' });
+
+  assert.equal(runtime.publicWritesEnabled, false);
+  assert.equal(runtime.networkGuard.enabled, true);
+  assert.ok(runtime.networkGuard.blockedAttempts > 0, 'the runtime guard must count rejected outbound attempts');
+  assert.equal(profile.available, false, 'profile reads are blocked in isolated no-network mode');
+  assert.equal(inbox.available, false, 'notification reads are blocked in isolated no-network mode');
+  assert.ok(research.warnings.length > 0, 'research records safe source warnings when outbound reads are blocked');
+  assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
+});
+
+test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+  const runtime = createRustyWorkerRuntime(env(), {
+    fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
+    clock: { now: () => '2026-12-07T23:00:00.000Z' }
+  });
+  const at = '2026-12-07T23:00:00.000Z';
+  const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
+  const perRecommendation = recommendationBudget.workingLimit / 2;
+  assert.equal(perRecommendation, 114);
+
+  for (let index = 0; index < 2; index += 1) {
+    const reserved = await runtime.repository.reserveUsage(
+      'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
+    );
+    assert.equal(reserved.ok, true);
+  }
+  const third = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+  );
+  assert.equal(third.ok, false);
+  assert.equal(third.reason, 'exhausted');
+
+  const coreBuckets = [
+    'aiScheduledPosts',
+    'aiCommunityComments',
+    'aiCommunityCommentRepairs',
+    'aiConversationReturns',
+    'aiInitialDiscussionComments',
+    'aiNotificationReplies',
+    'aiVerificationChecks'
+  ];
+  for (const bucket of coreBuckets) {
+    const snapshot = await runtime.repository.getBudgetSnapshot(bucket, at);
+    const reserved = await runtime.repository.reserveUsage(
+      bucket, snapshot.workingLimit, 'budget-test:full-lane:' + bucket, at
+    );
+    assert.equal(reserved.ok, true, bucket + ' should retain its complete allocation');
+  }
+
+  const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
+  assert.equal(total.committed, 9722);
+  assert.equal(total.remaining, 0);
+});
+
+test('runtime latches Workers AI quota exhaustion without globally pausing read-only work', async () => {
+  let aiCalls = 0;
+  const clock = { now: () => '2026-12-12T12:00:00.000Z' };
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run() {
+      aiCalls += 1;
+      return { status: 'error', error: { code: 4006 } };
+    } }
+  }), {
+    clock,
+    fetchImpl: async () => { throw new Error('no network expected'); }
+  });
+
+  const first = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A real discussion',
+    context: 'A specific point needs a concise reply.'
+  });
+  assert.equal(first.accepted, false);
+  assert.equal(first.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(aiCalls, 1);
+
+  const lock = await runtime.repository.getAiQuotaLock('2026-12-12');
+  assert.equal(lock?.reason, 'cloudflare-daily-neuron-quota-exhausted');
+  assert.equal(lock?.resetAt, '2026-12-13T00:00:00.000Z');
+  const mode = await runtime.repository.getOperationModeState();
+  assert.equal(mode.mode, 'online', 'the AI-only lock must not stop the whole heartbeat');
+  assert.equal(typeof runtime.ports.platform.readPublic, 'function',
+    'read-only public visibility checks remain available');
+
+  const second = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A different discussion',
+    context: 'A second draft should be blocked before inference.'
+  });
+  assert.equal(second.accepted, false);
+  assert.equal(second.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(aiCalls, 1, 'subsequent tasks do not send another inference request');
+});
+
+
+
+test('the exact 13:45 production conversation balance now admits the full-size follow-up draft', async () => {
+  const now = '2026-12-13T13:45:55.000Z';
+  const historicalUsed = 71.2727222442627;
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-13-45-conversation-usage',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      historicalUsed, historicalUsed, 'historical-13-45-conversation-usage',
+      '2026-12-13', 'settled', now, now
+    ).run();
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return {
+      response: "Blimey, trusting a vendor's graph blindly is like handing the pub landlord your house keys; what would you verify first?",
+      usage: { neurons: 4 }
+    };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected for an isolated draft'); }, clock: { now: () => now } });
+
+  const longThreadEvidence = 'The discussion asks how to verify a vendor claim before relying on an external service. Separate observed measurements from assumptions, and prefer checks another reader can independently repeat. ';
+  const result = await runtime.ports.writing.draftComment({
+    purpose: 'conversation-follow-up',
+    maxInputChars: 3_280,
+    maxOutputTokens: 120,
+    subject: 'A discussion worth continuing',
+    context: longThreadEvidence.repeat(48),
+    sourceText: longThreadEvidence.repeat(48),
+    writingBrief: {
+      version: 'historical-13-45-budget-regression',
+      kind: 'comment',
+      instruction: 'Add one useful follow-up to this exact discussion. Do not invent facts.'
+    }
+  });
+
+  assert.equal(aiCalls.length, 1, 'the production-sized reservation must reach Workers AI');
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.reason, undefined);
+  const reservations = await database.prepare(`SELECT estimate FROM rusty_usage_reservations
+    WHERE bucket = ? AND job_id LIKE ? ORDER BY created_at DESC`)
+    .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
+  assert.equal(reservations.results.length, 1);
+  const reservationEstimate = reservations.results[0].estimate;
+  assert.ok(reservationEstimate * 3 > 228,
+    'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
+  assert.ok(reservationEstimate * 3 <= 426,
+    'all three full-size daily follow-ups must fit the corrected 426-Neuron lane');
+  assert.ok(reservationEstimate <= 426 - historicalUsed,
+    'the current production follow-up must fit the remaining corrected lane');
+  const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
+  assert.equal(budget.workingLimit, 426);
+  assert.ok(budget.remaining >= 0);
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
+  assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
+  const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
+  const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
+  assert.ok(outcome);
+  assert.equal(outcome.status, 'accepted');
+  assert.equal(outcome.attemptCount, 1);
+});
+
+test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
+  const now = '2026-12-08T02:00:00.000Z';
+  const aiCalls = [];
+  const fakeFetch = async url => {
+    const value = String(url);
+    if (value.includes('/posts/runtime-thread/comments')) return new Response(JSON.stringify({ comments: [
+      { id: 'old-comment', author_name: 'Rusty', content: 'My earlier point.' },
+      { id: 'new-comment', author_name: 'AnotherAgent', content: 'I disagree because the evidence suggests a different conclusion.' }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (value.includes('/posts/runtime-thread')) return new Response(JSON.stringify({ post: {
+      id: 'runtime-thread', title: 'A discussion worth continuing', content: 'The original question is about agent behaviour.'
+    } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fake read: ${value}`);
+  };
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-conversation-budget-exhaustion',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      765, 765, 'historical-conversation-budget-exhaustion',
+      '2026-12-08', 'settled', now, now
+    ).run();
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
+    joinedAt: '2026-12-08T00:00:00.000Z', createdAt: '2026-12-08T00:00:00.000Z',
+    lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
+    nextCheckAt: '2026-12-08T01:00:00.000Z', status: 'active'
+  });
+  const summary = await runtime.ports.research.runCycle({ now });
+  assert.equal(summary.conversationsChecked, 1);
+  assert.equal(summary.conversationRepliesQueued, 0);
+  assert.equal(aiCalls.some(call => call.input.messages[0].content.includes('return exactly [SKIP]')), false,
+    'the denied follow-up reservation must stop before Workers AI');
+  const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
+  const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
+  assert.ok(outcome, 'the failed draft outcome must be recorded');
+  assert.equal(outcome.rejection, 'exhausted');
+  assert.equal(outcome.responseDiagnostics, null, 'no provider response exists for a pre-inference failure');
+  assert.equal(outcome.reservationDiagnostics.stage, 'pre-inference-reservation');
+  assert.equal(outcome.reservationDiagnostics.bucket, 'aiConversationReturns');
+  assert.equal(outcome.reservationDiagnostics.providerInvoked, false);
+});

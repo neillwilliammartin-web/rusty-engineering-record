@@ -1,0 +1,395 @@
+name: Rusty controlled production release
+# Sole owner-authorized production promotion path.
+# Production promotion is manual-dispatch only; isolated runtime success never triggers production.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact 40-character commit SHA at the head of rusty-production-release-20261211"
+        required: true
+        type: string
+      confirmation:
+        description: "Type DEPLOY- followed by the exact release SHA"
+        required: true
+        type: string
+  workflow_run:
+    workflows:
+      - Rusty isolated runtime deployment
+    types:
+      - completed
+    branches:
+      - rusty-production-release-20261211
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: rusty-controlled-production-release
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+# Isolated runtime success is evidence only; it must never approve production promotion.
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty isolated runtime deployment' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - name: Check out the exact requested release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Authorize the release event and verify the exact current release-branch head
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
+          UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          UPSTREAM_ACTOR: ${{ github.event.workflow_run.actor.login }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            [[ "$UPSTREAM_CONCLUSION" == "success" ]] || { echo "::error::The isolated runtime workflow did not succeed."; exit 1; }
+            [[ "$UPSTREAM_NAME" == "Rusty isolated runtime deployment" ]] || { echo "::error::Unexpected upstream workflow."; exit 1; }
+            [[ "$UPSTREAM_BRANCH" == "$RELEASE_BRANCH" ]] || { echo "::error::Upstream run was not on the production release branch."; exit 1; }
+            [[ "$UPSTREAM_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Release was not initiated by the authorised repository owner."; exit 1; }
+          else
+            echo "::error::Unsupported production release trigger: $GITHUB_EVENT_NAME"
+            exit 1
+          fi
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
+            echo "::error::Candidate is no longer the exact current release-branch head."
+            echo "Candidate: $RELEASE_SHA"
+            echo "Current:   $branch_sha"
+            exit 1
+          }
+          echo "Release trigger authorised and exact candidate still matches the current release-branch head: $RELEASE_SHA"
+
+      - name: Require successful isolated runtime validation for this exact candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ISOLATED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          isolated_run_id="$ISOLATED_RUN_ID"
+          if [[ -z "$isolated_run_id" ]]; then
+            runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+            [[ -n "$matching" ]] || {
+              echo "::error::No isolated runtime deployment exists for exact candidate $CANDIDATE_COMMIT."
+              exit 1
+            }
+            isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
+          fi
+
+          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch)"
+          jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
+            .status == "completed" and
+            .conclusion == "success" and
+            .event == "push" and
+            .name == "Rusty isolated runtime deployment" and
+            .headSha == $sha and
+            .headBranch == $branch
+          ' <<< "$isolated_run" >/dev/null
+
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$CANDIDATE_COMMIT" == "$branch_sha" ]] || {
+            echo "::error::The isolated-tested candidate is no longer the current release-branch head."
+            exit 1
+          }
+          echo "Exact-SHA isolated Worker runtime deployment and current branch head verified: $CANDIDATE_COMMIT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify recovered v98 source and owner-authorized exact candidate
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
+          v98_tree_sha="dcd6ea2fff1936d95cde2e4c47836ca619d01ae7"
+          live_bundle_sha="3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+          provenance_path="recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json"
+
+          git fetch --no-tags origin main --depth=1
+          git show "$RELEASE_SHA:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source.json" || {
+            echo "::error::The exact release commit does not contain the recovered v98 source attestation."
+            exit 1
+          }
+          git show "origin/main:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source-main.json"
+          cmp "$RUNNER_TEMP/rusty-v98-source.json" "$RUNNER_TEMP/rusty-v98-source-main.json"
+
+          jq -e --arg commit "$v98_source_sha" --arg tree "$v98_tree_sha" --arg live "$live_bundle_sha" '
+            .schemaVersion == 1 and
+            .recordType == "exact-v98-source-tree-and-build-attestation" and
+            .originalSource.commitSha == $commit and
+            .originalSource.treeSha == $tree and
+            .originalSource.originalCommitObjectVerifiedInAuthoritativeVercelWorkspace == true and
+            .validation.offlineTests.passed == 732 and
+            .validation.offlineTests.failed == 0 and
+            .validation.offlineTests.skipped == 0 and
+            .validation.productionDryRun.success == true and
+            .validation.builtIndexJs.bytes == 838362 and
+            .validation.builtIndexJs.sha256 == $live and
+            .validation.liveV98IndexJs.bytes == 838362 and
+            .validation.liveV98IndexJs.sha256 == $live and
+            .validation.exactLiveBundleMatch == true and
+            .sourceWorkspace.validationMethod == "git archive of originalSource.commitSha into a clean temporary directory; no dirty working-tree files included"
+          ' "$RUNNER_TEMP/rusty-v98-source.json" >/dev/null || {
+            echo "::error::Recovered source tree/build attestation does not match the exact v98 baseline."
+            exit 1
+          }
+          echo "Verified owner-only dispatch, exact release SHA, and recovered v98 source tree/build attestation."
+      - name: Wait for successful source CI and download the artifact for this exact commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          run_id=""
+          status=""
+          conclusion=""
+          for attempt in $(seq 1 90); do
+            runs="$(gh run list --workflow .github/workflows/rusty-source-ci.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+            if [[ -n "$matching" ]]; then
+              run_id="$(jq -r '.databaseId' <<< "$matching")"
+              status="$(jq -r '.status' <<< "$matching")"
+              conclusion="$(jq -r '.conclusion // ""' <<< "$matching")"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "::error::Source CI for the exact release commit completed with conclusion '$conclusion'."
+                  exit 1
+                fi
+                break
+              fi
+            fi
+            sleep 10
+          done
+
+          if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "::error::No successful source CI artifact became available for the exact release commit."
+            exit 1
+          fi
+
+          echo "SOURCE_CI_RUN_ID=$run_id" >> "$GITHUB_ENV"
+          mkdir -p artifacts/rusty-production-candidate
+          gh run download "$run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
+
+      - name: Verify the exact candidate artifact and extract the immutable bundle
+        id: candidate_bundle
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          bundle_dir="artifacts/rusty-production-candidate"
+          test -s "$bundle_dir/index.js"
+          test -s "$bundle_dir/index.js.map"
+          test -s "$bundle_dir/candidate-bundle.tar"
+          grep -Fxq "SOURCE_COMMIT=$RELEASE_SHA" "$bundle_dir/CANDIDATE-METADATA.txt"
+          sha256sum --check "$bundle_dir/SHA256SUMS"
+          sha256sum --check "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
+
+          candidate_index_sha="$(sha256sum "$bundle_dir/index.js" | cut -d' ' -f1)"
+          candidate_map_sha="$(sha256sum "$bundle_dir/index.js.map" | cut -d' ' -f1)"
+          candidate_bundle_sha="$(sha256sum "$bundle_dir/candidate-bundle.tar" | cut -d' ' -f1)"
+          mkdir -p "$RUNNER_TEMP/rusty-deploy"
+          tar -xf "$bundle_dir/candidate-bundle.tar" -C "$RUNNER_TEMP/rusty-deploy"
+          test -s "$RUNNER_TEMP/rusty-deploy/index.js"
+          test -s "$RUNNER_TEMP/rusty-deploy/index.js.map"
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js" | cut -d' ' -f1)" == "$candidate_index_sha" ]]
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js.map" | cut -d' ' -f1)" == "$candidate_map_sha" ]]
+          echo "EXPECTED_WORKER_SHA256=$candidate_index_sha" >> "$GITHUB_ENV"
+          echo "sha256=$candidate_index_sha" >> "$GITHUB_OUTPUT"
+          echo "Verified exact-source CI artifact and immutable bundle; index.js SHA-256=$candidate_index_sha; source map SHA-256=$candidate_map_sha; archive SHA-256=$candidate_bundle_sha."
+      - name: Verify exact-SHA offline proof embedded in the source-CI candidate artifact
+        shell: bash
+        env:
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          proof="artifacts/rusty-production-candidate/offline-validation-proof.json"
+          test -s "$proof"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .validationMode == "offline-only" and
+            .testSuitePassed == true and
+            .arithmeticChallengeBenchmark.attempts == 10 and
+            .arithmeticChallengeBenchmark.passed == 10 and
+            .arithmeticChallengeBenchmark.minimumPassed == 10 and
+            .arithmeticChallengeBenchmark.meetsTarget == true and
+            .commentDraftBenchmark.attempts == 100 and
+            .commentDraftBenchmark.passed >= 99 and
+            .commentDraftBenchmark.minimumPassed == 99 and
+            .commentDraftBenchmark.meetsTarget == true and
+            .postDraftBenchmark.attempts == 10 and
+            .postDraftBenchmark.passed == 10 and
+            .postDraftBenchmark.minimumPassed == 10 and
+            .postDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.attempts == 100 and
+            .notificationReplyDraftBenchmark.passed >= 99 and
+            .notificationReplyDraftBenchmark.minimumPassed == 99 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
+            .resourceUsage.workersAiCalls == 0 and
+            .resourceUsage.cloudflareApiCalls == 0 and
+            .resourceUsage.remoteWorkerDeployments == 0 and
+            .resourceUsage.remoteD1Operations == 0 and
+            .resourceUsage.remoteKvOperations == 0 and
+            .resourceUsage.publicWrites == 0 and
+            .resourceUsage.externalFetches == 0
+          ' "$proof" >/dev/null
+          echo "Validated the 4 offline acceptance benchmarks and zero-resource-use proof from the same exact-SHA source-CI artifact."
+
+
+      - name: Dry-run production and isolated source configurations
+        run: |
+          npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+          npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
+
+      - name: Dry-run upload of the exact prebuilt candidate without re-bundling
+        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
+
+      - name: Confirm the Worker release does not apply or depend on a pending D1 backfill
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin rusty-source-integrated-20261210
+          migration_paths="$(git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/ || true)"
+          if [[ -z "$migration_paths" ]]; then
+            echo "No D1 migration changes in this release."
+            exit 0
+          fi
+
+          # PR #340 reviewed this historical-only backfill, but it remains unapplied.
+          # It is deliberately excluded from the Worker release: no runtime code reads
+          # the table, the immutable Worker artifact contains only index.js and its map,
+          # and this workflow never applies D1 migrations.
+          expected_path="migrations/0006_error_event_classifications.sql"
+          expected_blob="0984559163ba6be967b5f88139769c9a6cd9ffd4"
+          if [[ "$migration_paths" != "$expected_path" ]]; then
+            echo "::error::Unexpected D1 migration change; stop for separate migration review."
+            printf '%s\n' "$migration_paths"
+            exit 1
+          fi
+          actual_blob="$(git rev-parse "HEAD:$expected_path")"
+          if [[ "$actual_blob" != "$expected_blob" ]]; then
+            echo "::error::The pending historical migration differs from the exact reviewed PR #340 file."
+            exit 1
+          fi
+          if grep -R -n --exclude='*.test.js' 'rusty_error_classifications' src/; then
+            echo "::error::Runtime source now depends on the pending historical classification table."
+            exit 1
+          fi
+          migration_apply_command="wrangler d1 migrations"" apply"
+          if grep -Fq "$migration_apply_command" .github/workflows/deploy-live-release.yml; then
+            echo "::error::This Worker release must not apply D1 migrations."
+            exit 1
+          fi
+          echo "PR #340 historical backfill is unchanged, excluded from the Worker bundle, and unused by runtime source. It remains unapplied for separate migration review; production D1 is not modified by this release."
+
+      - name: Confirm the whole exact candidate is authorised for promotion
+        shell: bash
+        env:
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          echo "The exact candidate passed source CI, immutable artifact verification and exact-commit isolated proof."
+          echo "Promoting the whole candidate bundle rather than inferring deployment state from the final Git commit's file list."
+          echo "Runtime fixes merged in earlier commits remain part of this exact tested candidate."
+
+      - name: Recheck current release head immediately before deployment
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$RELEASE_SHA" ]]; then
+            echo "::error::Candidate was superseded after validation; refusing production deployment."
+            exit 1
+          fi
+          echo "Candidate remains the exact release-branch head immediately before deployment."
+      - name: Deploy the exact validated candidate artifact to the live Worker
+        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
+        run: node scripts/verify-cloudflare-worker-bundle.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_WORKER_NAME: "rusty-moltbook-live"
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
+
+      - name: Verify the live Worker still uses the intended production bindings
+
+        shell: bash
+        run: |
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
+          jq -e '
+            .success == true and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' <<< "$settings" >/dev/null
+          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
+        shell: bash
+        run: |
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          jq -e '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Verified 100 percent traffic and the unchanged production Cron schedule."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"

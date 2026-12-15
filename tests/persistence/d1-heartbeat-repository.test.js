@@ -1,0 +1,1110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createLimitTable } from '../../src/domain/limits.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+
+function sqliteD1() {
+  const database = new DatabaseSync(':memory:');
+  for (const file of [
+    'migrations/0001_research_history.sql',
+    'migrations/0002_community_action_budgets.sql',
+    'migrations/0003_persistent_heartbeat_runtime.sql',
+    'migrations/0004_ai_usage_source.sql',
+    'migrations/0005_post_slot_day_index.sql'
+  ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  return {
+    database,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
+        async first() { return database.prepare(sql).get(...values) ?? null; },
+        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async run() {
+          const result = database.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}
+function fixture() {
+  const db = sqliteD1();
+  let current = '2026-12-07T12:00:00.000Z';
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
+  return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
+}
+function job(id, kind = 'ordinary-comment', priority = 2) {
+  return createJob({
+    id, idempotencyKey: `key-${id}`, priority, reason: `reason ${id}`, kind,
+    sourceId: id, payload: { text: `hello ${id}` },
+    createdAt: '2026-12-07T11:00:00.000Z',
+    scheduledAt: '2026-12-07T11:00:00.000Z'
+  });
+}
+
+test('D1 heartbeat repository implements the full repository contract', () => {
+  const { repository } = fixture();
+  assertD1HeartbeatRepository(repository);
+});
+
+test('jobs survive repository recreation and due jobs retain priority order', async () => {
+  const f = fixture();
+  const later = job('job-later', 'ordinary-comment', 3);
+  const urgent = job('job-urgent', 'notification-reply', 1);
+  await f.repository.saveJob(later);
+  await f.repository.saveJob(urgent);
+  assert.deepEqual(await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [urgent, later]);
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:00:00.000Z' });
+  assert.deepEqual(await reopened.getJob('job-urgent'), urgent);
+});
+
+test('due job listing includes held public-readback recovery jobs but not unrelated or exhausted holds', async () => {
+  const { repository } = fixture();
+  const dueHeld = createJob({
+    ...job('held-readback-due', 'thread-participation'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null
+  });
+  const futureHeld = createJob({
+    ...job('held-readback-future', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-unavailable',
+    nextAttemptAt: '2026-12-07T12:30:00.000Z'
+  });
+  const unrelatedHeld = createJob({
+    ...job('held-content-rejected', 'notification-reply'),
+    state: 'held',
+    reason: 'notification-draft-content-rejected',
+    nextAttemptAt: null
+  });
+  const exhaustedHeld = createJob({
+    ...job('held-readback-exhausted', 'post'),
+    state: 'held',
+    reason: 'public-readback-recovery-exhausted',
+    nextAttemptAt: null
+  });
+  for (const item of [dueHeld, futureHeld, unrelatedHeld, exhaustedHeld]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
+});
+
+test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
+  const f = fixture();
+  const held = createJob({
+    ...job('held-post-intent-conflict', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:30:00.000Z',
+    scheduledAt: '2026-12-07T09:00:00.000Z'
+  });
+  await f.repository.saveJob(held);
+  await f.repository.saveIntent({
+    id: held.id, idempotencyKey: held.idempotencyKey, kind: held.kind,
+    sourceId: held.sourceId, payload: held.payload, createdAt: held.createdAt
+  });
+  await f.repository.recordOutcome({
+    actionId: held.id, idempotencyKey: held.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'not-visible',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+  });
+  const missingIntent = createJob({
+    ...job('held-post-conflict-without-intent', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:30:00.000Z',
+    scheduledAt: '2026-12-07T10:00:00.000Z'
+  });
+  await f.repository.saveJob(missingIntent);
+
+  assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes('public-action-intent-conflict'),
+    'the scheduled runtime must recognise this held reason as eligible for its saved-intent safety gate');
+  assert.deepEqual(await f.repository.listHeldJobs(10), [held, missingIntent]);
+  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held, missingIntent],
+    'held-job diagnostics remain broad; the heartbeat engine must enforce the saved-intent and uncertain-outcome gate before readback or submission');
+});
+
+test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
+  const { repository } = fixture();
+  const readbackRecovery = createJob({
+    ...job('old-readback-recovery', 'thread-participation', 2),
+    reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+    scheduledAt: '2026-12-06T09:00:00.000Z',
+    createdAt: '2026-12-06T09:00:00.000Z'
+  });
+  const freshComment = createJob({
+    ...job('fresh-thread-comment', 'thread-participation', 2),
+    reason: 'join a relevant discussion',
+    scheduledAt: '2026-12-13T13:00:00.000Z',
+    createdAt: '2026-12-13T13:00:00.000Z'
+  });
+  const duePost = createJob({
+    ...job('due-original-post', 'post', 1),
+    reason: 'scheduled-original-post',
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  for (const item of [readbackRecovery, freshComment, duePost]) {
+    await repository.saveJob(item);
+  }
+
+  // Reproduce the live incident: the old job retains its reservation/readback
+  // reason and has a saved uncertain action. It must still rank behind fresh work.
+  const intent = createPublicActionIntent({
+    id: readbackRecovery.id,
+    idempotencyKey: readbackRecovery.idempotencyKey,
+    kind: readbackRecovery.kind,
+    sourceId: readbackRecovery.sourceId,
+    payload: { text: 'The exact previously submitted comment.' },
+    createdAt: '2026-12-06T09:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+  });
+
+  assert.deepEqual(
+    (await repository.listOpenJobs(10)).map(item => item.id),
+    ['due-original-post', 'fresh-thread-comment', 'old-readback-recovery']
+  );
+});
+
+test('due jobs schedule fresh same-priority work before held readback recovery', async () => {
+  const { repository } = fixture();
+  const heldRecovery = createJob({
+    ...job('due-held-readback-recovery', 'thread-participation', 2),
+    state: 'held',
+    reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const freshComment = createJob({
+    ...job('due-fresh-thread-comment', 'thread-participation', 2),
+    reason: 'join a relevant discussion',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  const duePost = createJob({
+    ...job('due-original-post-before-recovery', 'post', 1),
+    reason: 'scheduled-original-post',
+    scheduledAt: '2026-12-07T10:00:00.000Z',
+    createdAt: '2026-12-07T00:00:00.000Z'
+  });
+  for (const item of [heldRecovery, freshComment, duePost]) {
+    await repository.saveJob(item);
+  }
+
+  const intent = createPublicActionIntent({
+    id: heldRecovery.id,
+    idempotencyKey: heldRecovery.idempotencyKey,
+    kind: heldRecovery.kind,
+    sourceId: heldRecovery.sourceId,
+    payload: { text: 'The exact previously submitted comment.' },
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+  });
+
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    [duePost.id, freshComment.id, heldRecovery.id]
+  );
+});
+
+test('open and due job lists include only held intent conflicts with a saved uncertain public action', async () => {
+  const { repository } = fixture();
+  const fresh = job('fresh-open-public-work', 'post', 1);
+  const heldRecovery = createJob({
+    ...job('held-intent-conflict-recovery', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:59:00.000Z'
+  });
+  const heldWithoutIntent = createJob({
+    ...job('held-intent-conflict-without-intent', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict'
+  });
+  const heldResolved = createJob({
+    ...job('held-intent-conflict-already-resolved', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict'
+  });
+  for (const item of [fresh, heldRecovery, heldWithoutIntent, heldResolved]) {
+    await repository.saveJob(item);
+  }
+
+  const uncertainIntent = createPublicActionIntent({
+    id: heldRecovery.id,
+    idempotencyKey: heldRecovery.idempotencyKey,
+    kind: 'post',
+    sourceId: heldRecovery.sourceId,
+    payload: { text: 'The exact saved public post.' },
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(uncertainIntent), true);
+  await repository.recordOutcome({
+    actionId: uncertainIntent.id,
+    idempotencyKey: uncertainIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' },
+    recordedAt: '2026-12-07T11:01:00.000Z'
+  });
+
+  const resolvedIntent = createPublicActionIntent({
+    id: heldResolved.id,
+    idempotencyKey: heldResolved.idempotencyKey,
+    kind: 'post',
+    sourceId: heldResolved.sourceId,
+    payload: { text: 'A different saved post already confirmed.' },
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(resolvedIntent), true);
+  await repository.recordOutcome({
+    actionId: resolvedIntent.id,
+    idempotencyKey: resolvedIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false },
+    recordedAt: '2026-12-07T11:01:00.000Z'
+  });
+
+  assert.deepEqual(
+    (await repository.listOpenJobs(10)).map(item => item.id),
+    [fresh.id, heldRecovery.id]
+  );
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    [fresh.id, heldRecovery.id]
+  );
+  const diagnosticHeld = (await repository.listRecoverableHeldJobs(10)).map(item => item.id);
+  assert.ok(diagnosticHeld.includes(heldRecovery.id));
+  assert.ok(diagnosticHeld.includes(heldWithoutIntent.id));
+  assert.ok(diagnosticHeld.includes(heldResolved.id),
+    'the diagnostic held-job listing is broad; listOpenJobs/listDueJobs enforce the execution safety gate');
+});
+
+test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
+  const { repository } = fixture();
+  const yesterdayHeld = createJob({
+    ...job('post-yesterday-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-06T21:00:00.000Z',
+    createdAt: '2026-12-06T21:00:00.000Z'
+  });
+  const yesterdayDeferred = createJob({
+    ...job('post-yesterday-deferred', 'post'),
+    state: 'deferred',
+    reason: 'retry-after-temporary-readback-failure',
+    scheduledAt: '2026-12-06T14:00:00.000Z',
+    createdAt: '2026-12-06T14:00:00.000Z'
+  });
+  const todayHeld = createJob({
+    ...job('post-today-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const todayQueued = createJob({
+    ...job('post-today-queued', 'post'),
+    state: 'queued',
+    reason: 'new-post-slot',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
+    await repository.saveJob(item);
+  }
+  // A fresh same-priority post must not wait behind an older readback-only post.
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['post-today-queued', 'post-today-held']
+  );
+});
+
+test('due-job recovery never revives notification replies after the notification 72-hour expiry', async () => {
+  const { repository } = fixture();
+  const expired = createJob({
+    ...job('notification-expired-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-03T11:59:59.000Z' }
+  });
+  const fresh = createJob({
+    ...job('notification-fresh-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-06T12:00:00.000Z' }
+  });
+  for (const item of [expired, fresh]) await repository.saveJob(item);
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['notification-fresh-held']
+  );
+});
+
+test('due-job recovery excludes stale discussion comments and follow jobs', async () => {
+  const { repository } = fixture();
+  const expiredThread = createJob({
+    ...job('thread-expired', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached',
+    scheduledAt: '2026-12-06T11:59:59.000Z',
+    createdAt: '2026-12-06T11:59:59.000Z'
+  });
+  const freshThread = createJob({
+    ...job('thread-fresh', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached'
+  });
+  const expiredFollow = createJob({
+    ...job('follow-expired', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T05:59:59.000Z' }
+  });
+  const freshFollow = createJob({
+    ...job('follow-fresh', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T07:00:00.000Z' }
+  });
+  for (const item of [expiredThread, freshThread, expiredFollow, freshFollow]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['follow-fresh', 'thread-fresh']
+  );
+});
+
+test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
+  const { repository } = fixture();
+  for (const [id, state] of [
+    ['outstanding-queued', 'queued'],
+    ['outstanding-deferred', 'deferred'],
+    ['outstanding-running', 'running'],
+    ['outstanding-held', 'held'],
+    ['outstanding-completed', 'completed'],
+    ['outstanding-failed', 'failed']
+  ]) {
+    await repository.saveJob({ ...job(id, 'notification-reply'), state });
+  }
+  const listed = await repository.listOutstandingJobs(20);
+  assert.deepEqual(
+    listed.map(item => item.id).sort(),
+    ['outstanding-deferred', 'outstanding-held', 'outstanding-queued', 'outstanding-running'].sort()
+  );
+});
+
+test('job idempotency prevents a second conflicting job', async () => {
+  const { repository } = fixture();
+  const original = job('job-one');
+  await repository.saveJob(original);
+  await assert.rejects(repository.saveJob({ ...original, id: 'job-two', reason: 'different' }), /idempotency conflict/);
+});
+
+test('public action intents require a saved job and retry only after verified absence', async () => {
+  const { repository } = fixture();
+  const owner = job('post-job', 'post', 1);
+  await repository.saveJob(owner);
+  const intent = { id: 'action-1', idempotencyKey: 'action-key-1', actionType: 'post', content: 'hello' };
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await assert.rejects(repository.savePublicActionIntent({ ...intent, id: 'action-2', idempotencyKey: 'action-key-2' }, owner.id, 2), /unresolved/);
+  await repository.recordPublicOutcome('action-1', { resolution: { state: 'not-visible', retryable: true } });
+  const retry = { ...intent, id: 'action-2', idempotencyKey: 'action-key-2' };
+  assert.equal((await repository.savePublicActionIntent(retry, owner.id, 2)).attemptNumber, 2);
+  assert.equal((await repository.getPublicOutcomeHistory('action-1')).length, 1);
+});
+
+test('public action history keeps the exact public item ID, link, verification and readback evidence', async () => {
+  const { repository } = fixture();
+  const owner = job('saved-public-post', 'post', 1);
+  await repository.saveJob(owner);
+  const intent = {
+    id: 'public-post-action-1',
+    idempotencyKey: 'public-post-idempotency-1',
+    kind: 'post',
+    sourceId: 'scheduled-slot-0900',
+    payload: { text: 'A proper public post.', title: 'A proper title.', postId: 'unused-before-post' },
+    createdAt: '2026-12-07T12:00:00.000Z',
+    state: 'intent-saved'
+  };
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId: 'moltbook-post-123',
+      threadPostId: 'moltbook-post-123',
+      publicUrl: 'https://www.moltbook.com/post/moltbook-post-123',
+      verificationStatus: 'verified',
+      evidence: 'public-post-id-content-author-time-and-verification-confirmed',
+      readbackAt: '2026-12-07T12:00:05.000Z'
+    },
+    submissionEvidence: {
+      status: 201,
+      remoteId: 'moltbook-post-123',
+      verificationRequired: true,
+      verificationStatus: 'verified',
+      verified: true
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  const history = await repository.listPublicActionHistory(10);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].actionId, intent.id);
+  assert.equal(history[0].transportOutcome, 'accepted');
+  assert.equal(history[0].resolutionState, 'visible');
+  assert.equal(history[0].publicReadback.visible, true);
+  assert.equal(history[0].publicReadback.remoteId, 'moltbook-post-123');
+  assert.equal(history[0].publicReadback.publicUrl, 'https://www.moltbook.com/post/moltbook-post-123');
+  assert.equal(history[0].publicReadback.verificationStatus, 'verified');
+  assert.deepEqual(history[0].publicReadback.evidence, ['public-post-id-content-author-time-and-verification-confirmed']);
+  assert.equal(history[0].submissionEvidence.status, 201);
+  assert.equal(history[0].submissionEvidence.verificationRequired, true);
+  assert.equal(history[0].submissionEvidence.verified, true);
+  const outcomeHistory = await repository.getPublicOutcomeHistory(intent.id);
+  assert.equal(outcomeHistory.length, 1);
+  assert.equal(outcomeHistory[0].publicReadbackEvidence.remoteId, 'moltbook-post-123');
+});
+
+test('public action history includes every real comment and follow kind but excludes unsupported and private kinds', async () => {
+  const { repository } = fixture();
+  const cases = [
+    { kind: 'ordinary-comment', payload: { commentText: 'Sharp public comment.', postId: 'thread-ordinary' } },
+    { kind: 'notification-reply', payload: { text: 'Public notification reply.', postId: 'thread-notification' } },
+    { kind: 'thread-participation', payload: { commentText: 'First comment in a discussion.', threadId: 'thread-first', parentCommentId: 'parent-1' } },
+    { kind: 'follow-agent', payload: { agentName: 'OtherAgent', agentId: 'agent-1' } }
+  ];
+  for (const [index, item] of cases.entries()) {
+    const owner = job(`audit-owner-${index}`, item.kind, index + 1);
+    await repository.saveJob(owner);
+    const intent = {
+      id: `audit-action-${index}`,
+      idempotencyKey: `audit-idempotency-${index}`,
+      kind: item.kind,
+      sourceId: item.kind === 'follow-agent' ? 'agent-1' : (item.payload.postId ?? item.payload.threadId),
+      payload: item.payload,
+      createdAt: `2026-12-07T12:00:0${index}.000Z`,
+      state: 'intent-saved'
+    };
+    await repository.savePublicActionIntent(intent, owner.id, 1);
+    await repository.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'visible',
+      publicReadbackEvidence: {
+        available: true, visible: true, remoteId: `remote-${index}`,
+        threadPostId: item.payload.postId ?? item.payload.threadId ?? null,
+        publicUrl: 'https://www.moltbook.com/u/OtherAgent',
+        verificationStatus: 'verified', evidence: 'exact-readback-and-verification-confirmed',
+        readbackAt: `2026-12-07T12:00:1${index}.000Z`
+      },
+      resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+    });
+  }
+
+  for (const blockedKind of ['vote', 'subscribe', 'direct-message']) {
+    const owner = job(`blocked-owner-${blockedKind}`, 'ordinary-comment', 6);
+    await repository.saveJob(owner);
+    await repository.savePublicActionIntent({
+      id: `blocked-action-${blockedKind}`,
+      idempotencyKey: `blocked-key-${blockedKind}`,
+      kind: blockedKind,
+      sourceId: 'blocked-target',
+      payload: { content: 'must not appear' },
+      createdAt: '2026-12-07T12:01:00.000Z',
+      state: 'intent-saved'
+    }, owner.id, 1);
+  }
+
+  const history = await repository.listPublicActionHistory(20);
+  assert.deepEqual(new Set(history.map(item => item.kind)), new Set(cases.map(item => item.kind)));
+  assert.equal(history.length, 4);
+  for (const item of history) {
+    assert.equal(item.resolutionState, 'visible');
+    assert.equal(item.publicReadback.visible, true);
+    assert.equal(item.publicReadback.verificationStatus, 'verified');
+    assert.ok(item.publicReadback.remoteId.startsWith('remote-'));
+    assert.equal(item.publicReadback.evidence[0], 'exact-readback-and-verification-confirmed');
+  }
+  assert.equal(history.find(item => item.kind === 'ordinary-comment').publicText, 'Sharp public comment.');
+  assert.equal(history.find(item => item.kind === 'thread-participation').parentCommentId, 'parent-1');
+  assert.equal(history.find(item => item.kind === 'follow-agent').publicText, null);
+  assert.equal(history.some(item => ['vote', 'subscribe', 'direct-message'].includes(item.kind)), false);
+});
+
+test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
+  const f = fixture();
+  const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);
+  assert.equal(first.acquired, true);
+  const second = await f.repository.acquireHeartbeatLease('run-2', '2026-12-07T12:00:10.000Z', 60000);
+  assert.equal(second.reason, 'heartbeat-already-running');
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
+  const expired = await reopened.acquireHeartbeatLease('run-3', '2026-12-07T12:02:00.000Z', 60000);
+  assert.equal(expired.reason, 'stale-run-requires-inspection');
+  const completed = await f.repository.completeHeartbeat('run-1', '2026-12-07T12:00:20.000Z', { status: 'completed' }, '2026-12-07T12:15:00.000Z');
+  assert.equal(completed.status, 'completed');
+  assert.equal((await f.repository.acquireHeartbeatLease('run-4', '2026-12-07T12:00:21.000Z', 60000)).acquired, true);
+});
+
+test('stale-run recovery joins community reservations to their owning job without loading every job', async () => {
+  const f = fixture();
+  const owner = createJob({
+    id: 'held-community-job',
+    idempotencyKey: 'held-community-key',
+    priority: 2,
+    state: 'held',
+    reason: 'recovery hold',
+    kind: 'follow-agent',
+    sourceId: 'agent-1',
+    payload: {}
+  });
+  await f.repository.saveJob(owner);
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'held-community-key:community:follow:agent-1',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:00.000Z'
+  });
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'missing-owner:community:follow:agent-2',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:01.000Z'
+  });
+  await f.repository.acquireHeartbeatLease('stale-run', '2026-12-07T12:00:00.000Z', 1000);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.deepEqual(
+    inspection.orphanedCommunityReservations.map((reservation) => reservation.idempotency_key),
+    ['missing-owner:community:follow:agent-2']
+  );
+});
+
+test('resource reservations enforce parent buckets and settle once', async () => {
+  const { repository } = fixture();
+  const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
+  assert.equal(a.ok, true);
+  const b = await repository.reserveUsage('notificationReplies', 16, 'notification-job', '2026-12-07T12:00:01.000Z');
+  assert.deepEqual(b, { ok: false, reason: 'exhausted' });
+  const snapshot = await repository.getBudgetSnapshot('commentReplyAttempts', '2026-12-07T12:00:02.000Z');
+  assert.equal(snapshot.pending, 30);
+  const settled = await repository.settleUsage(a.reservation.id, 27);
+  assert.equal(settled.status, 'settled');
+  assert.equal((await repository.getBudgetSnapshot('ordinaryComments', '2026-12-07T12:00:03.000Z')).used, 27);
+  const snapshots = await repository.getBudgetSnapshots('2026-12-07T12:00:03.000Z');
+  assert.equal(snapshots.commentReplyAttempts.used, 27);
+  assert.equal(snapshots.ordinaryComments.used, 27);
+  assert.equal(snapshots.notificationReplies.used, 0);
+  await assert.rejects(repository.settleUsage(a.reservation.id, 27), /not open/);
+});
+
+test('community action budgets remain separate from notification and ordinary usage buckets', async () => {
+  const { repository } = fixture();
+  for (let i = 0; i < 3; i++) {
+    const result = await repository.reserveCommunityAction({
+      idempotencyKey: `follow-${i}`, actionType: 'follow-agent',
+      dayUtc: '2026-12-07', now: '2026-12-07T12:00:00.000Z'
+    });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({
+    idempotencyKey: 'follow-over-cap', actionType: 'follow-agent',
+    dayUtc: '2026-12-07', now: '2026-12-07T12:00:00.000Z'
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal((await repository.getBudgetSnapshot('notificationReplies', '2026-12-07T12:00:00.000Z')).used, 0);
+});
+
+test('post slots, notifications and acknowledgement survive restart', async () => {
+  const f = fixture();
+  const slot = { key: 'slot-1', localDate: '2026-12-07', scheduledAtUtc: '2026-12-07T13:00:00.000Z', theme: 'technology' };
+  await f.repository.upsertPostSlot(slot);
+  const heldSlot = { ...slot, state: 'held' };
+  assert.equal(await f.repository.updatePostSlot(heldSlot), true);
+  assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='slot-1'").get()).state, 'held');
+  const completedSlot = { ...heldSlot, state: 'completed' };
+  assert.equal(await f.repository.updatePostSlot(completedSlot), true);
+  assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='slot-1'").get()).state, 'completed');
+  assert.equal(await f.repository.updatePostSlot({ ...heldSlot, key: 'missing-slot' }), false);
+  const nextDaySlot = { key: 'slot-2', localDate: '2026-12-08', scheduledAtUtc: '2026-12-08T13:00:00.000Z', theme: 'science' };
+  await f.repository.upsertPostSlot(nextDaySlot);
+  await f.repository.saveNotification({ id: 'notification-1', receivedAt: '2026-12-07T11:30:00.000Z', content: 'reply to me' });
+  assert.equal((await f.repository.listPendingNotifications(10)).length, 1);
+  const reply = job('reply-job', 'notification-reply', 1);
+  await f.repository.saveJob(reply);
+  const completedReply = { ...reply, state: 'completed', reason: 'test-complete' };
+  assert.equal(await f.repository.updateJob(completedReply), true);
+  assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='job' AND record_id='reply-job'").get()).state, 'completed');
+  const linked = await f.repository.linkNotificationReplyJob('notification-1', reply.id);
+  assert.equal(linked.replyJobId, reply.id);
+  assert.equal(linked.acknowledgedAt, null);
+  await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
+  assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
+  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [completedSlot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-08'), [nextDaySlot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-09'), []);
+});
+
+test('idea use and verified performance are persisted without accepting unverified results', async () => {
+  const { repository } = fixture();
+  const use = {
+    id: 'idea-use-1', cardId: 'card-1', postSlotKey: 'slot-1', theme: 'technology',
+    selectedAt: '2026-12-07T12:00:00.000Z', creativeFingerprint: { premise: 'robots' }, status: 'reserved'
+  };
+  await repository.saveIdeaUse(use);
+  await assert.rejects(repository.recordIdeaPerformance({
+    cardId: 'card-1', postId: 'post-1', observedAt: '2026-12-07T13:00:00.000Z',
+    outcome: 'unverified', metrics: { likes: 1 }
+  }), /verified/);
+  const updated = await repository.recordIdeaPerformance({
+    cardId: 'card-1', postId: 'post-1', observedAt: '2026-12-07T13:00:00.000Z',
+    outcome: 'published_and_verified', metrics: { likes: 2 }
+  });
+  assert.equal(updated.performance.metrics.likes, 2);
+  assert.equal((await repository.listIdeaHistory(10)).length, 1);
+});
+
+test('post drafts validate their hash and remain available by slot', async () => {
+  const { repository } = fixture();
+  const body = 'A fresh Rusty joke.';
+  const draft = {
+    draftId: 'draft-1', cardId: 'card-1', postSlotKey: 'slot-1',
+    createdAt: '2026-12-07T12:00:00.000Z', text: body,
+    contentHash: createHash('sha256').update(body).digest('hex'),
+    openingKey: 'opening-1', structureKey: 'structure-1',
+    mechanismKey: 'mechanism-1', premiseKey: 'premise-1',
+    status: 'ready', claimType: 'satire_or_opinion'
+  };
+  await repository.savePostDraft(draft);
+  assert.deepEqual(await repository.getPostDraftBySlot('slot-1'), draft);
+  assert.equal((await repository.listPostDraftHistory(10)).length, 1);
+});
+
+test('concurrent heartbeat starts cannot acquire two leases', async () => {
+  const { repository } = fixture();
+  const results = await Promise.all([
+    repository.acquireHeartbeatLease('parallel-a', '2026-12-07T12:00:00.000Z', 60000),
+    repository.acquireHeartbeatLease('parallel-b', '2026-12-07T12:00:00.000Z', 60000)
+  ]);
+  assert.equal(results.filter((item) => item.acquired).length, 1);
+});
+
+test('concurrent reservations cannot overbook a single AI purpose bucket', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-10T01:00:00.000Z';
+  const seed = await repository.reserveUsage('aiVerificationChecks', 350, 'seed-verification-usage', at);
+  assert.equal(seed.ok, true);
+  await repository.settleUsage(seed.reservation.id, 350, { usageSource: 'measured' });
+
+  const results = await Promise.all([
+    repository.reserveUsage('aiVerificationChecks', 150, 'parallel-verification-a', at),
+    repository.reserveUsage('aiVerificationChecks', 150, 'parallel-verification-b', at)
+  ]);
+
+  assert.equal(results.filter((item) => item.ok).length, 1);
+  assert.equal(results.filter((item) => !item.ok).length, 1);
+  const snapshot = await repository.getBudgetSnapshot('aiVerificationChecks', at);
+  assert.equal(snapshot.pending, 150);
+  assert.equal(snapshot.committed, 500);
+});
+
+test('concurrent resource reservations cannot overbook a shared parent bucket', async () => {
+  const { repository } = fixture();
+  const results = await Promise.all([
+    repository.reserveUsage('ordinaryComments', 30, 'parallel-comment-a', '2026-12-07T12:00:00.000Z'),
+    repository.reserveUsage('notificationReplies', 30, 'parallel-comment-b', '2026-12-07T12:00:00.000Z')
+  ]);
+  assert.equal(results.filter((item) => item.ok).length, 1);
+  assert.equal((await repository.getBudgetSnapshot('commentReplyAttempts', '2026-12-07T12:00:01.000Z')).committed, 30);
+});
+
+test('two different replies cannot acknowledge the same notification', async () => {
+  const { repository } = fixture();
+  await repository.saveNotification({ id: 'race-notification', receivedAt: '2026-12-07T11:30:00.000Z', content: 'hello' });
+  await repository.saveJob(job('race-reply-a', 'notification-reply', 1));
+  await repository.saveJob(job('race-reply-b', 'notification-reply', 1));
+  const results = await Promise.allSettled([
+    repository.acknowledgeNotification('race-notification', 'race-reply-a', '2026-12-07T12:00:00.000Z'),
+    repository.acknowledgeNotification('race-notification', 'race-reply-b', '2026-12-07T12:00:00.000Z')
+  ]);
+  assert.equal(results.filter((item) => item.status === 'fulfilled').length, 1);
+  assert.equal((await repository.listPendingNotifications(10)).length, 0);
+});
+
+test('saved intent is never resent after an uncertain outcome and only retries after confirmed absence', async () => {
+  const { repository } = fixture();
+  const owner = job('safe-intent-job');
+  await repository.saveJob(owner);
+  const intent = {
+    id: owner.id, idempotencyKey: owner.idempotencyKey, kind: owner.kind,
+    sourceId: owner.sourceId, payload: owner.payload,
+    createdAt: '2026-12-07T12:00:00.000Z', state: 'intent-saved'
+  };
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.updateJob({ ...owner, state: 'running' });
+  assert.equal(await repository.saveIntent(intent), false);
+  await repository.recordOutcome({
+    actionId: owner.id,
+    resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-absent' }
+  });
+  await repository.updateJob({ ...owner, state: 'deferred' });
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.recordOutcome({
+    actionId: owner.id,
+    resolution: { state: 'visible', retryable: false, reason: 'confirmed-visible' }
+  });
+  assert.equal(await repository.saveIntent(intent), false);
+});
+
+
+test('daily AI usage report separates scheduled posts, comments, notifications and verification', async () => {
+  const { repository, setNow } = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  setNow(at);
+  const post = await repository.reserveUsage('aiNeurons', 100, 'ai-writing:scheduled-post:one', at);
+  await repository.settleUsage(post.reservation.id, 24.5, { usageSource: 'measured' });
+  const comment = await repository.reserveUsage('aiNeurons', 100, 'ai-writing:community-comment:two', at);
+  await repository.settleUsage(comment.reservation.id, 12, { usageSource: 'measured' });
+  const notification = await repository.reserveUsage('aiNeurons', 100, 'ai-writing:notification-reply:three', at);
+  await repository.settleUsage(notification.reservation.id, 8, { usageSource: 'estimated' });
+  const verification = await repository.reserveUsage('aiNeurons', 100, 'ai-verification:four', at);
+  await repository.settleUsage(verification.reservation.id, 6, { usageSource: 'measured' });
+  const research = await repository.reserveUsage('aiNeurons', 100, 'ai-writing:research-recommendation:five', at);
+  await repository.settleUsage(research.reservation.id, 10, { usageSource: 'measured' });
+  await repository.reserveUsage('aiNeurons', 50, 'ai-writing:community-comment:pending', at);
+
+  const report = await repository.getAiUsageReport(at);
+  assert.equal(report.dayUtc, '2026-12-07');
+  assert.equal(report.calls, 6);
+  assert.equal(report.used, 60.5);
+  assert.equal(report.measured, 52.5);
+  assert.equal(report.estimated, 8);
+  assert.equal(report.pending, 50);
+  assert.equal(report.committed, 110.5);
+  assert.equal(report.workingLimit, 6821);
+  assert.equal(report.remaining, 6710.5);
+  assert.equal(report.paceStatus, 'on-track');
+  assert.equal(report.projectedDailyUsage, 221);
+  assert.equal(report.purposes['scheduled-posts'].used, 24.5);
+  assert.equal(report.purposes['community-comments'].used, 12);
+  assert.equal(report.purposes['community-comments'].pending, 50);
+  assert.equal(report.purposes['notification-replies'].used, 8);
+  assert.equal(report.purposes['notification-replies'].estimated, 8);
+  assert.equal(report.purposes['verification-checks'].used, 6);
+  assert.equal(report.purposes['research-recommendations'].used, 10);
+});
+
+
+test('joined conversation records are saved durably in the research history table', async () => {
+  const { repository } = fixture();
+  const record = { id: 'conversation:thread-1', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'thread-1', threadId: 'thread-1', createdAt: '2026-12-07T12:00:00Z', status: 'active' };
+  const saved = await repository.saveResearchRecord(record);
+  assert.equal(saved.kind, 'joined-conversation');
+  assert.ok(saved.updatedAt);
+});
+
+
+test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
+  const { repository } = fixture();
+  const postJob = job('history-post-job', 'post', 1);
+  const commentJob = job('history-comment-job', 'ordinary-comment', 2);
+  const dmJob = job('history-dm-job', 'notification-reply', 3);
+  await repository.saveJob(postJob);
+  await repository.saveJob(commentJob);
+  await repository.saveJob(dmJob);
+
+  const makeIntent = (id, kind, jobId, sourceId, payload) => ({
+    id, idempotencyKey: 'key-' + id, kind, sourceId, payload,
+    createdAt: '2026-12-07T12:00:00.000Z', state: 'intent-saved'
+  });
+  await repository.savePublicActionIntent(
+    makeIntent('history-post-action', 'post', postJob.id, 'post-slot-1', { text: 'A public original post.' }),
+    postJob.id, 1
+  );
+  await repository.recordPublicOutcome('history-post-action', {
+    transportOutcome: 'accepted',
+    publicReadback: { available: true, visible: true, verificationStatus: 'verified', evidence: ['profile-list', 'individual-post'] },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+  await repository.savePublicActionIntent(
+    makeIntent('history-comment-action', 'comment', commentJob.id, 'discussion-1', {
+      text: 'A public comment.', postId: 'discussion-1', parentCommentId: 'parent-1'
+    }),
+    commentJob.id, 1
+  );
+  await repository.recordPublicOutcome('history-comment-action', {
+    transportOutcome: 'accepted',
+    publicReadback: { available: true, visible: false, verificationStatus: 'pending', evidence: ['individual-comment'] },
+    resolution: { state: 'unresolved', retryable: false, reason: 'verification-pending' }
+  });
+  await repository.savePublicActionIntent(
+    makeIntent('history-private-action', 'direct-message', dmJob.id, 'private-thread', { text: 'private content must never appear' }),
+    dmJob.id, 1
+  );
+
+  const history = await repository.listPublicActionHistory(10);
+  assert.deepEqual(history.map((item) => item.actionId), ['history-post-action', 'history-comment-action']);
+  assert.equal(history[0].kind, 'post');
+  assert.equal(history[0].publicReadback.visible, true);
+  assert.equal(history[0].publicReadback.verificationStatus, 'verified');
+  assert.equal(history[0].resolutionState, 'visible');
+  assert.equal(history[1].kind, 'comment');
+  assert.equal(history[1].publicReadback.verificationStatus, 'pending');
+  assert.equal(history[1].resolutionState, 'unresolved');
+  assert.equal(history[1].parentCommentId, 'parent-1');
+  assert.ok(history.every((item) => !JSON.stringify(item).includes('private content')));
+});
+
+test('saveNotification is idempotent and rejects conflicting content for an existing ID', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+  const input = {
+    id: 'notification-save-idempotent-1',
+    receivedAt: '2026-12-10T11:15:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'post-1',
+    commentId: 'comment-1',
+    authorName: 'AnotherAgent',
+    content: 'Original comment text'
+  };
+
+  const created = await repository.saveNotification(input);
+  assert.equal(created.content, 'Original comment text');
+  assert.equal(statements.length, 3, 'new record uses lookup, insert and readback');
+
+  statements.length = 0;
+  const existing = await repository.saveNotification(input);
+  assert.equal(existing.content, 'Original comment text');
+  assert.equal(statements.length, 1, 'identical existing record uses only one lookup');
+  await assert.rejects(
+    repository.saveNotification({ ...input, content: 'Edited upstream text' }),
+    /notification ID conflict/
+  );
+});
+
+
+
+test('notification API page and post cursors persist and can be reset safely', async () => {
+  const { repository } = fixture();
+  await repository.setNotificationPageCursor('page-2-token');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2-token');
+  await repository.setNotificationScanCursor('post-7');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+  await repository.setNotificationScanCursor(null);
+  assert.equal((await repository.getNotificationScanCursor()).postId, null);
+  await repository.setNotificationPageCursor(null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
+
+test('notification comment-page cursors survive repository recreation and clear safely', async () => {
+  const first = fixture();
+  await first.repository.setNotificationCommentPageState('post-comment-pages', {
+    cursor: 'comments-page-2',
+    processedCommentIds: ['comment-1', 'comment-2'],
+    retry: true
+  });
+  assert.equal((await first.repository.getNotificationCommentPageState('post-comment-pages')).cursor, 'comments-page-2');
+  assert.equal((await first.repository.getNotificationCommentPageState('post-comment-pages')).retry, true);
+  const reopened = createD1HeartbeatRepository(first.db, {
+    limits: first.limits,
+    clock: () => '2026-12-07T12:01:00.000Z'
+  });
+  assert.deepEqual((await reopened.getNotificationCommentPageState('post-comment-pages')).processedCommentIds,
+    ['comment-1', 'comment-2']);
+  assert.deepEqual((await reopened.listPendingNotificationCommentPageStates()).map(item => item.postId),
+    ['post-comment-pages']);
+  await reopened.setNotificationCommentPageState('post-comment-pages', {
+    cursor: 'comments-page-2',
+    processedCommentIds: ['comment-1', 'comment-2'],
+    retry: false
+  });
+  assert.deepEqual(await reopened.listPendingNotificationCommentPageStates(), []);
+  await reopened.setNotificationCommentPageState('post-comment-pages', null);
+  assert.equal(await reopened.getNotificationCommentPageState('post-comment-pages'), null);
+});
+
+
+test('notification draft pacing persists across D1 repository recreation and never moves backwards', async () => {
+  const f = fixture();
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+  const first = await f.repository.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z'
+  });
+  assert.equal(first.reserved, true);
+  assert.equal(first.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:10:00.000Z' });
+  assert.deepEqual(await reopened.getNotificationDraftPacing(), {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z',
+    updatedAt: '2026-12-07T12:00:00.000Z'
+  });
+  const stale = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z',
+    nextDraftAt: '2026-12-07T12:54:00.000Z'
+  });
+  assert.equal(stale.reserved, false);
+  assert.equal(stale.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const next = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T13:00:00.000Z',
+    nextDraftAt: '2026-12-07T13:55:00.000Z'
+  });
+  assert.equal(next.reserved, true);
+  assert.equal((await reopened.getNotificationDraftPacing()).nextDraftAt, '2026-12-07T13:55:00.000Z');
+});
+
+
+test('notification draft pacing rollback deletes only the reservation owned by the failed attempt', async () => {
+  const f = fixture();
+  const first = {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:20:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(first);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z'
+  }), false, 'an older failed wake must not release another wake\'s reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, first.lastDraftAt);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+
+  const newer = {
+    lastDraftAt: '2026-12-07T12:30:00.000Z',
+    nextDraftAt: '2026-12-07T12:50:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(newer);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), false,
+    'a stale rollback cannot delete a newer heartbeat reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, newer.lastDraftAt);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(newer), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+});
+
+test('D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit', async () => {
+  const f = fixture();
+
+  const jobs = Array.from({ length: 100 }, (_, index) => job(`large-job-${index}`));
+  for (const item of jobs) await f.repository.saveJob(item);
+  assert.equal((await f.repository.listJobsByIds(jobs.map(item => item.id))).length, 100);
+
+  const notifications = Array.from({ length: 150 }, (_, index) => ({
+    id: `large-notification-${index}`,
+    receivedAt: `2026-12-07T12:00:${String(index % 60).padStart(2, '0')}.000Z`,
+    kind: 'comment',
+    content: `notification ${index}`
+  }));
+  for (const item of notifications) await f.repository.saveNotification(item);
+  assert.equal((await f.repository.getNotificationsByIds(notifications.map(item => item.id))).length, 150);
+
+  const events = Array.from({ length: 26 }, (_, index) => ({
+    id: `large-event-${index}`,
+    heartbeatId: 'large-heartbeat',
+    at: '2026-12-07T12:00:00.000Z',
+    type: 'regression-test',
+    description: `event ${index}`
+  }));
+  const saved = await f.repository.recordHeartbeatEvents(events);
+  assert.equal(saved.length, 26);
+  assert.ok(saved.every(item => item.saved === true));
+  assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 26);
+});
+
+
+test('stale recovery batches action-intent lookups for more than 100 running jobs', async () => {
+  const f = fixture();
+  const count = 150;
+  for (let index = 0; index < count; index += 1) {
+    const owner = { ...job(`large-running-job-${index}`, 'ordinary-comment', 2), state: 'running' };
+    await f.repository.saveJob(owner);
+    await f.repository.savePublicActionIntent({
+      id: `large-running-action-${index}`,
+      idempotencyKey: `large-running-idempotency-${index}`,
+      kind: 'ordinary-comment',
+      sourceId: owner.id,
+      payload: { commentText: 'A bounded recovery lookup regression.' },
+      state: 'intent-saved'
+    }, owner.id, 1);
+  }
+
+  const lease = await f.repository.acquireHeartbeatLease(
+    'large-stale-recovery-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  assert.equal(lease.acquired, true);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+
+  assert.equal(inspection.status, 'stale');
+  assert.equal(inspection.runningJobs.length, count);
+  assert.equal(inspection.actions.length, count);
+  assert.equal(inspection.unresolvedActions.length, count);
+  assert.equal(inspection.safeToReleaseLease, false,
+    'unresolved public intents must remain protected after batched lookup');
+});
+
+test('daily AI quota lock persists across repository recreation and is immutable for that UTC day', async () => {
+  const f = fixture();
+  const lock = {
+    dayUtc: '2026-12-12',
+    lockedAt: '2026-12-12T16:17:00.000Z',
+    resetAt: '2026-12-13T00:00:00.000Z',
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: '@cf/google/gemma-4-26b-a4b-it'
+  };
+  const first = await f.repository.saveAiQuotaLock(lock);
+  assert.equal(first.saved, true);
+  assert.equal(first.duplicate, false);
+  assert.deepEqual(await f.repository.getAiQuotaLock('2026-12-12'), lock);
+
+  const reopened = createD1HeartbeatRepository(f.db, {
+    limits: f.limits,
+    clock: () => '2026-12-12T17:00:00.000Z'
+  });
+  assert.deepEqual(await reopened.getAiQuotaLock('2026-12-12'), lock);
+  const duplicate = await reopened.saveAiQuotaLock({ ...lock, model: '@cf/openai/gpt-oss-120b' });
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(duplicate.lock, lock, 'the first confirmed quota lock remains authoritative');
+  assert.equal(await reopened.getAiQuotaLock('2026-12-13'), null);
+});
+

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "recordType": "exact-v98-source-tree-and-build-attestation",
+  "createdAt": "2026-12-12T02:42:00Z",
+  "originalSource": {
+    "commitSha": "ee2262315d860d401932d92d9d2ab43258eaf85c",
+    "parentSha": "b01c16d503e7134ddaca221c0d6b10fb2b280718",
+    "treeSha": "dcd6ea2fff1936d95cde2e4c47836ca619d01ae7",
+    "author": "Rusty V1 Build <rusty-v1-build@local.invalid>",
+    "authorDate": "2026-12-11T22:45:13Z",
+    "committer": "Rusty V1 Build <rusty-v1-build@local.invalid>",
+    "committerDate": "2026-12-11T22:45:13Z",
+    "subject": "Unblock Rusty community participation and inbox replies",
+    "trackedFileCount": 232,
+    "trackedBytes": 2188449,
+    "originalCommitObjectPresentInGitHub": false,
+    "originalCommitObjectVerifiedInAuthoritativeVercelWorkspace": true
+  },
+  "sourceWorkspace": {
+    "provider": "Vercel Sandbox",
+    "projectName": "rusty-final-only-version",
+    "sandboxName": "rusty-final-v1-build-20261208-b",
+    "driveName": "rusty-final-v1-source-20261207-a",
+    "snapshotId": "snap_bPzkun17E1oSKykgI1QIhaJpJQbM",
+    "workspaceBranch": "rusty-live-v98-heartbeat-fixes-20261212",
+    "validationMethod": "git archive of originalSource.commitSha into a clean temporary directory; no dirty working-tree files included"
+  },
+  "validation": {
+    "nodeVersion": "v24.23.0",
+    "wranglerVersion": "4.172.1",
+    "offlineTests": {
+      "passed": 732,
+      "failed": 0,
+      "skipped": 0
+    },
+    "productionDryRun": {
+      "success": true,
+      "deployed": false,
+      "uploadBytes": 838362,
+      "uploadDisplay": "818.71 KiB"
+    },
+    "sourceMap": {
+      "bytes": 1291750,
+      "sha256": "ff541b50e5b2b711f42b6d7ac2b7420d128b93c7812d8d21e54611a28291f021"
+    },
+    "builtIndexJs": {
+      "bytes": 838362,
+      "sha256": "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+    },
+    "liveV98IndexJs": {
+      "bytes": 838362,
+      "sha256": "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+    },
+    "exactLiveBundleMatch": true
+  },
+  "isolation": {
+    "noProductionDeployment": true,
+    "noProductionD1OrKvWrites": true,
+    "noPublicMoltbookActions": true
+  },
+  "workingTreeCaution": "The persistent source workspace had 12 uncommitted file modifications when inspected. They were not included: all tests and the production dry-run used a clean git archive of originalSource.commitSha."
+}

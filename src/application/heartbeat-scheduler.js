@@ -1,0 +1,531 @@
+import { buildHeartbeatReport } from './heartbeat-reporting.js';
+import {
+  decideWorkerSchedule,
+  lockOperationModeUntilMidnight,
+  normalizeOperationModeState
+} from './operation-mode.js';
+
+function iso(value, label) {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new TypeError(`${label} must be a valid date`);
+  return new Date(ms).toISOString();
+}
+
+function logicalId(mode, slot) {
+  return `rusty-${mode}-${slot.replace(/[^0-9]/g, '')}`;
+}
+
+async function persist(repository, previous, next) {
+  const result = await repository.saveOperationModeState(next, previous.version ?? 0);
+  if (result?.saved !== true) throw new Error('operation mode save was not confirmed');
+  return result.state;
+}
+
+async function refreshHeartbeatReportFromEvents(repository, heartbeatId, updatedAt) {
+  if (typeof repository.getHeartbeatReport !== 'function' ||
+      typeof repository.saveHeartbeatReport !== 'function' ||
+      typeof repository.listHeartbeatEvents !== 'function') return;
+  const existing = await repository.getHeartbeatReport(heartbeatId);
+  if (!existing) return;
+  const events = await repository.listHeartbeatEvents(heartbeatId, 500);
+  const refreshed = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: existing.startedAt,
+    updatedAt,
+    finishedAt: existing.finishedAt ?? null,
+    stoppedAt: existing.stoppedAt ?? null,
+    status: existing.status,
+    scheduledSlot: existing.scheduledSlot ?? null,
+    events,
+    pendingWork: Array.isArray(existing.pendingWork) ? existing.pendingWork : [],
+    problems: Array.isArray(existing.problems) ? existing.problems : [],
+    resourceUsage: existing.resourceUsage ?? {},
+    profileCheck: existing.profileCheck ?? null,
+    evidence: existing.evidence ?? {}
+  });
+  await repository.saveHeartbeatReport({ ...existing, ...refreshed, updatedAt });
+}
+
+const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
+
+function logicalHeartbeatAgeLimit() { return MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS; }
+function logicalHeartbeatDeadlineReason() { return 'logical-heartbeat-slot-window-ended'; }
+const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
+
+async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
+  const note = reason === 'logical-heartbeat-start-time-unknown'
+    ? 'This heartbeat had no readable start time, so it was closed safely. Unfinished work remains queued or held.'
+    : reason === 'logical-heartbeat-slot-window-ended'
+      ? 'This online heartbeat reached the end of its 30-minute :15/:45 slot. Unfinished work remains queued or held for the next heartbeat.'
+      : 'This online heartbeat reached its 30-minute safety limit. Unfinished work remains queued or held for the next heartbeat.';
+  const next = {
+    ...previous,
+    activeLogicalHeartbeat: null,
+    lastLogicalHeartbeat: {
+      ...heartbeat,
+      status: 'completed-with-holds',
+      finishedAt: now,
+      reason
+    }
+  };
+  const saved = await persist(repository, previous, next);
+
+  if (typeof repository.getHeartbeatReport === 'function' &&
+      typeof repository.saveHeartbeatReport === 'function') {
+    try {
+      const report = await repository.getHeartbeatReport(heartbeat.id);
+      if (report && report.status === 'in-progress') {
+        const problems = Array.isArray(report.problems) ? report.problems : [];
+        await repository.saveHeartbeatReport({
+          ...report,
+          status: 'completed-with-holds',
+          finishedAt: now,
+          updatedAt: now,
+          statusText: note,
+          problems: [...problems, reason],
+          whatHappened: [report.whatHappened, note]
+            .filter(value => typeof value === 'string' && value.trim()).join(' ')
+        });
+      }
+    } catch { /* A report problem must not block the normal timetable. */ }
+  }
+  if (typeof repository.recordHeartbeatEvent === 'function') {
+    try {
+      await repository.recordHeartbeatEvent({
+        id: `${heartbeat.id}:logical-heartbeat-closed`,
+        heartbeatId: heartbeat.id,
+        at: now,
+        type: reason === 'logical-heartbeat-slot-window-ended' ? reason : 'logical-heartbeat-time-limit-reached',
+        description: note,
+        details: {
+          reason,
+          startedAt: heartbeat.startedAt ?? heartbeat.scheduledSlot ?? null,
+          ageMs: Number.isFinite(ageMs) ? ageMs : null,
+          unfinishedWorkPreserved: true
+        }
+      });
+    } catch { /* Event history must not block the normal timetable. */ }
+  }
+  return saved;
+}
+
+export async function runScheduledHeartbeatStep({
+  repository, runStep, at, wakeAt = at, runId = null
+}) {
+  if (!repository || typeof repository.getOperationModeState !== 'function' ||
+      typeof repository.saveOperationModeState !== 'function') {
+    throw new TypeError('persistent operation mode storage is required');
+  }
+  if (typeof runStep !== 'function') throw new TypeError('one-step heartbeat runner is required');
+  const now = iso(at, 'current time');
+  const wakeTime = iso(wakeAt, 'scheduled wake time');
+  const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
+  const wakeMinute = new Date(wakeSlot).getUTCMinutes();
+  const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
+  let original = normalizeOperationModeState(await repository.getOperationModeState(), now);
+  let active = original.activeLogicalHeartbeat ?? null;
+  let logicalHeartbeatClosed = false;
+  let logicalHeartbeatCloseReason = null;
+  if (active) {
+    // The scheduled slot is immutable across Worker restarts and continuations.
+    // A refreshed step-start time must not extend one heartbeat indefinitely.
+    const startedAtMs = Date.parse(active.scheduledSlot ?? active.startedAt ?? '');
+    const ageMs = Number.isFinite(startedAtMs) ? Date.parse(now) - startedAtMs : null;
+    const ageLimitMs = logicalHeartbeatAgeLimit(active.mode);
+    const closeReason = !Number.isFinite(startedAtMs)
+      ? 'logical-heartbeat-start-time-unknown'
+      : ageMs >= ageLimitMs ? logicalHeartbeatDeadlineReason() : null;
+    if (closeReason) {
+      logicalHeartbeatCloseReason = closeReason;
+      original = await closeAgedLogicalHeartbeat(
+        repository, original, active, now, closeReason, ageMs
+      );
+      active = null;
+      logicalHeartbeatClosed = true;
+      if (closeReason === 'logical-heartbeat-slot-window-ended' &&
+          Array.isArray(original.pendingNormalSlots)) {
+        const currentSlotMs = Date.parse(wakeSlot);
+        const remainingSlots = original.pendingNormalSlots.filter(slot => {
+          const slotMs = Date.parse(slot);
+          return Number.isFinite(slotMs) && slotMs >= currentSlotMs;
+        });
+        if (remainingSlots.length !== original.pendingNormalSlots.length) {
+          original = await persist(repository, original, {
+            ...original,
+            pendingNormalSlots: remainingSlots
+          });
+        }
+      }
+    }
+  }
+  // Cloudflare's scheduledTime is the authoritative slot even when the
+  // Worker starts a little late. Honour it for normal mode within a short
+  // delivery window; never replay a stale wake several minutes later.
+  const wakeLagMs = Date.parse(now) - Date.parse(wakeSlot);
+  const decisionAt = original.mode === 'online' &&
+    wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
+    ? wakeSlot : now;
+  let decision = decideWorkerSchedule(original, decisionAt, {
+    logicalHeartbeatActive: active !== null
+  });
+  // A :15/:45 wake that closes the previous 30-minute window owns the new
+  // profile slot. Never let a stale queued :30 slot steal that wake.
+  if (logicalHeartbeatClosed &&
+      logicalHeartbeatCloseReason === 'logical-heartbeat-slot-window-ended' &&
+      original.mode === 'online' && decisionAt === wakeSlot &&
+      (wakeMinute === 15 || wakeMinute === 45) &&
+      wakeSlot !== original.lastStartedSlot) {
+    decision = {
+      action: 'start-normal-heartbeat',
+      slot: wakeSlot,
+      state: { ...original, pendingNormalSlots: [], lastStartedSlot: wakeSlot }
+    };
+  }
+  if (!['start-normal-heartbeat', 'continue-logical-heartbeat'].includes(decision.action)) {
+    if (decision.state !== original) await persist(repository, original, decision.state);
+    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed };
+  }
+
+  let nextState = decision.state;
+  let heartbeat = active;
+  if (decision.action !== 'continue-logical-heartbeat') {
+    heartbeat = {
+      id: logicalId('online', decision.slot),
+      scheduledSlot: decision.slot,
+      startedAt: now,
+      mode: 'online'
+    };
+    nextState = { ...nextState, activeLogicalHeartbeat: heartbeat };
+  }
+  let persisted;
+  try {
+    persisted = await persist(repository, original, nextState);
+  } catch (error) {
+    if (!/operation mode update not confirmed/.test(String(error?.message ?? error))) throw error;
+
+    // A second Cron wake can read the same empty state before the first one
+    // saves its logical heartbeat. The winner owns this slot; the loser must
+    // yield safely rather than crashing or starting a duplicate heartbeat.
+    const latest = await repository.getOperationModeState();
+    const activeNow = latest.activeLogicalHeartbeat ?? null;
+    if (activeNow) {
+      const refreshed = decideWorkerSchedule(latest, decisionAt, { logicalHeartbeatActive: true });
+      if (refreshed.state !== latest) {
+        try {
+          await persist(repository, latest, refreshed.state);
+        } catch (queueError) {
+          if (!/operation mode update not confirmed/.test(String(queueError?.message ?? queueError))) throw queueError;
+          // Another wake has already advanced the same shared state. Its
+          // durable state wins; do not retry a public action from this wake.
+        }
+      }
+      return {
+        action: 'yield-to-active-heartbeat',
+        ran: false,
+        reason: 'another scheduled wake already owns the active heartbeat',
+        logicalHeartbeatId: activeNow.id,
+        state: await repository.getOperationModeState()
+      };
+    }
+
+    const claimedSlot = heartbeat?.scheduledSlot ?? decision.slot ?? null;
+    if (claimedSlot && (latest.lastStartedSlot === claimedSlot ||
+        latest.lastLogicalHeartbeat?.scheduledSlot === claimedSlot)) {
+      return {
+        action: 'yield-to-completed-heartbeat',
+        ran: false,
+        reason: 'another scheduled wake already claimed this slot',
+        logicalHeartbeatId: latest.lastLogicalHeartbeat?.id ?? null,
+        state: latest
+      };
+    }
+    throw error;
+  }
+  const workerRunId = runId ?? `${heartbeat.id}-worker-${now.replace(/[^0-9]/g, '')}`;
+  const heartbeatStartMs = Date.parse(heartbeat.scheduledSlot ?? heartbeat.startedAt ?? '');
+  const deadlineReason = logicalHeartbeatDeadlineReason(heartbeat.mode);
+  const deadlineAt = Number.isFinite(heartbeatStartMs)
+    ? new Date(heartbeatStartMs + logicalHeartbeatAgeLimit(heartbeat.mode)).toISOString() : null;
+
+  let result;
+  try {
+    result = await runStep({
+      runId: workerRunId,
+      logicalHeartbeatId: heartbeat.id,
+      scheduledSlot: heartbeat.scheduledSlot,
+      operationMode: heartbeat.mode,
+      isContinuation: decision.action === 'continue-logical-heartbeat',
+      wakeSlot,
+      workProfile,
+      requireCommentPerHeartbeat: ['a', 'b'].includes(workProfile),
+      commentConfirmedThisWake: (heartbeat.commentConfirmedWakeSlots ?? []).includes(wakeSlot),
+      researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
+      researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
+        .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
+        .map(item => item.profile),
+      notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
+      profileCheckSummary: heartbeat.profileCheckSummary ?? null,
+      deadlineAt,
+      deadlineReason
+    });
+  } catch (error) {
+    const reason = String(error?.message ?? 'unknown error').slice(0, 240);
+    const errorName = String(error?.name ?? 'Error').slice(0, 80);
+    // An unexpected step failure must be visible in the durable heartbeat
+    // history. Previously the whole agent paused but the actual cause vanished
+    // from the report, making the next recovery guesswork.
+    if (typeof repository.recordHeartbeatEvent === 'function') {
+      try {
+        await repository.recordHeartbeatEvent({
+          id: workerRunId + ':worker-step-failed',
+          heartbeatId: heartbeat.id,
+          at: now,
+          type: 'worker-step-failed',
+          description: 'Rusty recorded a heartbeat-step error and remains online: ' + reason,
+          details: {
+            workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
+            errorName, reason, operationMode: heartbeat.mode
+          }
+        });
+      } catch { /* Error telemetry must not hide the original failure. */ }
+    }
+    return {
+      action: 'step-error-kept-online',
+      ran: false,
+      logicalHeartbeatId: heartbeat.id,
+      operationMode: 'online',
+      reason,
+      errorName,
+      error
+    };
+  }
+
+  if (result?.logicalHeartbeatDeadlineReached === true) {
+    const deadlineFinishedAt = iso(
+      result?.heartbeatFinishedAt ?? result?.heartbeatReport?.finishedAt ?? now,
+      'heartbeat deadline completion time'
+    );
+    const latest2 = await repository.getOperationModeState();
+    if (latest2.activeLogicalHeartbeat?.id === heartbeat.id) {
+      const startMs = Date.parse(heartbeat.scheduledSlot ?? heartbeat.startedAt ?? '');
+      const ageMs = Number.isFinite(startMs) ? Date.parse(deadlineFinishedAt) - startMs : null;
+      await closeAgedLogicalHeartbeat(
+        repository,
+        latest2,
+        latest2.activeLogicalHeartbeat,
+        deadlineFinishedAt,
+        deadlineReason,
+        ageMs
+      );
+    }
+    return {
+      action: deadlineReason,
+      ran: true,
+      logicalHeartbeatClosed: true,
+      logicalHeartbeatId: heartbeat.id,
+      finishedAt: deadlineFinishedAt,
+      deadlineAt
+    };
+  }
+
+  const completedAt = iso(result?.heartbeatReport?.finishedAt ?? now, 'heartbeat step time');
+  const status = result?.heartbeatReport?.status ?? 'in-progress';
+  const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
+  let latest = await repository.getOperationModeState();
+  // A readback can discover a comment submitted in an earlier heartbeat.
+  // That proves visibility, but it must not satisfy this wake's fresh-comment
+  // requirement. Only a confirmed visible action that performed a public write
+  // during this worker step can mark the current wake as commented.
+  const commentConfirmedNow = Boolean(result?.job &&
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
+    result.resolution?.state === 'visible' &&
+    Number(result.publicWrites) > 0 &&
+    result.readbackOnlyRecovery !== true &&
+    result.reconciledExistingReservation !== true);
+  if (commentConfirmedNow && latest.activeLogicalHeartbeat?.id === heartbeat.id) {
+    const confirmedSlots = new Set(latest.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? []);
+    confirmedSlots.add(wakeSlot);
+    latest = { ...latest, activeLogicalHeartbeat: {
+      ...latest.activeLogicalHeartbeat,
+      commentConfirmedWakeSlots: [...confirmedSlots].slice(-48)
+    } };
+  }
+  // Persist the inbox result and its scheduled wake key. Repeated steps in one
+  // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
+    latest = {
+      ...latest,
+      activeLogicalHeartbeat: {
+        ...latest.activeLogicalHeartbeat,
+        profileCheckSummary: { ...result.profileCheck, wakeSlot }
+      }
+    };
+  }
+  const researchProfileAttempted = result?.researchProfileAttempted ??
+    (['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null);
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      ['a', 'b'].includes(researchProfileAttempted)) {
+    const profile = researchProfileAttempted;
+    const profileStatus = result.researchProfileStatus ??
+      (result.researchProfileCompleted === profile ? 'completed' : 'failed');
+    const previousRuns = latest.activeLogicalHeartbeat.researchProfileRuns ?? [];
+    const runKey = profile + ':' + wakeSlot;
+    const run = {
+      profile, wakeSlot, completedAt, status: profileStatus,
+      completed: result.researchProfileCompleted === profile,
+      summary: {
+        agentsFound: Number(result.research?.agentsFound ?? 0),
+        discussionsFound: Number(result.research?.discussionsFound ?? 0),
+        initialThreadsChecked: Number(result.research?.initialThreadsChecked ?? 0),
+        initialCommentsQueued: Number(result.research?.initialCommentsQueued ?? 0),
+        initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
+        feedItemsFound: Number(result.research?.feedItemsFound ?? 0),
+        feedScans: Number(result.research?.feedScans?.length ?? 0),
+        followJobsQueued: Number(result.research?.followJobsQueued ?? 0),
+        followCandidatesEligible: Number(result.research?.followCandidatesEligible ?? 0),
+        followPlanning: result.research?.followPlanning && typeof result.research.followPlanning === 'object'
+          ? {
+              status: result.research.followPlanning.status ?? null,
+              candidatesSeen: Number(result.research.followPlanning.candidatesSeen ?? 0),
+              followingNamesObserved: Number(result.research.followPlanning.followingNamesObserved ?? 0),
+              scoreQualified: Number(result.research.followPlanning.scoreQualified ?? 0),
+              evidenceQualified: Number(result.research.followPlanning.evidenceQualified ?? 0),
+              profilesChecked: Number(result.research.followPlanning.profilesChecked ?? 0),
+              candidatesEligible: Number(result.research.followPlanning.candidatesEligible ?? 0),
+              jobsQueued: Number(result.research.followPlanning.jobsQueued ?? 0),
+              candidatesHeld: Number(result.research.followPlanning.candidatesHeld ?? 0),
+              skipped: result.research.followPlanning.skipped && typeof result.research.followPlanning.skipped === 'object'
+                ? Object.fromEntries(Object.entries(result.research.followPlanning.skipped)
+                    .map(([key, value]) => [key, Number(value ?? 0)]))
+                : {}
+            }
+          : null,
+        warnings: Number(result.research?.warnings?.length ?? 0)
+      }
+    };
+    const researchProfileRuns = [...previousRuns.filter(item => profile + ':' + item.wakeSlot !== runKey), run].slice(-8);
+    const completedResearchProfiles = result.researchProfileCompleted === profile
+      ? [...new Set([...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? []), profile])]
+      : [...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? [])];
+    latest = { ...latest, activeLogicalHeartbeat: {
+      ...latest.activeLogicalHeartbeat, completedResearchProfiles, researchProfileRuns
+    } };
+  }
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      typeof result?.notificationSync?.available === 'boolean') {
+    latest = {
+      ...latest,
+      activeLogicalHeartbeat: {
+        ...latest.activeLogicalHeartbeat,
+        notificationSyncSummary: {
+          available: result.notificationSync.available,
+          checkedAt: completedAt,
+          reason: result.notificationSync.reason ?? null,
+          wakeSlot: result.notificationSync.wakeSlot ?? wakeSlot,
+          postsRemainingInPage: result.notificationSync.postsRemainingInPage === true,
+          commentPagesRemaining: result.notificationSync.commentPagesRemaining === true,
+          notificationPagesRemaining: result.notificationSync.notificationPagesRemaining === true,
+          paginationCursorUnavailable: result.notificationSync.paginationCursorUnavailable === true
+        }
+      }
+    };
+  }
+  let finalState = latest;
+
+  if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||
+      result?.result?.reason === 'three-comment-per-heartbeat-limit-reached') {
+    // The three-comment cap is per logical heartbeat. The remaining comments
+    // have been safely deferred to the next :15/:45 wake, so close this logical
+    // heartbeat now. Keeping it active would carry its exhausted counter into
+    // later Cron wakes and strand those deferred comments indefinitely.
+    finalState = {
+      ...latest,
+      activeLogicalHeartbeat: null,
+      lastLogicalHeartbeat: {
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status: 'completed-with-holds',
+        finishedAt: completedAt,
+        reason: 'three-comment-per-heartbeat-limit-reached'
+      }
+    };
+  } else if (status === 'allowance-exhausted') {
+    finalState = {
+      ...latest,
+      activeLogicalHeartbeat: null,
+      lastLogicalHeartbeat: {
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat), status, finishedAt: completedAt,
+        reason: 'daily allowance exhausted'
+      }
+    };
+    finalState = lockOperationModeUntilMidnight(finalState, completedAt);
+  } else if (status === 'completed') {
+    finalState = {
+      ...latest,
+      activeLogicalHeartbeat: null,
+      lastLogicalHeartbeat: {
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status, finishedAt: completedAt, reason: null
+      }
+    };
+  } else if (['completed-with-holds', 'held'].includes(status)) {
+    // A held public action is not a reason to stop Rusty altogether. The held
+    // job stays held (so an uncertain write cannot be repeated), while the
+    // same logical heartbeat can continue with independent safe work.
+    finalState = {
+      ...latest,
+      activeLogicalHeartbeat: latest.activeLogicalHeartbeat ?? heartbeat,
+      pausedAt: null,
+      pauseReason: null,
+      pausedFromMode: null
+    };
+  } else if (['paused', 'failed'].includes(status)) {
+    finalState = {
+      ...latest,
+      activeLogicalHeartbeat: latest.activeLogicalHeartbeat ?? heartbeat,
+      pausedAt: null,
+      pauseReason: null,
+      pausedFromMode: null
+    };
+  }
+
+  const savedState = await persist(repository, latest, finalState);
+  if (['a', 'b'].includes(researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
+    const profile = researchProfileAttempted;
+    const completed = result.researchProfileCompleted === profile;
+    try {
+      await repository.recordHeartbeatEvent({
+        id: heartbeat.id + ':research-profile:' + profile + ':' + wakeSlot,
+        heartbeatId: heartbeat.id, at: completedAt,
+        type: completed ? 'research-profile-completed' : 'research-profile-failed',
+        description: 'Research Profile ' + profile.toUpperCase() + (completed ? ' completed' : ' did not complete') + ' for scheduled wake ' + wakeSlot + '.',
+        details: {
+          workerRunId, wakeSlot, profile,
+          status: result.researchProfileStatus ?? (completed ? 'completed' : 'failed'), completed,
+          summary: (savedState.lastLogicalHeartbeat?.id === heartbeat.id
+            ? savedState.lastLogicalHeartbeat.researchProfileRuns
+            : savedState.activeLogicalHeartbeat?.id === heartbeat.id
+              ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
+        }
+      });
+      await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
+    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+  }
+  return {
+    action: decision.action,
+    ran: true,
+    logicalHeartbeatId: heartbeat.id,
+    workerRunId,
+    heartbeatStatus: status,
+    operationMode: savedState.mode,
+    firstOfficialHeartbeatAt: savedState.firstOfficialHeartbeatAt ?? null,
+    logicalHeartbeatClosed,
+    // The Cron wrapper needs these values at the top level to enforce the
+    // 21-second wait before a second step and avoid retrying uncertain writes.
+    publicWrites: Math.max(0, Number(result?.publicWrites ?? 0)),
+    ...(result?.conservativeWriteGapStartedAt
+      ? { conservativeWriteGapStartedAt: result.conservativeWriteGapStartedAt }
+      : {}),
+    result
+  };
+}
