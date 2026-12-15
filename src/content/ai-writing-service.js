@@ -768,13 +768,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         };
       }
     }
-   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = compactNotificationPrompt
+   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = purpose === 'notification-reply' && compactNotificationPrompt
       ? repairedCommentOutputLimit
       : Math.min(maxOutputTokens, purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
-      const notificationReplyRepair = compactNotificationPrompt;
+      const notificationReplyRepair = purpose === 'notification-reply' && compactNotificationPrompt;
       const repairPurpose = communityRepair ? 'community-comment-repair'
         : notificationReplyRepair ? 'notification-reply-repair' : purpose;
       // Community and notification repairs use separately capped daily lanes.
