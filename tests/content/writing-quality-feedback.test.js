@@ -60,8 +60,9 @@ test('the 99 percent draft SLO counts first-pass acceptance, not a repaired pass
     firstAttemptDiagnostics: { editorialReview: { total: 6, scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 0 } } }
   }, 'comment');
   assert.equal(repaired.sloEligible, true);
-  assert.equal(repaired.sloPass, false, 'a repaired draft is not a first-pass SLO success');
+  assert.equal(repaired.sloPass, true, 'legacy sloPass records eventual acceptance');
   assert.equal(repaired.sloFirstPass, false);
   assert.equal(repaired.sloFinalPass, true, 'final recovery remains separately visible');
+  assert.equal(repaired.sloFirstPass, false, 'the first-pass SLO excludes a repaired draft');
   assert.equal(repaired.sloRepairedPass, true);
 });
