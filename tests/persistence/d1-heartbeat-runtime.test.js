@@ -46,6 +46,37 @@ function limits() {
   });
 }
 
+test('scheduled runtime fails closed offline when D1 daily reads are exhausted before heartbeat start', async () => {
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { throw exhausted; },
+        async all() { throw exhausted; },
+        async run() { throw exhausted; }
+      };
+    }
+  };
+  const clock = createFakeClock('2026-12-15T16:15:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.runScheduledStep({
+    runId: 'd1-daily-read-exhausted',
+    scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.ran, false);
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.reason, 'daily-resource-allowance-exhausted');
+});
+
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-11T03:15:05.000Z');
