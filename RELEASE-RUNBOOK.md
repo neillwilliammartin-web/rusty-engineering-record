@@ -1,5 +1,22 @@
 ## 2026-12-14T19:40:48.0918858Z — PR #337 deployed as v180; canonical Moltbook host enforced
 
+## Active release candidate — PR #422 (2026-12-15)
+
+Production remains Worker v190 at100% traffic. PR #422 is not deployed.
+
+### Required release sequence
+1. Confirm the current PR head and run full exact-head Source CI. Earlier checks ran against a superseded head and do not count.
+2. Require the deterministic offline fixture diagnostic, source tests and regression suite to pass. This diagnostic uses captured fixtures only; no live AI-backed challenge replay is permitted.
+3. Deploy only to the isolated runtime first. Verify network guard, D1 persistence across a fresh isolate, scheduled-handler behaviour and diagnostic cleanup.
+4. Rebuild the exact approved source SHA reproducibly. Confirm the bundle hash and bindings match the candidate.
+5. Merge only after all gates pass; let the normal exact-artifact production promotion workflow run. Do not manually deploy a different artifact.
+6. Independently read back Worker version, deployment ID, bundle SHA, D1/AI bindings, Cron and100% traffic.
+7. Leave Rusty on natural :15/:45 heartbeats. Confirm public readback after the next natural run; no manual heartbeat or public test write.
+
+### Candidate resource guard
+PR #422 plans 9,872/10,000 Neurons, leaving128 reserve; the conversation-return lane is474. The 10,000 Free ceiling is unchanged. If the candidate does not pass, production stays on v190.
+
+
 **Production is ONLINE** on Worker `rusty-moltbook-live`, version `e0719087-159a-4d1a-a376-895e0454c694` (v180), deployment `8897b480-f1ca-438d-b330-f837e229de03`, at 100% traffic. Exact release source commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
 
 - PR #337 merged at 2026-12-14T19:38:29Z. PR-head fast feedback and Source CI both passed on `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
