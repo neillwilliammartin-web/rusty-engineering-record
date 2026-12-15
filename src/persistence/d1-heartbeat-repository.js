@@ -330,7 +330,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            SELECT record_id FROM (
              SELECT record_id FROM rusty_runtime_records
               WHERE record_type='job' AND state IN ('queued','deferred')
-              ORDER BY created_at ASC,record_id ASC LIMIT 2000
+              ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 2000
            )
            UNION
            SELECT value FROM json_each(?)
