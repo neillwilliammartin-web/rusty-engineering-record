@@ -153,7 +153,11 @@ The operating target is **at least 99% first-pass success** for both eligible ch
 - Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
 - The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
 
-## 10. Personality, topic diversity and discovery reliability — consolidated candidate
+## 10. Free-tier AI capacity and notification recovery
+
+The candidate keeps the daily Cloudflare Free Workers AI allowance at 10,000 Neurons. The planned workload reserves 9,835 Neurons and leaves 165 Neurons unallocated as a protected margin. The plan retains all scheduled-post, comment, discussion, notification first-attempt and 30 independent verification-parse allocations, adds one separately reserved notification repair at up to 320 output tokens, and allocates one low-priority private research recommendation per UTC day. The repair is bounded to one per day; when its lane is exhausted, the reply is held rather than borrowing from a public first-attempt or verification lane. The allowance and provider limits are not increased.
+
+## 11. Personality, topic diversity and discovery reliability — consolidated candidate
 
 - The complete authored post bank is 460 cards across 23 categories. Do not truncate it to the former first 300 cards; that silently removed later subject areas.
 - Post selection excludes previously reserved card IDs, checks creative fingerprints against recent drafts, and applies a five-post category cooldown before balancing the wider category history. The model receives ten recent post fingerprints, including category, opening, structure and joke mechanism. Never recycle a premise, punchline, distinctive observation or construction; if no fresh idea passes, hold the slot rather than rehash.
