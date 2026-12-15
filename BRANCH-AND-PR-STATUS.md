@@ -1,3 +1,17 @@
+# Branch / PR checkpoint — 2026-12-15T17:56:37Z
+
+- **Production live read-back:** Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron `15,45 * * * *`; D1 and AI bindings present.
+- **Resource lock:** Cloudflare Free daily D1 row-read allowance is exhausted. Do not query production D1 before `2026-12-16T00:00:00Z`. The persisted operation-mode row was not re-read in the last live check; preserve fail-closed OFFLINE handling until reset.
+- **Live/candidate difference:** deployed v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes the mandatory-comment gate, but it is not merged or deployed.
+- **Active candidate:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`, latest observed head `3800960ee97b22948599220dfc13771bd5d8b53d`, open and unmerged.
+- **Last fully green exact-source validation:** Source CI [49608222987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49608222987) passed 1,235/1,235 tests on head `1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`, exact-SHA acceptance proof, repeatable production build, artifact hashing, exact prebuilt upload dry-run and isolated build/runtime dry-runs. Fast feedback [49608223294](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49608223294) passed; offline verification regressions passed.
+- **Exact current head still needs a green rerun:** head `3800960...` includes later notification-expiry regression coverage and documentation updates. Source CI and fast feedback are pending; offline verification regression checks are running. Do not use the earlier green result as proof for the latest SHA.
+- **Candidate scope:** D1 migrations 0007/0008 and set-based history/stale-run reads; accurate D1-versus-AI lock reason; two-mode ONLINE/OFFLINE rules; safe no-comment heartbeat PASS/FAIL policy; shared 45/day comment/reply ceiling, 15/day notification lane cap, three per heartbeat and 21-second gap; 8/10 editorial gate; Gemma prompt and notification-reply wording; shared A/B voting/follow accounting; legacy notification expiry lookup; inert default Wrangler config and retired observation config.
+- **No production action:** migrations 0007/0008 are not applied. No production D1 query, Worker deployment, heartbeat replay, AI challenge replay or Moltbook public write has been performed for PR #479.
+- **Next:** finish exact-head CI; after midnight run isolated D1 migration and query-plan proof only. Do not merge or release until exact-head CI and isolated runtime/restart/cleanup proof pass. Then use the controlled automatic release route and independent Cloudflare read-back; measure natural heartbeats and account-wide D1 rows_read for a full UTC day before claiming the Free daily budget is sufficient.
+
+---
+
 # Branch / PR checkpoint — 2026-12-15T04:53:18Z
 
 - Production release branch baseline: `rusty-production-release-20261211` at `45a6f67b32d05be830414ca55cc70d2a95d6a715`; Cloudflare production is v184 (see current release snapshot).
