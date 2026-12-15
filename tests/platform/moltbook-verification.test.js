@@ -612,7 +612,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.equal(prompt.includes('99.00'), false);
