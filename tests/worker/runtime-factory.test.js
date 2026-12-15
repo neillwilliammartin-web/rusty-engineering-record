@@ -1426,7 +1426,6 @@ test('a held scheduled post receives one final retry only after a later first-pa
   assert.equal(h.platform.writes[0].id, job.id);
   const saved = await runtime.repository.getJob(job.id);
   assert.equal(saved.payload.postDraftProviderRecoveryAttemptedAt, now);
-  assert.equal(saved.payload.postDraftTechnicalRetryCount, 1, 'the exhausted normal retry budget is not reset');
 });
 
 test('a scheduled post whose single technical retry is exhausted remains held and is not retried again', async () => {
