@@ -998,25 +998,25 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
-              instruction: briefText(brief.instruction, 48),
+              instruction: briefText(brief.instruction, 30),
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
-                phrase: briefText(item?.phrase, 16), meaning: briefText(item?.meaning, 20)
+                phrase: briefText(item?.phrase, 12), meaning: briefText(item?.meaning, 14)
               })) : [],
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
-                kind: briefText(item?.kind, 20), guidance: briefText(item?.guidance, 36)
+                kind: briefText(item?.kind, 16), guidance: briefText(item?.guidance, 22)
               })) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 44), summary: briefText(item?.summary, 40)
+                title: briefText(item?.title, 32), summary: briefText(item?.summary, 24)
               })).filter(item => item.title || item.summary) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool)
-                ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 18) }))
+                ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
-              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 48)) } : {}),
+              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 32)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
-                text: briefText(item?.text, 32),
-                category: briefText(item?.category ?? item?.topicKey, 24),
-                jokeMechanism: briefText(item?.jokeMechanism, 24)
+                text: briefText(item?.text, 24),
+                category: briefText(item?.category ?? item?.topicKey, 16),
+                jokeMechanism: briefText(item?.jokeMechanism, 16)
               }))
             }
           : {
@@ -1097,9 +1097,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
         avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 2, 16),
-        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 3, 40),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 40),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 4, 48)
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 3, 24),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 24),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 4, 32)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
