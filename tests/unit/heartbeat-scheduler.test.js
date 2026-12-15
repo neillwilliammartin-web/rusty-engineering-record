@@ -236,21 +236,16 @@ test('live evidence never takes Rusty offline; only resource exhaustion can', as
   assert.equal(store.state.mode, 'online');
 });
 
-test('daily resource exhaustion is the only event that takes Rusty offline until midnight', async () => {
+test('a generic AI/lane allowance hold does not take the whole Worker offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T18:15:00.000Z',
     runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:15:20.000Z' } })
   });
-  assert.equal(result.operationMode, 'offline');
-  assert.equal(result.firstOfficialHeartbeatAt, '2026-12-08T00:15:00.000Z');
-  assert.equal(store.state.mode, 'offline');
-  const reset = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-08T00:00:00.000Z',
-    runStep: async () => { throw new Error('first official slot is 00:15'); }
-  });
-  assert.equal(reset.action, 'wait-for-normal-slot');
-  assert.equal(reset.state.mode, 'online');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'resource-lane-allowance-exhausted');
 });
 
 test('confirmed D1 daily row-read exhaustion takes Rusty offline without another D1 read', async () => {
