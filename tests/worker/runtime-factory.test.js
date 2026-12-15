@@ -955,6 +955,65 @@ test('notification reply writing uses the shared current research and Rusty crea
 });
 
 
+test('notification reply prompts use comment lessons and exclude post-only feedback', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: 'That autonomous kettle needs a manual switch, mate; clever robots still deserve a human fallback.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async url => {
+      const target = new URL(url);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'writing-draft-learning:post-only',
+    kind: 'writing-draft-learning', lane: 'writing-quality', status: 'rejected',
+    contentType: 'post', purpose: 'scheduled-post',
+    createdAt: '2026-12-08T12:04:00.000Z',
+    diagnosticReasons: ['post is too short']
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'writing-draft-learning:comment-only',
+    kind: 'writing-draft-learning', lane: 'writing-quality', status: 'rejected',
+    contentType: 'comment', purpose: 'community-comment',
+    createdAt: '2026-12-08T12:03:00.000Z',
+    diagnosticReasons: ['comment-not-useful']
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /Add a worthwhile observation/u);
+  assert.doesNotMatch(prompt, /at least 40 characters/u);
+});
+
 test('notification writer preserves the real reason when a generated draft is incomplete', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const runtime = createRustyWorkerRuntime(env({
