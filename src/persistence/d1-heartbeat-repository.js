@@ -786,6 +786,25 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse).filter((item)=>!item.acknowledgedAt);
     },
+    async listPendingNotificationsWithJobs(limit=100) {
+      const bounded=positive(limit,'limit',500);
+      const result=await all(`SELECT notification.payload_json AS notification_payload_json,
+          reply_job.payload_json AS linked_reply_job_payload_json
+        FROM rusty_runtime_records AS notification
+        LEFT JOIN rusty_runtime_records AS reply_job
+          ON reply_job.record_type='job'
+         AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
+        WHERE notification.record_type='notification' AND notification.state='pending'
+        ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`,bounded);
+      return result.map((row)=>{
+        const notification=parse({payload_json:row.notification_payload_json});
+        return notification.acknowledgedAt ? null : {
+          ...notification,
+          linkedReplyJob: row.linked_reply_job_payload_json
+            ? parse({payload_json:row.linked_reply_job_payload_json}) : null
+        };
+      }).filter(Boolean);
+    },
     async expireNotification(notificationId, at, reason = 'notification-reply-expired') {
       const id = text(notificationId, 'notificationId');
       const timestamp = iso(at ?? now(), 'expiredAt');
