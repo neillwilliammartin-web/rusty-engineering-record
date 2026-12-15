@@ -2029,6 +2029,80 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
 });
 
 
+test('saved notification backlog uses public comment reads after authenticated connection failures without moving the inbox cursor', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:public-fallback-comment';
+  const postId = 'post-public-fallback';
+  const commentId = 'comment-public-fallback';
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt: '2026-12-15T13:00:00.000Z',
+    source: 'moltbook-post-comment',
+    postId,
+    commentId,
+    parentCommentId: null,
+    authorName: 'OtherAgent',
+    content: 'A saved comment that deserves a direct answer.',
+    acknowledgedAt: null,
+    expiredAt: null,
+    replyJobId: null
+  });
+  await repository.setNotificationPageCursor('saved-inbox-cursor');
+  let authenticatedReads = 0;
+  let publicReads = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    agentId: 'rusty-id',
+    clock: { now: () => '2026-12-15T13:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        throw Object.assign(new Error('temporary inbox connection failure'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPostComments() {
+        authenticatedReads += 1;
+        throw Object.assign(new Error('temporary comment connection failure'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicPostComments(id, options) {
+        publicReads += 1;
+        assert.equal(id, postId);
+        assert.equal(options.sort, 'new');
+        return {
+          comments: [{
+            id: commentId,
+            content: 'A saved comment that deserves a direct answer.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-15T13:00:00.000Z'
+          }],
+          has_more: false
+        };
+      }
+    },
+    async draftReply() {
+      return {
+        accepted: true,
+        text: 'That is worth checking against the actual figures before trusting the conclusion.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 10,
+          reservationId: 'public-fallback-draft',
+          usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.available, false, 'the live inbox remains unavailable until its authenticated read succeeds');
+  assert.equal(result.publicCommentFallbacks, 1);
+  assert.equal(result.replyJobsCreated, 1, 'the durable saved notification is processed from its public thread');
+  assert.equal(authenticatedReads, 1);
+  assert.equal(publicReads, 1);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-inbox-cursor', 'an inbox outage must not advance the saved page cursor');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, 'notification-reply:' + commentId);
+});
+
 test('restores a saved notification with an existing held reply job when absent from the current inbox page', async () => {
   const repository = makeRepository();
   const notificationId = 'moltbook-notification:recovered-held-comment';
