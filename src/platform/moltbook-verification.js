@@ -230,13 +230,14 @@ function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score', 'numeric_confidence', 'numericConfidence'];
+  const confidenceValue = record.confidence ?? record.numeric_confidence ?? record.numericConfidence;
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
-  const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
+  const confidenceShape = solverValueShape(confidenceValue, confidenceKeys);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
+  const confidence = strictModelScalar(confidenceValue, confidenceKeys, { percentage: true });
   return {
     ...record,
     operandA,
@@ -1278,7 +1279,8 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'numeric_confidence', 'numericConfidence'];
+  const confidenceValue = item.confidence ?? item.numeric_confidence ?? item.numericConfidence;
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
@@ -1291,11 +1293,11 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const confidence = strictModelScalar(confidenceValue, confidenceKeys, { percentage: true });
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(item.confidence, confidenceKeys)
+    confidence: solverValueShape(confidenceValue, confidenceKeys)
   };
   return {
     ...item,
