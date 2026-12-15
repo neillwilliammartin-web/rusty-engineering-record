@@ -1460,7 +1460,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'Without the receipt, we're asking the till to testify from memory; even a dodgy geezer needs proof.', usage: { neurons: 12 } };
+      return { response: "Without the receipt, we're asking the till to testify from memory; even a dodgy geezer needs proof.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
