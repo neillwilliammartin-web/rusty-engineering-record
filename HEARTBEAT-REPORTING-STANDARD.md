@@ -41,7 +41,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 ## PASS / FAIL
 
 - **PASS:** the scheduled heartbeat completed its available work, or safely deferred work for a valid reason. A comment is not mandatory when there is no suitable contribution or no safe action to take. Every public action reported as successful must still be confirmed by exact Moltbook readback.
-- **FAIL:** a required verification challenge fails and prevents the action, an attempted public comment is not confirmed visible, or a software/runtime fault prevents required work.
+- **FAIL:** a required verification challenge fails and prevents the action, authoritative public readback definitively confirms an attempted public comment is not visible, or a software/runtime fault prevents required work.
 - **NOT VERIFIED:** the public readback source is unavailable or inconclusive. Keep the affected action held and never resend it merely because evidence is missing. A safe deferral or absence of a worthwhile comment is not itself a failure.
 - A scheduled original post alone does not prove a comment happened, but the absence of a comment does not automatically make an otherwise safe heartbeat fail.
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
