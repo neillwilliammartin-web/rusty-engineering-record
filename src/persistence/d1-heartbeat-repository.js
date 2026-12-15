@@ -10,6 +10,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'community-action-budget-transition-not-confirmed',
   'community-action-outcome-save-not-confirmed',
   'conversation-record-save-not-confirmed',
+  'followed-agent-record-save-not-confirmed',
   'community-action-recovery-could-not-be-confirmed',
   'public-action-outcome-uncertain',
   'public-action-intent-conflict',
@@ -205,8 +206,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           job.state IN ('queued','deferred')
           OR (
             job.state='held'
-            AND json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
-            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','follow-agent','thread-participation')
             AND EXISTS (
               SELECT 1 FROM rusty_runtime_records AS intent
               WHERE intent.record_type='action_intent'
@@ -241,7 +241,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',')}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
@@ -431,8 +431,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             json_extract(job.payload_json,'$.reason') IN
               ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
             OR (
-              json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
-              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+              json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','follow-agent','thread-participation')
               AND EXISTS (
                 SELECT 1 FROM rusty_runtime_records AS intent
                 WHERE intent.record_type='action_intent'
@@ -478,7 +477,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',')}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
