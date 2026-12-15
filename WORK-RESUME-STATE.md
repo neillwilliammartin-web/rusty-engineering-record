@@ -1,3 +1,16 @@
+## Resume checkpoint — 2026-12-15T19:58Z — compact-prompt repair in CI
+
+- Candidate branch head: `359a62465c8ac8b93be5d92d05f1b9005de52263` (PR #479 remains open/unmerged).
+- Latest source fix in `src/content/ai-writing-service.js`: compact reduction now preserves the explicit full craft-only instruction on a retained verified example, rather than replacing it with the ambiguous `Craft only; never copy.` phrase. This is specifically intended to fix the post-example instruction regression while keeping the example text bounded.
+- Fresh exact-head CI runs are queued/in progress for source, fast feedback and offline verification: source [49633680614](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49633680614), fast [49633680700](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49633680700), verification [49633680605](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49633680605). Do not treat any as passing until completed.
+- Latest preceding full-suite result on head `72799f93`: 1,273/1,288 pass, 15 failures. Prompt-specific causes confirmed: recent style-guard strings truncated (e.g. `because-led explanation` became `because-led expl`); verified reply examples and fresh research cues dropped during compact fitting; source/test prompt wording mismatch. The compact repair only addresses the example instruction reduction so far; it does not claim to resolve all 15.
+- Other failures remain: D1 recovery and queued-action closure report held instead of processed/completed; scheduled-post and learning tests report deferred; disabled-action/readback timestamp paths held; comment accepted-opening evidence test; plus notification research/creative-context delivery.
+- Offline verification workflow separately fails the accepted-comment-opening full-text handoff regression. Keep the dual parser's strict evidence checks; do not weaken verification.
+- Production remains Worker v206 at 100% traffic. No deployment, production migration, manual heartbeat, replay, or public action performed.
+- Next step: inspect completed exact-head CI, repair remaining failures by root cause, and repeat exact-head CI. Only then continue isolated D1 migration/query-plan and fresh-isolate restart proof. Release remains blocked.
+
+---
+
 ## Resume checkpoint — 2026-12-15T19:55Z
 
 ### Current audit status and exact release boundary
