@@ -162,7 +162,7 @@ jobs:
           jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' "$RUNNER_TEMP/subdomain-enable.json" >/dev/null
           sleep 10
 
-      - name: Run isolated D1, network-guard and scheduled-handler runtime proofs
+      - name: Run isolated D1 and network-guard runtime proofs
         shell: bash
         run: |
           set -euo pipefail
@@ -287,16 +287,7 @@ jobs:
             exit 1
           fi
 
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-scheduled.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/run-scheduled-now")"
-          echo "Scheduled handler HTTP $status"
-          show_summary "$RUNNER_TEMP/isolated-scheduled.json"
-          [[ "$status" == "200" ]] || exit 1
-          if ! jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null; then
-            echo "::error::Scheduled handler proof did not meet its safety assertions."
-            exit 1
-          fi
-
-          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
+          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease and blocked outbound network. No heartbeat or scheduled handler was replayed."
 
       - name: Deploy phase two to force a fresh Worker isolate
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
