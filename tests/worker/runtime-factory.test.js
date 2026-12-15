@@ -695,7 +695,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
   assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, build a fresh comic turn from its approved premise/);
-  assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
+  assert.match(aiCalls[0].input.messages[0].content, /Target 8\\/10 without forcing 2\\/2 everywhere/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /comedian-technique|comedy-technique/);
