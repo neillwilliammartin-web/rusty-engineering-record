@@ -74,7 +74,7 @@ const ARITHMETIC_CASES = Object.freeze([
 const EVERYDAY_COMMENT_SCENES = Object.freeze([
   'the queue has appointed itself manager; the daft thing runs a tighter ship',
   'the kettle has joined the meeting; at least someone knows when to stop',
-  'the lift wants an apology; shame it still skips my floor',
+  'the lift has appointed itself floor manager; it still skips my floor',
   'the printer filed a complaint; the bloody thing finally has a point',
   'the pub quiz banned common sense; that committee has gone too far',
   'the hedge claimed the pavement; cheeky little shrub needs a permit',
