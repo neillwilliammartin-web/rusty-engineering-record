@@ -915,7 +915,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Avoid inspiration IDs; change comic device/i
+      ? /obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i
       : /Avoid inspiration IDs; change comic device/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening and angle|Vary the opening and structure/i);
