@@ -456,6 +456,32 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36)
     };
   }
+  if (compactNotificationPrompt && maxChars > 300 && maxChars <= 480) {
+    // Notification replies have a 1,800-character total input ceiling. Keep
+    // one verified reply example and one short, relevant research cue ahead of
+    // optional vocabulary, idea cards and raw history.
+    compact.instruction = briefText(source.instruction, 36);
+    compact.voice = [];
+    compact.rules = [];
+    compact.inspiration = [];
+    compact.cockneyVocabulary = [];
+    compact.ideaPromptPool = [];
+    compact.recentHistory = [];
+    compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
+      title: briefText(item.title, 32), summary: briefText(item.summary, 24)
+    })) : [];
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 56);
+    if (compact.recentStyleGuard) {
+      compact.recentStyleGuard = {
+        window: compact.recentStyleGuard.window,
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+      };
+    }
+    if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
+  }
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) compact.recentHistory = compact.recentHistory.slice(0, 1);
   if (JSON.stringify(compact).length > maxChars && compact.successfulExamples?.length) {
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
