@@ -793,7 +793,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, never over 25/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
-  assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
+  assert.match(requests[1].messages[0].content, /Use exactly one complete (?:8–18-word )?sentence for a notification reply/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -882,7 +882,7 @@ for (const scenario of [
       assert.match(repairPrompt, /PERSONALITY: cheeky British voice|WIT: add a thread-specific dry turn/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use one precise detail from this thread/i);
+      assert.match(repairPrompt, /one precise detail from this thread/i);
       assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from this thread/i);
@@ -963,7 +963,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /pair that consequence with one precise thread detail and an original, thread-specific dry comparison or fair contrast/i);
-      assert.match(firstPrompt, /For genuinely serious topics, do not force a gag; give a humane, plain-spoken observation with a useful implication/i);
+      assert.match(firstPrompt, /For genuinely serious topics, use a humane, plain-spoken observation with a useful implication without forcing a gag/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
       assert.match(firstPrompt, /explain necessary terms simply/i);
