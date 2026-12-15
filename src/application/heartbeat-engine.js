@@ -1143,7 +1143,17 @@ export async function runHeartbeat(input, ports) {
         (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
       recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
     }
-    return finish(input, ports, now, communityResult.status, communityResult);
+    let writingExampleSaved = null;
+    if (job.kind === 'thread-participation' && communityResult.resolution?.state === 'visible') {
+      writingExampleSaved = await persistVerifiedWritingExample(
+        ports, job, { id: job.id }, communityResult.publicReadback,
+        communityResult.publicReadbackEvidence, communityResult.resolution, now
+      );
+    }
+    return finish(input, ports, now, communityResult.status, {
+      ...communityResult,
+      ...(job.kind === 'thread-participation' ? { writingExampleSaved: writingExampleSaved === true } : {})
+    });
   }
 
   let savedIntent = null;
