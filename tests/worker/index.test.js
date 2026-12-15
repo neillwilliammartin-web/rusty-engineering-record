@@ -79,6 +79,7 @@ test('preflight reports the actual resource stored in a daily OFFLINE lock', asy
   });
   assert.equal(result.result.operationMode, 'offline');
   assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
+  assert.equal(result.result.reason, 'Cloudflare D1 daily row-read allowance exhausted');
 });
 
 test('unreadable or missing operation-mode state holds the invocation without declaring OFFLINE', async () => {
