@@ -2061,7 +2061,7 @@ test('saved notification backlog uses public comment reads after authenticated c
       },
       async getPostComments() {
         authenticatedReads += 1;
-        throw Object.assign(new Error('temporary comment connection failure'), { code: 'CONNECTION_FAILED' });
+        throw Object.assign(new Error('temporary comment upstream failure'), { code: 'HTTP_ERROR', status: 503 });
       },
       async getPublicPostComments(id, options) {
         publicReads += 1;
