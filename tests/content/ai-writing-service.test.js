@@ -863,7 +863,10 @@ for (const scenario of [
     assert.match(firstPrompt, /technical-helpdesk language|technical-helpdesk tone|technical explanation|Translate jargon into ordinary words|explain jargon plainly/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
-      assert.match(firstPrompt, /On ordinary topics, tie a cheeky observation, familiar everyday comparison or dry punchline to the exact detail/i);
+      assert.match(firstPrompt, /First-pass standard: answer the exact point; use one concrete detail from this comment/i);
+      assert.match(firstPrompt, /one useful reason or consequence/i);
+      assert.match(firstPrompt, /natural British judgement or contraction/i);
+      assert.match(firstPrompt, /dry contrast using but\/yet\/instead\/however/i);
       assert.match(firstPrompt, /do not merely (?:react or )?restate technical detail/i);
       assert.match(firstPrompt, /On serious topics, (?:do not force a joke; use a humane plain-spoken observation with a useful implication|use humane understatement, never forced humour)/i);
     }
