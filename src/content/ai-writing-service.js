@@ -572,7 +572,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 2 : 3)
         .map(item => briefText(item, 180)).filter(Boolean),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
+      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 1_500 ? 1 : 4).map(item => ({
         text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
@@ -660,10 +660,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
-      const briefBudget = Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
-        ? 450
-        : compactNotificationPrompt
-          ? Math.min(450, Math.max(150, Math.floor((inputLimit - 900) * 0.35)))
+      const briefBudget = compactNotificationPrompt
+        ? inputLimit <= 1_500 ? 150 : Math.min(650, Math.max(300, Math.floor((inputLimit - 800) * 0.4)))
+        : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
+          ? 450
           : compactDiscussionPrompt
             ? Math.min(900, Math.max(500, Math.floor((inputLimit - 900) * 0.5)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
@@ -676,7 +676,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         feedbackItems: compactNotificationPrompt ? (repairAttempt > 0 ? 4 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt > 0),
         preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
-        compactHistory: compactDiscussionPrompt || compactNotificationPrompt
+        compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
+        compactNotificationPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
       if (retainedWritingFeedbackRules.length && repairAttempt === 0) {
