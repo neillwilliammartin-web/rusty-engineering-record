@@ -1,4 +1,5 @@
 import { createScheduledHandler } from './scheduled-handler.js';
+import { D1_DAILY_ROW_READ_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
   const factory = runtimeFactory ??
@@ -11,13 +12,6 @@ function nextUtcMidnight(nowMs) {
   return new Date(Date.UTC(
     current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
   )).toISOString();
-}
-
-function isAccountWideD1ReadLock(resource) {
-  return typeof resource === 'string' &&
-    /\bd1\b/iu.test(resource) &&
-    /row[- ]read/iu.test(resource) &&
-    /daily/iu.test(resource);
 }
 
 function activeDailyAllowanceLock(state, nowMs) {
@@ -61,7 +55,7 @@ function d1ReadLimitPreflight(nowMs) {
       reason: 'Cloudflare D1 daily row-read allowance exhausted',
       offUntil: resetAt,
       resourceLock: {
-        resource: 'Cloudflare D1 daily row-read allowance',
+        resource: D1_DAILY_ROW_READ_RESOURCE,
         resetAt
       }
     }
