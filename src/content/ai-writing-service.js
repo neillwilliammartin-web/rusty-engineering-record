@@ -352,11 +352,11 @@ function fitCompactWritingBrief(value, maxChars, {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
         avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms,
-          compactNotificationPrompt ? 3 : 5, compactNotificationPrompt ? 16 : 24),
+          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 24 : 24),
         avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames,
-          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36),
+          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
-          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36),
+          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
         avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds,
           compactNotificationPrompt ? 3 : 6, 64)
       }
@@ -457,14 +457,14 @@ function fitCompactWritingBrief(value, maxChars, {
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
   }
-  if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard) {
+  if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard && maxChars <= 300) {
     compact.recentStyleGuard = {
       window: compact.recentStyleGuard.window,
       avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
@@ -473,28 +473,34 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36)
     };
   }
-  if (compactNotificationPrompt && maxChars > 300 && maxChars <= 480) {
+  if (compactNotificationPrompt && maxChars > 300 && maxChars <= 640) {
     // Notification replies have a 1,800-character total input ceiling. Keep
     // one verified reply example and one short, relevant research cue ahead of
     // optional vocabulary, idea cards and raw history.
     compact.instruction = briefText(source.instruction, 36);
     compact.voice = [];
     compact.rules = [];
-    compact.inspiration = [];
-    compact.cockneyVocabulary = [];
-    compact.ideaPromptPool = [];
+    compact.inspiration = Array.isArray(compact.inspiration) ? compact.inspiration.slice(0, 1).map(item => ({
+      kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 32)
+    })) : [];
+    compact.cockneyVocabulary = Array.isArray(compact.cockneyVocabulary) ? compact.cockneyVocabulary.slice(0, 1).map(item => ({
+      phrase: briefText(item.phrase, 14), meaning: briefText(item.meaning, 18)
+    })) : [];
+    compact.ideaPromptPool = Array.isArray(compact.ideaPromptPool) ? compact.ideaPromptPool.slice(0, 1).map(item => ({
+      category: briefText(item.category, 16)
+    })) : [];
     compact.recentHistory = [];
     compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
-      title: briefText(item.title, 32), summary: briefText(item.summary, 24)
+      title: briefText(item.title, 48), summary: briefText(item.summary, 40)
     })) : [];
     compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 56);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
@@ -1007,7 +1013,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(480, Math.max(400, Math.floor((inputLimit - 800) * 0.30)))
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(620, Math.max(620, Math.floor((inputLimit - 800) * 0.36)))
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1200,7 +1206,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool)
                 ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ tier: item.tier, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
               ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 32)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
@@ -1218,7 +1224,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ tier: item.tier, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 60)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
@@ -1289,10 +1295,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // reserved Neuron input lane without dropping the rolling cooldown.
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
-        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 2, 16),
-        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, repairAttempt > 0 ? 2 : 3, 24),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, repairAttempt > 0 ? 1 : 2, 24),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, repairAttempt > 0 ? 2 : 4, 32)
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 5, 24),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 5, 36),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 5, 36),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 6, 64)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
@@ -1320,13 +1326,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 480, {
+      compactBrief = fitCompactWritingBrief(compactBrief, 620, {
         instructionLimit: 36, feedbackLimit: 40, feedbackItems: 1,
         preserveFeedback: true, preserveHistory: false,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 900, {
+      compactBrief = fitCompactWritingBrief(compactBrief, 1_200, {
         instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
