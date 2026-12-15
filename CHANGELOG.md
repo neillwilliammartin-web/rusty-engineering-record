@@ -1,3 +1,15 @@
+## 15 December 2026 — Rusty policy-harmony audit (candidate only)
+
+- Removed the mandatory-new-comment-per-heartbeat completion/reporting gate. A valid no-op or safely held wake may complete without inventing irrelevant public activity; attempted public writes still require exact readback.
+- Removed the unused production comment-required setting and retired the obsolete `wrangler.live-observation.jsonc` config. Tests assert it cannot silently return.
+- Aligned the post-writer diagnostic threshold with the shared 8/10 editorial scoring constant.
+- Retained the actual exhausted Cloudflare resource in OFFLINE state and fixed scheduled preflight wording so D1 row-read exhaustion is not mislabelled as Workers AI Neuron exhaustion. AI-only exhaustion remains lane-specific.
+- Aligned README, AGENTS, heartbeat reporting standard, operator handbook, frozen specification and operations manual with current caps and operating modes.
+- Clarified that the 30-call verification budget includes both independent parses and any bounded retries/repairs.
+- Exact source CI and fast checks remain to be confirmed on the completed audit candidate. No production change, D1 mutation, deployment, heartbeat replay, challenge replay or public write.
+
+---
+
 ## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
 
 - Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
