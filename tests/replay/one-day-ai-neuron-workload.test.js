@@ -11,7 +11,7 @@ const NOW = '2026-12-08T23:59:00.000Z';
 function measuredNeurons(input, model) {
   const chars = (input.messages ?? []).reduce((sum, message) => sum + String(message.content ?? '').length, 0);
   const inputTokens = Math.ceil(chars / 4);
-  const responseTokens = input.max_completion_tokens ?? 120;
+  const responseTokens = input.max_completion_tokens ?? input.max_tokens ?? 120;
   const rates = model === '@cf/google/gemma-4-26b-a4b-it'
     ? { input: 0.009091, output: 0.027273 }
     : model === '@cf/openai/gpt-oss-20b'
@@ -29,9 +29,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const callNumber = calls.length;
-    const isVerification = input.max_completion_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
+    const isVerification = (input.max_completion_tokens ?? input.max_tokens) === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
     const systemText = String(input.messages?.[0]?.content ?? '');
-    const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_completion_tokens) === 256;
+    const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
