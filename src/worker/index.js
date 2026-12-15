@@ -102,7 +102,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         operationMode: 'offline',
         heartbeatStatus: 'allowance-exhausted',
         publicWrites: 0,
-        reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
+        reason: `${resourceLock.resource} exhausted`,
         offUntil: resourceLock.resetAt,
         resourceLock
       }
