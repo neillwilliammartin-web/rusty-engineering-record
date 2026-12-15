@@ -2368,12 +2368,10 @@ test('quarantines a repeated total-force challenge with no direction after two i
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt =>
-    (attempt.localCheckFailures?.includes('force-direction-ambiguous') || attempt.localCheckFailures?.includes('operation-evidence-not-recognised'))
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 
@@ -2990,9 +2988,9 @@ test('recognises the live lobster OCR spellings but still holds an ambiguous for
     verification_code: 'moltbook_verify_lobster_ocr', challenge_text: challengeText,
     expires_at: '2026-12-14T14:20:00.000Z' } } }, { actionId: 'live-lobster-ocr', kind: 'post' });
   assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0, 'an ambiguous vector direction must never be guessed');
-  assert.ok(result.verificationAttempts.some(attempt => attempt.localCheckFailures?.includes('force-direction-ambiguous')),
-    JSON.stringify(result.verificationAttempts));
 });
 
 
@@ -3039,13 +3037,10 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
     }
   } });
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt =>
-    attempt.localCheckFailures.includes('force-direction-ambiguous')
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
