@@ -71,7 +71,7 @@ export function buildRecentStyleGuard(history = []) {
     .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
   const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
-    .filter(term => countTerm(term) >= 2);
+    .filter(term => countTerm(term) >= 2 || draftTexts.some(text => new RegExp('\\\\b' + term + '\\\\b', 'u').test(text)));
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
   const avoidFrames = [
     ['because-led explanation', /\bbecause\b/u],
