@@ -1071,3 +1071,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Exact release source CI `49220669482`, isolated runtime/restart checks `49220669462`, and controlled production release `49221703662` all passed on the exact release commit.
 - Production D1/AI bindings and live-action setting were verified. Traffic is 100%; Cron remains `15,45 * * * *`. No D1 migration.
 - First natural wake after deployment: `rusty-online-20261214054500000`. Verify fresh public comment readback and challenge status from its real completion; do not manually trigger, replay or test with public actions.
+
+
+
+## 15 December 2026 — 09:15 heartbeat findings and UTC reset tests
+
+- Natural heartbeat `rusty-online-20261215091500000` completed at 09:17:07 UTC with `completed-with-holds`. The post AI provider failed; three community drafts were rejected (two editorial-quality failures, one output-limit failure); one older reply remained held for missing authoritative public readback; 12 notifications were discovered but none replied to.
+- Do not weaken the 8/10 draft gate to increase volume. Do not retry uncertain public actions. Treat the provider error as a provider failure unless actual quota evidence proves otherwise.
+- Candidate prompt refinement asks for a recognisable British voice and a specific dry comic turn on light/neutral topics, but plain useful wording on serious or technical topics. It must never force jokes, stock material or Cockney catchphrases.
+- Provider diagnostics now retain the safe provider error code alongside the failure class; never store raw provider messages or credentials.
+- UTC daily counters use a new date partition at 00:00 UTC. Regression tests cover AI Neuron and community-action allowances at 23:59:59 / 00:00:00, retaining historical rows and uncertain safety holds. Rolling-window rules and expiring holds remain independent.
+- Production promotion is still gated on exact source CI, isolated D1/network/scheduled-handler proof, fresh-isolate persistence, temporary diagnostic cleanup, then the controlled release workflow. A Cloudflare 1042 edge response may be retried only for the read-only isolated network self-test; do not add retries to public writes, D1 proof writes, or one-use challenge submissions.
