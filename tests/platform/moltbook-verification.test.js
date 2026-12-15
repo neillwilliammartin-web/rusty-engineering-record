@@ -2751,7 +2751,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     ] }] }]
   });
   assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
-  assert.ok(prompt.includes('Use a clear source operation cue; total force alone is not one.'));
+  assert.ok(prompt.includes('total alone is not an operation cue'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
