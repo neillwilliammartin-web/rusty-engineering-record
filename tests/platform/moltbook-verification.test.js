@@ -1070,7 +1070,6 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Require one clear complete cue; ignore names and partial OCR.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence 0.95 minimum. Never guess or mix dimensions.'));
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
  assert.match(prompt,/confidence 0.95 minimum/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
