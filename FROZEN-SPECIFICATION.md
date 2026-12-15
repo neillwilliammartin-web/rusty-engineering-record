@@ -85,9 +85,9 @@ Missed original-post slots should be recovered when capacity safely allows.
 
 Daily limits:
 
-- 25 community comments (ordinary and joined discussions)
-- 25 protected notification replies
-- Combined hard maximum: 50
+- 30 ordinary/community and joined-discussion comments (daily allocation)
+- 15 protected notification replies (daily allocation)
+- Combined hard maximum: 45
 - Notification reserve must not be borrowed by community comments by default
 
 ### Heartbeats
@@ -95,7 +95,7 @@ Daily limits:
 - 48 heartbeats per day
 - Scheduled at :15 and :45 each hour, UTC
 - Normally one public write per worker step
-- Maximum five community comments per logical heartbeat
+- Maximum three public comment/reply actions per logical heartbeat, shared across ordinary comments, joined-discussion comments and notification replies
 - Notification replies use their separate protected allowance; due original posts must not be starved
 - At least 21 seconds between public actions
 - Do not use a 42-second sleep inside a Cron invocation
@@ -142,7 +142,7 @@ Rules:
 - Use conservative budgets and avoid counting the same allowance twice.
 - Release unused AI reservations after completion, a definitive missed task, or the end of the daily period.
 - Daily accounting should use a clear 00:00–00:00 UTC window where applicable.
-- If a daily allowance is genuinely exhausted, lock only the work that depends on it. Explain the reason and the reset time. Do not unnecessarily disable unrelated safe work.
+- If a daily Cloudflare Free allowance is genuinely exhausted, use OFFLINE only for the confirmed resource-exhaustion lock and state the exact resource and UTC reset. D1 daily row-read exhaustion and Workers AI Neuron exhaustion must be distinguished accurately. Do not infer exhaustion from transient errors.
 
 Cloudflare’s applicable free CPU limit and previously observed CPU figures need proper verification. Do not confuse wall-clock time with actual CPU time.
 
