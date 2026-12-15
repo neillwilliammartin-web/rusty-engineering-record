@@ -940,7 +940,7 @@ test('controlled correction prompt includes the current local-check lesson and a
   assert.match(prompt, /Correct once from source/iu);
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
-  assert.ok(prompt.includes('qE quotes the exact final question.'));
+  assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /. '));
   assert.match(prompt, /return fresh JSON/iu);
 });
 
@@ -1072,7 +1072,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence 0.95 minimum. Never guess or mix dimensions.'));
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence 0.95 minimum/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1101,7 +1101,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
   assert.ok(prompt.includes('quote full noisy number phrases, units and counted nouns in aE/bE'));
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('qE quotes the exact final question. qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
+ assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.  qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence 0.95 minimum. Never guess or mix dimensions.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
@@ -1591,9 +1591,9 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 256);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /exactly 8 keys: operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
-  assert.match(captured.input.messages[0].content, /confidence is a decimal from 0.95 to 1/iu);
+  assert.match(captured.input.messages[0].content, /confidence 0.95–1/iu);
   assert.match(captured.input.messages[0].content, /no prose, markdown, error wrapper, extra keys or nested objects/iu);
-  assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
+  assert.match(captured.input.messages[0].content, /full noisy number phrases, units and counted nouns in aE/bE/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. Quote full noisy number phrases, units and counted nouns in aE/bE; never use units or dimensions alone.'));
 });
 
@@ -2755,7 +2755,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite, source-grounded numeric operands/u);
-  assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
+  assert.match(prompt, /full noisy number phrases, units and counted nouns in aE/bE/u);
   assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
