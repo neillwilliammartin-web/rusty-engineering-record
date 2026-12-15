@@ -1068,6 +1068,7 @@ export function createMoltbookHeartbeatPlatform({
       verified,
       remoteId: String(remoteId),
       verificationStatus,
+      threadListed: true,
       readbackSource,
       evidence: challengeNotRequired ? 'public-post-comment-and-no-challenge-required-confirmed'
         : (verified ? 'public-post-comment-and-verification-confirmed'
