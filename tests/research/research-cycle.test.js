@@ -255,6 +255,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 5_200);
+  assert.equal(writerInput.maxOutputTokens, 320);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
@@ -267,6 +268,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
   assert.match(writerInput.writingBrief.instruction, /one natural British personality marker/u);
   assert.match(writerInput.writingBrief.instruction, /one clear dry comic turn/u);
+  assert.match(writerInput.writingBrief.instruction, /take a clear point of view/u);
   assert.match(writerInput.writingBrief.instruction, /translate technical points into everyday British English/u);
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
@@ -724,6 +726,8 @@ test('research queues a selective follow from repeated evidence without requirin
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
 
+  // Fresh agent evidence must trigger follow planning even while the periodic timer is future-dated.
+  await repository.setSchedule('follow-planning', '2026-12-08T13:00:00.000Z');
   const first = await runAutonomousResearchCycle({
     now: '2026-12-08T12:00:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
