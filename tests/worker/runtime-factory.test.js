@@ -290,7 +290,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloVersion, 3);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
   assert.equal(firstRecord?.sloTargetPercent, 99);
@@ -1046,15 +1046,18 @@ test('two private research recommendations cannot consume the reserved capacity 
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 114);
+  const perRecommendation = recommendationBudget.workingLimit;
+  assert.equal(perRecommendation, 57);
 
-  for (let index = 0; index < 2; index += 1) {
-    const reserved = await runtime.repository.reserveUsage(
-      'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
-    );
-    assert.equal(reserved.ok, true);
-  }
+  const first = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:first', at
+  );
+  assert.equal(first.ok, true);
+  const second = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
+  );
+  assert.equal(second.ok, false, 'only one low-priority research recommendation is reserved per day');
+  assert.equal(second.reason, 'exhausted');
   const third = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
   );
