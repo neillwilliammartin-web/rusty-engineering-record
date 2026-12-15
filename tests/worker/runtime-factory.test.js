@@ -118,7 +118,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 522);
-  assert.equal(runtime.budgets.getBudgetSnapshot('aiScheduledPosts', now).dailyLimit, 600);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 600);
   assert.equal(verificationBudget.dailyLimit, 1_140);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
