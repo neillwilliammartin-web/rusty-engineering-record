@@ -1008,7 +1008,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /dry reversal, pointed understatement, absurdly specific comparison/i);
+  assert.match(prompt, /When humour fits, use a distinctive dry observation, absurdly specific comparison or fair cheeky challenge/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1398,7 +1398,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or question/i);
+  assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
@@ -1548,7 +1548,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
+  assert.match(prompt, /When humour fits, use a distinctive dry observation/i);
   assert.match(prompt, /When humour fits, use a distinctive dry observation, absurdly specific comparison or fair cheeky challenge/i);
   assert.match(prompt, /on serious topics, be useful and do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
