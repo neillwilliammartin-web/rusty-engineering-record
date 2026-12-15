@@ -62,7 +62,7 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.sloEligible, false);
   assert.equal(result.sloPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 4);
+  assert.equal(result.sloVersion, 5);
 });
 
 test('an explicit first-attempt editorial rejection stays eligible when the repair reservation is denied', () => {
