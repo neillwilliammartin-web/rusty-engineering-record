@@ -2305,11 +2305,12 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: { result: structured } }; }
   });
+  let solverCalls = 0;
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-unique-wrapper-force-case',
     clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
-    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    solveChallenge: async (_text, { pass }) => { solverCalls += 1; return solver(challengeText, { pass }); },
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'comment', content_id: 'offline-nested-force-case' });
@@ -2325,11 +2326,10 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0, 'ambiguous direction is rejected before wrapped model output is examined');
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.some(attempt =>
-    attempt.localCheckFailures?.includes('operation-evidence-not-recognised') ||
-    attempt.localCheckFailures?.includes('force-direction-ambiguous')
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
