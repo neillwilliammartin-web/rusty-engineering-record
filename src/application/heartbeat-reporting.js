@@ -5,7 +5,7 @@ const STATUS_TEXT = Object.freeze({
   paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
-  'allowance-exhausted': 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.'
+  'allowance-exhausted': 'A Cloudflare free daily resource allowance has been exhausted. Rusty remains offline until the UTC reset.'
 });
 
 function validTime(value, name) {
