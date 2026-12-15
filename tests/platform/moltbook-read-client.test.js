@@ -118,6 +118,19 @@ test('profile, home, feed, post, comments and search use documented read routes'
   assert.equal(fake.calls[7].url.searchParams.get('q'), 'agent memory');
 });
 
+test('public feed fallback uses the documented posts endpoint without an Authorization header', async () => {
+  const fake = fakeFetch([response({ success: true, posts: [{ id: 'post-1' }] })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  const result = await client.getPublicPosts({ sort: 'new', limit: 5, submolt: 'general' });
+  assert.equal(result.posts[0].id, 'post-1');
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
+  assert.equal(fake.calls[0].url.searchParams.get('sort'), 'new');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '5');
+  assert.equal(fake.calls[0].url.searchParams.get('submolt'), 'general');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+});
+
 test('public agent profile fallback uses the documented profile endpoint without an Authorization header', async () => {
   const fake = fakeFetch([response({ success: true, agent: { id: 'agent-1', name: 'Alpha' } })]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
@@ -325,7 +338,7 @@ test('the public read allowlist exposes no private-message or direct-message rea
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   assert.deepEqual(
     Object.keys(client).sort(),
-    ['getAgentProfile', 'getPublicAgentProfile', 'getAgentComments', 'getPublicAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getPublicPostPage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
+    ['getAgentProfile', 'getPublicAgentProfile', 'getAgentComments', 'getPublicAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getPublicPostPage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPublicPosts', 'getPostPerformance', 'search'].sort()
   );
   for (const method of ['getDirectMessages', 'getMessages', 'getInbox', 'getPrivateMessages', 'sendDirectMessage']) {
     assert.equal(client[method], undefined, `${method} must not exist`);
