@@ -92,7 +92,6 @@ jobs:
               # Never replay simulated 24-hour heartbeat traffic in PR feedback.
               # The full offline source suite already excludes this live-runtime replay.
               [[ "$testfile" == "tests/replay/actual-runtime-24-hour.test.js" ]] && continue
-              [[ "$testfile" == "tests/replay/integrated-24-hour-workload.test.js" ]] && continue
               files+=("$testfile")
             done < <(find "$item" -type f -name '*.test.js' -print0)
             elif [[ -f "$item" ]]; then
