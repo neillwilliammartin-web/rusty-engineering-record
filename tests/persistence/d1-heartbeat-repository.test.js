@@ -794,6 +794,10 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const linked = await f.repository.linkNotificationReplyJob('notification-1', reply.id);
   assert.equal(linked.replyJobId, reply.id);
   assert.equal(linked.acknowledgedAt, null);
+  const pendingWithJobs = await f.repository.listPendingNotificationsWithJobs(10);
+  assert.equal(pendingWithJobs.length, 1);
+  assert.equal(pendingWithJobs[0].linkedReplyJob.id, reply.id);
+  assert.equal(pendingWithJobs[0].linkedReplyJob.state, 'completed');
   await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
