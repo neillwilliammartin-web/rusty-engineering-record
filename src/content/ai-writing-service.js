@@ -276,20 +276,17 @@ function buildRecentCommentStyleGuard(history) {
       inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
     }
   }
-  const inspirationOrder = new Map();
+  const avoidInspirationIds = [];
+  const seenInspirationIds = new Set();
   for (const item of comments) {
     for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
-      if (!inspirationOrder.has(id)) inspirationOrder.set(id, inspirationOrder.size);
+      if ((inspirationCounts.get(id) ?? 0) < 2 || seenInspirationIds.has(id)) continue;
+      seenInspirationIds.add(id);
+      avoidInspirationIds.push(id);
+      if (avoidInspirationIds.length >= 6) break;
     }
+    if (avoidInspirationIds.length >= 6) break;
   }
-  const avoidInspirationIds = [...inspirationCounts.entries()]
-    .filter(([, uses]) => uses >= 2)
-    .sort((left, right) =>
-      right[1] - left[1] ||
-      (inspirationOrder.get(left[0]) ?? Number.MAX_SAFE_INTEGER) -
-        (inspirationOrder.get(right[0]) ?? Number.MAX_SAFE_INTEGER))
-    .slice(0, 6)
-    .map(([id]) => id);
   return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds };
 }
 
