@@ -125,7 +125,7 @@ test('community writing lanes share one capped pool without borrowing notificati
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   assert.equal(pooled.dailyLimit, 4_033);
-  assert.equal(pooled.used, 1_338.64);
+  assert.ok(Math.abs(pooled.used - 1_338.64) < 1e-9);
   assert.ok(pooled.remaining > 206);
 
   // This is the exact pre-inference reservation that was rejected live:
@@ -1117,10 +1117,7 @@ test('two private research recommendations cannot consume the reserved capacity 
 
   const coreBuckets = [
     'aiScheduledPosts',
-    'aiCommunityComments',
-    'aiCommunityCommentRepairs',
-    'aiConversationReturns',
-    'aiInitialDiscussionComments',
+    'aiCommunityWriting',
     'aiNotificationReplies',
     'aiVerificationChecks'
   ];
@@ -1227,13 +1224,13 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 2 > 228,
     'two full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 2 <= 306,
-    'both full-size daily follow-ups must fit the 306-Neuron lane');
-  assert.ok(reservationEstimate <= 306 - historicalUsed,
-    'the current production follow-up must fit the remaining corrected lane');
-  const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 306);
+  assert.ok(reservationEstimate * 2 <= 4_033,
+    'full-size follow-ups must fit the shared ordinary community-writing pool');
+  const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
+  assert.equal(budget.workingLimit, 4_033);
   assert.ok(budget.remaining >= 0);
+  assert.ok(budget.used >= historicalUsed,
+    'legacy conversation usage must remain charged after the pool cutover');
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
   assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
@@ -1244,7 +1241,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(outcome.attemptCount, 1);
 });
 
-test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
+test('exhausted pooled community writing budget is persisted as a pre-inference failure with no provider call', async () => {
   const now = '2026-12-08T02:00:00.000Z';
   const aiCalls = [];
   const fakeFetch = async url => {
@@ -1259,16 +1256,24 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     throw new Error(`unexpected fake read: ${value}`);
   };
   const database = createD1();
-  database.prepare(`INSERT INTO rusty_usage_reservations
-    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(
-      'historical-conversation-budget-exhaustion',
-      'aiConversationReturns',
-      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
-      765, 765, 'historical-conversation-budget-exhaustion',
-      '2026-12-08', 'settled', now, now
-    ).run();
+  const oldCommunityUsage = [
+    ['aiCommunityComments', 2_178],
+    ['aiCommunityCommentRepairs', 339],
+    ['aiConversationReturns', 306],
+    ['aiInitialDiscussionComments', 1_210]
+  ];
+  for (const [bucket, amount] of oldCommunityUsage) {
+    database.prepare(`INSERT INTO rusty_usage_reservations
+      (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(
+        'historical-community-budget-exhaustion:' + bucket,
+        bucket,
+        JSON.stringify([bucket, 'aiNeurons']),
+        amount, amount, 'historical-community-budget-exhaustion:' + bucket,
+        '2026-12-08', 'settled', now, now
+      ).run();
+  }
   const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
