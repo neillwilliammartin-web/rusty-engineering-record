@@ -1,20 +1,10 @@
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+
 export const OFFICIAL_CRON = '15,45 * * * *';
 
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
-function isD1DailyRowReadLimitError(error) {
-  const seen = new Set();
-  let current = error;
-  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
-    seen.add(current);
-    if (Number(current.code ?? current.cause?.code) === 7500) return true;
-    const message = String(current.message ?? '');
-    if (/exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
-    current = current.cause;
-  }
-  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
-}
 
 function d1DailyRowReadLimitResult(scheduledTime) {
   const current = new Date(scheduledTime);
