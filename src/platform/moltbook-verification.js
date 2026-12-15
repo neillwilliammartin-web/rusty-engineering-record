@@ -188,7 +188,7 @@ function strictModelConfidence(record) {
   const primaryLeaves = hasPrimary
     ? uniqueStrictNumericLeaves(primary, { percentage: true }) : [];
 
-  // GPT-OSS sometimes emits a descriptive confidence object alongside a
+  // Some model responses emit a descriptive confidence object alongside a
   // separate numeric_confidence field. Accept that explicit numeric field
   // only when it is itself unambiguous and does not conflict with any numeric
   // value carried by confidence. Never choose between competing scores.
