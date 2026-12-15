@@ -949,7 +949,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Correct once from source/iu);
+  assert.match(prompt, /Re-parse source; correct once; return fresh JSON/iu);
   assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
   assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.match(prompt, /return fresh JSON/iu);
