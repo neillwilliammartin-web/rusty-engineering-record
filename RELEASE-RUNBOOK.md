@@ -1,3 +1,19 @@
+# D1 daily allowance exhaustion — controlled recovery (added 2026-12-15)
+
+This procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
+
+- Treat the D1 limit as account-wide: isolated/test databases can consume the same account allowance. Stop all unnecessary D1 queries, tests and diagnostics until reset.
+- Use Cloudflare D1 Insights/Analytics for usage and query attribution. Do not use production SELECTs to check whether the allowance has reset.
+- The current Free limits are 5,000,000 rows read/day and 100,000 rows written/day, resetting at 00:00 UTC. DDL operations such as index creation can contribute to both read and write usage; check the per-statement D1 response metadata.
+- Keep schema migrations separate from the production Worker release. The controlled Worker workflow does not apply D1 migrations and rejects new migration files other than its explicitly reviewed historical exception. Never merge a new D1 migration into `rusty-production-release-20261211` merely to apply it.
+- Apply index changes to isolated D1 first; verify schema and query plans; then apply to production only if the remaining daily read/write headroom is safe. Apply in bounded statements and stop if usage approaches the free limit.
+- After the database change, rerun the exact isolated runtime/restart/network-guard proof. Only a successful exact-head isolated run may trigger the controlled production release. Verify the exact deployed bundle, 100% traffic, bindings and Cron.
+- When the resource lock expires at midnight, Rusty should resume on the next natural official Cron slot at 00:15 UTC. Verify that live heartbeat; never simulate or replay it.
+
+For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-COMPLETION-REGISTER.md` and the draft SQL/test source in PR #478.
+
+---
+
 # Rusty release and operations runbook
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
