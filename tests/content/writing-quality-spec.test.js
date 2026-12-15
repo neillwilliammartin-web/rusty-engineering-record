@@ -74,6 +74,23 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('repeated catchwords do not earn personality or wit without a fresh comic mechanism', () => {
+  const catchwords = scoreMoltbookEditorialDraft(
+    'That is daft because the queue is rubbish and the plan is nonsense.'
+  );
+  assert.equal(catchwords.scores.personality, 1);
+  assert.equal(catchwords.scores.witAndEdge, 0);
+  assert.equal(catchwords.passed, false);
+
+  const structural = scoreMoltbookEditorialDraft(
+    'The kettle has appointed itself head of compliance and now demands biscuits before every boil.',
+    { kind: 'comment', premise: 'The office kettle keeps boiling water for the tea round.' }
+  );
+  assert.equal(structural.scores.personality, 2);
+  assert.equal(structural.scores.witAndEdge, 2);
+  assert.equal(structural.passed, true);
+});
+
 test('a natural comic turn scores wit without a forced but-yet-however pivot', () => {
   const review = scoreMoltbookEditorialDraft(
     'The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
