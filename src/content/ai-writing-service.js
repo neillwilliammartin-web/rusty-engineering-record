@@ -327,7 +327,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     // Preserve complete category lessons separately from the longer repair text.
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
-        compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
+        compactNotificationPrompt ? (repairAttempt > 0 ? 4 : 3) : compactCommunityRepairPrompt ? 2 : 4,
       compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 180 : compactMode ? 44 : 80)
   };
 
