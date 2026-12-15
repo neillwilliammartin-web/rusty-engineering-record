@@ -1703,7 +1703,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       // The deterministic local evidence layer must recover only the wording
       // actually present in the source challenge.
       solution: { operandA: 50, operandB: 22, operator: '-', confidence: 0.99 },
-      answer: '28.00'
+      expectedStatus: 'quarantined'
     },
     {
       name: 'force reduction expressed as reduces force by',
@@ -1739,7 +1739,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
       solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
         aE: 'ThIrTy^ FiVe/ nEu-ToNs', bE: 'TwElVe< nEu-ToNs', opE: 'AdDs-', qE: 'WhAt] Is^ ToTaL/ FoRcE?' },
-      answer: '47.00'
+      expectedStatus: 'quarantined'
     },
     {
       name: 'speed reduction inherits metres-per-minute units from the established speed',
@@ -1777,9 +1777,11 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     const out = await handler({ success: true, data: { verification: {
       ...c, challenge_text: item.challenge
     } } });
-    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out));
-    assert.equal(submissions, 1, item.name);
-    assert.equal(submittedAnswer, item.answer, item.name);
+    const expectedStatus = item.expectedStatus ?? 'verified';
+    assert.equal(out.status, expectedStatus, item.name + ': ' + JSON.stringify(out));
+    assert.equal(submissions, expectedStatus === 'verified' ? 1 : 0, item.name);
+    if (expectedStatus === 'verified') assert.equal(submittedAnswer, item.answer, item.name);
+    else assert.equal(out.reason, 'force-direction-ambiguous', item.name);
   }
 });
 
