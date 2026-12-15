@@ -291,7 +291,8 @@ export function createRustyWorkerRuntime(env, {
         return typeof runtime.repository.listPostDraftHistory === 'function'
           // Inspiration selection only examines the newest 40 history rows.
           // Fetching 5,000 here multiplies D1 row reads without changing any
-          // recent-history, repetition or used-card decision.
+          // recent-history, repetition or used-card decision. This 40-row bound
+          // is a resource contract; keep it aligned with getRecentHistory().
           ? await runtime.repository.listPostDraftHistory(40) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
