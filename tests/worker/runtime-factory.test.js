@@ -289,7 +289,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  assert.equal(firstRecord?.openingText, 'That queue’s a soggy');
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
@@ -341,7 +341,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
   assert.match(thirdPrompt, /I reckon the parser is/u,
     'the latest accepted comment opening is supplied to the next writing prompt');
-  assert.match(thirdPrompt, /That queue is a proper/u,
+  assert.match(thirdPrompt, /That queue’s a soggy/u,
     'the compact prompt includes older accepted material as part of the recent anti-repetition window');
   assert.match(thirdPrompt, /I reckon the parser is/u,
     'the compact prompt also includes the newest accepted opening');
@@ -365,7 +365,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
     'the model receives the newest accepted opening');
-  assert.match(fourthPrompt, /That queue is a proper/u,
+  assert.match(fourthPrompt, /That queue’s a soggy/u,
     'the four-comment prompt window retains older accepted material for anti-repetition');
   assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
     'the repair receives the rejected older-opening draft');
