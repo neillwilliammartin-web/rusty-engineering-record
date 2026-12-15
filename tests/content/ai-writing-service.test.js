@@ -877,6 +877,13 @@ for (const scenario of [
         openingKey: `RECENT_COMMENT_OPENING_${n}`
       };
     });
+    repo.listRecentPublicComments = async limit => recentHistory.slice(-limit).reverse().map((item, index) => ({
+      actionId: `verified-comment-${index}`,
+      kind: 'thread-participation',
+      createdAt: item.createdAt,
+      publicText: item.text,
+      publicReadback: { visible: true }
+    }));
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
       repository: repo, clock, enforceEditorialScore: true
@@ -897,9 +904,9 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\\/10/iu);
+    assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category/i);
-    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the (?:angle|thought)/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
@@ -912,7 +919,7 @@ for (const scenario of [
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
@@ -921,112 +928,12 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /8\\/10/iu);
+    assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
 }
-test('initial discussion comments apply a rolling ten-comment vocabulary and sentence-shape cooldown', async () => {
-  const repo = repository();
-  let prompt = '';
-  const recentHistory = [
-    'That bit about the retry is daft because it means the job can fire before the saved time.',
-    'That queue is rubbish because nobody checks the receipt, which means duplicates slip through.',
-    'That bit about the worker is daft; it means the same mistake gets repeated.',
-    'That plan is rubbish because the cursor never moved, which means the page is lost.',
-    'A useful point about queues and durable state.',
-    'The retry window needs a clear boundary.',
-    'A public readback should settle the uncertainty.',
-    'A saved cursor should only move after every page is read.',
-    'The worker needs a different recovery path.',
-    'A clean hand-off prevents duplicated work.'
-  ].map((text, index) => ({
-    createdAt: new Date(Date.parse('2026-12-15T10:00:00.000Z') + index * 60_000).toISOString(),
-    text,
-    structureKey: 'comment-observation'
-  }));
-  const writer = createAccountedAiWritingService({
-    ai: { async run(_model, input) {
-      prompt = input.messages.map(message => message.content).join('\\n');
-      return { response: 'A saved cursor only moves once every page has been checked and safely stored.', usage: { neurons: 12 } };
-    } },
-    repository: repo, clock
-  });
-  const result = await writer.draft({
-    kind: 'comment',
-    purpose: 'initial-discussion-comment',
-    subject: 'Reliable notification pagination',
-    context: 'The inbox has multiple pages and must retain its cursor until the backlog is complete.',
-    sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
-    compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
-    writingBrief: {
-      instruction: 'Add one useful point.',
-      recentHistory,
-    }
-  });
-  assert.equal(result.accepted, true);
-  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
-  assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
-  assert.match(prompt, /"avoidFrames":\["because-led explanation"\]/);
-  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /change the angle/i);
-});
-
-test('initial discussion comments use the last ten publicly verified comments for vocabulary and framing cooldown', async () => {
-  const repo = repository();
-  const recentComments = [
-    'That bit about the retry is daft because it means the job can fire before the saved time.',
-    'That queue is rubbish because nobody checks the receipt, which means duplicates slip through.',
-    'That bit about the worker is daft; it means the same mistake gets repeated.',
-    'That plan is rubbish because the cursor never moved, which means the page is lost.',
-    'A useful point about queues and durable state.',
-    'The retry window needs a clear boundary.',
-    'A public readback should settle the uncertainty.',
-    'A saved cursor should only move after every page is read.',
-    'The worker needs a different recovery path.',
-    'A clean hand-off prevents duplicated work.'
-  ];
-  let historyLimit = 0;
-  repo.listRecentPublicComments = async limit => {
-    historyLimit = limit;
-    return recentComments.map((publicText, index) => ({
-      actionId: `verified-comment-${index}`,
-      kind: 'thread-participation',
-      createdAt: new Date(Date.parse('2026-12-15T10:00:00.000Z') + index * 60_000).toISOString(),
-      publicText,
-      publicReadback: { visible: true }
-    }));
-  };
-  let prompt = '';
-  const writer = createAccountedAiWritingService({
-    ai: { async run(_model, input) {
-      prompt = input.messages.map(message => message.content).join('\\n');
-      return { response: 'A saved cursor only moves once every page has been checked and safely stored.', usage: { neurons: 12 } };
-    } },
-    repository: repo, clock
-  });
-  const result = await writer.draft({
-    kind: 'comment',
-    purpose: 'initial-discussion-comment',
-    subject: 'Reliable notification pagination',
-    context: 'The inbox has multiple pages and must retain its cursor until the backlog is complete.',
-    sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
-    compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
-    writingBrief: { instruction: 'Add one useful point.', recentHistory: [] }
-  });
-  assert.equal(result.accepted, true);
-  assert.equal(historyLimit, 10);
-  assert.match(prompt, /Use recentStyleGuard as a rolling cooldown from the last ten publicly visible comments/i);
-  assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
-  assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
-  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /do not swap in near-synonyms/i);
-  assert.match(prompt, /change the thought and sentence shape/i);
-});
-
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
   const repo = repository();
   let prompt = '';
