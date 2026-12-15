@@ -396,6 +396,14 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair sees the rejected draft rather than losing its original point');
   assert.match(aiCalls[3].input.messages[1].content, /unused permissions/i,
     'the repair retains the actual discussion context');
+  const learnedAfterRepair = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-learning', limit: 10
+  });
+  const repeatedOpeningLesson = learnedAfterRepair.find(record =>
+    record.diagnosticReasons?.includes('repeated-opening'));
+  assert.ok(repeatedOpeningLesson,
+    'a first-pass rejection remains a learning record even when its one permitted repair succeeds');
+  assert.equal(repeatedOpeningLesson.finalOutcome, 'repaired-pass');
 
   const fourth = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -407,6 +415,15 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
     'the check catches a repeated opening from an older comment, not just the latest one');
   assert.match(fourth.text, /^Why does the team/u);
+  const outcomesAfterLearning = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const fourthOutcome = outcomesAfterLearning.find(record =>
+    record.status === 'accepted' && record.purpose === 'community-comment' &&
+    record.openingText === 'Why does the team trust');
+  assert.ok(fourthOutcome?.appliedFeedbackRules?.some(rule =>
+    rule.includes('Choose a different opening from recent writing')),
+  'the later outcome records the lesson that was actually included in its prompt');
   assert.equal(aiCalls.length, 6);
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
