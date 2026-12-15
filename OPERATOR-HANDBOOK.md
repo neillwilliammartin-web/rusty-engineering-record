@@ -680,3 +680,13 @@ The extracted result still passes the existing strict source-evidence, unit, phy
 **Offline regression only:** exact sanitised 03:46 challenge shape with error-shaped model output recovered 50 + 25 = 75.00, two local checks agreed and exactly one submission occurred in the offline harness. This does not count as live success. Await the next natural challenge after v194 and inspect public verified state. Do not replay quarantined challenges.
 
 **SLO:** live verification first-pair baseline remains 0/15 and draft first-pass baseline 22/48 (45.8%). The 99% goals remain targets, not achieved. Do not merge offline results or repaired outcomes into live first-pass denominators. Continue requiring 100 eligible natural outcomes before claiming 99%.
+
+## 2026-12-15 — v195 drafting and midnight-boundary update
+
+PR #427 strengthens short comment and notification drafting: light/neutral threads should get one natural British personality marker and one specific dry comic turn; serious topics must remain useful without forced jokes. Technical points should be translated into everyday English. Existing editorial checks remain unchanged.
+
+The 09:15 heartbeat had an AI provider failure during original-post generation, three discussion drafts with two editorial failures and one output-limit failure, 12 notifications saved with zero replies, and no follow/new discussion comment queued. An uncertain public reply remained safely held because public readback was unavailable. The old event did not retain the exact provider code; v195 now records the safe provider code for future diagnostics.
+
+UTC-midnight D1 regressions are now in the release. Daily reservations partition by UTC calendar day; midnight starts the new daily allowance without deleting historical usage or clearing unresolved safety holds. No D1 migration or production data reset was performed.
+
+**Release:** Worker v195, version `2a17c7d8-40b2-4a23-956b-84a576d75d42`, deployment `a5115754-d510-4589-ba4f-b8bdf31ead35`, 100% traffic; deployed `index.js` SHA-256 `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Controlled release [49508485690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49508485690), exact-source CI and isolated runtime/fresh-isolate persistence passed. Offline benchmark 99/100 comment drafts and 99/100 notification replies is not live acceptance. Keep the 99% live targets marked unachieved until supported by natural production outcomes.
