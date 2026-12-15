@@ -313,7 +313,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
@@ -1305,6 +1305,24 @@ function deriveQuestionEvidence(challengeText) {
   const questionMark = raw.lastIndexOf('?');
   const rawEnd = questionMark >= rawStart ? questionMark + 1 : raw.length;
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
+}
+
+function isUnanswerableTotalForceDirection(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText);
+  if (physicalDimension(challengeText) !== 'force' ||
+      !question || !normalizeEvidence(question).includes('totalforce')) return false;
+  if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  // Match the same explicit scalar-change exceptions used by checkedSolution.
+  // A bare "plus" or "total force" does not establish vector direction.
+  const explicitForceChange = operationCueMatches(
+    /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
+    challengeText
+  );
+  const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
+    containsNoisyTerm(challengeText, ['torque']);
+  return !explicitForceChange && !explicitTorque &&
+    (source.match(/newtons?/gu) ?? []).length >= 2;
 }
 
 function normalizeChallengeSolverOutput(value) {
@@ -2424,6 +2442,7 @@ export function createMoltbookVerificationHandler({
       );
       const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
         (result.reason === 'operand-dimensions-conflict' ||
+          result.reason === 'force-direction-ambiguous' ||
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
@@ -2542,6 +2561,18 @@ export function createMoltbookVerificationHandler({
         decision: 'must-remain-held',
         reason: 'operand-dimensions-conflict',
         sourceUnitDiagnostics: sourceUnitConflict
+      });
+    }
+    // Reject a total-force puzzle with two separate force magnitudes and no
+    // direction evidence before spending any Gemma calls. The local validator
+    // would necessarily quarantine it later; this deterministic preflight
+    // preserves the same fail-closed decision without four redundant parses.
+    if (isUnanswerableTotalForceDirection(challenge.challengeText)) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: 'force-direction-ambiguous'
       });
     }
     // Keep stale challenge text available for evidence classification. Both

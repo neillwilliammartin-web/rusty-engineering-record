@@ -63,7 +63,8 @@ for (const record of fixture.records) {
 
     assert.equal(outcome.status, 'quarantined', record.caseId);
     assert.equal(outcome.verified, false, record.caseId);
-    assert.equal(solverCalls, hasChallenge && outcome.reason !== 'operand-dimensions-conflict' ? 4 : 0, record.caseId);
+    assert.equal(solverCalls, hasChallenge &&
+      !['operand-dimensions-conflict', 'force-direction-ambiguous'].includes(outcome.reason) ? 4 : 0, record.caseId);
     assert.equal(publicSubmissions, 0, record.caseId);
   });
 }

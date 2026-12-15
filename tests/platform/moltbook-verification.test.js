@@ -314,6 +314,55 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
+test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+  const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-no-direction-preflight',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_no_direction_preflight',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'no-direction-preflight', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
+
+test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
+  const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
+  const interpretation = {
+    operandA: 25, operandB: 32, operator: '+', confidence: 0.99,
+    aE: 'twenty five new-otons', bE: 'thirty two neu-toons',
+    opE: 'plus', qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-noisy-neutoons-same-direction',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_neutoons_same_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'neutoons-same-direction', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 1);
+});
+
 test('compact Newton evidence still holds an ambiguous total-force direction', async () => {
   const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
@@ -2256,11 +2305,12 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: { result: structured } }; }
   });
+  let solverCalls = 0;
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-unique-wrapper-force-case',
     clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
-    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    solveChallenge: async (_text, { pass }) => { solverCalls += 1; return solver(challengeText, { pass }); },
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'comment', content_id: 'offline-nested-force-case' });
@@ -2276,11 +2326,10 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0, 'ambiguous direction is rejected before wrapped model output is examined');
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.some(attempt =>
-    attempt.localCheckFailures?.includes('operation-evidence-not-recognised') ||
-    attempt.localCheckFailures?.includes('force-direction-ambiguous')
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
@@ -2319,12 +2368,10 @@ test('quarantines a repeated total-force challenge with no direction after two i
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt =>
-    (attempt.localCheckFailures?.includes('force-direction-ambiguous') || attempt.localCheckFailures?.includes('operation-evidence-not-recognised'))
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 
@@ -2941,9 +2988,9 @@ test('recognises the live lobster OCR spellings but still holds an ambiguous for
     verification_code: 'moltbook_verify_lobster_ocr', challenge_text: challengeText,
     expires_at: '2026-12-14T14:20:00.000Z' } } }, { actionId: 'live-lobster-ocr', kind: 'post' });
   assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0, 'an ambiguous vector direction must never be guessed');
-  assert.ok(result.verificationAttempts.some(attempt => attempt.localCheckFailures?.includes('force-direction-ambiguous')),
-    JSON.stringify(result.verificationAttempts));
 });
 
 
@@ -2990,13 +3037,10 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
     }
   } });
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt =>
-    attempt.localCheckFailures.includes('force-direction-ambiguous')
-  ), JSON.stringify(result.verificationAttempts));
 });
 
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
