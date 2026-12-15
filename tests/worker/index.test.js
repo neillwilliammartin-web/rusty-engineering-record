@@ -54,17 +54,19 @@ test('legacy live-test flag cannot create an observation mode', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('confirmed daily allowance exhaustion is the only OFFLINE preflight', async () => {
+test('legacy Workers AI allowance locks do not skip the whole Worker preflight', async () => {
   const env = d1Row({
     mode: 'offline',
     stopReason: 'allowance-exhausted',
-    stoppedAt: '2026-12-13T02:00:00.000Z'
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    reason: 'ai-daily-neuron-quota-exhausted',
+    stoppedAt: '2026-12-15T15:50:00.000Z',
+    offUntil: '2026-12-16T00:00:00.000Z'
   });
-  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') });
-  assert.equal(result.skip, true);
-  assert.equal(result.result.action, 'stay-off');
-  assert.equal(result.result.operationMode, 'offline');
-  assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T16:00:00.000Z')
+  });
+  assert.equal(result, null);
 });
 
 test('preflight reports the actual resource stored in a daily OFFLINE lock', async () => {
