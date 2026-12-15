@@ -499,6 +499,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     sourceUrl: 'https://example.invalid/conversation-writing-proof',
     publishedAt: '2026-12-08T01:50:00.000Z', createdAt: now, status: 'new'
   });
+  await runtime.researchRepository.setSchedule('recommendations', '2026-12-08T00:00:00.000Z');
   const summary = await runtime.ports.research.runCycle({ now });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 1);
@@ -644,7 +645,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 300, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 994, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
