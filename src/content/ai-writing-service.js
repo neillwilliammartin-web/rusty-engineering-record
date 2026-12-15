@@ -1117,8 +1117,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const overflow = systemPrompt.length + userPrompt.length - inputLimit;
       const trimBy = Math.max(12, overflow + 8);
       if (cleanContext.length) cleanContext = cleanContext.slice(0, Math.max(0, cleanContext.length - trimBy));
-      else if (cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
       else if (cleanSource.length) cleanSource = cleanSource.slice(0, Math.max(0, cleanSource.length - trimBy));
+      else if (cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
       else break;
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
