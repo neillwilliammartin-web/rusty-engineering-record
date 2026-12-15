@@ -7,6 +7,29 @@ const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster sw
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
 
+test('D1 daily read exhaustion while loading challenge learning propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => { throw d1Error; },
+    saveAttempt: async () => true,
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_lock',
+      challenge_text: 'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
 test('recovers the 07:45 noisy same-lobster force multiplier from exact source evidence', async () => {
   const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
   const wrongFirstRead = {
