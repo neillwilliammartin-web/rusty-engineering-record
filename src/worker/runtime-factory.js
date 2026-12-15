@@ -295,7 +295,7 @@ export function createRustyWorkerRuntime(env, {
     sharedResearchRecordsPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
+          ? await runtime.researchRepository.listResearchRecords({ limit: 28 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
