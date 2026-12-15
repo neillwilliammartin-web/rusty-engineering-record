@@ -36,10 +36,16 @@ function activeDailyAllowanceLock(state, nowMs) {
 }
 
 function isD1DailyRowReadLimitError(error) {
-  const code = Number(error?.code ?? error?.cause?.code);
-  const message = String(error?.message ?? error ?? '');
-  return code === 7500 ||
-    /exceeded D1['’]s free tier daily row read limit/iu.test(message);
+  const seen = new Set();
+  let current = error;
+  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
+    seen.add(current);
+    const code = Number(current.code ?? current.cause?.code);
+    const message = String(current.message ?? '');
+    if (code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
+    current = current.cause;
+  }
+  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
 }
 
 function d1ReadLimitPreflight(nowMs) {
