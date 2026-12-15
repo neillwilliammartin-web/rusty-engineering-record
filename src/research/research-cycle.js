@@ -1118,7 +1118,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       summary.discussionsFound = ranked.length;
       try {
-        if (workProfile !== 'b') await recordOneCarefulVote({
+        await recordOneCarefulVote({
           now: observedAt,
           discussions: ranked,
           settings,
