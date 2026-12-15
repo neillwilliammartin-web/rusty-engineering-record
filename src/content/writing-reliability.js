@@ -33,6 +33,7 @@ export function classifyWritingDraftOutcome(result, kind) {
     Boolean(firstAttemptDraftDiagnostics) ||
     Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
     COMPLETED_FIRST_ATTEMPT_FAILURES.has(result?.firstAttemptFailure);
+  // Repair diagnostics describe the final draft; they cannot qualify an output-limited first attempt.
   const finalQualityCheckCompleted = result?.accepted === true ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
