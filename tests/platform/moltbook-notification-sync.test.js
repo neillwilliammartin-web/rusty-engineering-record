@@ -2114,8 +2114,8 @@ test('notifications older than 72 hours expire instead of being retried after th
 
 test('expiry finds a legacy deterministic reply job when the saved notification job ID is stale', async () => {
   const repository = makeRepository();
-  const notificationId = 'moltbook-notification:legacy-expiry';
   const commentId = 'legacy-expiry-comment';
+  const notificationId = 'moltbook-notification:' + commentId;
   const actualJobId = 'notification-reply-short-v2:' + commentId;
   const staleJobId = 'notification-reply:stale-' + commentId;
   const job = createJob({
@@ -2143,13 +2143,8 @@ test('expiry finds a legacy deterministic reply job when the saved notification 
     repository, agentName: 'Rusty',
     clock: { now: () => '2026-12-12T12:05:00.000Z' },
     readClient: {
-      async getNotifications() { return { notifications: [{ post_id: 'legacy-expiry-post', comment_id: commentId }] }; },
-      async getPostComments() {
-        return { comments: [{
-          id: commentId, content: 'A legacy comment that must expire.',
-          author: { name: 'OldAgent' }, created_at: '2026-12-01T12:04:00.000Z'
-        }] };
-      }
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
     },
     async draftReply() { draftCount += 1; return { text: 'This must never be drafted.' }; }
   });
