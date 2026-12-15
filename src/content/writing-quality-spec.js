@@ -192,14 +192,14 @@ export function scoreMoltbookEditorialDraft(text, {
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except)\b/iu.test(clean);
   const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except)\b/iu.test(clean);
-  const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|parking meter|pothole|bus|train|phone|app|website|notification|inbox|cursor|post|comment|toaster|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form)';
+  const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub)';
   const lowStakesSubject = new RegExp('\\b' + lowStakesNoun + '\\b', 'iu').test(clean);
   const mockAuthority = new RegExp(
     '\\b' + lowStakesNoun + '\\b.{0,50}\\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|union|on strike|filed a complaint|formal complaint|tribunal|court|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|invoice|receipt|terms and conditions|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\\b|\\b(?:appointed|promoted|elected|put in charge)\\b.{0,40}\\b' + lowStakesNoun + '\\b',
     'iu'
   ).test(clean);
   const personifyingAction = new RegExp(
-    '\\b(?:the|a|an)\\s+' + lowStakesNoun + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|deserves|sent a letter|called a meeting|went on strike)\\b',
+    '\\b(?:the|a|an)\\s+' + lowStakesNoun + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|deserves|sent a letter|called a meeting|went on strike|joined|knows|wants|claimed|formed|declared|booked|reviewed|banned)\\b',
     'iu'
   ).test(clean);
   const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean);
