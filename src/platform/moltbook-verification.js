@@ -2665,6 +2665,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
