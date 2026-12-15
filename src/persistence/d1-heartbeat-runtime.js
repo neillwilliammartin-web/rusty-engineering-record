@@ -603,7 +603,10 @@ export function createD1HeartbeatRuntime({
             ...(Number.isInteger(result.platformRejectionStatus)
               ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
             ...(typeof result.platformRejectionReason === 'string' && result.platformRejectionReason
-              ? { platformRejectionReason: result.platformRejectionReason } : {})
+              ? { platformRejectionReason: result.platformRejectionReason } : {}),
+            ...(result.verificationRequired === true ? { verificationRequired: true } : {}),
+            ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
+            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {})
           }
         };
         await repository.recordHeartbeatEvent(actionEvent);
