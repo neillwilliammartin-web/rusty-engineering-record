@@ -697,19 +697,19 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
   const runner = createAccountedAiRunner({
     ai: { async run(model, input) {
       inferenceStarted = true;
-      assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
+      assert.equal(model, '@cf/google/gemma-4-26b-a4b-it', 'the configured Gemma model is used');
       assert.equal(input.max_completion_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
-  const result = await runner.run('@cf/openai/gpt-oss-120b', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_tokens: 256 });
+  const result = await runner.run('@cf/google/gemma-4-26b-a4b-it', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_completion_tokens: 256 });
   assert.equal(inferenceStarted, true);
   assert.equal(result.usage.neurons, 7.25);
   assert.equal(repo.calls[0][0], 'reserve');
   assert.match(repo.calls[0][3], /^ai-verification:/u);
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], 7.25);
-  assert.ok(repo.calls[0][2] < estimateWritingReservation({ model: '@cf/openai/gpt-oss-120b' }));
+  assert.ok(repo.calls[0][2] < estimateWritingReservation({ model: '@cf/google/gemma-4-26b-a4b-it' }));
 });
 
 test('shared accounted AI runner refuses inference when the daily reservation is denied', async () => {
@@ -929,8 +929,9 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
-    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'));
-    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'));
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
+    assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
+    assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
