@@ -2246,7 +2246,7 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   });
 
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.equal(submissions, 0);
   assert.ok(saved);
   assert.ok(saved.solverAttempts.length > 0);
@@ -2841,7 +2841,7 @@ test('a grounded ambiguous force vector stays safely quarantined when the second
     expires_at: '2026-12-15T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.deepEqual(passes, [1, 2]);
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
