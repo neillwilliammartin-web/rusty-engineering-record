@@ -1199,7 +1199,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
   assert.ok(prompt.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
- assert.match(prompt,/confidence >=0.95/iu);
+ assert.match(prompt,/confidence is a JSON number 0\.95–1\.0/iu);
  assert.ok(prompt.includes('Return flat JSON with exactly eight keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -2887,7 +2887,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.ok(prompt.includes('units alone are not operands.'));
   assert.ok(prompt.includes('Same-source counts scale one quantity.'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation/u);
-  assert.match(prompt, /confidence must be a JSON number from 0\.95 to 1\.0/u);
+  assert.match(prompt, /Confidence must be a JSON number 0\.95–1\.0/u);
 });
 
 
