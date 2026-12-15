@@ -83,7 +83,7 @@ test('a natural comic turn scores wit without a forced but-yet-however pivot', (
   assert.equal(review.scores.personality, 2);
   assert.equal(review.passed, true);
   assert.doesNotMatch('The plan appointed the kettle as compliance officer, who promptly demanded biscuits.',
-    /\\b(?:but|yet|however|instead)\\b/iu);
+    /\b(?:but|yet|however|instead)\b/iu);
 });
 
 test('a serious, useful reply can pass without adding a joke', () => {
