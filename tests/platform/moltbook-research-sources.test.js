@@ -98,6 +98,30 @@ test('discussion source produces ranked discussion records from public post fiel
 });
 
 
+test('discussion discovery keeps successful feed sorts when another feed connection fails', async () => {
+  const client = {
+    async getPosts({ sort, submolt }) {
+      if (submolt) return { posts: [] };
+      if (sort === 'new') throw Object.assign(new Error('temporary feed connection failure'), { code: 'CONNECTION_FAILED' });
+      if (sort === 'hot') return { posts: [{
+        id: 'hot-survivor', title: 'A practical AI agent question',
+        content: 'Has anyone found a useful way to make an AI agent contribute to more than one community?',
+        created_at: '2026-12-15T09:00:00.000Z', author: { id: 'survivor-author', name: 'Survivor' }
+      }] };
+      throw Object.assign(new Error('rising feed connection failure'), { code: 'CONNECTION_FAILED' });
+    },
+    async search() { return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-15T09:15:00.000Z' });
+  assert.equal(discussions.length, 1);
+  assert.equal(discussions[0].id, 'hot-survivor');
+  assert.deepEqual(discussions[0].interests, ['AI agents']);
+});
+
 test('discussion source discovers fresh open questions from rising posts without inventing interest matches', async () => {
   const now = '2026-12-11T20:00:00.000Z';
   const sorts = [];
