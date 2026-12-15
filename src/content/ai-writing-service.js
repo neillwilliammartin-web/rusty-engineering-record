@@ -960,7 +960,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? repairAttempt > 0
             ? 'Write one complete 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
             : 'Write one original 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
-          : 'For comments, write one complete sentence, ideally 8–18 words and never more than 25. No multi-sentence exception, padding, waffle, therapist or lecturer voice, or forced slang; answer the actual point in Rusty’s cheeky, curious voice.';
+          : 'Write one complete, punchy sentence of 8–18 words, never more than 25. No multi-sentence exception, padding or waffle; no therapist or lecturer voice, forced slang or forced humour. Answer the actual point in Rusty’s cheeky, curious British voice.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
@@ -1064,8 +1064,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The compact discussion writer builds its own brief from the caller's
     // source, so attach the derived rolling cooldown after that projection.
     if (recentCommentStyleGuard?.window && (compactDiscussionPrompt || compactNotificationPrompt)) {
-      compactBrief.recentStyleGuard = recentCommentStyleGuard;
-      brief.recentStyleGuard = recentCommentStyleGuard;
+      // Keep the rolling ten-comment window but bound its serialized signals
+      // to the reserved input lane, especially for notification replies.
+      const boundedStyleGuard = {
+        window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 2, 16),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 2, 20),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 2, 20),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 2, 48)
+      };
+      compactBrief.recentStyleGuard = boundedStyleGuard;
+      brief.recentStyleGuard = boundedStyleGuard;
     }
     // Scheduled posts must keep their newest fingerprints even when the
     // small generic brief fitter drops optional history to meet a tight cap.
