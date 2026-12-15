@@ -693,7 +693,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with a reason, distinction, consequence or genuine question; do not merely react to the thread\./);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
   assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, build a fresh comic turn from its approved premise/);
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
