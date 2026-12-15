@@ -846,7 +846,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail and a useful implication or reasoned consequence/);
+  assert.match(prompt, /Use one precise thread detail, retain its terms and add one useful implication or reasoned consequence/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1040,27 +1040,27 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
 });
 
-test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+test('one private research recommendation cannot consume the reserved capacity for the full public workload', async () => {
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 114);
+  const perRecommendation = recommendationBudget.workingLimit;
+  assert.equal(perRecommendation, 57);
 
-  for (let index = 0; index < 2; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
       'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
     );
     assert.equal(reserved.ok, true);
   }
-  const third = await runtime.repository.reserveUsage(
-    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+  const second = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
-  assert.equal(third.ok, false);
-  assert.equal(third.reason, 'exhausted');
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'exhausted');
 
   const coreBuckets = [
     'aiScheduledPosts',
