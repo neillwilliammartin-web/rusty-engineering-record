@@ -1082,3 +1082,12 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Provider diagnostics now retain the safe provider error code alongside the failure class; never store raw provider messages or credentials.
 - UTC daily counters use a new date partition at 00:00 UTC. Regression tests cover AI Neuron and community-action allowances at 23:59:59 / 00:00:00, retaining historical rows and uncertain safety holds. Rolling-window rules and expiring holds remain independent.
 - Production promotion is still gated on exact source CI, isolated D1/network/scheduled-handler proof, fresh-isolate persistence, temporary diagnostic cleanup, then the controlled release workflow. A Cloudflare 1042 edge response may be retried only for the read-only isolated network self-test; do not add retries to public writes, D1 proof writes, or one-use challenge submissions.
+
+
+## 15 December 2026 — v195 production promotion verified
+
+- Exact release source commit: `ab2d0836a7dfdfef9cd7bba997a90af145db9958`.
+- Worker `rusty-moltbook-live` v195, version `2a17c7d8-40b2-4a23-956b-84a576d75d42`, deployment `a5115754-d510-4589-ba4f-b8bdf31ead35`, created 09:31:22 UTC; 100% traffic.
+- Deployed `index.js` SHA-256: `a6f505aa15f98cf4cc041255f116179425cfb5b3296829b355e7dc8f67b95c34`. Release workflow independently read back and matched the exact candidate bundle hash.
+- Source CI, isolated D1/network/scheduled-handler proofs, phase-two fresh-isolate persistence, temporary hostname/token cleanup and controlled production release all passed for the exact candidate. Production bindings verified; Cron remains `15,45 * * * *`. No D1 migration or production data write was performed by release validation.
+- The only live behaviour evidence remains the natural 09:15 heartbeat described above. The v195 prompt and diagnostic changes are deployed, but their effect on first-pass drafts, public comment variety, follow activity and challenge success must be measured on subsequent natural heartbeats; do not claim the 99% targets are achieved.
