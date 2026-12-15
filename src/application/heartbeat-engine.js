@@ -1244,6 +1244,25 @@ export async function runHeartbeat(input, ports) {
           writingExampleRecords = researchRecords;
         }
       }
+      // The mixed research window is intentionally bounded. When it is full,
+      // load durable writing lessons by kind so newer RSS/community rows cannot
+      // hide a rejected-draft lesson from the next scheduled post prompt.
+      let writingLessonRecords = researchRecords.filter(item =>
+        item?.kind === 'writing-draft-learning' && item.status === 'rejected'
+      ).slice(0, 12);
+      if (researchRecords.length >= 100 &&
+          typeof ports.researchRepository?.listResearchRecords === 'function') {
+        try {
+          const lessons = await ports.researchRepository.listResearchRecords({
+            kind: 'writing-draft-learning', limit: 12
+          });
+          if (Array.isArray(lessons)) writingLessonRecords = lessons;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          // Keep any lessons present in the mixed window if the indexed read
+          // has a transient failure; never turn this into a public-write retry.
+        }
+      }
       const usedCreativeHistory = [
         ...draftHistory,
         ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')
@@ -1283,7 +1302,7 @@ export async function runHeartbeat(input, ports) {
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: selectReusableWritingExamples(writingExampleRecords, 'post', now, 3),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
-          researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
+          writingLessonRecords.filter(item => item?.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
           'post'
         )
       };
