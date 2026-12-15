@@ -186,9 +186,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // Treat each feed as an independent source. A single flaky new/hot
       // endpoint must not discard a healthy rising feed (or vice versa).
       const baseFeedResults = await Promise.allSettled([
-        client.getPosts({ sort: 'new', limit }),
-        client.getPosts({ sort: 'hot', limit }),
-        client.getPosts({ sort: 'rising', limit })
+        readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
+        readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),
+        readPublicPostsAfterTransientFailure(client, { sort: 'rising', limit })
       ]);
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
@@ -246,7 +246,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
-          const response = await client.getPosts({
+          const response = await readPublicPostsAfterTransientFailure(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
           // Some Moltbook feed responses omit their community field. Preserve
