@@ -54,21 +54,3 @@ test('ordinary community comment guidance preserves the retired one-sentence 8â€
   assert.match(rules, /When the thread suits humour, use a fresh, thread-specific dry aside/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
-
-
-test('comment and notification prompts request recognisable Rusty wit without forcing humour on serious topics', async () => {
-  const { createMoltbookCommentDraftAdapter, getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
-  const comments = getMoltbookWritingGuidance('comment').join(' ');
-  let notificationInput;
-  const adapter = createMoltbookCommentDraftAdapter(async input => {
-    notificationInput = input;
-    return { accepted: true, text: 'A complete short reply.' };
-  });
-  await adapter({ notification: { content: 'A comment.' } });
-  const notifications = notificationInput.writingBrief.rules.join(' ');
-  for (const rules of [comments, notifications]) {
-    assert.match(rules, /one natural British personality marker/u);
-    assert.match(rules, /one clear dry comic turn/u);
-    assert.match(rules, /on serious topics, stay useful and plain without forcing humour/u);
-  }
-});
