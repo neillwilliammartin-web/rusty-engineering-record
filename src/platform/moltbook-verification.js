@@ -161,7 +161,12 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
     const candidates = value
       .map(item => strictModelScalar(item, allowedKeys, { percentage }, depth + 1))
       .filter(candidate => candidate !== null);
-    return candidates.length === 1 ? candidates[0] : null;
+    if (candidates.length === 1) return candidates[0];
+  if (candidates.length > 1) {
+    const serialised = candidates.map(candidate => JSON.stringify(candidate));
+    if (serialised.every(value => value === serialised[0])) return candidates[0];
+  }
+  return null;
   }
   const record = obj(value);
   if (!record) return null;
