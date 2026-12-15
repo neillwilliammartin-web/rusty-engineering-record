@@ -178,9 +178,17 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   // Readback is observation only: it must not consume a public-write gap
   // or a comment-attempt slot. The uncertain original reservation remains
   // protected from resubmission, while unrelated work stays eligible.
-  return { status: 'processed', job: updated, resolution, publicReadback: state,
+  return {
+    status: updated.state === 'held' ? 'held'
+      : updated.state === 'deferred' ? 'deferred' : 'processed',
+    job: updated,
+    resolution,
+    publicReadback: state,
     publicReadbackEvidence: communityCommentReadbackEvidence(readback),
-    publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
+    publicWrites: 0,
+    ordinaryCommentsSent: 0,
+    reconciledExistingReservation: true
+  };
 }
 
 export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs }) {
