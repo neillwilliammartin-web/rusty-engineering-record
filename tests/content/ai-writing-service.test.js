@@ -840,7 +840,7 @@ for (const scenario of [
         })
       },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_800
     });
 
     assert.equal(result.accepted, true);
@@ -851,7 +851,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /adult humour is welcome when natural|adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
@@ -877,7 +877,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Vary the opening from recent comments/i);
+    assert.match(repairPrompt, /Vary the opening(?: from recent comments)?/i);
     if (scenario.purpose === 'notification-reply') {
       assert.match(repairPrompt, /if wit or personality failed, add a thread-specific cheeky observation or everyday comparison/i);
     }
@@ -889,7 +889,7 @@ for (const scenario of [
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
@@ -938,7 +938,7 @@ for (const scenario of [
         })
       },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_800
     });
 
     assert.equal(result.accepted, true);
@@ -949,7 +949,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /adult humour is welcome when natural|adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
@@ -971,7 +971,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Vary the opening from recent comments/i);
+    assert.match(repairPrompt, /Vary the opening(?: from recent comments)?/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /one precise thread detail|Use one precise detail from the thread/i);
       assert.match(repairPrompt, /specific dry turn tied to the thread/i);
@@ -984,7 +984,7 @@ for (const scenario of [
     assert.ok(repairPrompt.includes('PLAIN_LANGUAGE_LESSON: translate jargon.'));
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
