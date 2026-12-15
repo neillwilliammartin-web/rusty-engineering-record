@@ -50,7 +50,7 @@ test('public-action availability does not make a comment mandatory for heartbeat
   assert.equal(live.ports.platform.submit instanceof Function, true);
   const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
   assert.equal(disabled.ports.platform.submit instanceof Function, true);
-  assert.equal(disabled.ports.communityActions, null);
+  assert.equal(disabled.ports.communityActions, undefined);
   assert.equal(Object.hasOwn(live.ports, 'commentRequirementEnabled'), false);
 });
 
