@@ -592,8 +592,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
-    'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
-    'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.'
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
