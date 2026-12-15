@@ -14,6 +14,124 @@ function runMigrations(database) {
   }
 }
 
+function seedQueryPlanData(database) {
+  const runtimeInsert = database.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type, record_id, idempotency_key, parent_id, secondary_key, tertiary_key,
+       attempt_number, state, priority, scheduled_at, next_attempt_at, day_utc, bucket,
+       amount, created_at, updated_at, payload_json)
+    VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, NULL, '2026-12-15', NULL,
+       NULL, ?, ?, ?)
+  `);
+  const jobStates = ['queued', 'deferred', 'held', 'running', 'complete', 'failed'];
+  for (let i = 0; i < 12000; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString();
+    const group = i % 6;
+    const type = [
+      'job',
+      'notification',
+      'notification_comment_page_cursor',
+      'heartbeat_event',
+      'action_intent',
+      'other'
+    ][group];
+    const state = type === 'job'
+      ? jobStates[Math.floor(i / 6) % jobStates.length]
+      : type === 'notification'
+        ? (i % 2 === 0 ? 'pending' : 'acknowledged')
+        : 'saved';
+    const payload = JSON.stringify({
+      retry: i % 2 === 0,
+      heartbeatId: `heartbeat-${i % 32}`,
+      ...(type === 'action_intent' ? {
+        intent: { kind: ['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent'][i % 5] }
+      } : {})
+    });
+    runtimeInsert.run(
+      type,
+      `plan-runtime-${i}`,
+      type === 'job' ? `plan-job-key-${i}` : null,
+      type === 'heartbeat_event' ? `heartbeat-${i % 32}`
+        : type === 'action_intent' ? `job-${i % 32}` : null,
+      state,
+      i % 10,
+      createdAt,
+      createdAt,
+      createdAt,
+      payload
+    );
+  }
+
+  const researchInsert = database.prepare(`
+    INSERT INTO rusty_research_records
+      (id, kind, lane, subject_id, created_at, updated_at, payload_json)
+    VALUES (?, ?, 'public', ?, ?, ?, ?)
+  `);
+  const researchKinds = [
+    'agent-candidate', 'followed-agent', 'rss-item',
+    'joined-discussion', 'verification-challenge-learning'
+  ];
+  for (let i = 0; i < 5000; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString();
+    researchInsert.run(
+      `plan-research-${i}`,
+      researchKinds[i % researchKinds.length],
+      `subject-${i % 100}`,
+      createdAt,
+      createdAt,
+      '{}'
+    );
+  }
+
+  const usageInsert = database.prepare(`
+    INSERT INTO rusty_usage_reservations
+      (id, bucket, chain_json, estimate, actual, job_id, day_utc, status,
+       created_at, updated_at, usage_source)
+    VALUES (?, 'ai-writing', '[]', 1, NULL, ?, '2026-12-15', ?, ?, ?, NULL)
+  `);
+  const communityInsert = database.prepare(`
+    INSERT INTO rusty_community_action_reservations
+      (idempotency_key, day_utc, bucket, action_type, amount, status,
+       created_at, updated_at, settled_at)
+    VALUES (?, '2026-12-15', 'follow', 'follow-agent', 1, ?, ?, ?, NULL)
+  `);
+  const usageStates = ['pending', 'unknown', 'settled', 'released'];
+  const communityStates = ['pending', 'uncertain', 'settled', 'released'];
+  for (let i = 0; i < 400; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 15, 0, i)).toISOString();
+    usageInsert.run(
+      `plan-usage-${i}`,
+      `plan-job-${i}`,
+      usageStates[i % usageStates.length],
+      createdAt,
+      createdAt
+    );
+    communityInsert.run(
+      `plan-job-key-${i * 6}:community:follow`,
+      communityStates[i % communityStates.length],
+      createdAt,
+      createdAt
+    );
+  }
+
+  database.exec('ANALYZE');
+}
+
+function explainPlan(database, sql) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + sql)
+    .all()
+    .map((row) => String(row.detail ?? ''))
+    .join('\n');
+}
+
+function assertUsesIndex(database, description, sql, indexName) {
+  const plan = explainPlan(database, sql);
+  assert.ok(
+    plan.includes(indexName),
+    `${description} did not use ${indexName}. Query plan:\n${plan}`
+  );
+}
+
 test('numbered D1 migrations build the complete schema from an empty database', () => {
   const database = new DatabaseSync(':memory:');
   runMigrations(database);
@@ -34,8 +152,9 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_created_type'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_type_created_id'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_job_open_due'));
-  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_intent_kind_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_id_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_idempotency'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_parent_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_parent_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_jobs_state_created'));
@@ -46,13 +165,132 @@ test('numbered D1 migrations build the complete schema from an empty database', 
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_community_action_reservations'"
   ).all().map((row) => row.name);
   assert.ok(communityIndexes.includes('idx_rusty_community_pending_created'));
-  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
   const researchIndexes = database.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_research_records'"
   ).all().map((row) => row.name);
   assert.ok(researchIndexes.includes('idx_rusty_research_created_id'));
   assert.ok(researchIndexes.includes('idx_rusty_research_kind_created_id'));
   assert.ok(researchIndexes.includes('idx_rusty_research_updated_kind'));
+  database.close();
+});
+
+
+test('measured D1 research and heartbeat query plans use their supporting indexes', () => {
+  const database = new DatabaseSync(':memory:');
+  runMigrations(database);
+  seedQueryPlanData(database);
+
+  assertUsesIndex(
+    database,
+    'Recent research history',
+    "SELECT payload_json FROM rusty_research_records ORDER BY created_at DESC, id DESC LIMIT 50",
+    'idx_rusty_research_created_id'
+  );
+  assertUsesIndex(
+    database,
+    'Kind-filtered research history',
+    "SELECT payload_json FROM rusty_research_records WHERE kind='agent-candidate' ORDER BY created_at DESC, id DESC LIMIT 50",
+    'idx_rusty_research_kind_created_id'
+  );
+
+  assertUsesIndex(
+    database,
+    'Public action history filtered by allowed intent kind',
+    `SELECT intent.payload_json AS intent_payload_json,
+            outcome.payload_json AS outcome_payload_json
+       FROM rusty_runtime_records AS intent
+       LEFT JOIN rusty_runtime_records AS outcome
+         ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+       WHERE intent.record_type='action_intent'
+         AND json_extract(intent.payload_json,'$.intent.kind') IN
+           ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
+       ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT 50`,
+    'idx_rusty_runtime_type_created_id'
+  );
+  assertUsesIndex(
+    database,
+    'Open heartbeat jobs',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state IN ('queued','deferred') ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_job_open_due'
+  );
+  assertUsesIndex(
+    database,
+    'Running jobs for stale-run inspection',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000",
+    'idx_rusty_runtime_jobs_state_created'
+  );
+  assertUsesIndex(
+    database,
+    'Heartbeat events for one parent heartbeat',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_event' AND parent_id='heartbeat-1' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_heartbeat_parent_created'
+  );
+  assertUsesIndex(
+    database,
+    'Action intents for one parent job',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='action_intent' AND parent_id='job-1' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_action_parent_created'
+  );
+  assertUsesIndex(
+    database,
+    'Pending notifications',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification' AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_pending_notifications'
+  );
+
+  assertUsesIndex(
+    database,
+    'Pending notifications with linked reply jobs',
+    `SELECT notification.payload_json AS notification_payload_json,
+            reply_job.payload_json AS linked_reply_job_payload_json
+       FROM rusty_runtime_records AS notification
+       LEFT JOIN rusty_runtime_records AS reply_job
+         ON reply_job.record_type='job'
+        AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
+       WHERE notification.record_type='notification' AND notification.state='pending'
+       ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT 500`,
+    'idx_rusty_runtime_pending_notifications'
+  );
+  assertUsesIndex(
+    database,
+    'Retryable notification cursors',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification_comment_page_cursor' AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_notification_retry_cursor'
+  );
+  assertUsesIndex(
+    database,
+    'Pending or unknown AI usage reservations',
+    "SELECT id FROM rusty_usage_reservations WHERE status IN ('pending','unknown') ORDER BY created_at ASC,id ASC LIMIT 50",
+    'idx_rusty_usage_pending_created'
+  );
+  assertUsesIndex(
+    database,
+    'Pending or uncertain community reservations',
+    "SELECT idempotency_key FROM rusty_community_action_reservations WHERE status IN ('pending','uncertain') ORDER BY created_at ASC,idempotency_key ASC LIMIT 50",
+    'idx_rusty_community_pending_created'
+  );
+
+  const communityOwnerLookup = `SELECT r.idempotency_key,j.record_id AS owner_job_id
+    FROM rusty_community_action_reservations r
+    LEFT JOIN rusty_runtime_records j
+      ON j.record_type='job'
+     AND instr(r.idempotency_key, ':community:') > 0
+     AND j.idempotency_key=substr(r.idempotency_key,1,instr(r.idempotency_key,':community:')-1)
+    WHERE r.status IN ('pending','uncertain')
+    ORDER BY r.created_at ASC,r.idempotency_key ASC`;
+  assertUsesIndex(
+    database,
+    'Community reservation owner lookup',
+    communityOwnerLookup,
+    'idx_rusty_community_pending_created'
+  );
+  assertUsesIndex(
+    database,
+    'Community reservation job owner join',
+    communityOwnerLookup,
+    'idx_rusty_runtime_idempotency'
+  );
+
   database.close();
 });
 
