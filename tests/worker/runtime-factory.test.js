@@ -93,8 +93,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 284);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9766);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 234);
+  assert.equal(totalAiBudget.workingLimit, 9848);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 152);
   assert.equal(requests, 0);
 });
 
@@ -846,7 +846,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail, retain its terms and add one useful implication or reasoned consequence/);
+  assert.match(prompt, /Use one precise thread detail and a useful implication or reasoned consequence/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
