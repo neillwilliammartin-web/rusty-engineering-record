@@ -555,6 +555,39 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return history;
     },
+    async listRecentPublicComments(limit = 10) {
+      const bounded = positive(limit, 'limit', 50);
+      const records = await all(`SELECT intent.payload_json AS intent_payload_json,
+          intent.created_at AS intent_created_at
+        FROM rusty_runtime_records AS intent
+        INNER JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND json_extract(intent.payload_json,'$.intent.kind')
+            IN ('ordinary-comment','notification-reply','thread-participation','comment')
+          AND json_extract(outcome.payload_json,'$.resolution.state')='visible'
+          AND (
+            json_extract(outcome.payload_json,'$.publicReadbackEvidence.visible')=1
+            OR json_extract(outcome.payload_json,'$.publicReadback.visible')=1
+          )
+        ORDER BY intent.created_at DESC,intent.record_id DESC
+        LIMIT ?`, bounded);
+      return records.map(row => {
+        const saved = parse({ payload_json: row.intent_payload_json });
+        const intent = saved?.intent;
+        const payload = intent?.payload && typeof intent.payload === 'object' ? intent.payload : {};
+        const publicText = payload.text ?? payload.commentText ?? payload.content;
+        if (!intent || typeof publicText !== 'string' || !publicText.trim()) return null;
+        return {
+          actionId: intent.id,
+          kind: intent.kind,
+          createdAt: intent.createdAt ?? saved.savedAt ?? row.intent_created_at,
+          publicText: publicText.slice(0, 1000),
+          sourceId: intent.sourceId ?? null,
+          publicReadback: { visible: true }
+        };
+      }).filter(Boolean);
+    },
     async upsertPostSlot(slot) {
       const key=text(slot?.key,'postSlot.key'); text(slot?.localDate,'postSlot.localDate'); iso(slot.scheduledAtUtc,'postSlot.scheduledAtUtc');
       const existing=await get('post_slot',key);
