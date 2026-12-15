@@ -290,7 +290,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloVersion, 4);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
   assert.equal(firstRecord?.sloTargetPercent, 99);
@@ -945,7 +945,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [192, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
