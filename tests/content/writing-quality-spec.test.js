@@ -340,8 +340,10 @@ test('writing example review rejects incomplete, fractional and mis-tiered score
 test('reusable writing examples require five valid scores, exact public evidence and the correct content lane', () => {
   const evidence = {
     available: true, visible: true, profileListed: true, renderedListed: true,
+    profileReadbackSource: 'public-profile-api-only-fallback',
+    threadListed: true, readbackSource: 'authenticated-thread-comments',
     actionId: 'action-1', remoteId: 'remote-1', verificationStatus: 'verified',
-    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact post listed with matching author and text'
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact public item listed with matching author and text'
   };
   const make = (id, tier, scores, contentType = 'post', extra = {}) => ({
     id, kind: 'writing-quality-example', status: 'approved', tier, scores,
