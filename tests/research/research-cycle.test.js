@@ -247,9 +247,17 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     writerInput = input;
     return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
+  const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
+    actionId: 'recent-public-comment-' + index,
+    createdAt: new Date(Date.parse('2026-12-08T03:40:00Z') + index * 60_000).toISOString(),
+    publicText
+  }));
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
-    ownAgentName: 'Rusty', repository: { ...repository, async saveJob(job) { queued.push(job); } } });
+    ownAgentName: 'Rusty', repository: { ...repository,
+      async listRecentPublicComments(limit) { assert.equal(limit, 10); return recentPublicComments; },
+      async saveJob(job) { queued.push(job); }
+    } });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
   assert.equal(writerCalls, 1);
@@ -274,6 +282,12 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That plan is rubbish')));
+  assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('rubbish'));
+  assert.ok(writerInput.writingBrief.recentStyleGuard.avoidTerms.includes('daft'));
+  assert.ok(writerInput.writingBrief.recentStyleGuard.avoidFrames.includes('because-led explanation'));
+  assert.ok(writerInput.writingBrief.recentStyleGuard.avoidFrames.includes('means-led explanation'));
+  assert.ok(writerInput.writingBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge when it fits')));
