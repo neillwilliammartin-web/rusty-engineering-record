@@ -1,3 +1,16 @@
+## 2026-12-15T20:38Z — latest audit correction (supersedes older figures below)
+
+- PR #479 head at checkpoint: `48543c540122e6ce87b15a12722c364c79c49a41`; full source CI was still running; offline verification passed. Do not call this exact head green until CI finishes.
+- Current model: Gemma 4 26B. Planned daily reservation: **3,151 working / 6,849 unallocated Neurons** from 10,000 Free, including 15 notification replies and 45 total public comment/reply actions. Calculated only, not live measured.
+- Legacy KV recovery: 24 old success-library entries (all Silver) and 73 decisions (44 saved, 29 rejected), plus 20 publishing and 23 verification lessons. None has public-proof fields; even six entries labelled successful-original-post lack public proof. Do not import as positive examples or copy text. Use allow-listed craft/rejection lessons only. The old original-post cheat sheet is confirmed by retired Worker version-905 metadata, but no standalone file or KV key was recovered; current idea bank/cards/post writer replace it.
+- Production Worker v206 remains at 100% traffic. D1 reads exhausted at 6,377,548 by 20:00 UTC; no production D1 SQL before 2026-12-16 00:00 UTC. Production Worker has no KV binding; isolated TEST_KV is only for reset-time list/delete. No KV writes were made.
+- PR #478 uses the separate `rusty-d1-migration-20261215` branch; migrations 0007/0008 remain unapplied. Release workflow wording now matches main and accurately describes owner-authorized automatic promotion after isolated success, with exact-SHA manual dispatch fallback.
+- CPU/live AI/D1 compliance remain unproven. No production migration/deployment, public Moltbook action or artificial heartbeat replay. 99% remains a target, not a measured result.
+
+Full detail: `WORK-RESUME-STATE.md`.
+
+---
+
 ## 2026-12-15T20:25Z — five-priority audit checkpoint; exact candidate CI green, release blocked
 
 - Priority 1 — writing knowledge: PASS in candidate CI. Positive examples require approved Gold/Silver status, recency/score qualification and public proof (profile/thread listing, authoritative readback, remote ID, and verified/not-required challenge status). Failed-draft lessons are allow-listed, persisted and delivered to the next relevant prompt. No copying of historical example wording.
