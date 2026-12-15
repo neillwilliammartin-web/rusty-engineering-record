@@ -2487,8 +2487,9 @@ test('replays the captured added claw force as a total', { timeout: 15000 }, asy
     opE: 'aDdS',
     qE: 'ToTaL FoRcE'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '64.00');
+  assert.equal(replay.result.status, 'quarantined', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.result.reason, 'force-direction-ambiguous');
+  assert.equal(replay.submissions.length, 0);
 });
 
 test('replays the captured noisy speed increase with a source-grounded inherited unit', { timeout: 15000 }, async () => {
@@ -2867,7 +2868,7 @@ test('a grounded ambiguous force vector stays safely quarantined when the second
     expires_at: '2026-12-15T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.deepEqual(passes, [1, 2]);
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
