@@ -1,6 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
+import { buildInspirationContext } from '../content/inspiration-context.js';
 
 const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
 
@@ -459,10 +460,20 @@ export function createMoltbookNotificationSynchronizer({
       let paginationCursorUnavailable = false;
       let notificationInboxReadFailed = false;
       let notificationInboxReadError = null;
+      let notificationInboxRecoveryRetries = 0;
       try {
-        // Read one bounded API page per wake. Do not advance its cursor until
-        // every post and every bounded draft opportunity in that page is done.
-        const pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        // Read one bounded API page per wake. A second read is safe because
+        // this is an idempotent GET with the exact same saved cursor. Never
+        // advance that cursor unless the page is fully processed.
+        let pageResponse;
+        try {
+          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        } catch (error) {
+          if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
+          notificationInboxRecoveryRetries = 1;
+          await new Promise(resolve => setTimeout(resolve, 250));
+          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        }
         const page = notificationPage(pageResponse);
         if (!Array.isArray(page.items)) {
           notificationInboxReadFailed = true;
@@ -586,6 +597,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
+        notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
@@ -648,6 +660,33 @@ export function createMoltbookNotificationSynchronizer({
         notificationDraftPacingSaved: false,
         notificationDraftCooldownActive: false,
         notificationDraftCooldownUntil: null
+      };
+
+      let notificationWritingContext = null;
+      const getNotificationWritingContext = async () => {
+        if (notificationWritingContext) return notificationWritingContext;
+        notificationWritingContext = { recentHistory: [], recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] } };
+        if (typeof repository.listResearchRecords !== 'function') return notificationWritingContext;
+        try {
+          const history = await repository.listResearchRecords({ kind: 'creative-use', limit: 40 });
+          const context = buildInspirationContext({
+            now: checkedAt,
+            history: Array.isArray(history) ? history : [],
+            research: [],
+            ideaCards: [],
+            maxInspiration: 0,
+            maxResearch: 0,
+            maxVocabulary: 0,
+            maxIdeaPromptPool: 0
+          });
+          notificationWritingContext = {
+            recentHistory: [...context.recentHistory].reverse().slice(0, 10),
+            recentStyleGuard: context.recentStyleGuard
+          };
+        } catch {
+          summary.warnings.push('Recent writing-style history was unavailable for notification replies; the saved notification backlog remains processable.');
+        }
+        return notificationWritingContext;
       };
 
       // Load durable retry markers only after the summary exists, so a D1
@@ -1202,7 +1241,8 @@ export function createMoltbookNotificationSynchronizer({
                 ? notification.content : content.trim(),
               checkedAt: iso(clock.now()) ?? draftCheckedAt,
               retryAttempt: draftRetryAttempt,
-              previousDraftFeedback
+              previousDraftFeedback,
+              writingBrief: await getNotificationWritingContext()
             });
           } catch (error) {
             const held = await saveRejectedDraftMarker({
