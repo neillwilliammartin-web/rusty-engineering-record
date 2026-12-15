@@ -250,3 +250,20 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - Count `writing-quality-rejected`, `notification-reply-incomplete-or-too-long`, `comment-too-long`, `comment-incomplete-or-unpunctuated`, and `post-incomplete-or-unpunctuated` as completed first-attempt failures.
 - Exclude `ai-response-output-limited` attempts when no first-attempt review completed. A later repair review or acceptance cannot retroactively qualify that first attempt. A repair accepted after a technical hold is recorded as technical recovery, not as an eligible repaired SLO pass.
 - Only eligible natural live first attempts count toward the 99% target. Repairs never count as first-pass successes; safe challenge holds are never successes. No heartbeat replay or live challenge replay is permitted for acceptance.
+
+## 18. 05:15 heartbeat follow-up — candidate pending validation
+
+The 05:15 UTC heartbeat was completed-with-holds, not a clean pass. It checked the profile, read 15 notifications across two pages, scanned 243 notification comments and found three non-general discussion candidates. All three comment drafts ended at 7/10, but only one had a completed first-attempt editorial review; the other two hit the output limit before first-attempt review and are technical holds. No public comment, follow or reply was confirmed. Nine notification work items remained pending and more inbox pages were available.
+
+The two held conversation reservations pre-date this heartbeat and still lack authoritative public readback. **Do not resend, release or mark them successful without proof.** The profile snapshot is limited to ten comments and omitted submolt for all ten, so it cannot establish Rusty's actual comment distribution. Discovery is finding non-general forums; public participation in them remains to be verified.
+
+The corrected live SLO baseline is 22/39 eligible first-attempt drafts (56.4%), 24/39 final accepted after an eligible repair (61.5%), and 0/15 eligible verification challenges passed on the first independent pair. The nine output-limited first attempts are technical holds, not quality successes or eligible misses. The 99% targets remain unmet; require at least 100 eligible natural outcomes for a mature status.
+
+The next candidate makes these bounded changes while preserving the 8/10 editorial gate, every-category minimum, one-repair limit, 0.95 challenge confidence floor and fail-closed ambiguity rules:
+
+- Initial discussion comments and notification replies receive 320 output tokens on the first pass. Ordinary community comments and conversation follow-ups remain at 256; repairs remain capped at 512.
+- Their writing prompts require a precise thread detail, a useful implication explained in everyday language, and a fresh dry turn or fair cheeky challenge where the topic permits. Serious topics must remain human and useful; no forced jokes or jargon.
+- Verification prompt length is reduced to 1,800 characters and output headroom raised to 512 tokens. A deterministic source-grounded fallback is limited to one unambiguous same-source Newton force increase; unclear operations, dimensions or vectors still hold.
+- The daily working allocation becomes 9,660 of the 10,000 Free Neuron limit, with 340 protected. No paid services or overages.
+
+This candidate is **not live** until the exact source suite and isolated Worker checks pass and the controlled release confirms the exact artifact, bindings and 100% traffic. Use only natural :15/:45 wakes and public readback for live acceptance. Do not run heartbeat replay, AI-backed challenge replay, simulated challenges or public test comments.
