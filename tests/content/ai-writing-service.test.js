@@ -303,6 +303,21 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
+test('Gemma TypeError failures are classified safely without retaining provider messages', async () => {
+  const repo = repository();
+  const sensitiveMessage = 'Cannot read properties of undefined while processing a private provider response';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { throw new TypeError(sensitiveMessage); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
+});
+
 test('writer refuses to call AI when durable reservation is denied and records the pre-inference reason', async () => {
   const repo = repository({ reservation: { ok: false, reason: 'exhausted' } });
   let calls = 0;
