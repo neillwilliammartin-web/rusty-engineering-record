@@ -29,7 +29,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const callNumber = calls.length;
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic only');
+    const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 256;
     const prompt = String(input.messages?.[1]?.content ?? '');
