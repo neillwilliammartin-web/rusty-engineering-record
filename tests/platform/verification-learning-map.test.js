@@ -110,12 +110,12 @@ test('compact live solver prompt receives outcome-level rejection and safe-refus
       pass: 1,
       previousFailures: [
         { status: 'failed', reason: 'moltbook-rejected-verification', solverAttempts: [] },
-        { status: 'quarantined', reason: 'force-direction-ambiguous', solverAttempts: [] }
+        { status: 'quarantined', reason: 'safe-refusal-needs-better-recognition', solverAttempts: [] }
       ]
     }
   );
   assert.match(capturedPrompt, /Platform rejected a previous answer: re-read the complete current challenge/u);
-  assert.match(capturedPrompt, /Force direction explicit; otherwise hold/u);
+  assert.match(capturedPrompt, /A safe refusal is not a wrong answer; keep ambiguity quarantined/u);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
