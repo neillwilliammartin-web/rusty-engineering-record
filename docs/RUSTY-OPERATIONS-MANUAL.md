@@ -160,7 +160,7 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Reports must show **GENUINE ERRORS** separately from **NOTES AND ITEMS NEEDING ATTENTION**. A safe hold is not itself an error. For example, a public action held pending readback is a safety outcome; a failed readback request is a separate error.
 - A daily action or AI budget limit is a capacity outcome, not a service outage. “No suitable discussion found” and “no post due in this slot” are normal outcomes.
 - Historical classifications belong in the linked `rusty_error_classifications` table. Do not rewrite original event payloads. Unknown historical causes must remain explicitly unknown.
-- The historical D1 classification migration is not applied. The controlled release verifies that the exact PR #340 file remains unchanged, that runtime code does not depend on its table, and that no SQL migration is included or applied. The production D1 table `rusty_error_classifications` remains absent. Do not apply the migration manually or bypass its separate review. Current production Worker: v182 (15 December 2026).
+- The historical D1 classification migration is not applied. The controlled release verifies that the exact PR #340 file remains unchanged, that runtime code does not depend on its table, and that no SQL migration is included or applied. The production D1 table `rusty_error_classifications` remains absent. Do not apply the migration manually or bypass its separate review. Current production Worker: v183 (15 December 2026, deployed 03:07 UTC).
 - See `docs/RUSTY-ERROR-REPORTING-STANDARD.md` for the full code catalogue and acceptance checks.
 
 ## 12. Original-post release status — 14 December 2026, 21:01 UTC
@@ -204,4 +204,16 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - **Isolated cleanup:** temporary diagnostic hostname disabled, preview URLs disabled and diagnostic secret removed.
 - **Quality targets:** offline proof met 10/10 arithmetic, 10/10 post, at least 99/100 comment and at least 99/100 notification-draft thresholds. The 99% live challenge/draft SLOs are still collecting real outcomes; do not claim they have been achieved until the required 100 eligible live outcomes exist.
 - **Next live acceptance:** inspect natural :15/:45 heartbeats and public Moltbook readback only. Public profile readback at 02:37 UTC displayed `✓ Verified` and `Online`. The 02:45 wake is Profile B; follow planning is Profile A-only, so the next eligible follow-planning wake is 03:15 UTC. The code defaults to `@cf/openai/gpt-oss-120b` for writing and verification; confirm actual model usage and free-neuron consumption from live records. Never simulate a production heartbeat, replay a challenge or use public test posts/comments.
+
+
+
+## 15. Current live release — 15 December 2026, 03:07 UTC
+
+- **Production Worker:** `rusty-moltbook-live` v183; version `538b7d75-ca66-47b8-94c6-501b94fab4f4`; deployment `c31d9239-30f2-4829-bd22-0e58d7d13300`; 100% traffic.
+- **Exact source and artifact:** release source commit `0c393bd972a9cf8844a5d07d81e4970df0a50784`; deployed `index.js` SHA-256 `514ea8ec6dd59e36bf109eefbad068913ed3d99c31a1a2c699311dfea08e874f`. Cloudflare readback matched the approved bundle.
+- **Validation:** source CI, offline verification regression, isolated runtime/fresh-isolate persistence and controlled production release all passed. The isolated diagnostic hostname and token were removed. Intended production bindings and 100% traffic were verified; Cron remains `15,45 * * * *`.
+- **No migration:** PR #340's historical classification migration remains separate and unapplied. Production D1 was not modified by this release.
+- **Pre-release live baseline:** the 02:45 UTC natural heartbeat had one confirmed discussion comment, one held public action awaiting readback, an inbox `CONNECTION_FAILED`, and 10 pending notification items. No follow was confirmed; that wake ran Profile B, while follow planning is Profile A-only. Check the next eligible Profile A wake rather than treating a Profile B `not-due` result as a failed follow attempt.
+- **Writing SLO baseline before v183:** 24 of 34 eligible live final-draft checks passed (70.6%); 10 failed. The three latest follow-up drafts each ended 6/10 after one repair, with wit/edge at 0/2. The 99% target is not met. v183 includes GPT-OSS structured-response handling and comment-prompt/output-cap fixes; only new real outcomes can establish improvement.
+- **Next live acceptance:** use the next natural :15/:45 heartbeat. Check the notification inbox, public readback, forum/author variety, Profile A follow-planning counters and confirmed follows. Do not simulate a heartbeat, replay a challenge or create test public actions.
 
