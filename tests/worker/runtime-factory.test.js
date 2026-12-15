@@ -360,7 +360,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(fourth.repairAttempts, 1);
   assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
     'the check catches a repeated opening from an older comment, not just the latest one');
-  assert.match(fourth.text, /^Why does the team/u);
+  assert.match(fourth.text, /^Blimey, that permissions list/u);
   assert.equal(aiCalls.length, 6);
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
