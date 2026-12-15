@@ -276,10 +276,17 @@ function buildRecentCommentStyleGuard(history) {
       inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
     }
   }
-  const avoidInspirationIds = [...inspirationCounts.entries()]
-    .filter(([, uses]) => uses >= 2)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 6).map(([id]) => id);
+  const avoidInspirationIds = [];
+  const seenInspirationIds = new Set();
+  for (const item of comments) {
+    for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
+      if ((inspirationCounts.get(id) ?? 0) < 2 || seenInspirationIds.has(id)) continue;
+      seenInspirationIds.add(id);
+      avoidInspirationIds.push(id);
+      if (avoidInspirationIds.length >= 6) break;
+    }
+    if (avoidInspirationIds.length >= 6) break;
+  }
   return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds };
 }
 
@@ -321,7 +328,7 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 5, 24),
         avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, 5, 36),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 6, 64)
+        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, compactNotificationPrompt ? 3 : 6, 64)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
