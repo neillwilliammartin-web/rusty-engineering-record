@@ -13,8 +13,15 @@ function nextUtcMidnight(nowMs) {
   )).toISOString();
 }
 
+function isAccountWideD1ReadLock(resource) {
+  return typeof resource === 'string' &&
+    /\bd1\b/iu.test(resource) &&
+    /row[- ]read/iu.test(resource) &&
+    /daily/iu.test(resource);
+}
+
 function activeDailyAllowanceLock(state, nowMs) {
-  if (state?.stopReason !== 'allowance-exhausted') return null;
+  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(state.resource)) return null;
   const resetMs = Date.parse(state.offUntil ?? '');
   const stoppedAtMs = [state.stoppedAt, state.pausedAt]
     .map(value => Date.parse(value ?? ''))
@@ -29,8 +36,7 @@ function activeDailyAllowanceLock(state, nowMs) {
   if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
   return {
-    resource: typeof state.resource === 'string' && state.resource.trim()
-      ? state.resource.trim() : 'Cloudflare free daily resource allowance',
+    resource: state.resource.trim(),
     resetAt
   };
 }
