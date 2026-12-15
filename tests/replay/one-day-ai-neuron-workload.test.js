@@ -160,7 +160,7 @@ const variedComments = [
   // Ten daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 384
+    purpose: 'verification', maxInputChars: 1_800, maxOutputTokens: 512
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 15; index += 1) {
@@ -198,7 +198,7 @@ const variedComments = [
   assert.equal(notificationBudget.dailyLimit, 1_023);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_210);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_390);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
@@ -291,9 +291,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_735);
+  assert.equal(report.workingLimit, 9_555);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 265);
+  assert.equal(report.protectedReserve, 445);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
