@@ -1405,7 +1405,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /British voice come through in natural rhythm and dry attitude/u);
   assert.match(prompt, /not a token slang marker/u);
-  assert.match(prompt, /clear reason/u);
+  assert.match(prompt, /useful reason or consequence/u);
   assert.match(prompt, /fresh thread-specific dry turn/u);
   assert.match(prompt, /never force humour or a stock contrast/u);
   assert.match(prompt, /one precise detail from this thread/i);
