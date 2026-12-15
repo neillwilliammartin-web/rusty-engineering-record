@@ -91,7 +91,9 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
         });
       }
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* A report problem must not block the normal timetable. */ }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* A report problem must not block the normal timetable. */
+    }
   }
   if (typeof repository.recordHeartbeatEvent === 'function') {
     try {
@@ -109,7 +111,9 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
         }
       });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* Event history must not block the normal timetable. */ }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Event history must not block the normal timetable. */
+    }
   }
   return saved;
 }
@@ -347,7 +351,9 @@ export async function runScheduledHeartbeatStep({
           }
         });
       } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* Error telemetry must not hide the original failure. */ }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Error telemetry must not hide the original failure. */
+    }
     }
     return {
       action: 'step-error-kept-online',
@@ -555,7 +561,9 @@ export async function runScheduledHeartbeatStep({
       });
       await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error; /* Research telemetry must not stop the scheduled timetable. */ }
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Research telemetry must not stop the scheduled timetable. */
+    }
   }
   return {
     action: decision.action,
