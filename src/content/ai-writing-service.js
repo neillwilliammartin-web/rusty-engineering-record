@@ -665,11 +665,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
-            ? Math.min(900, Math.max(500, Math.floor((inputLimit - 900) * 0.5)))
+            ? Math.min(650, Math.max(450, Math.floor((inputLimit - 900) * 0.35)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 360 : 520 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 220 : 260 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 45 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
@@ -844,7 +844,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           }
         : compactDiscussionPrompt
           ? {
-              instruction: briefText(brief.instruction, repairAttempt > 0 ? 360 : 520),
+              instruction: briefText(brief.instruction, repairAttempt > 0 ? 180 : 220),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
@@ -852,12 +852,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 40)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
-              recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
-                text: briefText(item?.text, 52),
-                category: briefText(item?.category ?? item?.topicKey, 24),
-                jokeMechanism: briefText(item?.jokeMechanism, 24),
+              recentHistory: selectRecentWritingHistory(brief.recentHistory, 3).map(item => ({
+                text: briefText(item?.text, 32),
+                category: briefText(item?.category ?? item?.topicKey, 20),
+                jokeMechanism: briefText(item?.jokeMechanism, 20),
                 structureKey: briefText(item?.structureKey ?? item?.structure, 24),
                 openingKey: briefText(item?.openingKey, 24)
               }))
