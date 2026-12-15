@@ -2269,7 +2269,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // and the independent local evidence checks below.
     const message = obj(r?.choices?.[0]?.message);
     const structuredPayload = findStructuredSolverPayload(message?.parsed) ??
-      findStructuredSolverPayload(message?.content) ?? findStructuredSolverPayload(r);
+      findStructuredSolverPayload(message?.content) ??
+      findStructuredSolverPayload(r?.response) ??
+      findStructuredSolverPayload(r?.result?.response) ??
+      findStructuredSolverPayload(r);
     const rawParsed = structuredPayload ?? parseJson(raw);
     const parsed = normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
