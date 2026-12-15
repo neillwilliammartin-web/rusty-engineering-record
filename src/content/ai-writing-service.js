@@ -950,7 +950,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
+            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, 4).map(value => String(value).slice(0, 48)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
