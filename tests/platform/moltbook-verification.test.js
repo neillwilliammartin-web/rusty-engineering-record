@@ -1200,7 +1200,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
- assert.ok(prompt.includes('Return flat JSON with exactly eight keys: operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric operands/confidence; string evidence.'));
+ assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1720,7 +1720,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
-  assert.match(captured.input.messages[0].content, /Return flat JSON with exactly eight keys/iu);
+  assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
@@ -2887,7 +2887,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /units alone are not operands/i);
   assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
-  assert.match(prompt, /Return flat JSON with exactly eight keys/u);
+  assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
 });
 
 
