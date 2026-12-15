@@ -1492,6 +1492,8 @@ test('scheduled post prompt selects the three newest approved writing examples',
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   }) });
   const publicEvidence = (id, verificationStatus = 'verified') => ({
+    available: true,
+    visible: true,
     actionId: 'post-action-' + id,
     remoteId: 'moltbook-' + id,
     verificationStatus,
@@ -1504,10 +1506,10 @@ test('scheduled post prompt selects the three newest approved writing examples',
     { id: 'legacy-unconfirmed', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'LEGACY UNCONFIRMED EXAMPLE', createdAt: '2026-12-15T09:00:00.000Z' },
     { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
       publicEvidence: publicEvidence('pending', 'pending') },
-    { id: 'example-newest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
-    { id: 'example-second', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z', publicEvidence: publicEvidence('second') },
-    { id: 'example-third', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z', publicEvidence: publicEvidence('third') },
-    { id: 'example-oldest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z', publicEvidence: publicEvidence('oldest') }
+    { id: 'example-newest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
+    { id: 'example-second', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'silver', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z', publicEvidence: publicEvidence('second') },
+    { id: 'example-third', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'silver', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z', publicEvidence: publicEvidence('third') },
+    { id: 'example-oldest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z', publicEvidence: publicEvidence('oldest') }
   ];
   let capturedExamples = [];
   const writing = { async draftPost(input) {
