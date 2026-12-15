@@ -38,12 +38,25 @@ const NON_PROMPTABLE_WRITING_LESSON_REASONS = new Set([
   'post content hash does not match its text'
 ]);
 
-export function buildWritingQualityFeedbackRules(lessons = []) {
-  const reasons = [...new Set((Array.isArray(lessons) ? lessons : [])
-    .flatMap(item => Array.isArray(item?.diagnosticReasons) ? item.diagnosticReasons : []))];
-  return reasons.map(reason => {
-    if (NON_PROMPTABLE_WRITING_LESSON_REASONS.has(reason)) return null;
-    return GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ??
-      WRITING_LESSON_GUIDANCE[reason] ?? null;
-  }).filter(Boolean).slice(0, 4);
+export function buildWritingQualityFeedbackRules(lessons = [], contentType = null) {
+  const targetType = contentType === 'post' ? 'post'
+    : ['comment', 'reply'].includes(contentType) ? 'comment' : null;
+  const seen = new Set();
+  const rules = [];
+  for (const item of Array.isArray(lessons) ? lessons : []) {
+    const recordType = ['post', 'comment'].includes(item?.contentType) ? item.contentType : null;
+    if (targetType && recordType && recordType !== targetType) continue;
+    for (const reason of Array.isArray(item?.diagnosticReasons) ? item.diagnosticReasons : []) {
+      if (typeof reason !== 'string' || seen.has(reason)) continue;
+      seen.add(reason);
+      if (NON_PROMPTABLE_WRITING_LESSON_REASONS.has(reason)) continue;
+      const preferPostGuidance = targetType === 'post' || (!targetType && recordType === 'post');
+      const instruction = preferPostGuidance
+        ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
+        : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null;
+      if (instruction) rules.push(instruction);
+      if (rules.length >= 4) return rules;
+    }
+  }
+  return rules;
 }
