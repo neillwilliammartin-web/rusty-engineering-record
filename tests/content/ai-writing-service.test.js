@@ -874,7 +874,7 @@ for (const scenario of [
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
+      assert.match(repairPrompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
@@ -1640,7 +1640,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /dry observation or playful turn/u);
+    assert.match(repairPrompt, /dry contrast or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
