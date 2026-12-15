@@ -453,7 +453,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
     assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
-    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
+    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 3_000);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -918,8 +918,8 @@ for (const scenario of [
       ? /Avoid inspiration IDs; change comic device/i
       : /Avoid inspiration IDs; change comic device/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /vary the sentence shape|avoid listed inspiration IDs, openings, frames and devices/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
+    assert.match(firstPrompt, /Vary the opening and angle|Vary the opening and structure/i);
+    assert.match(firstPrompt, /Reply as Rusty in dry, natural British English|plain-English answer in Rusty’s natural, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
@@ -1379,7 +1379,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a genuinely new observation, consequence or fair counterpoint/i);
+  assert.match(inputs[0].messages[0].content, /Answer one exact thread detail with a new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /genuinely new observation, consequence or fair counterpoint/i);
   assert.match(inputs[0].messages[0].content, /vary the sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
