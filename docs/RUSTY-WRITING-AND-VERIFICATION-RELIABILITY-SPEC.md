@@ -145,6 +145,7 @@ The operating target is **at least 99%** for both challenge verification and fin
 ### Draft-check SLO
 - **First-pass pass** = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review on its first generated draft, with zero repair attempts. This is the primary 99% draft SLO.
 - **Eligible** = a candidate for which the first independent quality check completed. A completed editorial rejection, including a safety rejection, is a first-pass failure. A provider/resource/accounting failure before a quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this quality denominator.
+- A reason-code list alone is not evidence that a quality check completed. A truncated/output-limited response with no deterministic validator result or editorial review is a technical hold, not a quality rejection, and is excluded from the denominator.
 - An accepted draft after the one permitted repair is recorded as a repaired pass, never as a first-pass success. A failed repair remains a failed final outcome. Do not merge first-pass and repaired rates.
 - Report first-pass acceptance, repaired passes, final accepted outcomes, technical holds and deliberate skips separately. Report by lane (initial discussion comment, notification reply, scheduled post) as well as overall.
 
