@@ -824,13 +824,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
-              ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
-                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
+              ...(Array.isArray(brief.writingFeedbackRules) && brief.writingFeedbackRules.length
+                ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 52)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
-              recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
-                text: briefText(item?.text, 32),
-                category: briefText(item?.category ?? item?.topicKey, 20),
-                jokeMechanism: briefText(item?.jokeMechanism, 20)
+              recentHistory: selectRecentWritingHistory(brief.recentHistory, 2).map(item => ({
+                text: briefText(item?.text, 28),
+                category: briefText(item?.category ?? item?.topicKey, 14),
+                jokeMechanism: briefText(item?.jokeMechanism, 14),
+                openingKey: briefText(item?.openingKey, 14)
               }))
             }
           : {
