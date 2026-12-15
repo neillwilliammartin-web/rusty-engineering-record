@@ -2,6 +2,8 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join, relative, sep } from 'node:path';
 
+// Long-form heartbeat replays are not live acceptance evidence. Keep them out of normal CI;
+// only natural :15/:45 Cron wakes and public Moltbook readback establish live behaviour.
 const excluded = new Set([
   'tests/replay/actual-runtime-24-hour.test.js',
   'tests/replay/integrated-24-hour-workload.test.js',
