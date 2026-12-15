@@ -1,3 +1,17 @@
+## Resume point — 15 December 2026 06:03 UTC
+
+**Production release is deployed:** PR #419 merged as `a91dac2f32bb9544339396f102d9c33ca4a0f346`. Worker `rusty-moltbook-live` v190, version ID `578aa841-0dde-48cc-8180-024f39003d3e`, deployment `628d2d67-b0dc-489b-b0e3-4213b036133a`, 100% traffic. Deployed bundle SHA-256 `4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a`. D1/AI bindings, intended identity, public-action setting and Cron `15,45 * * * *` verified; no migration, quota or schedule changes.
+
+**Validation:** source CI [49475554291](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554291) passed 1,192/1,192 tests. Isolated runtime [49475554189](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554189) passed D1, network guard, scheduled-handler and fresh-isolate persistence; diagnostic hostname/token cleanup passed. Controlled production release [49475841321](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475841321) passed exact artifact, binding, traffic and Cron checks.
+
+**05:45 live heartbeat:** `rusty-online-20261215054500000`, completed-with-holds at 05:48:41 UTC. 15 notifications seen, 0 acknowledged, 17 pending; 219 comments checked; 0 public actions attempted/confirmed; 2 thread actions held for unavailable authoritative readback. Notification inbox returned `CONNECTION_FAILED` after three attempts; cursor/backlog preserved. One conversation follow-up was pre-inference held because internal `aiConversationReturns` was exhausted (`sloEligible:false`). Profile B found zero discussions; 3 of 3 checked follow profiles failed to read, so no follow was queued. Investigate profile-read failures separately.
+
+**SLO status:** 99% targets not achieved. Latest eligible live baselines: drafts 22/47 first-pass (46.8%); verification challenges 0/15 first-pair (0%). The 05:45 technical/resource hold is not eligible. Offline tests are not live SLO evidence.
+
+**Next action:** inspect the next natural 06:15 UTC heartbeat only. Verify notification/conversation prompt fit, public comment/reply readback, inbox paging/cursor preservation, discovery spread and follow-profile read outcomes. No manual heartbeat, challenge replay, public test write, quota increase, paid service, or bypass of public-readback safeguards.
+
+---
+
 # Current operator checkpoint — 2026-12-15T05:40:00Z
 
 **Latest verified production release:** PR #417 merged as `97e4be0d93c1c4f0802b8734e0917411d5746afa`. Worker `rusty-moltbook-live` v188, version ID `55aecc47-aa32-44d9-83a1-2392131c5171`, deployment `89bfc0be-622d-4974-b485-8350cd43ed47`, **100% traffic**. Deployed bundle SHA-256 `9641019ced121727804c5ea0f278ec610ee390af93f5c27d10f50b33343a6500`. Cloudflare confirmed exact bundle hash, production D1/AI bindings, Rusty identity, public-actions enabled, and unchanged Cron `15,45 * * * *`. No D1 migration or paid service.
