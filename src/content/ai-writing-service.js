@@ -284,9 +284,12 @@ function fitCompactWritingBrief(value, maxChars, {
     ...(source.recentStyleGuard && typeof source.recentStyleGuard === 'object' ? {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
-        avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 5, 24),
-        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, 5, 36)
+        avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms,
+          compactNotificationPrompt ? 3 : 5, compactNotificationPrompt ? 16 : 24),
+        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames,
+          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36),
+        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
+          compactNotificationPrompt ? 2 : 5, compactNotificationPrompt ? 24 : 36)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
