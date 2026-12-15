@@ -129,7 +129,7 @@ export async function runScheduledHeartbeatStep({
   try {
     original = normalizeOperationModeState(await repository.getOperationModeState(), now);
   } catch (error) {
-    if (!isD1DailyReadLimitError(error)) throw error;
+    if (!isD1DailyRowReadLimitError(error)) throw error;
     // The durable state cannot be read once D1's daily row-read quota is
     // exhausted. Fail closed in memory; every later wake repeats this gate
     // until midnight restores D1 access.
@@ -291,7 +291,7 @@ export async function runScheduledHeartbeatStep({
   } catch (error) {
     const reason = String(error?.message ?? 'unknown error').slice(0, 240);
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
-    if (isD1DailyReadLimitError(error)) {
+    if (isD1DailyRowReadLimitError(error)) {
       // Use the state already loaded before the failed work step. Do not issue
       // another D1 read after the platform has confirmed daily exhaustion.
       const locked = lockOperationModeUntilMidnight({
