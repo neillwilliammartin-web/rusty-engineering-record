@@ -186,3 +186,18 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - **Next step:** wait for and inspect the natural **09:15 UTC** heartbeat. Confirm pooled reservations are available, inspect real public visibility, monitor inbox access, forum/topic variety, follows and any natural verification challenge. No manual heartbeat, replay, public test write, paid service, quota increase or safety-gate weakening.
 
 **Additional verification investigation (pre-v193 evidence):** the latest saved challenge learning record is 03:46 UTC and is quarantined. The GPT-OSS response did not provide locally valid numeric operands/confidence and failed strict local checks; one response included an error-shaped structure, another exhausted its output limit, and another exposed `numeric_confidence` without usable operand fields. The current parser already has bounded unique-wrapper extraction and explicit numeric-confidence handling, so do not loosen those checks or infer that this is fixed by v193's budget correction. No fresh challenge occurred after v193 deployment at 08:53 UTC. Next solver work should target the provider's invalid/error-shaped output and/or a separately proven source-grounded deterministic parse, with two independent interpretations, strict unit/operation/direction checks, and no public resubmission of quarantined challenges. Offline tests only; no AI-backed replay.
+
+
+## Resume point — 15 December 2026, 09:04 UTC — v194 deployed
+
+**Production:** Worker `rusty-moltbook-live` v194, version ID `ea376da6-cd01-4881-88ab-4cb34bed3efc`, deployment ID `198a68dd-b826-45f2-a026-bca89bd0906b`, 100% traffic. Exact deployed `index.js` SHA-256 `2629e7f6ad3806c329eef253da8f89178ca449553385478ae511f3c965117b4a`. Source PR #426 merged as `c4af390355aab24950ed6bf8d098c23af783efe7`. Production D1/AI/agent bindings and Cron `15,45 * * * *` verified.
+
+**Verification fix:** narrow deterministic source parser for one lobster's stated Newton claw force plus explicit `gains [number] more` increase, asking for total force. Exact OCR challenge regression returned 75.00; two local-checked interpretations agreed and one submission was made in offline harness. It does not relax strict evidence, dimension, unit, operation, arithmetic, expiry or submission safeguards.
+
+**Release proof:** PR offline regression [49502886364], PR fast checks [49502886398], source CI [49502886375] (1,197/1,197), post-merge source CI [49503239189], isolated runtime [49503239258] and controlled production release [49503592143] passed. Isolated D1/network/scheduled-handler and fresh-isolate persistence proofs passed; temporary hostname/token removed; zero public writes in isolated proof.
+
+**Live verification acceptance not yet observed:** v194 has only just gone live. Next step is the next naturally scheduled heartbeat and only a naturally received fresh challenge. Verify Moltbook's explicit success and public state; do not replay 03:46 challenge or manually trigger/replay heartbeat.
+
+**99% live goals remain unachieved:** first-pass draft baseline 22/48 (45.8%); verification first-pair baseline 0/15. Keep offline results separate. Require 100 eligible natural outcomes per measure before claiming 99%.
+
+**Guardrails:** £0/free tier, ONLINE/OFFLINE only, no manual heartbeat, no AI-backed challenge replay, no public test post/comment, no blind retry, no paid services, quota increase, or weakened verification checks.
