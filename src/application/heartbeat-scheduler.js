@@ -90,7 +90,8 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
             .filter(value => typeof value === 'string' && value.trim()).join(' ')
         });
       }
-    } catch { /* A report problem must not block the normal timetable. */ }
+    } catch (error) {
+      if (isD1DailyReadLimitError(error)) throw error; /* A report problem must not block the normal timetable. */ }
   }
   if (typeof repository.recordHeartbeatEvent === 'function') {
     try {
@@ -107,7 +108,8 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
           unfinishedWorkPreserved: true
         }
       });
-    } catch { /* Event history must not block the normal timetable. */ }
+    } catch (error) {
+      if (isD1DailyReadLimitError(error)) throw error; /* Event history must not block the normal timetable. */ }
   }
   return saved;
 }
@@ -314,7 +316,8 @@ export async function runScheduledHeartbeatStep({
           const result = await repository.saveOperationModeStateAfterReadLimit(locked, persisted.version ?? 0);
           if (result?.saved === true) saved = result.state ?? locked;
         }
-      } catch { /* D1 may reject writes as well; never attempt a follow-up read. */ }
+      } catch (error) {
+      if (isD1DailyReadLimitError(error)) throw error; /* D1 may reject writes as well; never attempt a follow-up read. */ }
       return {
         action: 'stay-off',
         ran: false,
@@ -342,7 +345,8 @@ export async function runScheduledHeartbeatStep({
             errorName, reason, operationMode: heartbeat.mode
           }
         });
-      } catch { /* Error telemetry must not hide the original failure. */ }
+      } catch (error) {
+      if (isD1DailyReadLimitError(error)) throw error; /* Error telemetry must not hide the original failure. */ }
     }
     return {
       action: 'step-error-kept-online',
@@ -549,7 +553,8 @@ export async function runScheduledHeartbeatStep({
         }
       });
       await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
-    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+    } catch (error) {
+      if (isD1DailyReadLimitError(error)) throw error; /* Research telemetry must not stop the scheduled timetable. */ }
   }
   return {
     action: decision.action,
