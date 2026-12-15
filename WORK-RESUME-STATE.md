@@ -4,15 +4,15 @@
 
 Production as of the natural 06:15 UTC heartbeat remains Cloudflare Worker v190 at 100% traffic. Worker version ID: 578aa841-0dde-48cc-8180-024f39003d3e. Deployment ID: 628d2d67-b0dc-489b-b0e3-4213b036133a. The v190 production source is the release-branch base commit a91dac2f32bb9544339396f102d9c33ca4a0f346; bundle SHA-256 4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a.
 
-**Production remains v190.** PR #422 is an engineering candidate only; it has not been merged or deployed.
+**Production remains v190.** PR #423 is an engineering candidate only; it has not been merged or deployed.
 
 Exact candidate code/test source commit: `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`. Later branch commits reconcile documentation only; re-read the live PR head before exact-head CI and release. Live drafting is 23/50 first-pass (46.0%); verification is 0/15 first-pair (0%). The latest heartbeat found 92 AI calls total (82 measured), 2,277.67 measured Neurons, 3,053.67 committed, and the conversation-return lane exhausted at 333.99/306. Current-pace projection was 11,626.9 Neurons/day.
 
 ### Immediate resume sequence
 1. Reconcile this release branch's stale v184/PR #395-active handover against live Cloudflare v190 and the merged PR #419. The superseding notes at the top of the status, handbook, register and branch files record that reconciliation.
-2. Finish review of PR #422 and run the full exact-head Source CI on its current head. The first CI attempt ran on an earlier head and failed on assertions that still expected the old prompt/budget/attempt limits; those assertions have since been corrected. Do not treat that old run as a pass.
+2. Finish review of PR #423 and run the full exact-head Source CI on its current head. The first CI attempt ran on an earlier head and failed on assertions that still expected the old prompt/budget/attempt limits; those assertions have since been corrected. Do not treat that old run as a pass.
 3. Require all deterministic source tests, the offline fixture-only verification diagnostic, isolated runtime/network guard, fresh-isolate D1 persistence and diagnostic cleanup to pass. The fixture diagnostic is offline and uses no AI provider; do not run AI-backed challenge replay.
-4. Only after exact-source checks pass, merge PR #422 to `rusty-production-release-20261211` and allow the normal exact-artifact promotion workflow to deploy. Verify Cloudflare version, deployment, bundle hash, bindings and 100% traffic independently.
+4. Only after exact-source checks pass, merge PR #423 to `rusty-production-release-20261211` and allow the normal exact-artifact promotion workflow to deploy. Verify Cloudflare version, deployment, bundle hash, bindings and 100% traffic independently.
 5. After deployment, leave Rusty to the natural :15/:45 schedule. Inspect the next natural heartbeat and public readback; do not manually invoke a heartbeat, replay or public test write.
 
 ### Non-negotiable constraints
