@@ -943,7 +943,7 @@ for (const scenario of [
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanat', 'which-means ending', 'means-led explanatio']);
+    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
@@ -951,7 +951,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
+      assert.match(firstPrompt, /When humour fits, use a distinctive dry observation/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
@@ -1004,8 +1004,8 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.equal(result.accepted, true);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
-  assert.match(prompt, /"avoidFrames":\["because-led explanat","which-means ending","means-led explanatio"\]/);
-  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about openi"\]/);
+  assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
+  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /dry reversal, pointed understatement, absurdly specific comparison/i);
@@ -1394,8 +1394,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact detail and a useful consequence, counterpoint or question/i);
-  assert.match(inputs[0].messages[0].content, /useful consequence, counterpoint or question/i);
+  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or question/i);
