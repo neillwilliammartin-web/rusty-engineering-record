@@ -84,6 +84,26 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('comment wit recognises grounded comic turns while a plain contrast remains a one-point cue', () => {
+  const comic = scoreMoltbookEditorialDraft(
+    'That queue has been promoted; the application form is still on strike.',
+    {
+      premise: 'The discussion is about a queue that keeps repeating stale work.',
+      seed: 'A queue repeats old work and needs a saved-result check.'
+    }
+  );
+  assert.equal(comic.scores.witAndEdge, 2);
+
+  const plainContrast = scoreMoltbookEditorialDraft(
+    'The team can check the saved result, but it should test the claim.',
+    {
+      premise: 'The discussion concerns customer service timing and process.',
+      seed: 'An ordinary customer process has one simple step.'
+    }
+  );
+  assert.equal(plainContrast.scores.witAndEdge, 1);
+});
+
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
   const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
   const seed = 'A truly moving cardboard experience';
