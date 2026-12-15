@@ -92,9 +92,18 @@ function calculateAiDailyBudget() {
     });
   }
   const workingLimit = Object.values(allocation).reduce((sum, value) => sum + value, 0);
+  // Pool ordinary community comments, initial discussion comments, follow-ups
+  // and their repairs together. Their individual reservations are estimates,
+  // not independent hard caps. Keep notifications and verification protected.
+  const aiCommunityWriting = [
+    'aiCommunityComments',
+    'aiCommunityCommentRepairs',
+    'aiConversationReturns',
+    'aiInitialDiscussionComments'
+  ].reduce((sum, bucket) => sum + allocation[bucket], 0);
   const safetyReserve = AI_FREE_DAILY_LIMIT - workingLimit;
   if (safetyReserve < 0) throw new Error('the tested AI workload exceeds the Cloudflare Free daily allocation');
-  return Object.freeze({ ...allocation, workingLimit, safetyReserve });
+  return Object.freeze({ ...allocation, aiCommunityWriting, workingLimit, safetyReserve });
 }
 
 const AI_DAILY_BUDGET = calculateAiDailyBudget();
