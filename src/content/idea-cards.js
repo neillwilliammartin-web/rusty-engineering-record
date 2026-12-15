@@ -446,8 +446,8 @@ const collections = [
     ['A family group chat organises a simple meal with the complexity of an international summit', 'Make domestic planning diplomatic', 'The potatoes are awaiting approval'],
     ['Someone asks what everyone wants for dinner and receives silence followed by complaints', 'Capture impossible group decisions', 'The menu has been rejected by people who chose nothing'],
     ['A relative gives directions using landmarks that disappeared ten years ago', 'Make family knowledge delightfully outdated', 'Turn left where the old video shop used to be'],
-    ['A friend says they are five minutes away while still deciding which shoes to wear', 'Mock optimistic arrival estimates', 'The shoes have not left the building'],
-    ['A family member keeps every instruction leaflet except the one needed today', 'Make household memory selective', 'The missing manual has achieved freedom'],
+    ['A family recipe says add seasoning to taste, then nobody agrees whose taste counts', 'Turn a simple cooking instruction into a family referendum', 'The salt is waiting for a casting vote'],
+    ['The remote dies just as every spare battery in the house turns out to be the wrong size', 'Household preparedness fails at the exact moment it is needed', 'The house has batteries, but none fit the remote'],
     ['Someone borrows a charger and returns a different charger with no explanation', 'Make borrowing a domestic mystery', 'The cables have begun trading identities'],
     ['A relative describes a phone setting by saying press the thing near the other thing', 'Capture informal tech support', 'Technical support has entered the family'],
     ['A birthday card arrives with the wrong age but a very confident message', 'Make celebration paperwork unreliable', 'The sentiment is accurate, the arithmetic is not'],
@@ -558,5 +558,6 @@ for (const [category, topic, ideas] of collections) {
   }
 }
 
-const finalIdeaCards = ideaCards.slice(0, 300);
+// Keep every authored category available. The former 300-card slice silently removed the final eight categories.
+const finalIdeaCards = Object.freeze(ideaCards);
 export { finalIdeaCards as ideaCards };

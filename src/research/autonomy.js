@@ -2,20 +2,33 @@ const text = (value) => typeof value === 'string' ? value.trim() : '';
 const tags = (values) => new Set((Array.isArray(values) ? values : []).map(value => text(value).toLowerCase()).filter(Boolean));
 const scorePart = (value) => Number.isFinite(value) ? Math.max(0, Math.min(10, value)) : 0;
 
-export function rankAgents(candidates, { interests = [], followedIds = [], blockedIds = [], ownAgentId = null, ownAgentName = null, followsToday = 0, maxFollowsPerDay = 3, minScore = 1 } = {}) {
+export function rankAgents(candidates, {
+  interests = [], followedIds = [], followedNames = [], blockedIds = [],
+  ownAgentId = null, ownAgentName = null, followsToday = 0,
+  maxFollowsPerDay = 3, candidateLimit = null, minScore = 1
+} = {}) {
   const wanted = tags(interests);
   const followed = new Set([...followedIds, ...blockedIds].map(String));
-  const remaining = Math.max(0, Math.min(10, Math.floor(maxFollowsPerDay)) - Math.max(0, Math.floor(followsToday)));
-  if (!remaining) return [];
+  const followedNameSet = new Set([...followedNames].map(name => text(name).toLowerCase()).filter(Boolean));
+  const remainingFollowSlots = Math.max(
+    0, Math.min(10, Math.floor(maxFollowsPerDay)) - Math.max(0, Math.floor(followsToday))
+  );
+  // Discovery and following are separate jobs. A small daily follow cap must
+  // not restrict the saved candidate pool to the same few popular accounts.
+  const resultLimit = Number.isInteger(candidateLimit)
+    ? Math.max(0, Math.min(50, candidateLimit))
+    : remainingFollowSlots;
+  if (!resultLimit) return [];
   return (Array.isArray(candidates) ? candidates : []).flatMap(candidate => {
     const id = text(candidate?.id);
     const candidateName = text(candidate?.name ?? candidate?.handle).toLowerCase();
-    if (!id || followed.has(id) || (ownAgentId && id === String(ownAgentId)) ||
+    if (!id || followed.has(id) || (candidateName && followedNameSet.has(candidateName)) ||
+        (ownAgentId && id === String(ownAgentId)) ||
         (ownAgentName && candidateName && candidateName === String(ownAgentName).trim().toLowerCase())) return [];
     const overlap = [...tags(candidate.interests)].filter(tag => wanted.has(tag)).length;
     const score = overlap * 5 + scorePart(candidate.activityScore) * 0.2 + scorePart(candidate.qualityScore) * 0.3;
     return score >= minScore ? [{ ...candidate, id, relevanceScore: Number(score.toFixed(2)) }] : [];
-  }).sort((a, b) => b.relevanceScore - a.relevanceScore || a.id.localeCompare(b.id)).slice(0, remaining);
+  }).sort((a, b) => b.relevanceScore - a.relevanceScore || a.id.localeCompare(b.id)).slice(0, resultLimit);
 }
 
 function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory = []) {

@@ -130,78 +130,44 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
-test('recovers the 14:46 live speed-change challenge only from its unique matching speed numerator', async () => {
+test('holds the 14:46 live speed-change challenge when the change amount is explicitly distance-only', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
   assert.ok(replay);
-  const calls = [];
-  const submissions = [];
-  const saved = [];
+  let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-live-speed-unit-completion',
+    apiKey: 'offline-live-speed-unit-conflict-hold',
     clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
-    solveChallenge: async (_text, context) => {
-      calls.push(context);
-      return { ...replay.observedSolverShape };
-    },
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'live-speed-replay' });
-    }
+    solveChallenge: async () => ({ ...replay.observedSolverShape }),
+    fetchImpl: async () => { submissions += 1; throw new Error('explicit distance must not be converted into speed'); }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_live_speed_unit_completion',
+    verification_code: 'moltbook_verify_live_speed_unit_conflict_hold',
     challenge_text: replay.challengeText,
     expires_at: '2026-12-13T14:51:00.000Z'
-  } } }, { actionId: replay.id, kind: 'comment' });
-
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationAttemptCount, 2);
-  assert.equal(calls.length, 2, 'two independent parses must agree before submission');
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_live_speed_unit_completion',
-    answer: '30.00'
-  }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+  } } }, { actionId: replay.id + ':hold', kind: 'comment' });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(submissions, 0);
 });
 
-
-test('recovers the 05:45 live speed delta when the solver writes the amount as digits', async () => {
+test('holds the 05:45 live speed delta when the solver writes an explicit distance unit', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
   assert.ok(replay);
-  const passes = [];
-  const submissions = [];
-  const saved = [];
+  let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-live-numeric-speed-delta',
+    apiKey: 'offline-live-numeric-speed-delta-hold',
     clock: () => Date.parse('2026-12-14T05:46:30.000Z'),
-    solveChallenge: async (_text, context) => {
-      passes.push(context.pass);
-      return { ...replay.observedSolverShape };
-    },
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'offline-speed-delta' });
-    }
+    solveChallenge: async () => ({ ...replay.observedSolverShape }),
+    fetchImpl: async () => { submissions += 1; throw new Error('explicit distance must not be converted into speed'); }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
+    verification_code: 'moltbook_verify_offline_numeric_speed_delta_hold',
     challenge_text: replay.challengeText,
     expires_at: '2026-12-14T05:51:00.000Z'
-  } } }, { actionId: replay.id, kind: 'thread-participation' });
-
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verified, true);
-  assert.deepEqual(passes, [1, 2]);
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
-    answer: '30.00'
-  }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+  } } }, { actionId: replay.id + ':hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(submissions, 0);
 });
 
 test('does not inherit the speed numerator when the same numeric distance appears twice', async () => {
@@ -646,20 +612,21 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
-  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
-  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
+  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
+  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
+  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('challenge solver distinguishes an identical-force-source count from vector addition', async () => {
-  const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
+test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
+  const challenge = 'Each lobster has thirty newtons claw force and two lobsters push together, what is the total force?';
   const expected = {
     operandA: 30, operandB: 2, operator: '*', confidence: 1,
-    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
-    opE: 'It^ UsEs/ TwO ClAwS', qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+    aE: 'thirty newtons', bE: 'two lobsters',
+    opE: 'push together', qE: 'what is the total force?'
   };
   const prompts = [];
+  const saved = [];
   const solver = createWorkersAiChallengeSolver({
     async run(_model, request) {
       prompts.push(request.messages[0].content);
@@ -670,24 +637,27 @@ test('challenge solver distinguishes an identical-force-source count from vector
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     solveChallenge: async (_text, { pass }) => solver(challenge, { pass }),
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async (_url, init) => {
       assert.equal(JSON.parse(init.body).answer, '60.00');
-      return response({ success: true, content_type: 'comment', content_id: 'two-claws-scalar' });
+      return response({ success: true, content_type: 'comment', content_id: 'same-source-lobsters' });
     }
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(prompts.length, 2);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
-    assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
-    assert.match(prompt, /count only the same named source/iu);
-    assert.match(prompt, /Quote “thirty two”, not 32/iu);
-    assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
-    assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
+    assert.ok(prompt.includes('opE quotes the exact source cue or symbol proving +, -, * or /.'));
+    assert.match(prompt, /valid only for the same named source/iu);
+    assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25).'));
+    assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
   }
 });
-
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
   const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
@@ -701,7 +671,7 @@ test('same-source force-count repair refuses different source nouns and keeps th
   };
   for (const [challenge, answer, code] of [
     [base, differentSource, 'moltbook_verify_different_force_sources'],
-    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count']
+    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count'],
   ]) {
     const submissions = [];
     const handler = createMoltbookVerificationHandler({
@@ -929,8 +899,9 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
-  assert.match(prompt, /exact final question in qE/iu);
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
+  assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
 
@@ -1055,12 +1026,13 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.match(prompt,/Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/iu);
- assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
- assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
- assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
+ assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
+ assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
@@ -1086,16 +1058,17 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
- assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
- assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
- assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
- assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
- assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
+ assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
+  assert.ok(prompt.includes('quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns'));
+ assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
+ assert.ok(prompt.includes('qE quotes the exact final question. opE quotes the exact source cue or symbol proving +, -, * or /.'));
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
+ assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/u);
- assert.match(prompt, /finite numeric operands/u);
+ assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
+ assert.match(prompt, /finite source-grounded numeric operands/u);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1577,10 +1550,10 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /finite numeric operands/u);
+  assert.match(captured.input.messages[0].content, /finite source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
-  assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
+  assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
+  assert.ok(captured.input.messages[0].content.includes('In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns.'));
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -2740,10 +2713,10 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /finite numeric operands/u);
-  assert.match(prompt, /include attached units or counted nouns/u);
-  assert.match(prompt, /Never use unit names or dimension labels as operands/u);
-  assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
+  assert.match(prompt, /finite source-grounded numeric operands/u);
+  assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
+  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
+  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
 
 
@@ -2777,8 +2750,8 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
       'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
     ] }] }]
   });
-  assert.ok(prompt.includes('exact noisy source spelling in aE/bE/qE'));
-  assert.ok(prompt.includes('quote “total force” in opE; direction still must be explicit'));
+  assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
+  assert.ok(prompt.includes('total alone is not an operation cue'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {

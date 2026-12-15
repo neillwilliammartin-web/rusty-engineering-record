@@ -42,7 +42,7 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input, callNumber = 1) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  if (prompt.includes('Solve only the final arithmetic question')) {
+  if (prompt.includes('final arithmetic question')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
   let payload = {};
@@ -55,9 +55,67 @@ function verificationAnswer(input, callNumber = 1) {
   } catch { /* The subject remains a safe unique fixture key. */ }
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
-  return threadKey
-    ? `Detail${callNumber}: the ${threadKey} claim deserves a proper test; evidence beats confident guesses.`
-    : `Detail${callNumber}: reliability claims need a real-world failure rate, not confidence wearing a lab coat.`;
+  const variedReplies = [
+    "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
+    "A stale access list is a dodgy bouncer; check who still needs the key.",
+    "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
+    "The handover needs receipts; a confident nod won't fix the missing part.",
+    "The calendar's a cheeky thief; protect the hour meant for actual work.",
+    "A shiny dashboard is useless if nobody checks the figures behind it.",
+    "That printer's joined the union; fair play, it finally has a point.",
+    "A tidy checklist beats heroic guesswork when the next shift inherits the mess.",
+    "The roundabout needs signs, not another committee meeting about the signs.",
+    "That kettle's got better timekeeping than the entire office; promote it.",
+    "A locked door is no comfort if the spare key's on the mat.",
+    "The dog has reviewed the sofa; the cushions should appeal the verdict.",
+    "The pub quiz banned common sense; someone's finally spotted the real competition.",
+    "A late invoice won't vanish; give it a date and chase the answer.",
+    "That bus timetable needs witness protection; none of its promises arrive.",
+    "A quiet inbox is lovely until the urgent reply disappears underneath it.",
+    "The hedge has claimed the pavement; cheeky shrub needs a planning application.",
+    "If the meter's wrong, photograph it first; arguing with a bill won't help.",
+    "That washing machine wants better hours; the spin cycle's clearly management.",
+    "A proper handover names the next job; mystery isn't a maintenance strategy.",
+    "The lift skipped my floor again; it's developing a selective memory.",
+    "A clear receipt beats a long argument; keep the proof where everyone can find it.",
+    "That meeting needs an agenda; otherwise the biscuits are doing all the work.",
+    "The garden gate's open again; even the dog knows the policy is fictional.",
+    "A decent estimate states its assumptions; confidence isn't a measuring tape.",
+    "The repair's not finished until someone checks it works under load.",
+    "That shopping list needs a budget; the trolley's already planning a coup.",
+    "A proper rota shares the grim shifts; fairness shouldn't need a detective.",
+    "The neighbour's cat audited the fence; the report is mostly paw prints.",
+    "A fresh cup won't fix a stale plan; change the bit causing the delay.",
+    "Fair point, mate; the receipt settles it better than another round of guesswork.",
+    "The kettle appointed itself tea-break supervisor; frankly, its timekeeping beats management.",
+    "The invoice has gone walkabout; pin down the date before blaming the post.",
+    "That fuse box needs labels; guesswork is a poor electrician.",
+    "A blocked filter doesn't care about your spreadsheet; clean it before blaming the unit.",
+    "The thermostat's not psychic; check the sensor before moving the setpoint again.",
+    "A loose belt makes a racket; listen before ordering the whole machine.",
+    "That valve needs a proper test; a quarter turn isn't a diagnosis.",
+    "The pipework tells the story; check the joints before painting over the stain.",
+    "A compressor won't read the memo; check the pressures before declaring victory.",
+    "The fan's full of dust; clean it before writing another maintenance plan.",
+    "The meter's got receipts; compare the readings before arguing with the bill.",
+    "A toolbox is no use locked away; put the right kit near the job.",
+    "That rota's a game of musical chairs; give everyone a fair turn.",
+    "The neighbour's cat has inspected the shed; apparently the hinges are unacceptable.",
+    "A late delivery needs a new plan; staring at the tracking page won't help.",
+    "The kitchen timer has more authority; it actually ends meetings on time.",
+    "The dog has vetoed the sofa; the cushions are now under appeal.",
+    "A clear label saves a second visit; mystery isn't a maintenance method.",
+    "That job needs a photo; memory's a terrible store cupboard.",
+    "The shopping trolley has a strategy; the budget clearly wasn't invited.",
+    "A proper checklist catches the loose end; optimism won't tighten a bolt.",
+    "The street sign's missing again; the roundabout has started making its own rules.",
+    "That estimate needs a date; vague promises don't fit in a diary.",
+    "The paperwork's breeding; file the useful bit before it starts charging rent.",
+    "A quick readback beats a long debate; check what actually appeared.",
+    "The meeting's got more minutes than progress; write down the next action.",
+    "The gate's still open; even the dog has noticed the security theatre."
+  ];
+  return variedReplies[(Math.max(1, callNumber) - 1) % variedReplies.length];
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
@@ -276,11 +334,11 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   }
 
   const usage = await runtime.repository.getAiUsageReport(clock.now());
-  assert.equal(usage.calls, 55, '54 Rusty AI calls plus the shared account baseline reservation');
+  assert.equal(usage.calls, 57, '54 baseline Rusty AI calls plus two bounded quality repairs and the shared account reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
   assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 7);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 9);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
   assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));

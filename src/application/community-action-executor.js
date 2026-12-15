@@ -54,6 +54,10 @@ function submissionEvidenceOf(submission, observedAt = null) {
     verificationStatus: typeof submission?.verificationStatus === 'string'
       ? submission.verificationStatus.slice(0, 40) : 'unknown',
     verified: submission?.verified === true,
+    ...((typeof submission?.alreadyFollowing === 'boolean' || typeof result?.already_following === 'boolean' ||
+      typeof result?.data?.already_following === 'boolean')
+      ? { alreadyFollowing: submission?.alreadyFollowing ?? result?.already_following ?? result?.data?.already_following }
+      : {}),
     ...(submission?.verificationReason ? { verificationReason: String(submission.verificationReason).slice(0, 120) } : {}),
     ...(Number.isInteger(submission?.verificationAttemptCount)
       ? { verificationAttemptCount: submission.verificationAttemptCount } : {}),
@@ -186,10 +190,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   });
 
   if (job.kind === 'follow-agent') {
-    const stateAt = Date.parse(intent.payload?.followingStateObservedAt ?? '');
-    const stateAge = Date.parse(observedAt) - stateAt;
-    if (!Number.isFinite(stateAt) || stateAge < 0 || stateAge > 6 * 60 * 60 * 1000) {
-      const held = transitionJob(job, 'held', { reason: 'follow-state-evidence-stale' });
+    const eligibilityAt = Date.parse(intent.payload?.eligibilityObservedAt ?? intent.payload?.followingStateObservedAt ?? '');
+    const eligibilityAge = Date.parse(observedAt) - eligibilityAt;
+    if (!Number.isFinite(eligibilityAt) || eligibilityAge < 0 || eligibilityAge > 6 * 60 * 60 * 1000) {
+      const held = transitionJob(job, 'held', { reason: 'follow-eligibility-evidence-stale' });
       await saveJob(held, storage, jobs);
       return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
     }
@@ -377,9 +381,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     });
   } catch { outcomeSaved = false; }
 
+  const alreadyFollowingNoOp = job.kind === 'follow-agent' && submitResponse?.alreadyFollowing === true;
   let budgetSaved = true;
   try {
-    if (resolution.state === 'visible') {
+    if (alreadyFollowingNoOp) {
+      // The endpoint has positively confirmed that no new follow was made.
+      // Release this attempt's reservation rather than charging the daily follow cap.
+      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
+    } else if (resolution.state === 'visible') {
       await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
     } else if (resolution.state === 'not-visible') {
       await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
@@ -388,7 +397,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   } catch { budgetSaved = false; }
 
-  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
+  const attempted = !alreadyFollowingNoOp &&
+    (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
@@ -407,9 +417,26 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         title: String(job.payload?.agentName ?? ''),
         status: 'confirmed',
         createdAt: observedAt,
-        evidence: { source: 'authoritative-following-readback', jobId: job.id }
+        evidence: { source: alreadyFollowingNoOp ? 'follow-endpoint-already-following' : 'authoritative-following-readback', jobId: job.id }
       });
       followedRecordSaved = true;
+      if (alreadyFollowingNoOp) {
+        try {
+          await storage.saveResearchRecord({
+            id: 'follow-state:' + String(job.payload?.agentId ?? ''),
+            kind: 'follow-state',
+            lane: 'moltbook',
+            subjectId: String(job.payload?.agentId ?? ''),
+            title: String(job.payload?.agentName ?? ''),
+            status: 'already-following',
+            createdAt: observedAt,
+            evidence: { source: 'follow-endpoint-already-following', alreadyFollowing: true, jobId: job.id }
+          });
+          followStateSaved = true;
+        } catch {
+          // The durable followed-agent record is sufficient to prevent another follow.
+        }
+      }
     } catch {
       followedRecordSaved = false;
     }

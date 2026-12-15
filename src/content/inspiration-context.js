@@ -126,7 +126,7 @@ export function buildInspirationContext({
   const selectionLimit = Math.max(0, maxInspiration);
   // Reserve room for different kinds of creative study before filling the
   // remaining slots with a stable varied selection from the whole library.
-  for (const kind of ['comedy-technique', 'performer-study', 'cockney-character', 'cockney-language']) {
+  for (const kind of ['comedian-technique', 'comedy-technique', 'performer-study', 'cockney-character', 'cockney-language']) {
     if (selected.length >= selectionLimit) break;
     const candidate = rankedAvailable.find(entry => entry.item.kind === kind && !selectedIds.has(entry.item.id));
     if (candidate) {
@@ -156,7 +156,12 @@ export function buildInspirationContext({
       id: card.id, premise: clean(card.premise), category: card.category
     }))),
     recentHistory: Object.freeze(recent.slice(-20).map(item => Object.freeze({
-      text: clean(item.text), topicKey: item.topicKey, structureKey: item.structureKey,
+      createdAt: item.createdAt ?? null,
+      text: clean(item.text), topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
+      premise: item.premise ?? null, angle: item.angle ?? null, angleKey: item.angleKey ?? null,
+      jokeMechanism: item.jokeMechanism ?? null, openingPattern: item.openingPattern ?? null,
+      structureKey: item.structureKey ?? item.structure ?? null, openingKey: item.openingKey ?? null,
+      topics: item.topics ?? [], vocabularyTags: item.vocabularyTags ?? [],
       inspirationIds: item.inspirationIds ?? []
     }))),
     rules: Object.freeze([

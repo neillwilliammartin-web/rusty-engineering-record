@@ -46,6 +46,68 @@ test('follow uses only the documented POST route on the pinned www host with bea
   assert.equal(fake.calls[0].options.body, undefined);
 });
 
+test('an explicit already-following 409 is a confirmed idempotent no-op', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'already_following' }, { status: 409 })]);
+  let feedReads = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    readClient: readClient({ async getFollowingOverview() { feedReads += 1; throw new Error('partial feed should not be needed'); } }),
+    fetchImpl: fake.fetchImpl
+  });
+  const follow = intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' });
+  const submission = await client.submit(follow);
+  assert.equal(submission.accepted, true);
+  assert.equal(submission.alreadyFollowing, true);
+  assert.equal(submission.code, 'ALREADY_FOLLOWING');
+  const readback = await client.readback(follow, submission);
+  assert.equal(readback.available, true);
+  assert.equal(readback.authoritative, true);
+  assert.equal(readback.visible, true);
+  assert.equal(readback.alreadyFollowing, true);
+  assert.equal(readback.evidence, 'follow-endpoint-confirmed-already-following');
+  assert.equal(feedReads, 0);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('an unrelated follow conflict is not mislabeled as already-following', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'follow temporarily unavailable' }, { status: 409 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(result.accepted, false);
+  assert.equal(result.alreadyFollowing, undefined);
+});
+
+test('an explicit already-following 409 is a confirmed idempotent no-op', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'already_following' }, { status: 409 })]);
+  let feedReads = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    readClient: readClient({ async getFollowingOverview() { feedReads += 1; throw new Error('partial feed should not be needed'); } }),
+    fetchImpl: fake.fetchImpl
+  });
+  const follow = intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' });
+  const submission = await client.submit(follow);
+  assert.equal(submission.accepted, true);
+  assert.equal(submission.alreadyFollowing, true);
+  assert.equal(submission.code, 'ALREADY_FOLLOWING');
+  const readback = await client.readback(follow, submission);
+  assert.equal(readback.available, true);
+  assert.equal(readback.authoritative, true);
+  assert.equal(readback.visible, true);
+  assert.equal(readback.alreadyFollowing, true);
+  assert.equal(readback.evidence, 'follow-endpoint-confirmed-already-following');
+  assert.equal(feedReads, 0);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('an unrelated follow conflict is not mislabeled as already-following', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'follow temporarily unavailable' }, { status: 409 })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('follow-agent', { agentId: 'agent-2', agentName: 'Agent_Two' }));
+  assert.equal(result.accepted, false);
+  assert.equal(result.alreadyFollowing, undefined);
+});
+
 test('discussion comment uses content and optional parent_id only', async () => {
   const fake = fakeFetch([response({ success: true, data: { comment: { id: 'comment-1' } } })]);
   const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });

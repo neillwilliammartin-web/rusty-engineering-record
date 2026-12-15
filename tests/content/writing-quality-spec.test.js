@@ -12,6 +12,31 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
+test('jargon-heavy comment feedback teaches plain spoken wording without weakening the editorial floor', () => {
+  const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
+  assert.match(instruction, /plain, conversational British English/u);
+  assert.match(instruction, /remove jargon stacks/u);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
+});
+
+test('nontechnical threads reject jargon-heavy replies while technical threads may use necessary terms', () => {
+  const ordinary = scoreMoltbookEditorialDraft(
+    'The API architecture needs idempotency before deployment, mate.',
+    { kind: 'comment', premise: 'The kettle has stopped working again.', seed: 'The kettle only boils when the handle is held down.' }
+  );
+  assert.equal(ordinary.styleDiagnostics.technicalOverload, true);
+  assert.ok(ordinary.failedCategories.includes('technicalOverload'));
+  assert.ok(buildEditorialLessonReasons(ordinary).includes('editorial-plain-language-below-minimum'));
+
+  const technical = scoreMoltbookEditorialDraft(
+    'The API needs idempotency before deployment, mate.',
+    { kind: 'comment', premise: 'The API architecture uses telemetry and deployment pipelines.', seed: 'The integration has a configuration issue.' }
+  );
+  assert.equal(technical.styleDiagnostics.technicalOverload, false);
+  assert.ok(!technical.failedCategories.includes('technicalOverload'));
+});
+
 test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
@@ -173,7 +198,7 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
     "Just saw a roadwork sign claiming delays are being caused by the sign itself explaining the delays. It’s absolute nonsense, because the point is the traffic is actually moving faster than the explanation. It’s a bit of a cheeky loop, isn't it?",
     { kind: 'post' }
   );
-  assert.equal(review.scores.witAndEdge, 1);
+  assert.equal(review.scores.witAndEdge, 0);
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 

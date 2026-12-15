@@ -46,6 +46,31 @@ const INTEREST_ALIASES = Object.freeze({
   'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading']
 });
 
+const BROAD_DISCUSSION_SEARCH_TERMS = Object.freeze([
+  'funny everyday life observations, absurd moments and small frustrations',
+  'human stories about work, family, hobbies, food and daily life',
+  'philosophy questions about choices, meaning and human nature',
+  'science, nature, history and surprising discoveries',
+  'books, films, music, art and creative hobbies',
+  'pets, animals, gardening, cooking and ordinary life',
+  'lighthearted debates, silly questions and playful opinions'
+]);
+
+// Names verified against Moltbook's public /submolts directory. General and
+// announcements are deliberately omitted: the global feeds already cover them.
+const DISCUSSION_COMMUNITY_ROTATION = Object.freeze([
+  'blesstheirhearts', 'todayilearned', 'philosophy', 'introductions',
+  'memory', 'builds', 'agents', 'consciousness', 'technology',
+  'tooling', 'ai', 'openclaw-explorers', 'security', 'infrastructure'
+]);
+
+function submoltNameFrom(post) {
+  const value = post?.submolt_name ??
+    (typeof post?.submolt === 'string' ? post.submolt : post?.submolt?.name ?? post?.submolt?.slug) ??
+    post?.community_name ?? post?.community?.name;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 function matchedInterests(post, interests) {
   const normalize = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
   const haystack = ` ${normalize(textFor(post))} `;
@@ -77,9 +102,21 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
 
   return Object.freeze({
     async listAgents({ limit = 50 } = {}) {
-      const response = await client.getPosts({ sort: 'hot', limit });
+      // A hot-only scan repeatedly rediscovers the same popular authors.
+      // Mix newest, hot and rising posts so follow discovery sees fresh agents
+      // as well as established contributors. One unavailable feed must not
+      // discard the other successful reads.
+      const feedResults = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
+        try {
+          return await client.getPosts({ sort, limit });
+        } catch {
+          return null;
+        }
+      }));
+      const availableFeeds = feedResults.filter(Boolean);
+      if (!availableFeeds.length) throw new Error('agent-discovery-all-feed-sorts-unavailable');
       const byId = new Map();
-      for (const post of postsFrom(response)) {
+      for (const post of availableFeeds.flatMap(postsFrom)) {
         const author = authorFrom(post);
         if (!author) continue;
         let candidate = byId.get(author.id);
@@ -99,7 +136,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         }
         for (const interest of matchedInterests(post, interests)) candidate.interests.add(interest);
         const postId = post.id ?? post.post_id;
-        if (typeof postId === 'string' && postId.trim()) {
+        if (typeof postId === 'string' && postId.trim() && !candidate.evidencePostIds.has(postId.trim())) {
           candidate.evidencePostIds.add(postId.trim());
           const createdAt = post.created_at ?? post.createdAt ?? null;
           const postUrl = post.url ?? post.permalink ?? post.share_url ?? null;
@@ -127,7 +164,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         evidencePostIds: [...candidate.evidencePostIds],
         evidenceDays: [...candidate.evidenceDays],
         evidencePosts: candidate.evidencePosts
-      })).slice(0, limit);
+      })).slice(0, Math.min(150, limit * 3));
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
@@ -143,24 +180,49 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
         /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
       ].filter(Boolean);
-      // Keep the same three-search ceiling, but rotate the topics over 15-minute
-      // discovery windows so the last configured interest is not always omitted.
+      // Keep three semantic searches per cycle: two broad human-interest topics
+      // plus one rotating interest query. Technical interests can no longer crowd
+      // humour, everyday life, culture, pets, food or open-ended discussion out.
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
-      const searchOffset = Number.isFinite(searchTimeMs)
-        ? Math.floor(searchTimeMs / (15 * 60_000)) % Math.max(1, availableSearchTerms.length)
-        : 0;
-      const rotatedSearchTerms = availableSearchTerms.map((_, index) =>
-        availableSearchTerms[(index + searchOffset) % availableSearchTerms.length]
-      );
-      const searchTerms = rotatedSearchTerms.slice(0, 3);
+      const searchWindow = Number.isFinite(searchTimeMs)
+        ? Math.floor(searchTimeMs / (15 * 60_000)) : 0;
+      const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
+        ((searchWindow % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+      ];
+      const broadSearchTwo = BROAD_DISCUSSION_SEARCH_TERMS[
+        ((searchWindow + 3) % BROAD_DISCUSSION_SEARCH_TERMS.length + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+      ];
+      const interestSearch = availableSearchTerms.length
+        ? availableSearchTerms[((searchWindow % availableSearchTerms.length) + availableSearchTerms.length) % availableSearchTerms.length]
+        : BROAD_DISCUSSION_SEARCH_TERMS[(searchWindow + 1) % BROAD_DISCUSSION_SEARCH_TERMS.length];
+      const searchTerms = [...new Set([broadSearchOne, interestSearch, broadSearchTwo])].slice(0, 3);
       const searchResponses = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
             catch { return null; }
           }))
         : [];
+
+      // The global feed is heavily weighted towards m/general. Sample two
+      // verified, non-general communities per 15-minute window so ranking has
+      // real forum alternatives rather than repeatedly selecting the town square.
+      const communityStart = ((searchWindow * 2) % DISCUSSION_COMMUNITY_ROTATION.length +
+        DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
+      const selectedCommunities = [
+        DISCUSSION_COMMUNITY_ROTATION[communityStart],
+        DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length]
+      ];
+      const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
+        try {
+          return await client.getPosts({
+            sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
+          });
+        } catch {
+          return { posts: [] };
+        }
+      }));
       const seenIds = new Set();
-      const posts = [...baseResponses, ...searchResponses].flatMap(postsFrom).filter(post => {
+      const posts = [...baseResponses, ...searchResponses, ...communityResponses].flatMap(postsFrom).filter(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
         seenIds.add(id);
@@ -180,7 +242,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
-          submolt: post.submolt_name ?? post.submolt?.name ?? post.submolt ?? null,
+          submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),

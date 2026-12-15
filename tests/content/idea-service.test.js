@@ -33,6 +33,57 @@ test('all five scheduled post themes match the real daily slots and have suitabl
   }
 });
 
+test('old post material remains excluded beyond the most recent one hundred reservations', async () => {
+  const repository = fixture();
+  const repeated = ideaCards[0];
+  for (let index = 0; index < 100; index += 1) {
+    await repository.saveIdeaUse({
+      id: `recent-use-${index}`,
+      cardId: `unrelated-card-${index}`,
+      postSlotKey: `recent-slot-${index}`,
+      theme: 'participation',
+      selectedAt: new Date(Date.parse('2026-12-14T12:00:00.000Z') - index * 60_000).toISOString(),
+      creativeFingerprint: {
+        premise: `Unrelated archived premise ${index}`,
+        angle: `A distinct angle ${index}`,
+        jokeMechanism: 'dry observation',
+        openingPattern: `opening-${index}`,
+        structure: `structure-${index}`,
+        category: 'archive',
+        topics: [`archive-${index}`],
+        vocabularyTags: [`word-${index}`]
+      },
+      status: 'reserved'
+    });
+  }
+  await repository.saveIdeaUse({
+    id: 'legacy-rewritten-material',
+    cardId: 'different-legacy-card-id',
+    postSlotKey: 'legacy-old-slot',
+    theme: 'participation',
+    selectedAt: '2026-12-01T09:00:00.000Z',
+    creativeFingerprint: {
+      premise: repeated.premise,
+      angle: repeated.angle,
+      jokeMechanism: repeated.jokeMechanism,
+      openingPattern: repeated.openingPattern,
+      structure: repeated.structure,
+      category: repeated.category,
+      topics: repeated.topics,
+      vocabularyTags: repeated.vocabularyTags
+    },
+    status: 'reserved'
+  });
+
+  const selected = await reserveIdeaForPost(repository, ideaCards, {
+    theme: 'participation',
+    postSlotKey: 'new-slot-after-archive',
+    selectedAt: '2026-12-14T13:00:00.000Z'
+  });
+  assert.ok(selected?.card);
+  assert.notEqual(selected.card.id, repeated.id);
+});
+
 test('a selected card is reserved before it can be selected for another slot', async () => {
   const repository = fixture();
   const first = await reserveIdeaForPost(repository, ideaCards, {

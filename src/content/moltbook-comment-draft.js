@@ -6,6 +6,7 @@ export function containsMoltbookSecret(value) { return LEGACY_SECRET_PATTERNS.so
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
+const TECHNICAL_JARGON_TERMS = new Set('api architecture deployment deployments pipeline pipelines software database server worker cloud idempotent idempotency orchestration serialization deserialization telemetry observability instrumentation concurrency asynchronous synchronous replication invalidation middleware dependency injection abstraction polymorphism throughput latency protocol schema payload endpoint vectorization embeddings inference tokenization transactional transactionality backpressure backoff circuitbreaker microservice microservices containerization distributed'.split(' '));
 function hasRepeatedOpening(current, previous) {
   const a = qualityWords(current), b = qualityWords(previous);
   let common = 0;
@@ -13,13 +14,27 @@ function hasRepeatedOpening(current, previous) {
   const meaningfulOpeningWord = a.slice(1, 3).some(word => !GENERIC_OPENING_WORDS.has(word));
   return (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1])) || (common >= 3 && meaningfulOpeningWord);
 }
-export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
+export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
   const limits = kind === 'post' ? [40, 500] : kind === 'comment' ? [20, 500] : [60, 1400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
-  if (Array.isArray(recentTexts)) { for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (hasRepeatedOpening(clean, previous)) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
+  const draftTechnicalTerms = new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
+  const sourceTechnicalTerms = new Set(qualityWords(sourceContext).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
+  if (kind === 'comment' && draftTechnicalTerms.size >= 4 && sourceTechnicalTerms.size < 2) reasons.push('technical-jargon-heavy');
+  if (Array.isArray(recentTexts)) {
+    let repeatedOpening = false;
+    let tooSimilar = false;
+    for (const previous of recentTexts.slice(0, 40)) {
+      if (typeof previous !== 'string' || !previous.trim()) continue;
+      if (hasRepeatedOpening(clean, previous)) repeatedOpening = true;
+      if (qualitySimilarity(clean, previous) >= 0.72) tooSimilar = true;
+      if (repeatedOpening && tooSimilar) break;
+    }
+    if (repeatedOpening) reasons.push('repeated-opening');
+    if (tooSimilar) reasons.push('too-similar-to-recent-material');
+  }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
 

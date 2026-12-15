@@ -463,15 +463,15 @@ export default {
         }, { status: 500 });
       }
     }
-    // This diagnostic creates and deletes isolated D1 rows; it is POST-only.
-    // The per-run ID is also the D1 idempotency key, so a retry cannot duplicate work.
+    // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
     if (url.pathname === '/d1-replay') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
+      // Reject malformed run IDs before consuming the one-shot diagnostic rate limit.
       const diagnosticRunId = url.searchParams.get('run_id');
-      if (!diagnosticRunId || !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
+      if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
         return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
       }
       if (Date.now() - lastD1ReplayAt < 30_000) {
@@ -489,7 +489,9 @@ export default {
         }, { status: 500 });
       }
     }
-    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+    if (request.method !== 'GET' && !(url.pathname === '/d1-replay' && request.method === 'POST')) {
+      return new Response('Method not allowed', { status: 405 });
+    }
     if (url.pathname === '/health') {
       const diagnosticToken = env.RUSTY_ISOLATED_TEST_TOKEN;
       return Response.json({

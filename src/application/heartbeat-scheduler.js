@@ -382,6 +382,25 @@ export async function runScheduledHeartbeatStep({
         initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
         feedItemsFound: Number(result.research?.feedItemsFound ?? 0),
         feedScans: Number(result.research?.feedScans?.length ?? 0),
+        followJobsQueued: Number(result.research?.followJobsQueued ?? 0),
+        followCandidatesEligible: Number(result.research?.followCandidatesEligible ?? 0),
+        followPlanning: result.research?.followPlanning && typeof result.research.followPlanning === 'object'
+          ? {
+              status: result.research.followPlanning.status ?? null,
+              candidatesSeen: Number(result.research.followPlanning.candidatesSeen ?? 0),
+              followingNamesObserved: Number(result.research.followPlanning.followingNamesObserved ?? 0),
+              scoreQualified: Number(result.research.followPlanning.scoreQualified ?? 0),
+              evidenceQualified: Number(result.research.followPlanning.evidenceQualified ?? 0),
+              profilesChecked: Number(result.research.followPlanning.profilesChecked ?? 0),
+              candidatesEligible: Number(result.research.followPlanning.candidatesEligible ?? 0),
+              jobsQueued: Number(result.research.followPlanning.jobsQueued ?? 0),
+              candidatesHeld: Number(result.research.followPlanning.candidatesHeld ?? 0),
+              skipped: result.research.followPlanning.skipped && typeof result.research.followPlanning.skipped === 'object'
+                ? Object.fromEntries(Object.entries(result.research.followPlanning.skipped)
+                    .map(([key, value]) => [key, Number(value ?? 0)]))
+                : {}
+            }
+          : null,
         warnings: Number(result.research?.warnings?.length ?? 0)
       }
     };

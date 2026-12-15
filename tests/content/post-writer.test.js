@@ -60,15 +60,15 @@ test('holds rather than recycling a draft when every allowed pattern is exhauste
   assert.equal(result.reason, 'no-fresh-draft-pattern');
 });
 
-test('keeps all 300 idea cards capable of producing a valid first draft', () => {
+test('keeps all 460 idea cards capable of producing a valid first draft', () => {
   const drafts = ideaCards.map((card) => buildPostDraft(card));
-  assert.equal(drafts.length, 300);
+  assert.equal(drafts.length, 460);
   assert.equal(drafts.every((draft) => draft.status === 'ready' && validatePostDraft(draft).valid), true);
-  assert.equal(new Set(drafts.map((draft) => draft.draftId)).size, 300);
+  assert.equal(new Set(drafts.map((draft) => draft.draftId)).size, 460);
 });
 
 
-test('can write all 300 cards in sequence without repeating recent opening, structure or mechanism', () => {
+test('can write all 460 cards in sequence without repeating recent opening, structure or mechanism', () => {
   const history = [];
   for (const card of ideaCards) {
     const draft = selectPostDraft(card, { history, postSlotKey: `slot-${card.id}` });
@@ -78,7 +78,7 @@ test('can write all 300 cards in sequence without repeating recent opening, stru
     assert.equal(history.slice(-5).some((entry) => entry.mechanismKey === draft.mechanismKey), false);
     history.push(draft);
   }
-  assert.equal(new Set(history.map((draft) => draft.text)).size, 300);
+  assert.equal(new Set(history.map((draft) => draft.text)).size, 460);
 });
 
 
