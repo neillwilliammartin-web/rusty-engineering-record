@@ -288,7 +288,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
   const outputs = [
     'The API integration architecture configuration still needs a human to check it.',
     "That kettle needs a proper check, or it'll be promoted to chief fire marshal.",
-    'Why does the office kettle get a promotion before anyone checks the wiring?'
+    'Why has the office kettle been promoted to chief fire marshal before anyone checks the wiring?'
   ];
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({
