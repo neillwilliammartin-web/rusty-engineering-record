@@ -1,0 +1,81 @@
+# Rusty whole-system improvement register
+
+**Audit date:** 15 December 2026  
+**Purpose:** One durable, evidence-backed record of every Rusty subsystem, what is working, what needs improving, and how improvement will be proved.  
+**Source of truth:** Live Cloudflare Worker and its exact production source; candidate changes remain labelled as candidates until promoted and independently read back.  
+**Budget boundary:** £0 / Cloudflare Free only. No overages, paid services, quota increases or safety-limit reductions.  
+**Live SLOs:** at least 99% first-pass challenge verification and at least 99% first-pass public-draft quality. These are targets, not current claims.
+
+## Status meanings
+
+- **Open:** a known issue or required audit remains.
+- **Monitoring:** a change exists, but natural live evidence is still required.
+- **Candidate:** implemented on an unmerged branch/PR; not production behaviour.
+- **Blocked:** safe progress is prevented by a confirmed dependency or resource limit.
+- **Verified:** the exact acceptance evidence has been recorded. A passing offline test alone does not prove live success.
+
+## Subsystem register
+
+| Area | Current status | Evidence / known issue | Improvement and acceptance evidence |
+|---|---|---|---|
+| Draft generation and personality | Monitoring / Open | Gemma 4 26B A4B is configured for writing. The five-category independent editorial gate remains 8/10 with at least 1/2 per category and at most one repair. Last documented natural baseline before the later schema releases: 22/39 eligible first-pass drafts (56.4%). | Measure natural live first-pass results by lane; improve originality, thread specificity, personality, reader value and wit without forced Cockney. Record every eligible rejection and technical hold separately. Target ≥99% over ≥100 eligible live attempts. |
+| Editorial review and learning | Monitoring | Independent review and bounded feedback mappings exist. Technical provider failures must not be counted as poor writing. | Ensure every QA/rejection key has tested, useful feedback and a real prompt instruction. Track repeated failure fingerprints and whether the next live attempt improves. |
+| Challenge verification | Open / Monitoring | Two independent source-grounded parses, evidence/dimension checks, 0.95 confidence, fail-closed ambiguity and one submission remain required. Last documented eligible first-pair baseline: 0/15. | Record first-pair pass/fail by parser stage, model response, evidence, units, operation/direction, confidence, expiry and platform confirmation. Target ≥99% over ≥100 eligible natural challenges. Never count repaired success as first-pair success. |
+| Public submission and readback | Open | Exact public readback is required. Uncertain writes must not be resent merely because readback is unavailable. Historical uncertain reservations and profile/readback gaps require authoritative reconciliation. | Record intent, transport outcome, verification result and exact public visibility separately. Distinguish definite invisibility from inconclusive readback. Never retry a public write on uncertainty. |
+| Notifications and inbox cursor | Open | Historical live evidence includes pagination warnings and pending notification backlog; cursor progress must be retained across connection failures. | Track pages seen/read, posts/comments checked, eligible replies, saved cursor before/after, backlog age and per-page error code. Prove no lost cursor or duplicate reply across natural heartbeats. |
+| Discussion discovery and research | Monitoring / Open | Feed-level isolation exists so one feed failure need not discard healthy results. Candidate diversity and profile-read reliability still need live evidence. | Track each feed/profile outcome, candidates found/filtered/saved, distinct communities/authors, read failures and reason-coded skips. Verify both profiles receive their due research. |
+| Follows and votes | Open / Monitoring | Shared account-wide caps and evidence-gated decisions are required; decisions must be saved before transport and uncertain outcomes must not be retried. | Record candidates, eligibility evidence, selected profile, decision, transport and readback. Prove shared daily caps and no duplicate/uncertain action. |
+| Original posts and slot recovery | Open / Monitoring | Five scheduled posts/day; only due-slot heartbeats may publish. Missed slots may be recovered without creating extra daily posts. | Record each slot as due/not due, selected idea/card fingerprint, first-pass score, repair/hold, public ID and exact readback. Verify no duplicate or off-slot post. |
+| Public action budgets | Monitoring | Shared 45 comment/reply actions per UTC day; notification lane cap 15/day; maximum three per logical heartbeat; 21-second public-action gap. | Measure all profiles and action types against one shared ledger. Test UTC reset and lane borrowing without exceeding shared ceilings. |
+| Daily Cloudflare Free resources | Blocked for D1-dependent work while allowance exhausted | Cloudflare confirmed daily D1 row-read allowance exhausted on 15 December. Production D1 must not be queried until 00:00 UTC reset. | Measure account-wide D1 rows_read/writes, KV operations, CPU and Workers AI Neurons separately. Attribute usage by live work vs test machinery. Prove a complete natural UTC day fits Free limits before claiming sustainable operation. |
+| Persistence, leases and stale-run recovery | Candidate / Open | PR #479 contains bounded/set-based D1 read-path work and public-action history query reduction. It is not production. | Preserve all pending/uncertain reservations and exact action evidence. Pass exact-SHA CI, isolated D1 migration/restart proof, then controlled release and natural-live read accounting. |
+| Heartbeat scheduling and fairness | Candidate / Monitoring | Official :15/:45 wakes must check notifications and discover/research on both profiles; posts only on due slots. A comment is not forced when no worthwhile safe contribution exists. | Prove work-lane fairness, no notification starvation, no held item blocking independent work, three-action heartbeat cap and truthful PASS/FAIL/NOT VERIFIED. |
+| ONLINE/OFFLINE mode and lock reporting | Candidate / Open | Exactly two modes. Whole-Worker OFFLINE is reserved for positively confirmed account-wide D1 daily row-read exhaustion; AI Neuron exhaustion is an AI-lane hold, not a whole-worker lock. | Test reason persistence across subsequent wakes and midnight reset. Report the exact exhausted resource and UTC unlock time; no vague or mislabelled lock reason. |
+| Error catalogue and durable error events | Open | `docs/RUSTY-ERROR-REPORTING-STANDARD.md` defines RST codes and plain-English descriptions but remains labelled proposed. Migration 0006 classifies historical faults separately; this does not prove all future faults are normalised at source. | Audit every failure path; persist stable code, plain-English description, category, severity, retryability, event/heartbeat/lane/profile and resolution status. Add mapping coverage tests. See issue #481. |
+| Heartbeat reports and operator summaries | Open | Reporting currently has useful status and activity summaries, but full error-code propagation and consistent evidence links are not yet proven end-to-end. | Every genuine fault must appear in durable history, heartbeat faults, plain-English operator summary and recurring/release completion record. Explain impact, whether Rusty can continue and next action. |
+| Deployment, configuration and release safety | Candidate / Monitoring | PR #479 proposes a guarded, inert-by-default configuration and removes an unsafe direct live deploy path. Production remains unchanged until exact release gates pass. | Verify exact source SHA, bundle hash, bindings, Cron, 100% traffic and post-release readback. No manual bypass or production action during exhausted resource lock. |
+| Learning and historical records | Open / Monitoring | Writing/verification specifications preserve bounded lessons and distinguish safe refusal, wrong answer, technical error and uncertain transport. | Record every failure with evidence, lesson, affected component, change, regression test and subsequent live result. Never learn from guessed root causes or expose secrets/raw prompts. |
+| Documentation and instructions | Open | Operating handbook, frozen specification, error standard, reliability spec and historical stage notes have accumulated differing rules over time. | Keep one current operating contract; label historical decisions as historical; cross-check code, configuration, tests and wording at every material change. |
+
+## Live reliability scorecard
+
+Only natural production attempts count. Offline tests prove behaviour of code paths, not live SLO success.
+
+| Measure | Last documented baseline | Target | Current interpretation |
+|---|---:|---:|---|
+| Draft first-pass quality | 22/39 = 56.4% | ≥99%, ≥100 eligible attempts | Below target; baseline predates current schema/model changes and must not be mixed with newer schema versions. |
+| Verification first-pair success | 0/15 = 0% | ≥99%, ≥100 eligible challenges | Below target; sample immature. |
+| Repaired draft outcomes | Report separately | Diagnostic only | Never add to first-pass numerator. |
+| Repaired verification outcomes | Report separately | Diagnostic only | Never add to first-pair numerator. |
+| Technical holds | Separate count and reasons | Reduce avoidable holds | Excluded from quality denominator only when no independent quality check completed. |
+| Safe quarantines | Separate count and reasons | Preserve safety | Not a failure when ambiguity makes a challenge unsolvable safely. |
+| Genuine errors | Code every occurrence | No unclassified error types | Unknown causes use RST-UNK-001 until evidence supports a more specific code. |
+
+## Required record for every improvement
+
+Every material issue/fix must record:
+
+1. Subsystem and affected production version.
+2. Observed symptom in plain English.
+3. Stable error code(s), or explicit normal/hold/limit classification.
+4. Evidence source and timestamp; do not infer a root cause.
+5. Impact on public behaviour, safety, reliability or Free resource use.
+6. Confirmed cause, or state that it remains unknown.
+7. Change made and exact commit/PR.
+8. Offline tests and exact-SHA CI results.
+9. Isolated proof and controlled deployment evidence, if applicable.
+10. Natural live acceptance result and whether the metric improved.
+11. Remaining risk, next action and owner/status.
+
+## Immediate priorities
+
+1. Complete end-to-end error-code coverage and durable error propagation (issue #481).
+2. Preserve and measure Gemma first-pass drafting and verification outcomes by failure stage.
+3. Resolve the D1 daily read budget without production queries before the reset; finish isolated migration and query-plan proof before any production schema work.
+4. Prove notification cursor/backlog recovery and public readback using natural evidence.
+5. Complete exact-source CI and isolated persistence/restart proof for PR #479 before any controlled promotion.
+6. Reconcile every operating instruction against code, configuration and tests; historical records remain labelled as historical.
+
+## Safety boundaries
+
+No heartbeat replay, AI challenge replay, synthetic live SLO attempts, test public writes, unsafe retry of uncertain public actions, production D1 query while the daily read allowance is exhausted, paid services, plan upgrades, overages or reduced safety limits. Do not touch Barry Onions.
