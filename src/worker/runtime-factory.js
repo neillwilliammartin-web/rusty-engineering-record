@@ -395,7 +395,8 @@ export function createRustyWorkerRuntime(env, {
           .filter(key => Number.isFinite(editorialReview.scores[key]))
           .map(key => [key, editorialReview.scores[key]]))
       : null;
-    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? (repairAttempts === 0 ? editorialReview : null);
+    const firstResponseDiagnostics = result?.firstAttemptDiagnostics?.responseDiagnostics ?? (repairAttempts === 0 ? result?.responseDiagnostics : null);
     const firstAttemptEditorialScores = firstEditorialReview?.scores && typeof firstEditorialReview.scores === 'object'
       ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
           .filter(key => Number.isFinite(firstEditorialReview.scores[key]))
@@ -433,6 +434,16 @@ export function createRustyWorkerRuntime(env, {
       editorialScores,
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
       firstAttemptEditorialScores,
+      firstAttemptResponseDiagnostics: firstResponseDiagnostics ? {
+        failureClass: firstResponseDiagnostics.failureClass ?? null,
+        providerCode: typeof firstResponseDiagnostics.providerCode === 'string'
+          ? firstResponseDiagnostics.providerCode.slice(0, 64) : null,
+        completionState: firstResponseDiagnostics.completionState ?? null,
+        finishReason: firstResponseDiagnostics.finishReason ?? null,
+        textCharacters: Number.isFinite(firstResponseDiagnostics.textCharacters) ? firstResponseDiagnostics.textCharacters : null,
+        inputTokens: Number.isFinite(firstResponseDiagnostics.inputTokens) ? firstResponseDiagnostics.inputTokens : null,
+        outputTokens: Number.isFinite(firstResponseDiagnostics.outputTokens) ? firstResponseDiagnostics.outputTokens : null
+      } : null,
       diagnosticReasons,
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
