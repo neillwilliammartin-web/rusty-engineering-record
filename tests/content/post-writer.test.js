@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import { buildPostDraft, validatePostDraft, selectPostDraft, createAiPostDraft, scoreCreativeRepetition } from '../../src/content/post-writer.js';
+import { EDITORIAL_SCORE_RULES } from '../../src/content/writing-quality-spec.js';
 import { createCreativeUseRecord } from '../../src/content/inspiration-context.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
@@ -148,7 +149,7 @@ test('AI post drafts are held when generated text does not match the approved id
   assert.ok(rechecked.validationErrors.includes('editorial-premise-alignment-below-minimum'));
 });
 
-test('saved AI post drafts are rechecked against the current 9/10 editorial gate', () => {
+test('saved AI post drafts are rechecked against the current 8/10 editorial gate', () => {
   const card = ideaCards[0];
   const createdAt = '2026-12-12T09:00:00.000Z';
   const postSlotKey = 'legacy-editorial-score-slot';
@@ -173,7 +174,7 @@ test('saved AI post drafts are rechecked against the current 9/10 editorial gate
   assert.equal(rechecked.status, 'held');
   assert.equal(rechecked.reason, 'saved-ai-post-failed-current-editorial-gate');
   assert.equal(rechecked.editorialReview.passed, false);
-  assert.ok(rechecked.editorialReview.total < 9);
+  assert.ok(rechecked.editorialReview.total < EDITORIAL_SCORE_RULES.minimumTotal);
   assert.ok(rechecked.validationErrors.includes('editorial-score-below-threshold'));
   assert.ok(rechecked.validationErrors.includes('editorial-wit-and-edge-below-minimum'));
 });
@@ -203,7 +204,7 @@ test('saved AI post drafts that pass current rules refresh their stale stored sc
   assert.equal(rechecked.status, 'ready');
   assert.equal(rechecked.editorialReview.passed, true);
   assert.equal(rechecked.editorialReview.total, current.editorialReview.total);
-  assert.ok(rechecked.editorialReview.total >= 9);
+  assert.ok(rechecked.editorialReview.total >= EDITORIAL_SCORE_RULES.minimumTotal);
 });
 
 test('AI post repetition checks creative structure and premise even when the final wording changes', () => {
