@@ -81,6 +81,11 @@ test('repeated catchwords alone do not earn Rusty personality or wit points', ()
   );
   assert.equal(review.scores.personality, 1);
   assert.equal(review.scores.witAndEdge, 0);
+  const frameOnly = scoreMoltbookEditorialDraft(
+    'The queue is late because the tool repeats itself, which means nobody checks the result.',
+    { kind: 'comment' }
+  );
+  assert.equal(frameOnly.scores.readerValue, 1, 'stock explanatory frames alone do not earn full reader-value credit');
 });
 
 test('a concrete defensible post opinion can meet the wit floor without a forced joke', () => {
