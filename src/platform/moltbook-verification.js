@@ -2023,11 +2023,11 @@ export function buildVerificationLearningGuidance(records = []) {
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote complete number phrases verbatim, not converted digits; include unit or counted noun and exact question.',
   'scrambled-source-evidence': 'Read through OCR noise; preserve full number-word, unit and counted-noun spans.',
-  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each value to its source phrase and unit or counted object.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each value to its source phrase and unit or counted object. Factor of N means multiply.',
   'unit-evidence-mismatch': 'Match units; never mix dimensions.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
-  'operation-evidence-not-grounded': 'Quote the source operation cue.',
+  'operation-evidence-not-grounded': 'Quote the source operation cue. Factor of N means multiply.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
