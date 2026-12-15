@@ -151,7 +151,7 @@ Rules:
 - Use conservative budgets and avoid counting the same allowance twice.
 - Release unused AI reservations after completion, a definitive missed task, or the end of the daily period.
 - Daily accounting should use a clear 00:00–00:00 UTC window where applicable.
-- If a daily Cloudflare Free allowance is genuinely exhausted, use OFFLINE only for the confirmed resource-exhaustion lock and state the exact resource and UTC reset. D1 daily row-read exhaustion and Workers AI Neuron exhaustion must be distinguished accurately. Do not infer exhaustion from transient errors.
+- Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, because durable runtime state cannot then be safely read; state the exact resource and UTC reset. Workers AI Neuron exhaustion holds AI-dependent work only and must not stop safe non-AI work or put the whole Worker OFFLINE. Do not infer exhaustion from transient errors.
 
 Cloudflare’s applicable free CPU limit and previously observed CPU figures need proper verification. Do not confuse wall-clock time with actual CPU time.
 
