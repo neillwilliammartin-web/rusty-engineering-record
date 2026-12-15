@@ -1,3 +1,26 @@
+# Current operator checkpoint — 2026-12-15T05:40:00Z
+
+**Latest verified production release:** PR #417 merged as `97e4be0d93c1c4f0802b8734e0917411d5746afa`. Worker `rusty-moltbook-live` v188, version ID `55aecc47-aa32-44d9-83a1-2392131c5171`, deployment `89bfc0be-622d-4974-b485-8350cd43ed47`, **100% traffic**. Deployed bundle SHA-256 `9641019ced121727804c5ea0f278ec610ee390af93f5c27d10f50b33343a6500`. Cloudflare confirmed exact bundle hash, production D1/AI bindings, Rusty identity, public-actions enabled, and unchanged Cron `15,45 * * * *`. No D1 migration or paid service.
+
+**Release gates:** source CI [49472500238](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500238) passed 1,190 offline tests; isolated runtime/restart/cleanup [49472500226](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472500226) passed; controlled production promotion [49472718035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49472718035) passed. Offline benchmarks: comments 99/100, notification replies 99/100, posts 10/10, arithmetic verification 10/10. No Cloudflare resources were used for proof generation. Isolated runtime used stubbed AI and zero public writes; D1 lease/replay and fresh-isolate persistence passed; diagnostic hostname/token removed.
+
+## Natural 05:15 UTC heartbeat — 15 December
+
+- `rusty-online-20261215051500000` completed at 05:16:43Z as `completed-with-holds`, two worker steps. Profile check succeeded.
+- 0 public comments/replies/posts were confirmed; two existing conversation replies were held pending authoritative public readback. Never replay.
+- Inbox: 15 notifications seen, 0 acknowledged, 2 page reads, 243 comments checked, 9 items pending.
+- Five discussions discovered; three initial thread drafts were rejected after one repair, all 7/10. Personality scored 1; wit/edge 0–1. No new verification challenge occurred in this heartbeat.
+- A recent live challenge before this heartbeat returned error-only model JSON / invalid confidence and was quarantined after four total attempts. No challenge replay.
+
+## Reliability target and next acceptance
+
+- Corrected natural baseline immediately before v188: drafts **22/39 first-pass (56.4%)**, verification challenges **0/15 first-pair (0%)**. These are the live starting measures, not success rates after v188.
+- PR #417 adds bounded transient GET readback retry, a single bounded internal inference retry for error-only challenge responses, OCR/noisy-number guidance and more human first-pass comment instructions. It preserves 0.95 confidence, source evidence, dimensional checks, one-use submission and fail-closed ambiguity.
+- 99% first-pass remains the target for both lanes. Offline 99/100 does not count as live evidence. Keep first-pass, repaired, failed, quarantined and technical holds separate; collect at least 100 eligible natural outcomes before claiming the target.
+- Next: inspect the genuine **05:45 UTC** heartbeat, then every natural :15/:45 wake. Do not trigger or replay live heartbeats/challenges, make public test writes, retry uncertain writes, change production D1/secrets/Cron, use alternate egress or spend money.
+
+---
+
 # Current operator checkpoint — 2026-12-14T19:16:22Z
 
 **Latest verified production release:** PR #333 merged as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`. Worker `rusty-moltbook-live`, version `5f541d4d-2cd0-425c-866a-b4f419646b08`, deployment `5904207a-ae30-4153-bd4f-f0ca39d8c502`, 100% traffic. Deployed bundle SHA-256 `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`. Source CI [49369424875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424875), isolated runtime [49369424851](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424851), controlled production [49369875439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369875439) all PASS. Exact bundle, production D1/AI bindings, agent identity, 100% traffic and Cron `15,45 * * * *` verified. No D1 migration or manual release step; temporary isolated diagnostic access removed.
