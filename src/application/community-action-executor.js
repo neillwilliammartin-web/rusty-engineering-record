@@ -326,7 +326,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       ? { ...submitResponse, submittedAt: submitResponse.submittedAt ?? observedAt }
       : null;
     try { readback = await communityActions.readback(intent, submissionForReadback); } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; readback = null; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          readback = null;
+        }
     publicReadback = publicReadbackState(readback);
     submitResponse = submissionForReadback;
   }
@@ -426,7 +428,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
     catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error; conversationSaved = false; }
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          conversationSaved = false;
+        }
   }
 
   let followedRecordSaved = job.kind !== 'follow-agent';
