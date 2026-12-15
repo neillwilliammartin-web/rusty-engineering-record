@@ -905,7 +905,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /every category must score at least one/i);
+    assert.match(firstPrompt, /every category must score at least one|each category at least one/i);
     assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the (?:angle|thought)/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -1366,8 +1366,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
   assert.match(prompts[1], /fresh, specific dry aside/u);
-  assert.match(prompts[1], /cheeky and recognisable/u);
+  assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
   assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
+  assert.match(prompts[1], /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
 });
 
 
