@@ -1050,11 +1050,16 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
  assert.deepEqual(passes,[1,2]);
- assert.equal(calls.length,1);
+ assert.equal(calls.filter(item => item === 'submit').length, 1);
+ assert.equal(calls.filter(item => item && typeof item === 'object').length, 1);
  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
  const saved = calls.find(item => item && item.challengeSloVersion === 4);
  assert.ok(saved);
+ assert.equal(saved.challengeSloPass, false);
+ assert.equal(saved.challengeSloFirstPass, false);
+ assert.equal(saved.challengeSloFinalPass, true);
+ assert.equal(saved.challengeSloRepairedPass, true);
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
