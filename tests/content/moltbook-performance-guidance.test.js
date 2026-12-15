@@ -15,6 +15,7 @@ test('notification reply writing brief enforces one complete sentence of no more
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
+  assert.ok(received.writingBrief.rules.some(rule => rule.includes('For non-serious topics, combine one exact thread detail')));
 });
 
 
