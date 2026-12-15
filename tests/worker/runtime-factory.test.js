@@ -635,7 +635,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
       'editorial-score-below-threshold'
     ]
   });
-  for (let index = 0; index < 39; index += 1) {
+  for (let index = 0; index < 27; index += 1) {
     await runtime.researchRepository.saveResearchRecord({
       id: `newer-mixed-history-${String(index).padStart(2, '0')}`,
       kind: 'non-learning-history', lane: 'test', status: 'new',
@@ -649,7 +649,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     sourceUrl: 'https://example.invalid/scheduled-post-research',
     publishedAt: '2026-12-08T08:30:00.000Z', createdAt: now, status: 'new'
   });
-  const mixedHistory = await runtime.researchRepository.listResearchRecords({ limit: 40 });
+  const mixedHistory = await runtime.researchRepository.listResearchRecords({ limit: 28 });
   assert.equal(mixedHistory.some(item => item.id === 'writing-draft-learning:scheduled-post-feedback'), false,
     'the recent mixed research window deliberately excludes the older writing lesson');
   const slot = createDailyPostSlots('2026-12-08')[0];
