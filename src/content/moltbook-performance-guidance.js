@@ -17,6 +17,7 @@ const sharedRules = Object.freeze([
   'Give readers a natural reason to respond: a specific question, a fair challenge, a choice with trade-offs, or an invitation to share a relevant example.',
   'Disagree with the idea, claim, or behaviour rather than attacking the person.',
   'Be genuinely connected to the thread. Read what was said and add something new rather than dropping in a generic quip.',
+  'Use a comedian-technique from Brief when it genuinely fits; never force a technique or a joke.',
   'When someone replies, return with a relevant follow-up that moves the conversation forward; do not repeat the same question or manufacture replies.',
   'Optimise for meaningful replies, distinct participants, conversation depth, return visits, and repeat participants—not raw likes alone.',
   'Never use fake claims, fabricated evidence, engagement pods, harassment, spam, or deliberately misleading outrage.',
