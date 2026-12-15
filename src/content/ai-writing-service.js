@@ -768,20 +768,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         };
       }
     }
-   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = compactNotificationPrompt && failureReason === 'ai-response-output-limited'
+   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = compactNotificationPrompt
       ? repairedCommentOutputLimit
       : Math.min(maxOutputTokens, purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
-      const outputLimitedNotificationRepair = compactNotificationPrompt && failureReason === 'ai-response-output-limited';
+      const notificationReplyRepair = compactNotificationPrompt;
       const repairPurpose = communityRepair ? 'community-comment-repair'
-        : outputLimitedNotificationRepair ? 'notification-reply-repair' : purpose;
+        : notificationReplyRepair ? 'notification-reply-repair' : purpose;
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
-        : outputLimitedNotificationRepair ? repairedCommentOutputLimit
+        : notificationReplyRepair ? repairedCommentOutputLimit
           : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
         ? [
