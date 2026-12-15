@@ -2158,8 +2158,13 @@ function sanitiseLearningAttempt(item) {
 }
 
 function findStructuredSolverPayload(value, depth = 0) {
+  if (depth >= 4) return null;
+  if (typeof value === 'string') {
+    const parsed = parseJson(value);
+    return parsed ? findStructuredSolverPayload(parsed, depth + 1) : null;
+  }
   const record = obj(value);
-  if (!record || depth >= 4) return null;
+  if (!record) return null;
   const operandKeys = [
     'value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount',
     'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'
@@ -2176,7 +2181,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Skip wrapper objects with placeholder operand keys; stop only at a
   // payload with two unambiguous operands and an explicit operation.
   if (hasOperandA && hasOperandB && hasOperator) return record;
-  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json', 'text', 'output_text'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => findStructuredSolverPayload(record[key], depth + 1))
