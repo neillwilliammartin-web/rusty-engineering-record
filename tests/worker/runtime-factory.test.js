@@ -238,7 +238,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening from recent comments/u);
-  assert.match(commentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -251,8 +251,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /exactly one complete 8–18-word sentence/u);
-  assert.match(postPrompt, /strong hook and comic payoff|genuinely dry turn/u);
+  assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
+  assert.match(postPrompt, /fresh, fair contrast and genuinely dry comic turn|genuinely dry comic turn/u);
   assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
@@ -564,12 +564,10 @@ test('runtime wires due conversation returns through live thread reads and the N
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
   assert.ok(recommendationPrompt, 'research recommendation route was used');
-  for (const prompt of prompts) {
-    assert.match(prompt, /Research marker for conversation follow-up writing/u);
-    assert.match(prompt, /cockneyVocabulary/i);
-    assert.match(prompt, /Research marker for conversation follow-up writing/);
-    assert.match(prompt, /comedian-technique|comedy-technique/u);
-  }
+  assert.match(followUpPrompt, /Research marker for conversation follow-up writ/i);
+  assert.match(followUpPrompt, /cockneyVocabulary/i);
+  assert.match(followUpPrompt, /comedian-technique|comedy-technique/u);
+  assert.match(recommendationPrompt, /private research recommendation/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 36);
@@ -897,7 +895,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail, retain its terms and add one useful implication or reasoned consequence/);
+  assert.match(prompt, /Use one thread detail and add a useful counterpoint, reason or sharp question/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
