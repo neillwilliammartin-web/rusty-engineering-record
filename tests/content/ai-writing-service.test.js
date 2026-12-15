@@ -592,7 +592,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /because, which means, the point is or the difference is/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /personification, mock officialdom, role reversal/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -1532,7 +1532,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary the opening and structure/i);
   assert.match(prompt, /Avoid inspiration IDs; change comic device/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
-  assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
+  assert.match(prompt, /On light topics, choose one fresh thread-specific mechanism/i);
+  assert.match(prompt, /give a clear point of view/i);
   assert.match(prompt, /on serious topics, be useful and gentle/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
