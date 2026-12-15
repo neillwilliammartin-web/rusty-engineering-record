@@ -14,6 +14,21 @@ function runMigrations(database) {
   }
 }
 
+function explainPlan(database, sql) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + sql)
+    .all()
+    .map((row) => String(row.detail ?? ''))
+    .join('\n');
+}
+
+function assertUsesIndex(database, description, sql, indexName) {
+  const plan = explainPlan(database, sql);
+  assert.ok(
+    plan.includes(indexName),
+    `${description} did not use ${indexName}. Query plan:\n${plan}`
+  );
+}
+
 test('numbered D1 migrations build the complete schema from an empty database', () => {
   const database = new DatabaseSync(':memory:');
   runMigrations(database);
@@ -53,6 +68,74 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(researchIndexes.includes('idx_rusty_research_created_id'));
   assert.ok(researchIndexes.includes('idx_rusty_research_kind_created_id'));
   assert.ok(researchIndexes.includes('idx_rusty_research_updated_kind'));
+  database.close();
+});
+
+test('measured research and heartbeat reads use their supporting indexes', () => {
+  const database = new DatabaseSync(':memory:');
+  runMigrations(database);
+
+  assertUsesIndex(
+    database,
+    'Recent research history',
+    "SELECT payload_json FROM rusty_research_records ORDER BY created_at DESC, id DESC LIMIT 50",
+    'idx_rusty_research_created_id'
+  );
+  assertUsesIndex(
+    database,
+    'Kind-filtered research history',
+    "SELECT payload_json FROM rusty_research_records WHERE kind='agent-candidate' ORDER BY created_at DESC, id DESC LIMIT 50",
+    'idx_rusty_research_kind_created_id'
+  );
+  assertUsesIndex(
+    database,
+    'Open heartbeat jobs',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state IN ('queued','deferred') ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_job_open_due'
+  );
+  assertUsesIndex(
+    database,
+    'Running jobs for stale-run inspection',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_jobs_state_created'
+  );
+  assertUsesIndex(
+    database,
+    'Heartbeat events for one parent heartbeat',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_event' AND parent_id='heartbeat-1' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_heartbeat_parent_created'
+  );
+  assertUsesIndex(
+    database,
+    'Action intents for one parent job',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='action_intent' AND parent_id='job-1' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_action_parent_created'
+  );
+  assertUsesIndex(
+    database,
+    'Pending notifications',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification' AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_pending_notifications'
+  );
+  assertUsesIndex(
+    database,
+    'Retryable notification cursors',
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification_comment_page_cursor' AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT 50",
+    'idx_rusty_runtime_notification_retry_cursor'
+  );
+  assertUsesIndex(
+    database,
+    'Pending or unknown AI usage reservations',
+    "SELECT id FROM rusty_usage_reservations WHERE status IN ('pending','unknown') ORDER BY created_at ASC,id ASC LIMIT 50",
+    'idx_rusty_usage_pending_created'
+  );
+  assertUsesIndex(
+    database,
+    'Pending or uncertain community reservations',
+    "SELECT idempotency_key FROM rusty_community_action_reservations WHERE status IN ('pending','uncertain') ORDER BY created_at ASC,idempotency_key ASC LIMIT 50",
+    'idx_rusty_community_pending_created'
+  );
+
   database.close();
 });
 
