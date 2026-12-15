@@ -1073,7 +1073,7 @@ test('failed answer is not retried',async()=>{
 });
 
 
-test('repairs one ungrounded operation phrase from the unique explicit source cue', async () => {
+test('repairs one ungrounded operation phrase without counting it as first-pass success', async () => {
  const calls=[];
  const passes=[];
  const unsupported={...s,opE:'some unrelated wording'};
@@ -1451,7 +1451,7 @@ test('replays the exact quarantined scalar-force challenge without owner interve
   assert.equal(submittedAnswer, '45.00');
 });
 
-test('replaces an ungrounded operation phrase when the model chose the right operator', async () => {
+test('corrects an ungrounded operation phrase via bounded parses while preserving first-pass accounting', async () => {
   const challenge = 'A] lOoBsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const solution = {
     operandA: 50, operandB: 25, operator: '+', confidence: 0.99,
@@ -1460,6 +1460,7 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   };
   const passes = [];
   let submittedAnswer = null;
+  const saved=[];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
@@ -1467,6 +1468,7 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
       passes.push(pass);
       return pass <= 2 ? { ...solution } : { ...solution, opE: 'gains' };
     },
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async (_url, init) => {
       submittedAnswer = JSON.parse(init.body).answer;
       return response({ success: true });
@@ -1474,9 +1476,14 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], 'unique source cue repairs both parses without further model calls');
+  assert.deepEqual(passes, [1, 2, 3, 4], 'both invalid original parses require one bounded correction each');
   assert.equal(submittedAnswer, '75.00');
-  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,false);
+  assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
+  assert.ok(out.verificationAttempts.slice(2).every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass,false);
+  assert.equal(saved.at(-1).challengeSloFinalPass,true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass,true);
 });
 
 test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
