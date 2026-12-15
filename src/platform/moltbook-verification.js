@@ -2095,9 +2095,9 @@ export function buildVerificationLearningGuidance(records = []) {
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
     typeof record.challengeText === 'string').slice(0, 1);
   const positive = verified.map(record => {
-    const example = record.verifiedInterpretation;
-    return 'Verified precedent: operands=' + JSON.stringify([example.operandA, example.operandB]) +
-      '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently; never copy an answer.';
+    const operation = record.verifiedInterpretation.operator;
+    return 'Verified method precedent: operation=' + JSON.stringify(operation) +
+      '. This is method guidance only; extract every operand and unit from the current challenge. Never reuse old values or answers.';
   });
   // Keep the generic reason and several distinct evidence failures, rather
   // than repeating records from the same solver attempt.
@@ -2215,6 +2215,28 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     used += cost;
   }
   return bounded.join('\n');
+}
+
+function sanitisePreviousVerificationLearning(records = []) {
+  if (!Array.isArray(records)) return [];
+  return records.filter(record => record && typeof record === 'object').slice(0, 32).map(record => {
+    const solverAttempts = (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+      .slice(0, 8)
+      .map(attempt => ({
+        ...(Number.isInteger(attempt?.pass) ? { pass: attempt.pass } : {}),
+        acceptedByLocalChecks: attempt?.acceptedByLocalChecks === true,
+        localCheckFailures: [...new Set((Array.isArray(attempt?.localCheckFailures) ? attempt.localCheckFailures : [])
+          .filter(key => typeof key === 'string' && Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))].slice(0, 16)
+      }));
+    const operator = record.status === 'verified' ? record.verifiedInterpretation?.operator : null;
+    return {
+      status: record.status === 'verified' ? 'verified' : 'failed',
+      reason: safeText(record.reason, 100) ?? 'unknown',
+      solverAttempts,
+      ...( ['+', '-', '*', '/'].includes(operator)
+        ? { verifiedInterpretation: { operator } } : {})
+    };
+  });
 }
 
 function sanitiseLearningAttempt(item) {
@@ -2521,7 +2543,7 @@ export function createMoltbookVerificationHandler({
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
-          ...(result.status === 'failed' && answerSubmitted ? { answerSubmitted } : {}),
+          answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
           ...(result.status === 'verified' && verifiedInterpretation ? { verifiedInterpretation } : {}),
@@ -2637,8 +2659,10 @@ export function createMoltbookVerificationHandler({
         const records = await loadLearning();
         // Both verified successes and failures are useful learning evidence.
         // The solver prompt receives only sanitised interpretations/diagnostics.
-        previousFailures = Array.isArray(records)
-          ? records.filter(record => record && typeof record === 'object').slice(0, 32) : [];
+        // Only outcome labels and bounded local-check categories may reach the
+        // solver. Never expose historical challenge text, operands, answers,
+        // one-use codes, content IDs or raw platform feedback to a new solve.
+        previousFailures = sanitisePreviousVerificationLearning(records);
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         previousFailures = [];
