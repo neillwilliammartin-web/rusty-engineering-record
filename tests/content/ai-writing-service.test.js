@@ -946,6 +946,13 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
+      assert.match(firstPrompt, /specific comic mechanism such as reversal, personification, mock-authority or absurd comparison/i);
+      assert.match(firstPrompt, /do not substitute catchwords such as daft, rubbish, nonsense or cheeky/i);
+      assert.match(firstPrompt, /which-means or the-point-is explanation/i);
+    } else {
+      assert.match(firstPrompt, /take a clear stance and add one useful counterpoint/i);
+      assert.match(firstPrompt, /thread-specific reversal, mock-authority, personification, precise comparison or dry aside/i);
+      assert.match(firstPrompt, /never rely on daft, rubbish, nonsense or cheeky as catchwords/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
