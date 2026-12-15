@@ -658,7 +658,7 @@ test('uncertain community write is durably held and never blindly sent again', a
 
   clock.advanceBy(30000);
   const second = await runtime.run({ runId: 'uncertain-run-2', leaseMs: 60000 });
-  assert.equal(second.status, 'idle'); // The held action is not due for another readback yet.
+  assert.equal(second.status, 'held'); // Readback ran, but the unresolved community action remains held.
   assert.equal(submissions, 1);
   const outcome = await runtime.repository.getPublicOutcome(job.id);
   assert.equal(outcome.resolution.state, 'uncertain');
