@@ -155,7 +155,7 @@ export function resumeOperationMode(state, at) {
     const resumedAt = Date.parse(validTime(at, 'resume time'));
     if (Number.isFinite(stoppedAt) &&
         new Date(stoppedAt).toISOString().slice(0, 10) === new Date(resumedAt).toISOString().slice(0, 10)) {
-      throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+      throw new Error('Cloudflare free daily resource allowance remains locked until the next UTC reset');
     }
   }
   return next;
