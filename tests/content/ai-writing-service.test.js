@@ -951,7 +951,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a distinctive dry observation/i);
+      assert.match(firstPrompt, /When humour fits, use a dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
@@ -1008,7 +1008,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation, absurdly specific comparison or fair cheeky challenge/i);
+  assert.match(prompt, /When humour fits, use a dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
