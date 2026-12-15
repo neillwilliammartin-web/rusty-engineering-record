@@ -96,7 +96,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound like Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
-  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+  'editorial-reader-value-needs-improvement': 'Make the useful point explicit with a reason, distinction, consequence or genuine question in plain English.',
   'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation or everyday comparison, or a dry punchline tied to the point; never force a joke.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
