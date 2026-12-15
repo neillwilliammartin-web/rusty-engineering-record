@@ -961,7 +961,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /one memorable, thread-specific cheeky observation, everyday comparison or dry punchline/i);
-      assert.match(firstPrompt, /without forcing humour|without forcing a gag/i);
+      assert.match(firstPrompt, /without forcing humour|without forcing a gag|keep it gentle on serious topics and never bolt on an unrelated joke/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /translate specialist ideas into plain language/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);

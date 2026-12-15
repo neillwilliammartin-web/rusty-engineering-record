@@ -718,13 +718,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
-        ? reasons.map(reason => {
-            if (compactDiscussionPrompt &&
-                ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
-              return 'Add one thread-specific cheeky observation or everyday comparison; do not repeat technical detail.';
-            }
-            return buildWritingLessonInstruction([reason]);
-          }).filter(Boolean).slice(0, 4)
+        ? [
+            ...(Array.isArray(writingBrief?.writingFeedbackRules) ? writingBrief.writingFeedbackRules : []),
+            ...reasons.map(reason => {
+              if (compactDiscussionPrompt &&
+                  ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
+                return 'Add one thread-specific cheeky observation or everyday comparison; do not repeat technical detail.';
+              }
+              return buildWritingLessonInstruction([reason]);
+            })
+          ].map(item => briefText(item, 56)).filter(Boolean).filter((item, index, all) => all.indexOf(item) === index).slice(0, 4)
         : [];
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
