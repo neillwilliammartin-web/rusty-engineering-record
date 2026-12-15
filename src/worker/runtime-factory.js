@@ -76,7 +76,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 112 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 256 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_300, maxOutputTokens: 256 },
   // Reserve two low-priority research recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
@@ -216,7 +216,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 2_200, maxOutputTokens: 256
+    maxInputChars: 2_300, maxOutputTokens: 256
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
