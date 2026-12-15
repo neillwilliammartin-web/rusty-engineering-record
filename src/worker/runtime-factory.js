@@ -302,7 +302,7 @@ export function createRustyWorkerRuntime(env, {
       }
     })();
     // Learning records have their own bounded indexed read. Do not rely on
-    // the mixed 40-record inspiration window, which can be crowded out by
+    // the mixed 28-record inspiration window, which can be crowded out by
     // newer RSS/community records before the next isolate starts.
     sharedWritingLessonsPromise ??= (async () => {
       try {
