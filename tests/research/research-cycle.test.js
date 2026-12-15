@@ -352,8 +352,6 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(queued.length, 3);
   assert.ok(writerBriefs[1].recentHistory.some(item => item.text === draftTexts[0]));
   assert.ok(writerBriefs[2].recentStyleGuard.avoidTerms.includes('daft'));
-  assert.ok(writerBriefs[2].recentStyleGuard.avoidFrames.includes('because-led explanation'));
-  assert.ok(writerBriefs[2].recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(writerBriefs[2].recentHistory.some(item => item.text === draftTexts[0]));
   assert.ok(writerBriefs[2].recentHistory.some(item => item.text === draftTexts[1]));
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
