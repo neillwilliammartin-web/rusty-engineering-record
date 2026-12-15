@@ -2886,6 +2886,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /OCR, units and counted nouns/u);
   assert.ok(prompt.includes('units alone are not operands.'));
   assert.ok(prompt.includes('a count may scale one quantity.'));
+  assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
+  assert.match(prompt, /numeric operands\/confidence, string evidence; flat, no extras/u);
 });
 
 
@@ -2959,4 +2961,47 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
+});
+
+test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return { response: JSON.stringify({ error: 'temporary model response error' }),
+        usage: { prompt_tokens: 20, completion_tokens: 12 } };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result._error, 'model-returned-error');
+  assert.equal(result._parseFailed, undefined);
+  assert.equal(result._responseDiagnostics.modelReturnedError, true);
+  assert.deepEqual(result._responseDiagnostics.structuredKeys, ['error']);
+});
+
+test('one error-only solver response gets one bounded internal retry and never counts as first-pair success', async () => {
+  const passes = [];
+  const saved = [];
+  const calls = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-model-error-retry',
+    clock: () => Date.parse('2026-12-08T01:50:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? { _error: 'model-returned-error' } : s;
+    },
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-retry-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'offline-model-error-retry', kind: 'comment' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2, 5]);
+  assert.equal(calls.length, 1);
+  assert.equal(result.verificationAttempts.find(attempt => attempt.pass === 1).acceptedByLocalChecks, false);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPass, false,
+    'a repaired model response must not be counted as a first-pair success');
+  assert.equal(saved.at(-1).challengeSloRepairedPass, true);
 });
