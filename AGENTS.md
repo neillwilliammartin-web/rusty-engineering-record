@@ -39,6 +39,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Isolated test Worker: `rusty-isolated-test-worker-20261209`.
 - Production Cron: `15,45 * * * *` UTC.
 - Profile A: `:15` UTC. Profile B: `:45` UTC.
+- Research, post votes and follows share durable daily accounting across Profile A and Profile B. Either profile may carry out eligible vote/follow work when due; do not create per-profile daily allowances. Votes are limited to three per UTC day, one per research cycle, and require full-post evidence; follows are limited to three per UTC day with the documented relevance and multi-day activity evidence. Uncertain votes/follows are never blindly repeated.
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
 - Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
 
