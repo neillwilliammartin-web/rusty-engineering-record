@@ -840,7 +840,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence \(max 25\)/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the original point/u);
-  assert.match(requests[1].messages[0].content, /One 8–18-word sentence (max 25)/u);
+  assert.match(requests[1].messages[0].content, /One 8–18-word sentence \\(max 25\\)/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: "Check the worker's saved result first, because otherwise the API becomes a bloody photocopier; but that's fixable.", usage: { neurons: 12 } }
+      { response: "Check the saved result first; otherwise your API's a bloody photocopier on strike.", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -899,10 +899,12 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
-    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the thought, not synonyms/i);
+    assert.match(firstPrompt, scenario.purpose === 'notification-reply'
+      ? /follow recentStyleGuard without synonym swaps/i
+      : /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /dry, natural British voice/i);
+    assert.match(firstPrompt, /plain-English answer in Rusty’s natural, dry British voice|dry, natural British voice/i);
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
