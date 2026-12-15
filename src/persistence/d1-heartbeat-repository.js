@@ -224,6 +224,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                       AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
                       AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
                   )
+                  OR (
+                    json_extract(job.payload_json,'$.kind')='follow-agent'
+                    AND json_extract(job.payload_json,'$.reason')='followed-agent-record-save-not-confirmed'
+                  )
                 )
             )
           )
@@ -448,6 +452,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                         AND outcome.record_id=intent.record_id
                         AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
                         AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                    )
+                    OR (
+                      json_extract(job.payload_json,'$.kind')='follow-agent'
+                      AND json_extract(job.payload_json,'$.reason')='followed-agent-record-save-not-confirmed'
                     )
                   )
               )
