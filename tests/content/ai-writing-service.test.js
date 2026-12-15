@@ -867,7 +867,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Avoid "X means Y, which is daft\/rubbish"/i);
       assert.match(firstPrompt, /filler starts like "That bit about\.\.\."/i);
       assert.match(firstPrompt, /Treat recentHistory as a no-copy list for openings, structures, joke mechanisms and punchlines/i);
-      assert.match(firstPrompt, /daft, cheeky and rubbish are optional, not defaults/i);
+      assert.match(firstPrompt, /daft, cheeky and rubbish are optional/i);
       assert.doesNotMatch(firstPrompt, /Make the consequence clear with because, so or which means/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
       assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
@@ -1279,8 +1279,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not summarise or merely agree/i);
-  assert.match(inputs[0].messages[0].content, /useful counterpoint, concrete reason or sharp question/i);
-  assert.match(inputs[0].messages[0].content, /avoid empty acknowledgements, stock phrases/i);
+  assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
+  assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
   assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
