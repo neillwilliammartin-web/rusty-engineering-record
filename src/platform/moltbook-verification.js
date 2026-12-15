@@ -2569,6 +2569,7 @@ export function createMoltbookVerificationHandler({
           result.status === 'verified' ? 'solvable-from-evidence' : 'must-remain-held'),
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
+        answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
         verificationAttempts,
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
         learningRecordSaved,
