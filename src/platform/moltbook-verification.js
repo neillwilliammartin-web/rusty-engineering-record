@@ -2193,7 +2193,6 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
       ];
   const verifiedRecord = source.find(record =>
     record?.status === 'verified' &&
-    typeof record.challengeText === 'string' &&
     record.verifiedInterpretation &&
     ['+', '-', '*', '/'].includes(record.verifiedInterpretation.operator)
   );
