@@ -717,8 +717,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
     ai: { async run(model, input) {
       inferenceStarted = true;
       assert.equal(model, '@cf/openai/gpt-oss-120b', 'an explicit runner model override is honoured');
-      assert.equal(input.max_completion_tokens, 256);
-    assert.equal(input.max_tokens, undefined, 'Gemma uses the current non-deprecated token-limit field');
+      assert.equal(input.max_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
