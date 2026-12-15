@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
 -- listOpenJobs spans queued + deferred together and orders globally by priority/due time.
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_job_open_due
   ON rusty_runtime_records(
-    priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC
+    record_type, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC
   )
   WHERE record_type = 'job' AND state IN ('queued', 'deferred');
 CREATE INDEX IF NOT EXISTS idx_rusty_runtime_action_intent_kind_created
