@@ -854,7 +854,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
+  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence, maximum 25/u);
   assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
   assert.equal(result.accepted, false);
@@ -1488,7 +1488,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /wit\/edge must each score at least one/i);
+  assert.match(prompt, /wit and edge must each score at least one/i);
 });
 
 test('compact first-pass discussion prompt preserves source evidence and applies a ten-comment style guard', async () => {
