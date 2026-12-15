@@ -64,6 +64,32 @@ test('every model-actionable historical writing lesson reaches a later prompt', 
   }
 });
 
+test('post prompts receive approved-idea guidance instead of comment-thread wording', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { contentType: 'post', diagnosticReasons: [
+      'editorial-premise-alignment-below-minimum',
+      'editorial-wit-and-edge-below-minimum'
+    ] },
+    { contentType: 'comment', diagnosticReasons: [
+      'editorial-premise-alignment-below-minimum',
+      'editorial-wit-and-edge-below-minimum'
+    ] }
+  ], 'post');
+  assert.match(rules[0], /approved idea/u);
+  assert.match(rules[1], /scheduled original post/u);
+  assert.doesNotMatch(rules.join(' '), /exact discussion point|thread-specific/u);
+});
+
+test('comment prompts ignore post-only lessons and retain discussion-specific guidance', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { contentType: 'post', diagnosticReasons: ['editorial-premise-alignment-below-minimum'] },
+    { contentType: 'comment', diagnosticReasons: ['editorial-premise-alignment-below-minimum'] }
+  ], 'comment');
+  assert.deepEqual(rules, [
+    'Stay anchored to the exact discussion point; do not introduce unrelated material.'
+  ]);
+});
+
 test('unknown writing feedback reasons are ignored without weakening the quality gate', () => {
   assert.deepEqual(buildWritingQualityFeedbackRules([
     { diagnosticReasons: ['unknown-editorial-reason'] }
