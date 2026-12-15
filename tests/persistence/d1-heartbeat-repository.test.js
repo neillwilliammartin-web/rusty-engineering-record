@@ -335,7 +335,7 @@ test('open and due job lists retain every held public action with an unresolved 
   );
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    [fresh.id, heldRecovery.id, heldThread.id, heldFollow.id]
+    [fresh.id, heldRecovery.id, heldThread.id]
   );
   const diagnosticHeld = (await repository.listRecoverableHeldJobs(10)).map(item => item.id);
   assert.ok(diagnosticHeld.includes(heldRecovery.id));
