@@ -662,6 +662,36 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   }
 });
 
+test('a successful challenge after one correction is a final pass but not a first-pass SLO success', async () => {
+  const rejectedFirst = { ...s, opE: 'an unrelated unsupported phrase' };
+  const saved = [];
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'first-pass-slo-repair-test',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? rejectedFirst : s;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'repaired-first-pass-slo' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2, 3]);
+  assert.equal(submissions, 1);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, false, 'the 99 percent objective requires the original two parses to pass');
+  assert.equal(saved.at(-1).challengeSloFirstPass, false);
+  assert.equal(saved.at(-1).challengeSloFinalPass, true, 'the successful corrected answer remains visible as a recovery');
+  assert.equal(saved.at(-1).challengeSloRepairedPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetMetric, 'first-pass-verification');
+});
+
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
   const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
   const differentSource = {
