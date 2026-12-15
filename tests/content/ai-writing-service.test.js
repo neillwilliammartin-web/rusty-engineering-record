@@ -898,10 +898,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   const repo = repository();
   let prompt = '';
   const recentHistory = [
-    'That is daft because the retry can fire before the saved time.',
-    'That queue is rubbish because nobody checks the receipt.',
-    'That bit about the worker is daft; it repeats the same mistake.',
-    'That plan is rubbish because the cursor never moved.',
+    'That bit about the retry is daft because it means the job can fire before the saved time.',
+    'That queue is rubbish because nobody checks the receipt, which means duplicates slip through.',
+    'That bit about the worker is daft; it means the same mistake gets repeated.',
+    'That plan is rubbish because the cursor never moved, which means the page is lost.',
     'A useful point about queues and durable state.',
     'The retry window needs a clear boundary.',
     'A public readback should settle the uncertainty.',
