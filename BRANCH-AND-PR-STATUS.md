@@ -8,7 +8,7 @@
 - **PR #419 validation:** exact-head Source CI, offline verification regression and fast PR feedback all passed; post-merge Source CI [49475554291](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554291) passed 1,192/1,192 tests. Isolated runtime [49475554189](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475554189) passed D1 idempotency/lease, outbound-network blocking, scheduled handler with stub AI, fresh-isolate persistence and cleanup. Controlled production release [49475841321](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49475841321) deployed and verified the exact artifact.
 - **Open unrelated PRs:** #341 is documentation-only; #324 is bounded CI test parallelisation. Neither is a pending Rusty behaviour/runtime candidate.
 - **Live acceptance:** the 05:45 heartbeat completed-with-holds and is NOT VERIFIED. The next live checkpoint is the natural 06:15 UTC heartbeat.
-- **SLO:** live drafting 22/47 first-pass (46.8%); live verification 0/15 first-pair (0%). Targets are not achieved. Require at least 100 eligible natural results per lane; offline 99/100 draft benchmarks are not live evidence.
+- **SLO:** live drafting 22/48 first-pass (45.8%); live verification 0/15 first-pair (0%). Targets are not achieved. Require at least 100 eligible natural results per lane; offline 99/100 draft benchmarks are not live evidence.
 - **Release invariants:** £0; standard usage model; D1/AI bindings and Rusty identity retained; 100% traffic; Cron `15,45 * * * *` unchanged; no production D1 migration, manual heartbeat, public test write, AI challenge replay or quota change.
 
 Full report: [05:45 UTC heartbeat report](HEARTBEAT-REPORT-2026-12-15-0545.md).

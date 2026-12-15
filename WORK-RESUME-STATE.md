@@ -6,7 +6,7 @@
 
 **05:45 live heartbeat:** `rusty-online-20261215054500000`, completed-with-holds at 05:48:41 UTC. 15 notifications seen, 0 acknowledged, 17 pending; 219 comments checked; 0 public actions attempted/confirmed; 2 thread actions held for unavailable authoritative readback. Notification inbox returned `CONNECTION_FAILED` after three attempts; cursor/backlog preserved. One conversation follow-up was pre-inference held because internal `aiConversationReturns` was exhausted (`sloEligible:false`). Profile B found zero discussions; 3 of 3 checked follow profiles failed to read, so no follow was queued. Investigate profile-read failures separately.
 
-**SLO status:** 99% targets not achieved. Latest eligible live baselines: drafts 22/47 first-pass (46.8%); verification challenges 0/15 first-pair (0%). The 05:45 technical/resource hold is not eligible. Offline tests are not live SLO evidence.
+**SLO status:** 99% targets not achieved. Latest eligible live baselines: drafts 22/48 first-pass (45.8%); verification challenges 0/15 first-pair (0%). The 05:45 technical/resource hold is not eligible. Offline tests are not live SLO evidence.
 
 **Next action:** inspect the next natural 06:15 UTC heartbeat only. Verify notification/conversation prompt fit, public comment/reply readback, inbox paging/cursor preservation, discovery spread and follow-profile read outcomes. No manual heartbeat, challenge replay, public test write, quota increase, paid service, or bypass of public-readback safeguards.
 
