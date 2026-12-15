@@ -18,12 +18,17 @@ export function classifyWritingDraftOutcome(result, kind) {
     typeof result.firstAttemptDiagnostics === 'object' &&
     (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
       (result.firstAttemptDiagnostics.editorialReview && typeof result.firstAttemptDiagnostics.editorialReview === 'object'));
-  const qualityCheckCompleted = result?.accepted === true ||
-    Boolean(finalDraftDiagnostics) ||
-    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
+  const repairAttempts = Number(result?.repairAttempts ?? 0);
+  const firstAttemptOutputLimitHold = result?.firstAttemptFailure === 'ai-response-output-limited' &&
+    !firstAttemptEditorialReview &&
+    !(result?.firstAttemptDiagnostics?.editorialReview &&
+      typeof result.firstAttemptDiagnostics.editorialReview === 'object');
+  const qualityCheckCompleted = !firstAttemptOutputLimitHold && (
+    (result?.accepted === true && repairAttempts === 0) ||
     Boolean(firstAttemptDraftDiagnostics) ||
     Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
-    result?.firstAttemptFailure === 'writing-quality-rejected';
+    result?.firstAttemptFailure === 'writing-quality-rejected'
+  );
   const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
     Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
     Boolean(finalDraftDiagnostics) ||
@@ -45,6 +50,6 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
     sloFirstPassTargetPercent: 99,
-    sloVersion: 5
+    sloVersion: 6
   });
 }
