@@ -861,6 +861,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
+    assert.match(firstPrompt, /varied, thread-specific comic turn when the subject suits it/iu);
     assert.match(firstPrompt, /dry comparison.*personification.*mock-serious consequence.*playful reversal.*fair undercutting observation/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
@@ -1589,7 +1590,8 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; include one small, thread-specific dry turn or fair contrast/u);
+      assert.match(repairPrompt, /No invented facts/iu);
+      assert.match(repairPrompt, /varied, thread-specific comic turn/iu);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
