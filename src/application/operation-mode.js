@@ -1,6 +1,5 @@
 export const MIN_WORKER_WAKE_MS = 60_000;
 export const DEFAULT_ONLINE_INTERVAL_MS = 30 * 60_000;
-export const DEFAULT_OBSERVATION_INTERVAL_MS = DEFAULT_ONLINE_INTERVAL_MS;
 
 function validTime(value, name = 'time') {
   const ms = Date.parse(value);
@@ -83,6 +82,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   if (mode === 'online') {
     next.offUntil = null;
     next.stopReason = null;
+    next.resource = null;
     next.stoppedAt = null;
   } else {
     next.offUntil = resetAt;
@@ -104,6 +104,7 @@ export function createOperationModeState() {
     firstOfficialHeartbeatAt: null,
     offUntil: null,
     stopReason: null,
+    resource: null,
     stoppedAt: null,
     activeLogicalHeartbeat: null,
     lastLogicalHeartbeat: null
@@ -116,7 +117,7 @@ export function startOnlineMode(state, at, intervalMs = DEFAULT_ONLINE_INTERVAL_
   const interval = validInterval(intervalMs);
   const current = normalizeOperationModeState(state);
   if (current.mode === 'offline' && current.stopReason === 'allowance-exhausted') {
-    throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+    throw new Error('Cloudflare free daily resource allowance remains locked until the next UTC reset');
   }
   if (current.activeLogicalHeartbeat) throw new Error('cannot start online mode while a logical heartbeat is active');
   return {
@@ -186,9 +187,10 @@ export function stopObservationMode(state, at, reason) {
   return lockOperationModeUntilMidnight(state, at, reason);
 }
 
-export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted') {
+export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource = 'Cloudflare free daily resource allowance') {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   if (reason !== 'allowance-exhausted') throw new TypeError('allowance-exhausted is the only automatic offline reason');
+  if (typeof resource !== 'string' || !resource.trim()) throw new TypeError('resource label is required');
   const lockedAt = validTime(at, 'lock time');
   const offUntil = new Date(nextUtcMidnight(lockedAt)).toISOString();
   const normalized = normalizeOperationModeState({ ...state, mode: 'online', stopReason: null });
@@ -197,6 +199,7 @@ export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-ex
     mode: 'offline',
     stoppedAt: lockedAt,
     stopReason: 'allowance-exhausted',
+    resource: resource.trim(),
     offUntil,
     firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 15 * 60_000).toISOString(),
     lastStartedSlot: null,
