@@ -270,7 +270,7 @@ test('community work cannot consume the protected notification reserve and each 
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
-  assert.ok(accepted > 0 && accepted < attempts.length, 'large prompts must stop before exhausting the protected reserve');
+  assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
   assert.equal(calls.length, accepted, 'held community work must not call AI');
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
