@@ -2285,14 +2285,12 @@ export function createMoltbookVerificationHandler({
         'challenge-shape-invalid',
         'challenge-expiry-unknown'
       ]);
-      const attemptFailures = verificationAttempts.map(item =>
-        Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
-      );
+      const hasSafeAmbiguityEvidence = verificationAttempts.some(item =>
+        (item?.localCheckFailures ?? []).some(reason => safeAmbiguityReasons.has(reason)));
+      const noLocallyAcceptedAnswer = verificationAttempts.every(item => item?.acceptedByLocalChecks !== true);
       const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
         (result.reason === 'operand-dimensions-conflict' ||
-          (attemptFailures.length >= 2 &&
-            attemptFailures.every(failures => failures.length > 0 &&
-              failures.every(reason => safeAmbiguityReasons.has(reason)))));
+          (hasSafeAmbiguityEvidence && noLocallyAcceptedAnswer));
       const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
         result.status === 'fresh-challenge-required';
       const challengeReliabilityClass = result.status === 'verified'
