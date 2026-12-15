@@ -147,7 +147,7 @@ function concreteTokens(text) {
 
 const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe').split(' '));
 
-function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
+function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2, enforce = false) {
   const candidateTokens = [...new Set([
     ...concreteTokens(premise),
     ...concreteTokens(seed)
@@ -158,9 +158,10 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   const draftTokens = new Set(concreteTokens(text));
   const matchedTokens = candidateTokens.filter(word => draftTokens.has(word));
   const requiredTokens = Math.min(minimumRequiredTokens, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
+  const alignmentPassed = matchedTokens.length >= requiredTokens;
   return Object.freeze({
-    required: true,
-    passed: matchedTokens.length >= requiredTokens,
+    required: enforce === true,
+    passed: enforce !== true || alignmentPassed,
     matchedTokens: Object.freeze(matchedTokens),
     candidateTokens: Object.freeze(candidateTokens),
     requiredTokens,
@@ -217,7 +218,7 @@ export function scoreMoltbookEditorialDraft(text, {
           : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens, requirePremiseAlignment);
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
     passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
