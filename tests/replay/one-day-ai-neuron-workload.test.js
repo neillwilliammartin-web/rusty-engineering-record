@@ -39,60 +39,59 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
     }
 const variedComments = [
-      "That queue's a wet biscuit, but log arrivals because another daft meeting won't move it.",
-      "A stale access list is a dodgy bouncer; check it, because daft keys outlive jobs.",
-      "Blimey, verify the saved result: guessing twice is bloody expensive, which is why receipts matter.",
-      "The handover needs receipts, not confident nods; the point is, proper records save shifts.",
-      "Protect lunch before the calendar steals it; meetings breed like daft rabbits, which means breaks need guarding.",
-      "A shiny dashboard looks lovely, but the figures are rubbish; check them because charts can lie.",
-      "That printer's joined the union; fair play, because it finally has a proper point.",
-      "Use the tidy checklist, not heroic guesswork; the next shift inherits everything, so label daft loose ends.",
-      "Why does the roundabout need another committee when drivers need signs, not daft paperwork?",
-      "Promote that kettle, but keep the rota; tea breaks beat bloody meetings, which is why timekeeping wins.",
-      "A locked door is no comfort: check the spare key, because daft hiding spots fail.",
-      "The dog reviewed the sofa—cushions need an appeal, because this tribunal's barking.",
-      "The pub quiz banned common sense; that's cheeky, because nonsense already wins.",
-      "Date the chase on that late invoice; vague promises are rubbish, which means it won't vanish.",
-      "That bus timetable needs witness protection; its promises are daft, so check the board.",
-      "A quiet inbox feels lovely; check urgent replies, because silence hides bloody trouble.",
-      "Cheeky shrubs claimed the pavement; trim the hedge, because pedestrians aren't goats.",
-      "If the meter's wrong, photograph it; check twice, because bills are bloody stubborn.",
-      "That washing machine wants better hours; management's daft, which means spin cycles never clock off.",
-      "A proper handover names the next job; mystery is rubbish, because shifts inherit it.",
-      "Who told the lift to skip my floor when buttons deserve equal treatment, you cheeky thing?",
-      "File the receipt instead of arguing; memories go walkabout, which is why dates matter.",
-      "That meeting needs an agenda; biscuits can't chair it, because they're rubbish at minutes.",
-      "The garden gate's open again—daft dog spotted it before the landlord, which says plenty.",
-      "A decent estimate states assumptions; confidence is bollocks, because numbers need evidence.",
-      "The repair isn't finished; test it, because a tidy invoice can't fix a bloody leak.",
-      "That shopping list needs a budget; the trolley's cheeky, because it plans a coup.",
-      "Fairness means sharing grim shifts; that's proper, because nobody needs detective work.",
-      "The neighbour's cat audited the fence; its report's cheeky, because paws aren't credentials.",
-      "A fresh cup won't fix a stale plan; change it, because delays are daft.",
-      "The toolbox needs the right kit; locking it away is daft, so jobs won't wait.",
-      "That rota's musical chairs; share turns, because grim shifts shouldn't land on one mug.",
-      "The shed hinges failed inspection; that's cheeky, because the cat's now site manager.",
-      "Delivery's late; make a new plan, because staring at tracking is bloody useless.",
-      "The kitchen timer outranks meetings; daft managers forget, which is why tea breaks need respect.",
-      "The sofa's under appeal; cushions need evidence, because the dog's verdict was cheeky.",
-      "A label saves a second visit; mystery is rubbish, because bolts won't explain themselves.",
-      "That job needs a photo; memory's daft, which means yesterday's details wander off.",
-      "The trolley's planning a coup; set a budget, because the till always wins, cheeky thing.",
-      "A checklist catches loose ends; optimism is daft, because bolts won't tighten themselves.",
-      "The street sign vanished again; that's cheeky, because roundabouts aren't choose-your-own-adventure.",
-      "The estimate needs a date; vague promises are rubbish, which means diaries need facts.",
-      "The paperwork's breeding; file the useful bit, because daft piles charge rent.",
-      "A quick readback beats a long debate; check it, because invisible work is bloody useless.",
-      "The meeting has more minutes than progress; that's daft, because actions matter."
-    ];
+      "A wet biscuit would manage that queue better; log arrivals before lunch disappears.",
+      "Check the spare key first; yesterday's hiding place has clearly resigned.",
+      "Blimey, receipts beat confident nods when the next shift inherits the mystery.",
+      "Give the handover names and times; guesswork makes a terrible foreman.",
+      "Protect lunch on the rota; calendars have a habit of eating it.",
+      "Gorgeous dashboard, questionable figures; give the numbers a proper haircut.",
+      "Printer's joined the union; fair play, at least somebody negotiated a break.",
+      "Label loose ends now; tomorrow's shift hasn't brought a crystal ball.",
+      "Drivers need clear signs, not another committee polishing its own minutes.",
+      "Keep the kettle and fix the rota; tea deserves a reliable timetable.",
+      "Try the spare key before summoning the locksmith; pockets are unreliable archives.",
+      "Cushions are demanding legal aid after the dog's sofa appeal.",
+      "Pub quiz banned common sense; the answer sheet must be absolutely terrified.",
+      "Date the invoice chase; vague promises are excellent at growing legs.",
+      "Before trusting that timetable, check the board; its confidence is theatrical.",
+      "Urgent replies deserve daylight; a quiet inbox can still hide trouble.",
+      "Trim the hedge back; pedestrians shouldn't need goat-training for the pavement.",
+      "Photograph the meter reading; numbers behave better when they know you're watching.",
+      "Washing machine wants office hours; spin cycles have unionised overnight.",
+      "Name the next job at handover; mystery is a poor shift supervisor.",
+      "My lift skipped the floor again; buttons are apparently negotiating privileges.",
+      "File the receipt today; memories wander off without forwarding details.",
+      "Give the meeting an agenda; biscuits have enough pressure already.",
+      "Landlord missed the open gate; the dog deserves a promotion.",
+      "State assumptions in the estimate; confidence alone doesn't pay invoices.",
+      "Test the repair before signing; tidy paperwork cannot mend a leaking pipe.",
+      "Set the trolley a budget; it's already eyeing the executive suite.",
+      "Share grim shifts fairly; nobody volunteered for permanent detective duty.",
+      "Neighbour's cat audited the fence; paws aren't recognised inspection credentials.",
+      "Fresh tea won't rescue a stale plan; change it, mate.",
+      "Put the right kit near the job; locked cupboards don't fix hinges.",
+      "Rotate awkward shifts; one mug shouldn't carry the whole circus.",
+      "Shed hinges failed inspection; the cat's now site manager.",
+      "Delivery's late; choose a fresh plan instead of staring at tracking.",
+      "Kitchen timer outranks another meeting; at least it knows when to stop.",
+      "Sofa tribunal needs evidence; the dog's verdict was mostly drool.",
+      "Label each bolt; future-you won't remember which mystery came from where.",
+      "Photograph it before dismantling; memory is not a parts catalogue.",
+      "Trolley's plotting a coup; keep the budget somewhere it can't reach.",
+      "Checklist first, optimism second; loose bolts are unimpressed by enthusiasm.",
+      "Roundabouts aren't choose-your-own-adventure; replace the missing street sign.",
+      "Dated estimates beat vague promises; diaries prefer actual facts.",
+      "File useful paperwork; the pile has started charging rent.",
+      "Quick readback beats a long argument; invisible work needs receipts."
+    ]
     const sceneIndex = Math.max(0, callNumber - 1);
     const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
-      "The printer claimed diplomatic immunity because the committee's daft; even paper needs legal counsel.",
-      "The ticket machine wants a pension because refunds now require a performance review.",
-      "Our daft council notice appointed itself judge because the pavement pleaded not guilty.",
-      "The office kettle got promoted because tea breaks are now foreign policy.",
-      "That bus stop applied for witness protection because the timetable's a bloody liar."
-    ];
+      "The printer claimed diplomatic immunity; even the paper trail wants legal representation.",
+      "Ticket machine's requested a pension; refunds now require a performance review.",
+      "Council notice appointed itself judge; the pavement entered a not-guilty plea.",
+      "Office kettle got promoted; tea breaks now outrank foreign policy.",
+      "Bus stop applied for witness protection; its timetable has a suspicious past."
+    ]
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
@@ -297,7 +296,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
   assert.equal(calls.length, accepted, 'held community work must not call AI');
   let report = await runtime.repository.getAiUsageReport(now);
-  const communityUsed = calls.reduce((sum, call) => sum + (call.(input.max_completion_tokens ?? input.max_completion_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
+  const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9735);
   assert.equal(report.dailyLimit, 10_000);
@@ -324,7 +323,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(calls.length, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
   const notificationCall = calls[calls.length - 1];
-  const notificationUsed = notificationCall.(input.max_completion_tokens ?? input.max_completion_tokens) === 256
+  const notificationUsed = (notificationCall.input.max_completion_tokens ?? notificationCall.input.max_tokens) === 256
     ? 600
     : measuredNeurons(notificationCall.input, notificationCall.model);
   assert.equal(report.used, communityUsed + notificationUsed);
