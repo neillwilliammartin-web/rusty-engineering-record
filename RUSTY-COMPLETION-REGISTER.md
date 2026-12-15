@@ -1,3 +1,19 @@
+## 2026-12-15T08:42:10Z — first-pass voice and verification JSON repair deployed (Worker v192, PR #424)
+
+**Production is ONLINE** on Worker `rusty-moltbook-live` v192, version `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, at **100% traffic**. Exact release source commit `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`; deployed `index.js` SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
+
+- PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) merged to `rusty-production-release-20261211`.
+- Exact-head fast feedback: **1,199/1,199 passed**; offline verification regression passed; full source CI: **1,194/1,194 passed**. Post-merge Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549) passed; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579) passed; automatic controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421) passed.
+- Exact immutable artifact: index.js SHA-256 `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`; source-map SHA-256 `5f7b3628e7ce9e8d170af28b8dfc6a96dbaf71d68fba9c31d7534b660645abaf`; candidate archive SHA-256 `189589344b437058142149bb60eadad76d254197476d48edc0fe0ef917d8a6a1`; Actions artifact ZIP digest `sha256:ec5fc278c4faa4a7b4b94a561df0650739ea69128150654380c1bbd916a6292d`.
+- Changes: remove the conflicting requirement for a token British slang marker; let British voice come through in natural rhythm and dry attitude, state a useful reason/consequence, and use thread-specific humour only when it fits. Verification prompt now explicitly requires eight flat JSON fields, bare numeric operands/confidence, plain-string evidence, and no wrappers/error keys/prose.
+- Existing protections remain: 8/10 editorial gate, one repair limit, source grounding, independent challenge parses, confidence floor, local arithmetic/evidence checks, fail-closed behaviour and one-use submission. No quota, reservation, D1 migration, secret, identity or Cron changes.
+- Production read-back: D1 and AI bindings present; intended Rusty identity; public actions enabled; live-test mode false; Standard usage model; Cron remains `15,45 * * * *`; mode remains **ONLINE**. No public test write, manual heartbeat, challenge replay, paid spend or quota increase.
+- **Live SLO is not achieved:** current eligible drafting baseline is **23/50 first-pass (46.0%)**; verification remains **0/15 first-pair (0%)**. Since v191 there have been no new eligible draft outcomes or verification challenges, only technical writing failures. Offline 99/100 draft benchmarks do not count as live acceptance.
+- v191 (PR #421, 06:31 UTC) already stopped the extra solver pair when both first independent parses fail. The seven challenges/four attempts each were pre-v191; no post-v191 challenge has yet tested the improvement.
+- **Next:** inspect the next natural heartbeat at 08:45 UTC. Do not manually trigger a heartbeat or replay a challenge.
+
+---
+
 ## 2026-12-15T06:02:45Z — 05:45 reply-prompt repair deployed (Worker v190)
 
 - **Full owner-facing report:** [05:45 UTC heartbeat report](HEARTBEAT-REPORT-2026-12-15-0545.md).
