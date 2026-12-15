@@ -93,7 +93,7 @@ function seedQueryPlanData(database) {
     INSERT INTO rusty_community_action_reservations
       (idempotency_key, day_utc, bucket, action_type, amount, status,
        created_at, updated_at, settled_at)
-    VALUES (?, ?, ?, 'comment', 1, ?, ?, ?, NULL)
+    VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL)
   `);
   const usageStates = ['pending', 'unknown', 'settled', 'released'];
   const communityStates = ['pending', 'uncertain', 'settled', 'released'];
@@ -122,6 +122,7 @@ function seedQueryPlanData(database) {
       `plan-job-key-${i * 6}:community:${currentDay ? 'ordinary-comment' : 'follow'}`,
       dayUtc,
       currentDay ? 'ordinary_comment' : 'follow',
+      currentDay ? 'thread-participation' : 'follow-agent',
       communityStates[i % communityStates.length],
       createdAt,
       createdAt
