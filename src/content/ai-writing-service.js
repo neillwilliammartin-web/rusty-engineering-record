@@ -436,8 +436,15 @@ function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
     publicationConfirmed: true,
     verificationStatus: item.verificationStatus,
     ...(item.contentType === 'post'
-      ? { profileListed: true, renderedListed: item.renderedListed !== false, profileReadbackSource: item.profileReadbackSource }
-      : { threadListed: true, readbackSource: item.readbackSource }),
+      ? {
+          profileListed: true,
+          renderedListed: item.renderedListed !== false,
+          profileReadbackSource: item.profileReadbackSource
+        }
+      : {
+          threadListed: true,
+          readbackSource: item.readbackSource
+        }),
     text: briefText(item.text, textLimit),
     instruction: 'Verified public example; study craft only. Never copy its wording, joke or distinctive phrasing.'
   })).filter(item => item.text);
