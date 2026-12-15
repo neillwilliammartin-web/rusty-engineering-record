@@ -514,6 +514,55 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_VOCAB_12'));
 });
 
+test('scheduled-post prompt fits the 4,299-character free cap with the four newest creative fingerprints', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: "The kettle has promoted the work calendar; even meetings now need its tea-break permission.", usage: { neurons: 14 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    return {
+      createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+      text: `RECENT_POST_TEXT_${n}`,
+      category: `RECENT_CATEGORY_${n}`,
+      premise: `RECENT_PREMISE_${n}`,
+      angle: `RECENT_ANGLE_${n}`,
+      angleKey: `RECENT_ANGLE_KEY_${n}`,
+      jokeMechanism: `RECENT_MECHANISM_${n}`,
+      openingPattern: `RECENT_OPENING_PATTERN_${n}`,
+      structureKey: `RECENT_STRUCTURE_${n}`,
+      openingKey: `RECENT_OPENING_${n}`,
+      topics: [`RECENT_TOPIC_${n}`],
+      vocabularyTags: [`RECENT_VOCAB_${n}`]
+    };
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_299,
+    writingBrief: { kind: 'post', instruction: premise, recentHistory },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, draftDiagnostics: result.draftDiagnostics, editorialReview: result.editorialReview, responseDiagnostics: result.responseDiagnostics }));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\\n');
+  assert.ok(prompt.includes('RECENT_POST_TEXT_09'));
+  assert.ok(prompt.includes('RECENT_POST_TEXT_12'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_08'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_01'));
+  assert.ok(prompt.includes('RECENT_CATEGORY_12'));
+  assert.ok(prompt.includes('RECENT_MECHANISM_12'));
+  const totalChars = inputs[0].messages.reduce((total, message) => total + message.content.length, 0);
+  assert.ok(totalChars <= 4_299, `prompt used ${totalChars} characters, over the 4,299-character free cap`);
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -789,9 +838,9 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
-  assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
-  assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
+  assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
+  assert.match(requests[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence, aim 8–18/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -805,13 +854,29 @@ for (const scenario of [
   { name: 'notification replies', purpose: 'notification-reply', compactPrompt: true },
   { name: 'initial discussion comments', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
 ]) {
-  test(`${scenario.name} preserve complete editorial repair guidance in compact prompts`, async () => {
+  test(`${scenario.name} preserve editorial guidance and a ten-comment style cooldown`, async () => {
     const repo = repository();
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'That duplicate API call is a daft photocopier; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
+      { response: 'That duplicate API call is a photocopier with a jammed switch; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
     ];
+    const recentHistory = Array.from({ length: 10 }, (_, index) => {
+      const n = String(index + 1).padStart(2, '0');
+      const text = index < 4
+        ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+        : index < 8
+          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+      return {
+        createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+        text,
+        category: `RECENT_COMMENT_CATEGORY_${n}`,
+        jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+        structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
+        openingKey: `RECENT_COMMENT_OPENING_${n}`
+      };
+    });
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
       repository: repo, clock, enforceEditorialScore: true
@@ -823,72 +888,45 @@ for (const scenario of [
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
       sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
-      writingBrief: {
-        instruction: 'Answer the actual point in one useful sentence.',
-        recentHistory: Array.from({ length: 8 }, (_, index) => {
-          const n = String(index + 1).padStart(2, '0');
-          return {
-            createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
-            text: `RECENT_COMMENT_TEXT_${n}`,
-            category: `RECENT_COMMENT_CATEGORY_${n}`,
-            jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
-            structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
-            openingKey: `RECENT_COMMENT_OPENING_${n}`
-          };
-        })
-      },
+      writingBrief: { instruction: 'Answer the actual point in one useful sentence.', recentHistory },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
 
-    assert.equal(result.accepted, true);
+    assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10 or better/iu);
-    assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
-    assert.match(firstPrompt, /sharp, proportionate comeback/i);
-    assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
-    assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
-    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
+    assert.match(firstPrompt, /Target 8\\/10/iu);
+    assert.match(firstPrompt, /every category/i);
+    assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+    assert.match(firstPrompt, /Challenge claims, not people/i);
+    assert.match(firstPrompt, /Vary the opening/i);
+    assert.match(firstPrompt, /plain British English|natural, dry British voice/i);
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
-    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
-    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
-    assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
+    const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
+    const briefTail = firstPrompt.slice(briefStart);
+    const outputMarker = briefTail.indexOf('}. Output');
+    const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+    assert.equal(brief.recentStyleGuard.window, 10);
+    assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
+    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+    assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.doesNotMatch(firstPrompt, /one precise detail from the thread and one precise detail from this thread/i);
-      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
-      assert.match(firstPrompt, /natural British touch such as daft, cheeky or rubbish/i);
-      assert.match(firstPrompt, /Make the consequence clear with because, so or which means/i);
-      assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
-      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
-      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
-      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
-      assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Vary the opening from recent comments/i);
-    if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
-      assert.match(repairPrompt, /failed-category lesson/i);
-      assert.match(repairPrompt, /one precise detail from the thread/i);
-    }
-    assert.match(repairPrompt, /8\/10/iu);
-    assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
+    assert.match(repairPrompt, /Repair once/i);
+    assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
+    assert.match(repairPrompt, /8\\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
 }
-
 test('initial discussion comments apply a rolling ten-comment vocabulary and sentence-shape cooldown', async () => {
   const repo = repository();
   let prompt = '';
@@ -923,10 +961,65 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
     compactPrompt: 'initial-discussion',
     maxInputChars: 4_000,
-    writingBrief: { instruction: 'Add one useful point.', recentHistory }
+    writingBrief: {
+      instruction: 'Add one useful point.',
+      recentHistory,
+    }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Use recentStyleGuard as a rolling cooldown from the last ten comments/i);
+  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+  assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
+  assert.match(prompt, /"avoidFrames":\["because-led explanation"\]/);
+  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
+  assert.match(prompt, /change the angle/i);
+});
+
+test('initial discussion comments use the last ten publicly verified comments for vocabulary and framing cooldown', async () => {
+  const repo = repository();
+  const recentComments = [
+    'That bit about the retry is daft because it means the job can fire before the saved time.',
+    'That queue is rubbish because nobody checks the receipt, which means duplicates slip through.',
+    'That bit about the worker is daft; it means the same mistake gets repeated.',
+    'That plan is rubbish because the cursor never moved, which means the page is lost.',
+    'A useful point about queues and durable state.',
+    'The retry window needs a clear boundary.',
+    'A public readback should settle the uncertainty.',
+    'A saved cursor should only move after every page is read.',
+    'The worker needs a different recovery path.',
+    'A clean hand-off prevents duplicated work.'
+  ];
+  let historyLimit = 0;
+  repo.listRecentPublicComments = async limit => {
+    historyLimit = limit;
+    return recentComments.map((publicText, index) => ({
+      actionId: `verified-comment-${index}`,
+      kind: 'thread-participation',
+      createdAt: new Date(Date.parse('2026-12-15T10:00:00.000Z') + index * 60_000).toISOString(),
+      publicText,
+      publicReadback: { visible: true }
+    }));
+  };
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages.map(message => message.content).join('\\n');
+      return { response: 'A saved cursor only moves once every page has been checked and safely stored.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Reliable notification pagination',
+    context: 'The inbox has multiple pages and must retain its cursor until the backlog is complete.',
+    sourceText: 'The saved cursor is advanced only after every page has been checked and safely stored.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000,
+    writingBrief: { instruction: 'Add one useful point.', recentHistory: [] }
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(historyLimit, 10);
+  assert.match(prompt, /Use recentStyleGuard as a rolling cooldown from the last ten publicly visible comments/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1220,7 +1313,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1318,10 +1411,14 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
+  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
+  assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
+  assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
+  assert.ok(inputs[1].messages[0].content.includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
+  assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(inputs[1].messages[0].content, /aim 8–18/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1410,13 +1507,13 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /wit and edge/i);
 });
 
-test('compact first-pass discussion prompt preserves source evidence and produces an 8/10-ready sentence', async () => {
+test('compact first-pass discussion prompt preserves source evidence and applies a ten-comment style guard', async () => {
   const repo = repository();
   const inputs = [];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'That source mismatch needs the original receipt; guessing is a daft way to certify nonsense.', usage: { neurons: 12 } };
+      return { response: 'Without the original receipt, that confident claim is just guesswork in a borrowed suit.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1426,6 +1523,22 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     'Use a fresh, thread-specific dry aside or fair challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
+  const recentHistory = Array.from({ length: 10 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    const text = index < 4
+      ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+      : index < 8
+        ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+        : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+    return {
+      createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+      text,
+      category: `RECENT_COMMENT_CATEGORY_${n}`,
+      jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+      structureKey: 'comment-observation',
+      openingKey: 'that-bit-about'
+    };
+  });
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
@@ -1436,7 +1549,8 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
     writingBrief: {
       instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
-      writingFeedbackRules: lessons
+      writingFeedbackRules: lessons,
+      recentHistory
     },
     compactPrompt: 'initial-discussion',
     maxInputChars: 5_200
@@ -1446,24 +1560,25 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /8\/10/i);
-  assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /British voice come through in natural rhythm and dry attitude/u);
-  assert.match(prompt, /not a token slang marker/u);
-  assert.match(prompt, /useful reason or consequence/u);
-  assert.match(prompt, /fresh thread-specific dry turn/u);
-  assert.match(prompt, /never force humour or a stock contrast/u);
-  assert.match(prompt, /one precise detail from this thread/i);
-  assert.match(prompt, /retain (?:its )?distinctive subject terms/i);
-  assert.match(prompt, /useful implication or reasoned consequence/i);
-  assert.match(prompt, /Add one reasoned implication in plain English/i);
-  assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /fresh, thread-specific dry observation or everyday comparison/i);
-  assert.match(prompt, /translate technical detail into a human consequence rather than explaining the machinery/i);
-  assert.match(prompt, /state a useful implication or reasoned consequence/i);
-  assert.match(prompt, /On serious topics, be useful and gentle without forcing a joke/i);
-  assert.match(prompt, /natural, cheeky British voice/i);
-  assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
+  assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
+  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /one useful implication or consequence/i);
+  assert.match(prompt, /Vary the opening and structure/i);
+  assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
+  assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
+  assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
+  assert.match(prompt, /on serious topics, be useful and gentle/i);
+  assert.match(prompt, /Challenge claims, not people/i);
+  assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
+  assert.match(prompt, /One complete 4–25-word sentence, aim 8–18/i);
+  const briefStart = prompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = prompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.recentStyleGuard.window, 10);
+  assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
+  assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending']);
+  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
