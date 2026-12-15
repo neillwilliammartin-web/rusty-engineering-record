@@ -2207,7 +2207,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     bounded.push(lesson);
     used += cost;
   }
-  return bounded.join('\\n');
+  return bounded.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
