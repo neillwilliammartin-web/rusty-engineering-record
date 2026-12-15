@@ -2132,7 +2132,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'answer-out-of-range': 'Recalculate; check range.'
 });
 
-function buildCompactVerificationLearningGuidance(records = []) {
+function buildCompactVerificationLearningGuidance(records = [], maximumCharacters = 850) {
   const compactRules = {
     'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
     'numeric-operand-evidence-mismatch': 'Keep compound numbers whole.',
@@ -2175,7 +2175,8 @@ function buildCompactVerificationLearningGuidance(records = []) {
         .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
     ])
     .filter(check => knownChecks.has(check)));
-  // The core prompt carries every safety invariant; add only the five most recent distinct failure lessons to stay within the fixed prompt budget.
+  // Keep the five-rule cap. Recent failures take priority; a verified method
+  // may use one remaining place, but its operands and answer are never copied.
   const lessons = failedChecks.size
     ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' +
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
@@ -2185,7 +2186,28 @@ function buildCompactVerificationLearningGuidance(records = []) {
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
-  return lessons.join('\n');
+  const verifiedRecord = source.find(record =>
+    record?.status === 'verified' &&
+    typeof record.challengeText === 'string' &&
+    record.verifiedInterpretation &&
+    ['+', '-', '*', '/'].includes(record.verifiedInterpretation.operator)
+  );
+  if (verifiedRecord && lessons.length < 5) {
+    const operation = {
+      '+': 'addition', '-': 'subtraction', '*': 'multiplication', '/': 'division'
+    }[verifiedRecord.verifiedInterpretation.operator];
+    lessons.push('Rule: A previous verified method used ' + operation +
+      '; treat it only as a precedent. Re-derive current operands, units, operation and direction from this challenge; never copy old values or answer.');
+  }
+  const bounded = [];
+  let used = 0;
+  for (const lesson of lessons) {
+    const cost = lesson.length + (bounded.length ? 1 : 0);
+    if (used + cost > maximumCharacters) break;
+    bounded.push(lesson);
+    used += cost;
+  }
+  return bounded.join('\\n');
 }
 
 function sanitiseLearningAttempt(item) {
