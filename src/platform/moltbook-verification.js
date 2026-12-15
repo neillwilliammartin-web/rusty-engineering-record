@@ -273,35 +273,6 @@ function selectStrictModelConfidence(record) {
   };
 }
 
-const MODEL_CONFIDENCE_KEYS = [
-  'value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence',
-  'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'
-];
-
-function selectStrictModelConfidence(record) {
-  const fields = [
-    ['confidence', record.confidence],
-    ['numeric_confidence', record.numeric_confidence],
-    ['numericConfidence', record.numericConfidence],
-    ['confidence_score', record.confidence_score],
-    ['confidenceScore', record.confidenceScore]
-  ];
-  const candidates = fields.map(([key, raw]) => ({
-    key, raw, value: strictModelScalar(raw, MODEL_CONFIDENCE_KEYS, { percentage: true })
-  })).filter(item => Number.isFinite(item.value));
-  const distinct = [...new Set(candidates.map(item => item.value))];
-  if (distinct.length > 1) {
-    return { value: null, raw: fields.find(([, raw]) => raw !== undefined)?.[1] ?? null, source: 'conflict', conflict: true };
-  }
-  const selected = candidates[0] ?? null;
-  return {
-    value: selected?.value ?? null,
-    raw: selected?.raw ?? fields.find(([, raw]) => raw !== undefined)?.[1] ?? null,
-    source: selected?.key ?? null,
-    conflict: false
-  };
-}
-
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
