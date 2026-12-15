@@ -2132,7 +2132,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'answer-out-of-range': 'Recalculate; check range.'
 });
 
-function buildCompactVerificationLearningGuidance(records = [], maximumCharacters = 850) {
+function buildCompactVerificationLearningGuidance(records = []) {
   const compactRules = {
     'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
     'numeric-operand-evidence-mismatch': 'Keep compound numbers whole.',
@@ -2199,15 +2199,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     lessons.push('Rule: A previous verified method used ' + operation +
       '; treat it only as a precedent. Re-derive current operands, units, operation and direction from this challenge; never copy old values or answer.');
   }
-  const bounded = [];
-  let used = 0;
-  for (const lesson of lessons) {
-    const cost = lesson.length + (bounded.length ? 1 : 0);
-    if (used + cost > maximumCharacters) break;
-    bounded.push(lesson);
-    used += cost;
-  }
-  return bounded.join('\n');
+  return lessons.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
@@ -2332,7 +2324,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_200) return null;
     const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
-    const lessons = buildCompactVerificationLearningGuidance(previousFailures, lessonBudget);
+    const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
