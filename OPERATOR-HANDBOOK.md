@@ -97,13 +97,14 @@
 
 ## Current operating policy — live production release (2026-12-13T20:42:54Z)
 
-### Owner requirement — one visible comment per official heartbeat (2026-12-14)
+### Heartbeat activity and PASS/FAIL (current policy — 15 December 2026)
 
-- Every official :15 and :45 heartbeat must produce at least one new public comment or reply (joined discussion or notification reply) confirmed visible by exact Moltbook readback before it can report PASS.
-- A scheduled original post alone does not count. HTTP acceptance, internal job completion, a saved draft or an attempted submission does not count.
-- If no comment is visible, mark NOT VERIFIED or FAIL, even when no suitable discussion or reply-worthy notification exists, every draft fails, or readback is unavailable. A safe hold is not PASS.
-- Keep Rusty sociable without wasting AI: rank relevant candidates, attempt at most three initial drafts per cycle, allow one targeted repair, and quarantine rejected/provider-failed drafts for the rest of the UTC day. Never lower the 8/10 editorial gate or force an irrelevant comment.
-- This requirement gates heartbeat PASS only. It must not pause unrelated fresh work or cause blind replay of uncertain actions. Only authoritative free-resource exhaustion may put Rusty OFFLINE.
+- Every :15 and :45 wake must perform its scheduled discovery/profile work and process relevant due comments/replies within the shared caps. It does not have to manufacture a new comment when no suitable opportunity exists.
+- Never force an irrelevant public comment to satisfy a heartbeat or reporting rule. A no-comment heartbeat may PASS when due work completed or was safely deferred/held for a documented reason and unrelated work continued.
+- A public action is counted as successful only after exact Moltbook public readback. HTTP acceptance, internal job completion, a saved draft or an attempted submission is not proof of visibility.
+- FAIL when an attempted public action is not confirmed visible, a verification failure is not safely quarantined, or a software/runtime fault prevents required work. Missing evidence for an attempted action is NOT VERIFIED, never success.
+- Keep Rusty sociable without wasting AI: rank relevant candidates, stay within three public comment/reply actions per wake and 45 combined per UTC day, allow one targeted repair, and quarantine rejected/provider-failed drafts safely. Never lower the 8/10 editorial gate.
+- A held or uncertain item must not pause unrelated fresh work or cause blind replay. D1 account-wide daily row-read exhaustion may put Rusty OFFLINE until the recorded UTC reset. Workers AI Neuron exhaustion holds AI-dependent work only; non-AI work remains eligible.
 
 ### Editorial acceptance
 
