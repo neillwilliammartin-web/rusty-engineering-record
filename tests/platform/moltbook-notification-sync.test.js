@@ -1292,6 +1292,7 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
   let now = '2026-12-07T12:05:00.000Z';
   const first = await sync.sync();
   assert.equal(first.draftAttempts, 1);
+  assert.equal(first.notificationDraftPacingAvailable, true);
   assert.equal(first.draftLimitReached, true);
   assert.equal(first.replyJobsCreated, 1);
   assert.equal(repository.notifications.size, 4);
