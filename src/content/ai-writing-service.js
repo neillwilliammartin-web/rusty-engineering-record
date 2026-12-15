@@ -362,6 +362,7 @@ function fitCompactWritingBrief(value, maxChars, {
   // ten-comment style guard carries the broad cooldown; two examples are
   // enough to avoid repeating old lines without crowding out inspiration.
   if (JSON.stringify(compact).length > maxChars && preserveInspiration &&
+      Array.isArray(compact.inspiration) && compact.inspiration.length > 0 &&
       compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
     compact.recentHistory = compact.recentHistory.slice(0, 2).map(item => ({
       text: briefText(item.text, 42),
@@ -383,7 +384,7 @@ function fitCompactWritingBrief(value, maxChars, {
   } else if (JSON.stringify(compact).length > maxChars &&
       Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
     compact.recentHistory = preserveHistory
-      ? compact.recentHistory.slice(0, 10).map(item => ({
+      ? compact.recentHistory.slice(0, 4).map(item => ({
           createdAt: briefText(item.createdAt, 24),
           text: briefText(item.text, 54),
           category: briefText(item.category, 14),
@@ -722,7 +723,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_500 ? 2 : 4).map(item => ({
+      recentHistory: selectRecentWritingHistory(recentWritingHistory, inputLimit <= 2_500 ? 2 : 4).map(item => ({
         text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
