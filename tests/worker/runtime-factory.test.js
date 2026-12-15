@@ -846,7 +846,10 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail, retain distinctive subject terms and add one fresh, useful point/);
+  assert.match(prompt, /First-pass standard: answer the exact point; use one concrete detail from this comment/);
+  assert.match(prompt, /because, which means or the point is when natural/);
+  assert.match(prompt, /natural British judgement or contraction/);
+  assert.match(prompt, /dry contrast using but\/yet\/instead\/however/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
