@@ -56,7 +56,8 @@ for (const expectation of expectations.records) {
         expires_at: '2026-12-09T08:00:00.000Z'
       } }
     });
-    if (!challenge.challengeText || outcome.reason === 'operand-dimensions-conflict') {
+    if (!challenge.challengeText || outcome.reason === 'operand-dimensions-conflict' ||
+        outcome.reason === 'force-direction-ambiguous') {
       assert.equal(solverCalls, 0, expectation.caseId + ': empty or dimensionally incompatible challenge must stop before model inference');
     } else {
       assert.equal(solverCalls, 4, expectation.caseId + ': two independent parses plus at most one bounded repair each');
