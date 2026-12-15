@@ -110,10 +110,18 @@ export function createD1HeartbeatRuntime({
   }));
   const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
   const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(db);
+  // Research discovery and follow planning need different durable ports.
+  // Compose them so candidate history can be read while follow budgets and jobs
+  // are still reserved and saved through the heartbeat repository.
+  const researchCycleRepository = Object.freeze({
+    ...repository,
+    ...communityActionBudgetRepository,
+    ...researchRepository
+  });
   const researchAdapter = research ?? (
     researchSettings && researchSources
       ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
-          now, workProfile, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchRepository
+          now, workProfile, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
         }) }
       : null
   );
