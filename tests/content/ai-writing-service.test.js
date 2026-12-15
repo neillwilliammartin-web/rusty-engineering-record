@@ -1656,3 +1656,55 @@ for (const historical of [
     }
   });
 }
+
+
+test('compact notification and follow-up prompts preserve source context inside the 1,800-character reservation', async () => {
+  for (const scenario of [
+    { purpose: 'notification-reply', response: 'That kettle needs a lid; otherwise the tea goes cold before anyone gets a sip.' },
+    { purpose: 'conversation-follow-up', response: 'That kettle needs a lid; otherwise the tea goes cold before anyone gets a sip.' }
+  ]) {
+    const repo = repository();
+    const requests = [];
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) { requests.push(input); return { response: scenario.response, usage: { neurons: 12 } }; } },
+      repository: repo, clock
+    });
+    const sourceText = 'SOURCE_DETAIL_45: the kettle loses heat before the meeting ends. ' + 'Extra source detail. '.repeat(24);
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: scenario.purpose,
+      subject: 'The tea goes cold before the meeting ends',
+      context: 'The author asks why the tea goes cold before the meeting ends. ' + 'Context detail. '.repeat(24),
+      sourceText,
+      compactPrompt: true,
+      maxInputChars: 1_800,
+      writingBrief: {
+        instruction: 'Answer the exact comment with a specific useful point. '.repeat(4),
+        voice: ['Cheeky British voice; never force slang.'],
+        rules: ['Use source detail.', 'Do not invent facts.'],
+        inspiration: [{ kind: 'British comedy', guidance: 'A fresh dry aside, never reuse a stock joke. '.repeat(4) }],
+        research: [{ title: 'Kettle heat loss', summary: 'The source describes tea cooling before the meeting ends. '.repeat(4) }],
+        cockneyVocabulary: [{ phrase: 'daft', meaning: 'silly in context' }],
+        ideaPromptPool: [{ category: 'everyday absurdity', guidance: 'Use only if it fits.' }],
+        writingFeedbackRules: ['Make the point useful and natural. '.repeat(4)],
+        recentHistory: Array.from({ length: 8 }, (_, index) => ({
+          createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+          text: `HISTORY_${index}_` + 'A previous line about a kettle. '.repeat(4),
+          category: 'tea',
+          jokeMechanism: 'dry aside',
+          structureKey: 'observation',
+          openingKey: 'detail'
+        }))
+      }
+    });
+    assert.equal(result.accepted, true);
+    assert.equal(requests.length, 1);
+    const systemPrompt = requests[0].messages[0].content;
+    const userPrompt = requests[0].messages[1].content;
+    assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
+      `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
+    const userData = JSON.parse(userPrompt);
+    assert.ok(userData.sourceText.includes('SOURCE_DETAIL_45'), 'the actual source comment must survive compaction');
+    assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
+  }
+});
