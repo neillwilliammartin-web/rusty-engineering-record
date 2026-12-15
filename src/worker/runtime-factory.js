@@ -396,7 +396,8 @@ export function createRustyWorkerRuntime(env, {
           .filter(key => Number.isFinite(editorialReview.scores[key]))
           .map(key => [key, editorialReview.scores[key]]))
       : null;
-    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ??
+      (repairAttempts === 0 ? editorialReview : null);
     const firstAttemptEditorialScores = firstEditorialReview?.scores && typeof firstEditorialReview.scores === 'object'
       ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
           .filter(key => Number.isFinite(firstEditorialReview.scores[key]))
