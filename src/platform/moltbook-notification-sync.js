@@ -1336,6 +1336,10 @@ export function createMoltbookNotificationSynchronizer({
               aiWriting,
               creativeContext: draft && typeof draft === 'object' && draft.creativeContext
                 ? draft.creativeContext : null,
+              creativeInspirationIds: Array.isArray(draft?.creativeContext?.inspiration)
+                ? draft.creativeContext.inspiration.map(item => item?.id)
+                  .filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
+                : [],
               postId: currentPostId,
               parentCommentId: id,
               notificationId,
