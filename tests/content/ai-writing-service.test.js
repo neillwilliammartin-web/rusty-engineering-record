@@ -1326,7 +1326,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
+  assert.match(inputs[0].messages[0].content, /Answer the last message directly with one thread detail and a useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, generic praise or stock phrases/i);
   assert.ok(inputs[1].messages[0].content.includes('Keep the original point; use the rejected draft and failed-category lessons.'));
