@@ -1226,7 +1226,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.ok(reservationEstimate * 2 <= 1_239,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 4_033);
+  assert.equal(budget.workingLimit, 1_239);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
