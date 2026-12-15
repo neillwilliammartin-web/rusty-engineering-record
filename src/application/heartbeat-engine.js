@@ -483,6 +483,8 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
   const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
   const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
   const retryableReason = candidate.state === 'queued' ||
+    candidate.reason === 'ai-post-exhausted' ||
+    candidate.reason === 'ai-post-neuron-budget-reservation-denied' ||
     candidate.reason === 'resource-exhausted' ||
     candidate.reason === 'ai-post-daily-neuron-quota-exhausted' ||
     candidate.reason === 'moltbook-post-cooldown' ||
