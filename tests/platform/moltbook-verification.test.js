@@ -938,7 +938,6 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /Correct once from source/iu);
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -1059,6 +1058,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  let prompt='';
  let requestSeen;
  const solver=createWorkersAiChallengeSolver({async run(_model,request){
+   requestSeen = request;
    prompt=request.messages[0].content;
    return {response:JSON.stringify(s)};
  }});
