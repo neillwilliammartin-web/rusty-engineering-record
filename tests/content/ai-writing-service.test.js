@@ -839,7 +839,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
-  assert.match(requests[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(requests[1].messages[0].content, /Repair once; keep the original point/u);
   assert.match(requests[1].messages[0].content, /One complete 4–25-word sentence, aim 8–18/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -1358,13 +1358,13 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply directly in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
-  assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
-  assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
-  assert.ok(inputs[1].messages[0].content.includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
-  assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
+  assert.match(inputs[0].messages[0].content, /Never merely agree or paraphrase/i);
+  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Vary the opening and sentence shape/i);
+  assert.ok(inputs[1].messages[0].content.includes('Repair once; keep the original point and answer the last message directly.'));
+  assert.match(inputs[1].messages[0].content, /Never merely agree or paraphrase/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; keep the original point/u);
   assert.match(inputs[1].messages[0].content, /aim 8–18/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
