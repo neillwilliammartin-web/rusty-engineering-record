@@ -862,7 +862,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         window: Math.min(10, recentCommentStyleGuard.window),
         avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 5, 24),
         avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 5, 36)
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 5, 36),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
