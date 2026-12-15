@@ -1,5 +1,6 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
@@ -62,33 +63,8 @@ function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
   });
 }
 
-function isTransientLearningSaveError(error) {
-  const message = String(error?.message ?? error ?? '');
-  const status = Number(error?.status);
-  const code = String(error?.code ?? '');
-  if (/quota|daily.{0,24}limit|limit.{0,24}daily|rate.?limit|too many requests/iu.test(message) ||
-      code === '7500' || status === 429) return false;
-  return [408, 425, 500, 502, 503, 504].includes(status) ||
-    ['AbortError', 'TimeoutError'].includes(String(error?.name ?? '')) ||
-    /timed? ?out|temporary|temporarily unavailable|network|socket|connection reset|fetch failed|database is locked|\bbusy\b/iu.test(message) ||
-    ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN'].includes(code);
-}
-
 async function persistPostDraftRecord(ports, record) {
-  if (typeof ports.researchRepository?.saveResearchRecord !== 'function') return false;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      // Research records are upserted by their stable ID, so a retry after a
-      // lost acknowledgement cannot create a duplicate learning/example row.
-      await ports.researchRepository.saveResearchRecord(record);
-      return true;
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      if (attempt === 0 && isTransientLearningSaveError(error)) continue;
-      return false;
-    }
-  }
-  return false;
+  return saveResearchRecordWithTransientRetry(ports.researchRepository, record);
 }
 
 async function persistVerifiedWritingExample(ports, job, intent, publicReadback, evidence, resolution, now) {
