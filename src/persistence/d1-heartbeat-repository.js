@@ -289,9 +289,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(Date.parse(expiresAt)>Date.parse(timestamp)) {
         return {status:'running',runId:state.activeRun.runId,leaseExpiresAt:expiresAt,inspectedAt:timestamp};
       }
+      // Recover running jobs in bounded batches. If the result reaches the
+      // cap, safeToReleaseLease remains false and the next recovery pass picks
+      // up the next oldest batch after these jobs are reconciled.
       const runningRows=await all(
         `SELECT record_id,payload_json FROM rusty_runtime_records
-         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC`
+         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000`
       );
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
