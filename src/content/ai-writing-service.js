@@ -794,8 +794,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
         compactPrompt, repairAttempt: repairAttempt + 1
       });
-      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason,
-        firstAttemptDiagnostics: { reasons } };
+      return {
+        ...repaired,
+        repairAttempts: repairAttempt + 1,
+        firstAttemptFailure: failureReason,
+        firstAttemptDiagnostics: {
+          reasons,
+          ...(diagnostics?.editorialReview ? { editorialReview: diagnostics.editorialReview } : {}),
+          ...(typeof diagnostics?.valid === 'boolean' ? { valid: diagnostics.valid } : {})
+        }
+      };
     };
     const commentVoiceExamples = kind === 'comment' && !compactNotificationPrompt && !compactDiscussionPrompt && !compactCommunityRepairPrompt
       ? `Style example: “That’s a brave theory; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
