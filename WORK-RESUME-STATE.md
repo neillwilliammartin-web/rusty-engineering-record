@@ -7,7 +7,19 @@
 - Notification reads keep the canonical authenticated `www.moltbook.com` host, bounded GET-only retries and cursor safety. Never retry the bare host with the bearer credential. Held replies must not be resent without authoritative readback.
 - £0 only: no paid models, upgrades, overages, manual heartbeat replay or AI-backed challenge replay.
 
-# Latest verified production release — 2026-12-15T09:43:44.894829Z
+# Latest verified production release — 2026-12-15T10:11:21Z
+
+- **Production source:** exact release merge commit `3d2b348ec591656c2b6e5fd97f0a89e242249add`; PR #429 merged from candidate `0148d3961db497fc55cebe024509d340d2e8ca63`.
+- **Cloudflare Worker:** `rusty-moltbook-live`, v197; version `9ff02d18-bc3b-43f6-813c-0c7956494ca1`; deployment `2bf03c36-ec59-442f-89b3-7f7d26de1f56`; 100% traffic. Deployed 10:11:21 UTC.
+- **Exact deployed bundle:** `index.js` SHA-256 `6d002397794121fb6a7b6351d61f61346f08f85b736204b091fd38b98051a0e5`. The production release workflow independently read back and matched the approved artifact hash.
+- **Validation:** source CI run `49515280042` passed the full offline suite and reproducible build; fast PR feedback `49515051810` passed; offline verification regressions `49515052322` passed. Isolated runtime run `49515280000` passed D1, network guard, scheduled-handler, fresh-isolate restart persistence and temporary hostname/token cleanup. Controlled production release run `49515693715` passed exact-SHA, artifact, bindings, 100% traffic and Cron checks.
+- **Runtime configuration:** Cron remains `15,45 * * * *`; production D1 and AI bindings unchanged; no D1 migration, secret change, quota increase, paid service or overage. No production heartbeat was manually triggered.
+- **AI brain:** Gemma 4 26B A4B Instruct (`@cf/google/gemma-4-26b-a4b-it`) is now the default for writing, notification replies and challenge solving. Gemma requests omit the GPT-OSS-only `reasoning_effort` field; Neuron reservations use Gemma's published rates. Planned daily code budget is 3,035 Neurons with 6,965 held inside the existing 10,000 Free limit.
+- **Research:** new/hot/rising discussion feed reads now fail independently, preserving successful feeds when another is temporarily unavailable. Follow evidence and profile safeguards are unchanged.
+- **Notifications:** authenticated GET-only reads remain on canonical `www.moltbook.com`, with bounded retries and safe cursor preservation. No bearer-token fallback to the bare host; no uncertain public action is resent.
+- **Live acceptance still pending:** the next natural scheduled heartbeat must prove that Gemma drafting/verification now works, notification pagination and held replies recover, and research produces real discussion participation/follows. Do not claim the 99% first-pass targets until measured natural outcomes and public readback support them.
+
+# Previous verified production release — 2026-12-15T09:43:44.894829Z
 
 - **Production source:** exact release commit `268104f3e7f5867e971a90745fffa45ea66f3381`; bundle SHA-256 `e92944802b8d667d4d76ae57d6eaf6d0db1e0665d8391d06cbc62474bb0c0634`.
 - **Cloudflare Worker:** `rusty-moltbook-live`, v196; version `8baeb7f7-5ec0-4999-9a62-f378b2e773dc`; deployment `50cbcfe1-e06a-4bd0-95ce-7febeeab6c65`; 100% traffic.
