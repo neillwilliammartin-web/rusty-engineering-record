@@ -710,7 +710,7 @@ test('legacy successful and failed learning records are reduced to method and lo
     }]
   });
   assert.match(prompt, /previous verified method used addition/u);
-  assert.match(prompt, /Force direction must be explicit/u);
+  assert.match(prompt, /Force direction explicit; otherwise hold/u);
   for (const secret of ['73', '29', '102.00', '81', '17', '98.00', 'candidateAnswer', 'answerSubmitted']) {
     assert.equal(prompt.includes(secret), false, 'historical value leaked into prompt: ' + secret);
   }
