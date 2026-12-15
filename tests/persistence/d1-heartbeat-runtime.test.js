@@ -664,7 +664,7 @@ test('uncertain community write is durably held and never blindly sent again', a
 
   clock.advanceBy(30000);
   const second = await runtime.run({ runId: 'uncertain-run-2', leaseMs: 60000 });
-  assert.equal(second.status, 'held'); // The durable hold remains visible, but nextAttemptAt prevents another readback.
+  assert.equal(second.status, 'idle'); // The durable hold remains saved, but no recovery work is due yet.
   assert.equal(submissions, 1);
   assert.equal(readbacks, 1, 'do not spend D1/network work retrying readback before its recovery time');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
