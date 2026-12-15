@@ -291,7 +291,7 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
   if (!Number.isFinite(nowMs)) return [];
   const cutoff = nowMs - 90 * 24 * 60 * 60 * 1000;
   const normalise = value => String(value ?? '').toLocaleLowerCase('en-GB')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+    .replace(/[^a-z0-9]+/gu, ' ').trim();
   const seen = new Set();
   const eligible = records.filter(item => {
     if (item?.kind !== 'writing-quality-example' || item.status !== 'approved' ||
@@ -300,9 +300,13 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
     const createdAt = Date.parse(item.createdAt ?? '');
     const evidence = item.publicEvidence;
     const readbackAt = Date.parse(evidence?.readbackAt ?? '');
+    const listingConfirmed = contentType === 'post'
+      ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
+        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+      : evidence?.threadListed === true &&
+        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
     if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
-        !evidence || evidence.available !== true || evidence.visible !== true ||
-        evidence.profileListed !== true || evidence.renderedListed === false ||
+        !evidence || evidence.available !== true || evidence.visible !== true || !listingConfirmed ||
         typeof evidence.actionId !== 'string' || !evidence.actionId ||
         typeof evidence.remoteId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) ||
         !['verified', 'not-required'].includes(evidence.verificationStatus) ||
@@ -317,12 +321,15 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
     String(right.id ?? '').localeCompare(String(left.id ?? ''))
   );
   return eligible.slice(0, Math.max(0, Math.min(24, Math.floor(limit)))).map(item => ({
+    contentType: item.contentType,
     tier: item.tier,
     text: String(item.text).trim().slice(0, 220),
     publicationConfirmed: true,
     profileListed: item.publicEvidence.profileListed === true,
     renderedListed: typeof item.publicEvidence.renderedListed === 'boolean' ? item.publicEvidence.renderedListed : null,
-    profileReadbackSource: item.publicEvidence.profileReadbackSource,
+    profileReadbackSource: item.publicEvidence.profileReadbackSource ?? null,
+    threadListed: item.publicEvidence.threadListed === true,
+    readbackSource: item.publicEvidence.readbackSource ?? null,
     verificationStatus: item.publicEvidence.verificationStatus,
     instruction: 'Publicly read back and verified example. Study craft only; never copy wording, jokes or distinctive phrasing.'
   }));
