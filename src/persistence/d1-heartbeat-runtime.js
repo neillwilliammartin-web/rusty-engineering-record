@@ -10,6 +10,7 @@ import { createD1CommunityActionBudgetRepository } from '../research/d1-communit
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
+import { lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -63,6 +64,28 @@ function publicActionDescription({ confirmed, actionName, publicWrites, job, res
   return job?.state === 'held'
     ? 'Rusty held this action pending safe recovery; it will not resend until the outcome is verified.'
     : 'Rusty recorded no confirmed public action; the outcome remains under review.';
+}
+
+function isD1DailyReadLimitError(error) {
+  const code = Number(error?.code ?? error?.cause?.code);
+  const message = String(error?.message ?? error ?? '');
+  return code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message);
+}
+
+function d1OfflineResult(error, at, staleRunRecovery = null) {
+  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at);
+  return {
+    action: 'stay-off',
+    ran: false,
+    operationMode: 'offline',
+    heartbeatStatus: 'allowance-exhausted',
+    reason: 'daily-resource-allowance-exhausted',
+    detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+    retryAt: offline.offUntil,
+    state: offline,
+    errorName: String(error?.name ?? 'Error').slice(0, 80),
+    ...(staleRunRecovery ? { staleRunRecovery } : {})
+  };
 }
 
 function normalisedTimestamp(value, label) {
@@ -308,7 +331,7 @@ export function createD1HeartbeatRuntime({
       // Seed today's five London-time post slots into the real job queue.
       // Deterministic slot keys make this safe on every wake.
       if (Array.isArray(ideaCards) && ideaCards.length > 0) {
-        const liveStartedAt = await ensureLiveStartedAt(repository, now, configuredLiveStartedAt);
+        const liveStartedAt = input.liveStartedAt ?? await ensureLiveStartedAt(repository, now, configuredLiveStartedAt);
         await ensureDailyPostJobs({ repository, at: now, liveStartedAt });
       }
       const initialJobs = await repository.listOpenJobs(maxJobs);
@@ -697,6 +720,7 @@ export function createD1HeartbeatRuntime({
       try {
         staleRunRecovery = await this.recoverStaleRun(clock.now());
       } catch (error) {
+        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now());
         staleRunRecovery = {
           released: false,
           reason: 'stale-run-recovery-failed',
@@ -705,13 +729,19 @@ export function createD1HeartbeatRuntime({
       }
       // Save the first-run marker before the schedule controller writes its
       // own operation-mode version, avoiding a version race during the step.
-      await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
+      let liveStartedAt;
+      try {
+        liveStartedAt = await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
+      } catch (error) {
+        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
+        throw error;
+      }
       const result = await runScheduledHeartbeatStep({
         repository,
         at: clock.now(),
         wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
-        runStep: (step) => this.run({ ...input, ...step })
+        runStep: (step) => this.run({ ...input, ...step, liveStartedAt })
       });
       return staleRunRecovery?.released === true || staleRunRecovery?.reason !== 'stale-run-not-ready-for-inspection'
         ? { ...result, staleRunRecovery }
