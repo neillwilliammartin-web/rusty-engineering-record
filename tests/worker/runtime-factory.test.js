@@ -628,13 +628,20 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   await runtime.researchRepository.saveResearchRecord({
     id: 'writing-draft-learning:scheduled-post-feedback',
     kind: 'writing-draft-learning', lane: 'writing-quality', status: 'rejected',
-    contentType: 'post', purpose: 'scheduled-post', createdAt: now,
+    contentType: 'post', purpose: 'scheduled-post', createdAt: '2026-12-08T08:00:00.000Z',
     diagnosticReasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   });
+  for (let index = 0; index < 39; index += 1) {
+    await runtime.researchRepository.saveResearchRecord({
+      id: `newer-mixed-history-${String(index).padStart(2, '0')}`,
+      kind: 'non-learning-history', lane: 'test', status: 'new',
+      createdAt: '2026-12-08T08:59:59.000Z'
+    });
+  }
   await runtime.researchRepository.saveResearchRecord({
     id: 'rss-scheduled-post-research', kind: 'rss-item', lane: 'rusty_self',
     title: 'Fresh scheduled post research signal',
@@ -642,6 +649,9 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     sourceUrl: 'https://example.invalid/scheduled-post-research',
     publishedAt: '2026-12-08T08:30:00.000Z', createdAt: now, status: 'new'
   });
+  const mixedHistory = await runtime.researchRepository.listResearchRecords({ limit: 40 });
+  assert.equal(mixedHistory.some(item => item.id === 'writing-draft-learning:scheduled-post-feedback'), false,
+    'the recent mixed research window deliberately excludes the older writing lesson');
   const slot = createDailyPostSlots('2026-12-08')[0];
   const job = createJob({ id: 'ai-scheduled-post-1', idempotencyKey: `moltbook:${slot.key}`,
     priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
