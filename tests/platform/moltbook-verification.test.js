@@ -653,7 +653,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('opE quotes the exact source cue/symbol for +, -, * or /.'));
-    assert.match(prompt, /valid only for the same named source/iu);
+    assert.match(prompt, /require the same named source/iu);
     assert.ok(prompt.includes('Keep compounds whole (twenty-five=25).'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
@@ -1131,7 +1131,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence >=0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1157,7 +1157,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
-  assert.ok(prompt.includes('quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns'));
+  assert.ok(prompt.includes('Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns'));
  assert.ok(prompt.includes('Addition/subtraction need compatible dimensions. Multiply explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.ok(prompt.includes('qE quotes the exact final question; opE quotes the exact source cue/symbol for +, -, * or /.'));
@@ -1649,7 +1649,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /No nesting, arrays, prose or extras/iu);
   assert.match(captured.input.messages[0].content, /including OCR noise, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
 });
@@ -2813,7 +2813,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite, source-grounded numeric operands/u);
   assert.match(prompt, /including OCR noise, units and counted nouns/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
+  assert.ok(prompt.includes('Never use a bare unit or dimension.'));
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
 
@@ -2849,7 +2849,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     ] }] }]
   });
   assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
-  assert.ok(prompt.includes('total alone is not an operation cue'));
+  assert.ok(prompt.includes('total alone is no cue'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
