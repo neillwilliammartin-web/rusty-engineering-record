@@ -859,15 +859,17 @@ export function createMoltbookHeartbeatPlatform({
       corroboratingStatuses.find(status => status !== 'verified');
     const challengeNotRequired = submission?.verificationRequired === false &&
       submission?.verificationStatus === 'not-required';
-    // A challenge is green only when the individual item and author-filtered profile
-    // list agree; if rendered cards are available, their exact matching badge must agree too.
-    const allVerificationSourcesGreen = profileListed &&
+    // A direct item URL proves retrievability, not public-profile listing. Even
+    // where no challenge is required, public success needs the author's Posts list;
+    // if a rendered profile is available, its exact card must also be present.
+    const listingConfirmed = profileListed && (!profile?.rendered || renderedListed === true);
+    const allVerificationSourcesGreen = listingConfirmed &&
       profileVerificationStatus === 'verified' &&
       apiVerificationStatus === 'verified' &&
-      (!profile?.rendered || (renderedListed === true && renderedVerificationStatus === 'verified')) &&
+      (!profile?.rendered || renderedVerificationStatus === 'verified') &&
       !conflictingStatus;
-    const verified = challengeNotRequired || allVerificationSourcesGreen;
-    const verificationStatus = challengeNotRequired ? 'not-required'
+    const verified = listingConfirmed && (challengeNotRequired || allVerificationSourcesGreen);
+    const verificationStatus = challengeNotRequired && listingConfirmed ? 'not-required'
       : explicitNegativeStatus ?? pendingStatus ?? (allVerificationSourcesGreen ? 'verified' : 'unknown');
     return {
       available: true,
