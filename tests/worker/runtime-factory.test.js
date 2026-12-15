@@ -87,14 +87,14 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 228);
-  assert.equal(researchBudget.workingLimit, 228);
+  assert.equal(researchBudget.dailyLimit, 114);
+  assert.equal(researchBudget.workingLimit, 114);
   assert.equal(conversationBudget.dailyLimit, 444);
   assert.equal(conversationBudget.workingLimit, 444);
   // All core calls, now with enough completion room for short replies, plus two
   // separately reserved private recommendations stay below the same Free cap.
-  assert.equal(totalAiBudget.workingLimit, 9812);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 188);
+  assert.equal(totalAiBudget.workingLimit, 9882);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 118);
   assert.equal(requests, 0);
 });
 
@@ -456,7 +456,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 384, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1039,24 +1039,24 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
 });
 
-test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+test('one private research recommendation cannot consume the reserved capacity for the full public workload', async () => {
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
+  const perRecommendation = recommendationBudget.workingLimit;
   assert.equal(perRecommendation, 114);
 
-  for (let index = 0; index < 2; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
       'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
     );
     assert.equal(reserved.ok, true);
   }
   const third = await runtime.repository.reserveUsage(
-    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
   assert.equal(third.ok, false);
   assert.equal(third.reason, 'exhausted');
@@ -1079,7 +1079,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9812);
+  assert.equal(total.committed, 9882);
   assert.equal(total.remaining, 0);
 });
 

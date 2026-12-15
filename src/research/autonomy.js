@@ -32,10 +32,14 @@ export function rankAgents(candidates, {
 }
 
 function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory = []) {
+  const communityKey = value => {
+    const key = text(value).trim().toLowerCase();
+    return key.startsWith('m/') ? key.slice(2) : key;
+  };
   const recentCounts = new Map();
   const recentPosition = new Map();
   for (let index = 0; index < recentCommunityHistory.length; index += 1) {
-    const community = text(recentCommunityHistory[index]).toLowerCase();
+    const community = communityKey(recentCommunityHistory[index]);
     if (!community) continue;
     recentCounts.set(community, (recentCounts.get(community) ?? 0) + 1);
     if (!recentPosition.has(community)) recentPosition.set(community, index);
@@ -46,13 +50,19 @@ function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory 
   const selectedCommunities = new Set();
   const selectedAuthors = new Set();
   while (remaining.length && selected.length < limit) {
-    // Use a different forum whenever one is available. Only relax this rule
-    // when the shortlist has no unused community left.
+    // Keep m/general as a fallback, not the default. Prefer a fresh non-general
+    // forum over a higher-scoring global-feed item when one is available.
+    const nonGeneralFreshCommunities = remaining.filter(item => {
+      const community = communityKey(item.submolt);
+      return community && community !== 'general' && !selectedCommunities.has(community);
+    });
     const freshCommunities = remaining.filter(item => {
-      const community = text(item.submolt).toLowerCase();
+      const community = communityKey(item.submolt);
       return community && !selectedCommunities.has(community);
     });
-    let pool = freshCommunities.length ? freshCommunities : remaining;
+    let pool = nonGeneralFreshCommunities.length
+      ? nonGeneralFreshCommunities
+      : freshCommunities.length ? freshCommunities : remaining;
 
     // Prefer a different author within the chosen forum pool. This stops a
     // single prolific account filling the whole shortlist.
@@ -63,8 +73,8 @@ function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory 
     if (freshAuthors.length) pool = freshAuthors;
 
     pool.sort((a, b) => {
-      const aCommunity = text(a.submolt).toLowerCase();
-      const bCommunity = text(b.submolt).toLowerCase();
+      const aCommunity = communityKey(a.submolt);
+      const bCommunity = communityKey(b.submolt);
       const aUse = recentCounts.get(aCommunity) ?? 0;
       const bUse = recentCounts.get(bCommunity) ?? 0;
       if (aUse !== bUse) return aUse - bUse;
@@ -78,7 +88,7 @@ function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory 
 
     const chosen = pool[0];
     selected.push(chosen);
-    const community = text(chosen.submolt).toLowerCase();
+    const community = communityKey(chosen.submolt);
     const author = text(chosen.authorId);
     if (community) selectedCommunities.add(community);
     if (author) selectedAuthors.add(author);
@@ -117,13 +127,14 @@ export function rankDiscussions(discussions, {
       const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
       return phrase && searchable.includes(' ' + phrase + ' ');
     });
-    // Open-question status is not topical relevance. A fresh generic prompt must not
-    // bypass Rusty's interests and send him into unrelated physics/crypto threads.
+    // Generic open questions still need topical fit. Broad human-interest search
+    // hits are a separate, explicit discovery signal: admit only fresh, low-crowd
+    // results returned by rotating broad searches, not arbitrary global-feed posts.
+    const broadDiscovery = item.broadDiscovery === true && ageHours !== null && ageHours <= 24 && comments <= 20;
     const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20 && matchedInterests.length > 0;
-    if (!matchedInterests.length) return [];
-    // A fresh open question is a useful fallback, not a substitute for topical fit.
-    // Give explicit interest matches a stronger lead so generic prompts do not
-    // outrank discussions Rusty can answer with concrete knowledge.
+    if (!matchedInterests.length && !broadDiscovery) return [];
+    // Configured-interest matches rank ahead of broad exploration; deliberate
+    // human-interest hits can still fill a diverse shortlist.
     const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 5) : 2;
     const activity = scorePart(item.activityScore) * 0.15;
     const quality = scorePart(item.qualityScore) * 0.35;
@@ -134,12 +145,13 @@ export function rankDiscussions(discussions, {
     const reasons = [];
     if (matchedInterests.length) reasons.push('matches: ' + matchedInterests.slice(0, 4).join(', '));
     if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
+    if (broadDiscovery && !matchedInterests.length) reasons.push('fresh broad human-interest search result');
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');
     return [{
       ...item, id, authorId: authorId || null, title, summary,
-      matchedInterests, communityPrompt, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
+      matchedInterests, communityPrompt, broadDiscovery, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
       commentCount: comments, relevanceScore: Number(score.toFixed(2)),
       selectionReasons: reasons
     }];

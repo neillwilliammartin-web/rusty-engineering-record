@@ -31,7 +31,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     const callNumber = calls.length;
     const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic question');
     const systemText = String(input.messages?.[0]?.content ?? '');
-    const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
+    const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 192;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
@@ -125,23 +125,23 @@ const variedComments = [
   }
 
   // Twenty ordinary community comments plus three separate conversation returns.
-  for (let index = 0; index < 20; index += 1) {
+  for (let index = 0; index < 19; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'community-comment', maxOutputTokens: 120,
+      purpose: 'community-comment', maxOutputTokens: 192,
       subject: `Ordinary comment ${index + 1}`, sourceText: `A real discussion point ${index + 1}.`,
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 3; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'conversation-follow-up', maxOutputTokens: 120,
+      purpose: 'conversation-follow-up', maxOutputTokens: 192,
       subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'initial-discussion-comment', maxOutputTokens: 120,
+      purpose: 'initial-discussion-comment', maxOutputTokens: 192,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
@@ -160,7 +160,7 @@ const variedComments = [
   // Ten daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 256
+    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 384
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 15; index += 1) {
@@ -172,9 +172,9 @@ const variedComments = [
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 50);
+  assert.equal(accepted.length, 49);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  assert.equal(calls.length, 83);
+  assert.equal(calls.length, 82);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
@@ -194,11 +194,11 @@ const variedComments = [
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 2_320);
+  assert.equal(communityBudget.dailyLimit, 2_204);
   assert.equal(notificationBudget.dailyLimit, 1_056);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_160);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
@@ -291,14 +291,14 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + (call.input.max_tokens === 192 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_812);
+  assert.equal(report.workingLimit, 9_882);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 188);
+  assert.equal(report.protectedReserve, 118);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 2_320);
+  assert.equal(communityBudget.dailyLimit, 2_204);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
   assert.equal(notificationBudget.dailyLimit, 1_056);

@@ -5,7 +5,7 @@ import { createPublicActionIntent, resolvePublicAction } from '../domain/public-
 
 const FOLLOW_EVIDENCE_POSTS = 3;
 const FOLLOW_EVIDENCE_DAYS = 2;
-const FOLLOW_MIN_SCORE = 8;
+export const FOLLOW_MIN_SCORE = 8;
 const THREAD_MIN_SCORE = 4;
 const MAX_FOLLOWS_PER_DAY = 3;
 const MAX_ORDINARY_COMMENTS_PER_DAY = 45;
