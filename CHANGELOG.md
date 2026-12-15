@@ -1,5 +1,15 @@
 ## RUSTY-20261215-0453-001 — first-pass reply budget and community-provenance candidate
 
+## 2026-12-15 06:28:57 UTC — RUSTY-20261215-NEURON-001 (candidate PR #422; pending)
+
+- Production baseline at investigation: Worker v190, 100% traffic; live draft first-pass 23/50 (46.0%); verification first-pair 0/15.
+- 06:15 natural heartbeat showed two output-limited technical draft failures, one eligible quality rejection and one eligible first-pass acceptance. Conversation-return usage was 333.99 Neurons against its 306 limit.
+- 92 AI calls total (82 measured), 2,277.67 measured Neurons, 3,053.67 committed; current-pace projection 11,626.9 Neurons/day.
+- Candidate changes: natural British voice and non-joke observational edge in the editorial rubric; clearer first-pass prompts; 320-token comment output headroom; 474-Neuron follow-up lane; total planned Free workload 9,872/10,000 with 128 reserve; at most one extra verification inference across both independent parses.
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/422
+- Status: candidate only. No production deployment, D1 migration, paid resource, quota increase, manual heartbeat, public test write or AI-backed challenge replay. Exact-head CI and isolated release gates remain required.
+
+
 - **PR:** [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, based on current release head `45a6f67b32d05be830414ca55cc70d2a95d6a715`.
 - **Forum provenance:** community-filtered post reads now retain their requested, known submolt when Moltbook omits it from the returned item; duplicate items initially seen in a global feed are enriched by the later filtered-feed evidence. Global/search-only items remain unlabelled. This repairs the history used by cross-community discussion rotation without guessing.
 - **First-pass drafting:** notification replies and conversation follow-ups now receive 192 output tokens instead of 112/120; prompts state the useful implication plainly and use a fair thread-specific contrast without forced humour on serious topics. The 8/10 editorial gate, category floor and one-repair limit are unchanged.
