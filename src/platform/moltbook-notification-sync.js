@@ -165,11 +165,11 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
   }
   let replyJob = notification.linkedReplyJob ?? null;
   const linkedJobLookupCompleted = Object.hasOwn(notification, 'linkedReplyJob');
-  const candidateJobIds = [
+  const candidateJobIds = replyJob ? [] : [
     !linkedJobLookupCompleted ? notification.replyJobId : null,
-    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
-    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
-    !notification.replyJobId && notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
+    notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
+    notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
+    notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
   ].filter((id, index, values) => typeof id === 'string' && id && values.indexOf(id) === index);
   for (const jobId of candidateJobIds) {
     if (typeof repository.getJob !== 'function') break;
