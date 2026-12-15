@@ -929,7 +929,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'));
   assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'));
-  assert.match(firstPrompt, /avoid listed inspiration IDs; use a new comic device/i);
+  assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
