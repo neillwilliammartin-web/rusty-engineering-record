@@ -789,7 +789,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [256, 320]);
-  assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
+  assert.match(requests[0].messages[0].content, /One complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -845,7 +845,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10 or better/iu);
+    assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
@@ -880,7 +880,7 @@ for (const scenario of [
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /Do not reuse recentHistory openings, structures, joke mechanisms or punchlines/i);
+      assert.match(repairPrompt, /No reuse of recentHistory openings, structures or punchlines/i);
       assert.match(repairPrompt, /avoid the "X means Y, which is daft\/rubbish" template/i);
       assert.match(repairPrompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
       assert.match(repairPrompt, /failed-category lesson/i);
@@ -1278,7 +1278,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not summarise or merely agree/i);
+  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, stock phrases/i);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
