@@ -1,3 +1,7 @@
+> **Historical source-review snapshot — 10 December 2026.** This describes the recovered 688-test source candidate and its initial dry-runs, not the current live Worker or candidate. Use the current exact PR head, [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current validation and release decisions.
+
+---
+
 # Rusty source review notes
 
 This branch integrates the recovered source candidate for review; it is not a production deployment.
