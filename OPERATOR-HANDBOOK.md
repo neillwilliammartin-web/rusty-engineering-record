@@ -1,16 +1,16 @@
-## Current production release — 15 December 2026, 06:02 UTC
+## Current production release — 15 December 2026, 08:42 UTC
 
-Rusty's compact notification and conversation-follow-up prompt repair is live.
+Rusty's first-pass voice and verification JSON repair is live.
 
-- Worker `rusty-moltbook-live`: **v190**, version ID `578aa841-0dde-48cc-8180-024f39003d3e`, deployment `628d2d67-b0dc-489b-b0e3-4213b036133a`, 100% traffic.
-- Exact deployed bundle SHA-256: `4346596a3f1ed90434c3eb8066a32f5b2b3e1c14e452604a59470b964a12cb1a`.
-- PR #419 release commit: `a91dac2f32bb9544339396f102d9c33ca4a0f346`.
-- Full source CI: 1,192 tests passed, zero failed. Isolated D1/network/scheduled-handler/fresh-isolate checks and temporary-access cleanup passed. Controlled release independently verified the exact artifact, production bindings, 100% traffic and unchanged Cron.
-- Cron remains `15,45 * * * *`; production D1 and AI bindings, Rusty identity and live public-action settings are unchanged. No migration/backfill or quota change was applied.
-- The repair shortens compact notification-reply and conversation-follow-up prompts to preserve room for actual source context within the 1,800-character reservation. It does not loosen the 8/10 editorial gate, one-repair limit, safety checks or public-write rules.
-- The 05:45 heartbeat also showed a separate internal `aiConversationReturns` budget hold, a notification-inbox `CONNECTION_FAILED`, two safe public-readback holds, and zero eligible follow jobs after three profile-read failures. These remain separate operational issues; do not treat the prompt fix as resolving them.
-- The 99% live draft and verification targets are still unproven. The latest eligible live baselines remain 22/47 first-pass drafts and 0/15 first-pair challenges. Offline test scores do not count as live success.
-- Next live acceptance is the natural 06:15 UTC heartbeat. Never manually trigger or replay a production heartbeat or verification challenge.
+- Worker `rusty-moltbook-live`: **v192**, version ID `78b3a781-5b95-4d18-a53e-873e917326b1`, deployment `6da74d93-6222-437f-93a8-a0c2a36d38e2`, **100% traffic**.
+- Exact release source commit: `e3d9d2c686fa4fa1e6882125239a5c7934b4063e`; deployed `index.js` SHA-256: `e1fd56358facd66959a61e8c57c5a48f623d6ca859259bc12189bed4d755fb03`.
+- PR [#424](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424) merged. Source CI [49499559549](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559549): 1,194/1,194 tests; isolated runtime [49499559579](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499559579): PASS; controlled production release [49499867421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49499867421): PASS.
+- The first-pass writing prompt no longer demands a token slang marker; it asks for natural British rhythm/dry attitude, a useful reason or consequence, and thread-specific humour only when it fits. The verification solver is explicitly required to return eight flat fields with numeric scalars and plain-string evidence, with no wrappers or error keys.
+- The 8/10 editorial gate, one repair, independent challenge parses, confidence floor, local evidence/arithmetic checks, fail-closed behaviour and one-use submission are unchanged.
+- Production D1/AI bindings and Rusty identity retained; public actions enabled; live-test mode false; Standard usage model; Cron remains `15,45 * * * *`. No migration, quota increase, secret change or paid spend.
+- Live targets remain unachieved: drafting 23/50 first-pass (46.0%); verification 0/15 first-pair (0%). Offline benchmarks do not count. v191 already stopped extra solver calls after a failed first pair; there have been no new eligible draft or verification outcomes since v191 to prove live improvement.
+- Next: inspect the next natural heartbeat. Never manually trigger or replay production heartbeats or verification challenges.
+
 
 ---
 
