@@ -14,6 +14,35 @@ test('shared writing feedback carries editorial lessons into later writing promp
   assert.match(rules[2], /concrete detail/u);
 });
 
+test('shared writing feedback carries specific post lessons into later prompts', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { diagnosticReasons: [
+      'post is too short',
+      'post contains unsupported factual framing',
+      'forced-humour',
+      'essay-like-post',
+      'stock-opening'
+    ] }
+  ]);
+  assert.equal(rules.length, 4);
+  assert.match(rules[0], /at least 40 characters/u);
+  assert.match(rules[1], /Remove unsupported factual claims/u);
+  assert.match(rules[2], /never force a joke/u);
+  assert.match(rules[3], /reflective essays/u);
+});
+
+test('application integrity and provenance failures are not sent back to the writing model', () => {
+  assert.deepEqual(buildWritingQualityFeedbackRules([
+    { diagnosticReasons: [
+      'draft must be an object',
+      'card ID is missing',
+      'draft ID is missing',
+      'post has no approved idea seed',
+      'post content hash does not match its text'
+    ] }
+  ]), []);
+});
+
 test('unknown writing feedback reasons are ignored without weakening the quality gate', () => {
   assert.deepEqual(buildWritingQualityFeedbackRules([
     { diagnosticReasons: ['unknown-editorial-reason'] }
