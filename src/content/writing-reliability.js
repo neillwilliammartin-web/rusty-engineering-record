@@ -17,7 +17,7 @@ export function classifyWritingDraftOutcome(result, kind) {
   const firstAttemptDraftDiagnostics = result?.firstAttemptDiagnostics &&
     typeof result.firstAttemptDiagnostics === 'object' &&
     (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
-      Array.isArray(result.firstAttemptDiagnostics.reasons));
+      (firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object'));
   const qualityCheckCompleted = result?.accepted === true ||
     Boolean(finalDraftDiagnostics) ||
     Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
@@ -43,6 +43,7 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloFirstPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) === 0,
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
-    sloVersion: 2
+    sloFirstPassTargetPercent: 99,
+    sloVersion: 3
   });
 }
