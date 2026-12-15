@@ -1019,14 +1019,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: briefText(compactBriefSource.instruction ?? brief.instruction, 240),
               voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, 2) : [],
               cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary) ? compactBriefSource.cockneyVocabulary.slice(0, 2) : [],
-              research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 44), summary: briefText(item?.summary, 44)
+              research: Array.isArray(writingBrief?.research ?? compactBriefSource.research ?? brief.research) ? (writingBrief?.research ?? compactBriefSource.research ?? brief.research).slice(0, 1).map(item => ({
+                title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary) : [],
-              inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
+              inspiration: Array.isArray(compactBriefSource.inspiration) ? compactBriefSource.inspiration.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
               })).filter(item => item.kind || item.guidance) : [],
-              writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
+              writingFeedbackRules: Array.isArray(writingBrief?.writingFeedbackRules ?? compactBriefSource.writingFeedbackRules ?? brief.writingFeedbackRules)
+                ? (writingBrief?.writingFeedbackRules ?? compactBriefSource.writingFeedbackRules ?? brief.writingFeedbackRules).slice(0, 4).map(item => briefText(item, 110)) : [],
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 42),
                 category: briefText(item?.category ?? item?.topicKey, 14),
