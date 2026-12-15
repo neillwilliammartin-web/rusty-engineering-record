@@ -279,7 +279,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (compactHistory && compact.recentHistory.length) {
     const historyLimit = maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
-      text: briefText(item.text, 32),
+      text: briefText(item.text, 52),
       category: briefText(item.category, 12),
       jokeMechanism: briefText(item.jokeMechanism, 12),
       openingKey: briefText(item.openingKey, 10)
