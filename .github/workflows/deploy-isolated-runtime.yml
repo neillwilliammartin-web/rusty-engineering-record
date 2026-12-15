@@ -171,7 +171,7 @@ jobs:
           user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
           show_summary() {
             local file="$1"
-            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,scheduledAiStubbed,scheduledProof,outboundNetwork,error}' "$file" || cat "$file"
+            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,outboundNetwork,error}' "$file" || cat "$file"
           }
 
           health_status=""
@@ -198,7 +198,7 @@ jobs:
           # Cloudflare may serve the health route before the newly deployed
           # diagnostic path is visible at every workers.dev edge. Retry only
           # this side-effect-free authenticated preflight; never replay a D1
-          # proof or scheduled handler as part of the retry.
+          # proof as part of the retry.
           route_status=""
           for attempt in $(seq 1 6); do
             route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
