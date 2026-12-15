@@ -1422,7 +1422,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
+  assert.match(readerValueAndWit, /distinctive, thread-specific observation, dry turn or fair challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1433,7 +1433,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
+  assert.match(personalityReaderValueAndWit, /distinctive, thread-specific observation, dry turn or fair challenge when it fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1644,7 +1644,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /dry contrast or playful turn/u);
+    assert.match(repairPrompt, /fresh, thread-specific dry aside/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
