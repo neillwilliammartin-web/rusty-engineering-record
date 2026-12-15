@@ -128,6 +128,10 @@ The retired Dropbox inventory contains manuals, audit records, test registers, s
 
 The Dropbox storage-retention audit records a legacy `RustyBollocks Moltbook Memory` namespace containing 2,517 keys, but states that this namespace was not exported. The retired V3 guide names `live:rusty-success-library-v1` and `live:rusty-learning-memory-v1` as the old writing-success and verification-learning stores. Those key names and descriptions are historical evidence only; their raw values and complete pass-book contents have not been recovered. Do not claim that the original library itself has been imported.
 
+The retired V3 operating guide separately described 74 original-post material ideas, 42 comedy-material entries across seven technique lanes and 24 comment-craft prompts. These are distinct from the 24-entry success library. The historical KV inventory records those 24 writing-success entries as all Silver; six were labelled successful original posts, but none had public-proof fields. It also records 73 writing decisions, 20 publishing lessons and 23 verification lessons. None of the old writing examples is eligible for positive-example reuse; only sanitised, allow-listed craft/rejection or verification-method lessons may be used, without historical challenge operands or answers.
+
+Retired Worker version-905 metadata confirms that an original-post cheat sheet was an input to `rewriteOriginalPostDraft()`, alongside the post rules and correction instructions. No standalone cheat-book file or corresponding KV key has been recovered. The Stage 1 ZIP remains only a 24-card starter set, not the full 167-item historical bank. The current candidate's replacement content is its own 460 authored idea cards, 184 Cockney vocabulary entries, 35 British-comedy library records and 11 inspiration cards; these are not claimed to be the original cheat book.
+
 
 ### Earlier V1 source-snapshot lessons
 
