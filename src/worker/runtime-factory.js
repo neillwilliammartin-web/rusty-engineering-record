@@ -66,10 +66,9 @@ export function buildNotificationQualityFeedbackRules(reasons) {
 
 const AI_FREE_DAILY_LIMIT = 10_000;
 
-// Budget planning deliberately keeps the established, more expensive GPT-OSS 120B rate.
-// Rusty still runs Gemma for every inference; this conservative ceiling preserves the
-// same-day workload allowance when legacy GPT-OSS reservations already exist in D1.
-const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-120b';
+// Budget reservations follow Rusty's selected live inference model.
+// Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
+const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
 // These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
 // Each allocation is calculated from the actual model reservation formula,
