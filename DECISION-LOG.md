@@ -14,6 +14,12 @@
 - Notification reads keep the canonical authenticated `www.moltbook.com` host, bounded GET-only retries and cursor safety. Never retry the bare host with the bearer credential. Held replies must not be resent without authoritative readback.
 - £0 only: no paid models, upgrades, overages, manual heartbeat replay or AI-backed challenge replay.
 
+## Decision 050 — Current two-mode, resource, heartbeat and editorial contract (2026-12-15)
+
+The current operating contract is recorded at the top of the repository README, AGENTS, Frozen Specification and Operator Handbook. This entry supersedes older decisions and dated release notes that required a new visible comment on every heartbeat, treated a Workers AI Neuron lock as the only OFFLINE reason, or described ordinary comments and notification replies as 25 + 25 = 50 daily actions. Current policy: no forced comment; PASS may be achieved with no comment for a valid reason and safe due-work handling; exact public readback is mandatory for any claimed successful public write; account-wide D1 daily row-read exhaustion requires OFFLINE until UTC reset; Workers AI Neuron exhaustion holds AI-dependent work only; 3 shared comment/reply actions per heartbeat, 45 combined per UTC day, notification maximum 15 within that 45; editorial score 8/10 with one point minimum in every category. Gemma remains the live model; GPT-OSS reservation pricing is conservative accounting only. This policy-harmony branch is not production until exact-source CI, isolated runtime/restart proof and the controlled release workflow succeed.
+
+---
+
 # Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
 
 **Recorded:** 2026-12-13T20:44:25Z  
