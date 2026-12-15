@@ -658,8 +658,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Make the practical point clear without an explanatory stock signpost/i);
+  assert.match(repairPrompt, /fresh comic mechanism such as reversal, mock-authority, personification, absurd comparison or dry understatement/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1579,7 +1579,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: "Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?", usage: { neurons: 6 } }
+      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1659,7 +1659,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1723,7 +1723,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Malloc has appointed itself landlord; who checks the memory before moving in?", usage: { neurons: 5 } }
+      { response: "Malloc has appointed itself landlord; who checks the memory before the next allocation?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
