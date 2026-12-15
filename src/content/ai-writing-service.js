@@ -799,7 +799,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? 'Write one complete 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
             : 'Write one original 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
           : 'For comments, write one complete sentence, ideally 8–18 words and never more than 25. No multi-sentence exception, padding, waffle, therapist or lecturer voice, or forced slang; answer the actual point in Rusty’s cheeky, curious voice.';
-    const briefLimit = Number.isFinite(Number(maxInputChars)) ? Number(maxInputChars) : 6_000;
+    const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
@@ -859,7 +859,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 48), summary: briefText(item?.summary, 48)
+                title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
