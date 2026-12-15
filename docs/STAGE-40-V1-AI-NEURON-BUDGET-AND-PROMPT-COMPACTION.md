@@ -2,8 +2,36 @@
 
 Date: 8 December 2026
 
-> **Historical configuration note — superseded by the 15 December runtime.** The workload, model and 6,821/3,179 figures below describe the earlier GPT-OSS V1 design; they are not the current candidate budget. The live v206 source uses Gemma 4 26B A4B for writing and verification but still calculates reservations using GPT-OSS 120B rates (a conservative over-reservation). PR #479 aligns the candidate reservation model with the configured Gemma model and funds the full 15-reply notification lane. Its current code and regression tests calculate a 3,151-Neuron working limit and 6,849-Neuron unallocated reserve from the 10,000-Neuron Free ceiling. These are planned reservation limits, **not measured account-wide usage**; live usage attribution remains unproven. Do not treat candidate figures as production until the exact candidate is released and read back.
+> **Historical/current distinction.** The 6,821/3,179 figures and workload table below describe the 8 December GPT-OSS prototype only. The current 15 December candidate uses Gemma 4 26B A4B for writing and verification. Its source-code rates are 9,091 input and 27,273 output Neurons per million tokens, with 1.1 input tokens per character and a 15% reservation margin. The current candidate budget is documented in the next section. All candidate figures are planned reservations, **not measured account-wide usage**; production usage attribution remains unproven.
 
+
+## Current 15 December candidate budget — PR #479
+
+This section supersedes the 8 December prototype figures for the current candidate. It is calculated directly from `AI_DAILY_WORKLOAD`, `MODEL_NEURON_RATES` and `estimateWritingReservation()` in the candidate source.
+
+| Work lane | Calls/day | Prompt characters | Output tokens | Reservation/call | Allocation |
+|---|---:|---:|---:|---:|---:|
+| Scheduled posts | 10 (5 originals + 5 repair allowances) | 4,299 | 320 | 60 | 600 |
+| Community comments | 18 | 2,500 | 256 | 37 | 666 |
+| Community-comment repairs | 3 | 1,800 | 512 | 37 | 111 |
+| Conversation follow-ups | 2 | 3,280 | 256 | 46 | 92 |
+| Initial discussion comments | 10 | 2,500 | 256 | 37 | 370 |
+| Notification replies | 18 (15 public replies + 3 repair allowances) | 1,800 | 256 | 29 | 522 |
+| Verification parses | 30 (15 challenges × 2 independent parses) | 2,200 | 384 | 38 | 1,140 |
+| Research recommendation | 1 | 2,048 | 400 | 37 | 37 |
+| **Total** | **92** | — | — | — | **3,538** |
+
+| Candidate budget part | Neurons |
+|---|---:|
+| Cloudflare Workers AI Free daily ceiling | 10,000 |
+| Planned working reservation | 3,538 |
+| Unallocated safety reserve | 6,462 |
+
+The ordinary community-writing pool is 1,239 Neurons (community comments, their three repairs, conversation follow-ups and initial discussion comments). Scheduled posts, notification replies, verification and research retain separate protected reservations.
+
+The 5 scheduled posts and 45 public comment/reply attempts remain the public-action limits. Repair reservations are AI calls only; they do not authorise extra public posts or comments. The 30 verification calls fund two independent parses for up to 15 daily challenges. A repaired draft never becomes a first-pass SLO success.
+
+These are conservative reservation ceilings, not observed usage or proof that a full natural day fits the Free allowance. Confirm actual provider-reported Neurons, account-wide D1 reads/writes, KV operations and CPU after the candidate is released and independently read back. Do not spend production D1 reads while its daily allowance is exhausted.
 
 ## Purpose
 
