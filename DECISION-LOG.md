@@ -3,6 +3,7 @@
 ## Decision 050 — Reduce failed drafting and verification inference without weakening checks
 **Recorded:** 2026-12-15 06:28:57 UTC  
 **Change:** RUSTY-20261215-NEURON-001 / PR #422
+**Exact candidate code/test source commit:** `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`.
 
 ### Decision
 Keep the 8/10 editorial gate and the 99% first-pass / first-pair targets unchanged. Improve the prompts and rubric so serious, concrete observations can earn a non-joke edge point; increase comment output headroom to320; align live callers and reservations; cap verification recovery to one extra inference across the two independent parses. Reallocate within the existing 10,000-Neuron Free ceiling to a 9,872 planned workload with128 reserve.
