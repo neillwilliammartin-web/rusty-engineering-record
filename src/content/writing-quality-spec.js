@@ -88,7 +88,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
+  'editorial-wit-and-edge-below-minimum': 'Add a fresh, thread-specific comic mechanism when appropriate: dry comparison, personification, mock-serious consequence, playful reversal or fair undercutting observation. On serious topics, prefer a restrained fair challenge over forced humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
@@ -203,7 +203,7 @@ export function scoreMoltbookEditorialDraft(text, {
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
       : (witty && (hasContrast || argumentative || hasQuestion) ? 2
-        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+        : witty || hasComicTurn || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
