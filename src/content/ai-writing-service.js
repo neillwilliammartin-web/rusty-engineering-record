@@ -418,7 +418,7 @@ function compactVerifiedWritingExamples(value, maximum = 1, textLimit = 160) {
   return value.filter(item =>
     item?.publicationConfirmed === true &&
     item?.profileListed === true &&
-    item?.renderedListed === true &&
+    item?.renderedListed !== false &&
     ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item?.profileReadbackSource) &&
     ['verified', 'not-required'].includes(item?.verificationStatus) &&
     ['gold', 'silver'].includes(item?.tier) &&
