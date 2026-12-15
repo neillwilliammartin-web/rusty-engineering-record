@@ -860,6 +860,11 @@ for (const scenario of [
     assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(firstPrompt, /memorable Rusty turn: a cheeky observation, familiar everyday comparison or dry punchline/i);
+      assert.match(firstPrompt, /Do not merely restate technical detail/i);
+      assert.match(firstPrompt, /human plain-spoken observation instead of forcing humour/i);
+    }
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /prefer a cheeky, funny observation or quick retort/i);
@@ -871,6 +876,9 @@ for (const scenario of [
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(repairPrompt, /if wit or personality failed, add a thread-specific cheeky observation or everyday comparison/i);
+    }
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
       assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
@@ -1311,9 +1319,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
-  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(prompts[1], /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(prompts[1], /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
 });
 
 
@@ -1333,7 +1341,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+    'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
@@ -1374,7 +1382,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const lessons = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+    'Give the exact point a memorable turn: one thread-specific cheeky observation, everyday comparison or dry punchline. Do not merely restate technical detail or bolt on an unrelated joke.',
     'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
@@ -1417,7 +1425,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
+  assert.match(readerValueAndWit, /thread-specific cheeky observation, everyday comparison or dry punchline/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1428,7 +1436,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
+  assert.match(personalityReaderValueAndWit, /thread-specific cheeky observation, everyday comparison or dry punchline/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1499,7 +1507,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
+      assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1575,7 +1583,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
+      assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
