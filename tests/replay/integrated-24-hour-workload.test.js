@@ -42,8 +42,8 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input, callNumber = 1) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  if (prompt.includes('final arithmetic question')) {
-    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
+  if (prompt.includes('Answer final arithmetic only')) {
+    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?"}';
   }
   let payload = {};
   try { payload = JSON.parse(String(input.messages?.[1]?.content ?? '')); } catch { /* Keep the generic fixture for non-JSON prompts. */ }
