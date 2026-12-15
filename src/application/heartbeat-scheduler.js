@@ -1,4 +1,5 @@
 import { buildHeartbeatReport } from './heartbeat-reporting.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import {
   decideWorkerSchedule,
   D1_DAILY_ROW_READ_RESOURCE,
@@ -52,19 +53,6 @@ const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
 function logicalHeartbeatAgeLimit() { return MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS; }
 function logicalHeartbeatDeadlineReason() { return 'logical-heartbeat-slot-window-ended'; }
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
-
-function isD1DailyReadLimitError(error) {
-  const seen = new Set();
-  let current = error;
-  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
-    seen.add(current);
-    const code = Number(current.code ?? current.cause?.code);
-    const message = String(current.message ?? '');
-    if (code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
-    current = current.cause;
-  }
-  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
-}
 
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
