@@ -1,3 +1,5 @@
+import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
+
 const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
@@ -28,9 +30,20 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
+const NON_PROMPTABLE_WRITING_LESSON_REASONS = new Set([
+  'draft must be an object',
+  'card ID is missing',
+  'draft ID is missing',
+  'post has no approved idea seed',
+  'post content hash does not match its text'
+]);
+
 export function buildWritingQualityFeedbackRules(lessons = []) {
   const reasons = [...new Set((Array.isArray(lessons) ? lessons : [])
     .flatMap(item => Array.isArray(item?.diagnosticReasons) ? item.diagnosticReasons : []))];
-  return reasons.map(reason => GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null)
-    .filter(Boolean).slice(0, 4);
+  return reasons.map(reason => {
+    if (NON_PROMPTABLE_WRITING_LESSON_REASONS.has(reason)) return null;
+    return GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ??
+      WRITING_LESSON_GUIDANCE[reason] ?? null;
+  }).filter(Boolean).slice(0, 4);
 }
