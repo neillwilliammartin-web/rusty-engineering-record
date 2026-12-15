@@ -179,3 +179,45 @@ test('community executor passes submission verification into readback and persis
   assert.equal(conversationRecords[0].submolt, 'technology');
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
+
+
+test('community executor propagates nested D1 exhaustion before any public action', async () => {
+  const now = '2026-12-15T18:15:00.000Z';
+  const job = createJob({
+    id: 'thread-job-d1-exhausted',
+    idempotencyKey: 'thread-job-d1-exhausted',
+    priority: 2,
+    state: 'queued',
+    reason: 'join a relevant discussion',
+    kind: 'thread-participation',
+    sourceId: 'post-d1-exhausted',
+    payload: { threadId: 'post-d1-exhausted', commentText: 'A useful contribution.' },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const error = Object.assign(
+    new Error('community reservation read failed', {
+      cause: new Error('D1 adapter failed', {
+        cause: Object.assign(
+          new Error("Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        )
+      })
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  let publicSubmissions = 0;
+  const storage = {
+    async getCommunityActionReservation() { throw error; }
+  };
+  const communityActions = {
+    async submit() { publicSubmissions += 1; return { accepted: true }; },
+    async readback() { return { available: false, visible: false }; }
+  };
+
+  await assert.rejects(
+    executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] }),
+    caught => caught === error
+  );
+  assert.equal(publicSubmissions, 0);
+});
