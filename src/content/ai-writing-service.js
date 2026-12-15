@@ -623,10 +623,18 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
-    const recentWritingHistory = [
+    const recentWritingHistory = [];
+    const seenRecentWriting = new Set();
+    for (const item of [
       ...recentPublicCommentHistory,
       ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
-    ];
+    ]) {
+      const text = briefText(item?.text, 320);
+      const key = text.toLocaleLowerCase('en-GB').replace(/\\s+/gu, ' ').trim();
+      if (!key || seenRecentWriting.has(key)) continue;
+      seenRecentWriting.add(key);
+      recentWritingHistory.push(item);
+    }
     const recentCommentStyleGuard = kind === 'comment'
       ? buildRecentCommentStyleGuard(recentPublicCommentHistory)
       : null;
@@ -977,6 +985,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 52),
@@ -997,6 +1006,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               })).filter(item => item.title || item.summary) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 60),
@@ -1025,7 +1035,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, inputLimit <= 4_299 ? 4 : 10).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
-                  category: briefText(item?.category ?? item?.topicKey, 18),
+                  category: briefText(item?.category ?? item?.topicKey, 24),
                   premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
                   angleKey: briefText(item?.angleKey, 24), jokeMechanism: briefText(item?.jokeMechanism, 24),
                   openingPattern: briefText(item?.openingPattern, 32),
