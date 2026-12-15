@@ -8,6 +8,7 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 
 async function loadCreativeHistory(repository) {
@@ -336,10 +337,19 @@ function voteDirectionForDiscussion(item) {
   return null;
 }
 
-async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName }) {
+async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName, publicActionState = null }) {
   if (typeof sources.vote !== 'function' || typeof sources.getFullPost !== 'function' ||
       typeof repository.claimVoteDecision !== 'function' ||
       typeof repository.saveResearchRecord !== 'function') return;
+  if (publicActionState && typeof publicActionState === 'object' && publicActionState.lastPublicWriteAt) {
+    const lastPublicWriteMs = Date.parse(publicActionState.lastPublicWriteAt);
+    if (!Number.isFinite(lastPublicWriteMs) ||
+        Date.parse(now) < lastPublicWriteMs + PUBLIC_ACTION_MIN_GAP_MS) {
+      summary.voteDeferredByPublicActionGap = true;
+      summary.warnings.push('vote-deferred-minimum-public-action-gap');
+      return;
+    }
+  }
   const today = now.slice(0, 10);
   const previous = await repository.listResearchRecords({ kind: 'vote-decision', limit: 500 });
   const votesToday = previous.filter(item => String(item.createdAt ?? '').slice(0, 10) === today);
@@ -406,6 +416,12 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
       continue;
     }
     summary.votesAttempted += 1;
+    // Reserve the shared public-action gap before transport. The heartbeat
+    // state is persisted at completion and remains visible to later steps in
+    // this logical wake, so a vote cannot be followed by a premature write.
+    if (publicActionState && typeof publicActionState === 'object') {
+      publicActionState.lastPublicWriteAt = now;
+    }
     try {
       const outcome = await sources.vote({
         targetType,
@@ -437,7 +453,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all' }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
@@ -1147,7 +1163,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           sources,
           repository,
           summary,
-          ownAgentName
+          ownAgentName,
+          publicActionState
         });
       } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
