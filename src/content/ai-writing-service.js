@@ -510,11 +510,16 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (!compactMode && Array.isArray(source.successfulExamples)) {
-    compact.successfulExamples = source.successfulExamples.slice(0, 3).map(item => ({
-      tier: item?.tier === 'gold' ? 'gold' : 'silver',
-      text: briefText(item?.text, 220),
-      instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
-    })).filter(item => item.text);
+    compact.successfulExamples = source.successfulExamples
+      .filter(item => item?.publicationConfirmed === true &&
+        ['verified', 'not-required'].includes(item?.verificationStatus))
+      .slice(0, 3).map(item => ({
+        tier: item?.tier === 'gold' ? 'gold' : 'silver',
+        publicationConfirmed: true,
+        verificationStatus: item.verificationStatus,
+        text: briefText(item?.text, 220),
+        instruction: 'This example was publicly read back and any required challenge was verified. Study craft only; never copy wording, jokes or distinctive phrasing.'
+      })).filter(item => item.text);
   }
 
   return compact;
