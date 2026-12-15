@@ -778,6 +778,38 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
   }
 });
 
+test('uses the only valid confidence alias and holds conflicting confidence aliases', async () => {
+  const base = {
+    operandA: 20, operandB: 5, operator: '-',
+    aE: 'twenty metres per second', bE: 'five metres per second',
+    opE: 'slows by', qE: 'new speed'
+  };
+  const validAlias = await createWorkersAiChallengeSolver({
+    async run() {
+      return { response: JSON.stringify({
+        ...base, confidence: { scores: [0.90, 0.98] }, numeric_confidence: 0.99
+      }) };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(validAlias.operandA, 20);
+  assert.equal(validAlias.operandB, 5);
+  assert.equal(validAlias.confidence, 0.99);
+  assert.equal(validAlias._solverValueShapes.confidenceSource, 'numeric_confidence');
+  assert.equal(validAlias._solverValueShapes.confidenceConflict, false);
+
+  const conflicting = await createWorkersAiChallengeSolver({
+    async run() {
+      return { response: JSON.stringify({
+        ...base, confidence: 0.99, numeric_confidence: 0.97
+      }) };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(conflicting.operandA, 20);
+  assert.equal(conflicting.operandB, 5);
+  assert.equal(conflicting.confidence, null);
+  assert.equal(conflicting._solverValueShapes.confidenceConflict, true);
+});
+
 test('accepts evidence-only GPT-OSS payloads with numeric_confidence under strict local checks', async () => {
   const structured = {
     aE: { quote: 'twenty metres per second' },

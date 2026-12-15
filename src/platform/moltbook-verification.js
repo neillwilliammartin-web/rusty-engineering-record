@@ -273,13 +273,42 @@ function selectStrictModelConfidence(record) {
   };
 }
 
+const MODEL_CONFIDENCE_KEYS = [
+  'value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence',
+  'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'
+];
+
+function selectStrictModelConfidence(record) {
+  const fields = [
+    ['confidence', record.confidence],
+    ['numeric_confidence', record.numeric_confidence],
+    ['numericConfidence', record.numericConfidence],
+    ['confidence_score', record.confidence_score],
+    ['confidenceScore', record.confidenceScore]
+  ];
+  const candidates = fields.map(([key, raw]) => ({
+    key, raw, value: strictModelScalar(raw, MODEL_CONFIDENCE_KEYS, { percentage: true })
+  })).filter(item => Number.isFinite(item.value));
+  const distinct = [...new Set(candidates.map(item => item.value))];
+  if (distinct.length > 1) {
+    return { value: null, raw: fields.find(([, raw]) => raw !== undefined)?.[1] ?? null, source: 'conflict', conflict: true };
+  }
+  const selected = candidates[0] ?? null;
+  return {
+    value: selected?.value ?? null,
+    raw: selected?.raw ?? fields.find(([, raw]) => raw !== undefined)?.[1] ?? null,
+    source: selected?.key ?? null,
+    conflict: false
+  };
+}
+
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceSelection = selectStrictModelConfidence(record);
   const evidenceA = strictModelEvidence(record.aE ?? record.operandAEvidence);
   const evidenceB = strictModelEvidence(record.bE ?? record.operandBEvidence);
+  const confidenceSelection = selectStrictModelConfidence(record);
   const operandAShape = solverValueShape(record.operandA, operandKeys) ?? solverValueShape(evidenceA, []);
   const operandBShape = solverValueShape(record.operandB, operandKeys) ?? solverValueShape(evidenceB, []);
   const confidenceShape = solverValueShape(confidenceSelection.raw, MODEL_CONFIDENCE_KEYS);
@@ -289,12 +318,11 @@ function normalizeWorkersAiInterpretation(value) {
   const operandB = record.operandB === undefined
     ? (evidenceB ? parseLeadingNumberEvidence(evidenceB) : null)
     : strictModelScalar(record.operandB, operandKeys);
-  const confidence = confidenceSelection.value;
   return {
     ...record,
     operandA,
     operandB,
-    confidence,
+    confidence: confidenceSelection.value,
     _solverValueShapes: {
       operandA: operandAShape,
       operandB: operandBShape,
@@ -302,10 +330,8 @@ function normalizeWorkersAiInterpretation(value) {
       confidenceSource: confidenceSelection.source,
       confidenceConflict: confidenceSelection.conflict
     },
-    aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
-      strictModelEvidence(record.operandA),
-    bE: strictModelEvidence(record.bE ?? record.operandBEvidence) ??
-      strictModelEvidence(record.operandB),
+    aE: evidenceA ?? strictModelEvidence(record.operandA),
+    bE: evidenceB ?? strictModelEvidence(record.operandB),
     opE: strictModelEvidence(record.opE ?? record.operationEvidence),
     qE: strictModelEvidence(record.qE ?? record.questionEvidence)
   };
@@ -2205,7 +2231,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
       : 'Independent parse B: start at the final question, then independently locate both operands and operation cue.';
     const correction = repairAttempt === 1
-      ? 'Re-parse source; correct once; return fresh JSON.'
+      ? 'Correct once from source after re-parsing the full challenge; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
