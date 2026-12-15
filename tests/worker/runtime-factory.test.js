@@ -349,6 +349,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
       readbackAt: '2026-12-14T07:59:10.000Z'
     }
   });
+  const savedPublicHistory = await runtime.repository.listPublicActionHistory(40);
+  assert.equal(savedPublicHistory[0]?.publicText, 'The printer has joined the union; it still refuses to work weekends.');
+  assert.equal(savedPublicHistory[0]?.publicReadback?.verificationStatus, 'verified');
   const first = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'A queue that repeats stale work',
