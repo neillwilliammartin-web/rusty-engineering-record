@@ -97,7 +97,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-needs-improvement': 'Make it sound like Rusty: cheeky, plain-spoken British phrasing, curious and a bit mischievous, not a technical-helpdesk reply; avoid forced slang or catchphrases.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline that makes the point memorable; do not just repeat the technical detail.',
+  'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
