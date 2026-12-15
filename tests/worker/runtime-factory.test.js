@@ -503,6 +503,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   const summary = await runtime.ports.research.runCycle({ now });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 1);
+  assert.equal(summary.recommendationsCreated, 1, JSON.stringify(summary));
   assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
