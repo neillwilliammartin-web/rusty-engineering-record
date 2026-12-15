@@ -870,7 +870,7 @@ for (const scenario of [
       assert.match(firstPrompt, /daft, cheeky and rubbish are optional, not defaults/i);
       assert.doesNotMatch(firstPrompt, /Make the consequence clear with because, so or which means/i);
       assert.doesNotMatch(firstPrompt, /made unmistakable with a natural/iu);
-      assert.match(firstPrompt, /On light or technical topics, make the useful point land with one fresh, thread-specific dry observation or everyday comparison/i);
+      assert.match(firstPrompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
@@ -1418,7 +1418,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /useful implication or reasoned consequence/i);
   assert.match(prompt, /Add one reasoned implication in plain English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /fresh, thread-specific dry observation or everyday comparison/i);
+  assert.match(prompt, /On light or technical topics, turn one detail into a human consequence or odd comparison/i);
   assert.match(prompt, /translate technical detail into a human consequence rather than explaining the machinery/i);
   assert.match(prompt, /state a useful implication or reasoned consequence/i);
   assert.match(prompt, /On serious topics, be useful and gentle without forcing a joke/i);
