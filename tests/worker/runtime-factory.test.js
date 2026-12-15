@@ -467,7 +467,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
 });
 
 test('runtime wires due conversation returns through live thread reads and the Neuron-accounted AI writer', async () => {
-  const now = '2099-12-08T02:00:00.000Z';
+  const now = '2001-01-02T02:00:00.000Z';
   const aiCalls = [];
   const fakeFetch = async url => {
     const value = String(url);
