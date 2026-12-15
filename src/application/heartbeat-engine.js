@@ -372,6 +372,30 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
+async function releaseDueScheduledPostRetries(input, ports, nowMs) {
+  // Only recover a slot that failed before text generation. A saved or
+  // unreadable public-action intent is never safe to submit again.
+  if (typeof ports.storage.getPublicActionIntent !== 'function') return;
+  for (const candidate of [...input.jobs]) {
+    if (candidate.kind !== 'post' || !['held', 'deferred'].includes(candidate.state) ||
+        candidate.reason !== 'ai-post-ai-provider-error' ||
+        !candidate.payload?.postSlotKey ||
+        !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
+    let savedIntent;
+    try {
+      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+    } catch {
+      continue;
+    }
+    if (savedIntent) continue;
+    const queued = transitionJob(candidate, 'queued', {
+      reason: 'scheduled-post-provider-retry-ready',
+      nextAttemptAt: null
+    });
+    await replaceAndSave(input, ports, candidate, queued);
+  }
+}
+
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -625,6 +649,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
   await expireStaleScheduledPosts(input, ports, now);
+  await releaseDueScheduledPostRetries(input, ports, nowMs);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
