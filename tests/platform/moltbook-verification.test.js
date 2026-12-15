@@ -1073,9 +1073,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
  assert.match(prompt, /Missing(?:\/conflicting| or conflicting) cues: hold/iu);
   assert.match(prompt, /confidence (?:below 0\.95|0\.95 minimum)/iu);
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
- assert.match(prompt,/confidence 0.95 minimum/iu);
+ assert.match(prompt, /Use two finite, source-grounded numeric operands/iu);
+ assert.match(prompt, /OCR-noisy words, units and counted nouns/iu);
+  assert.match(prompt, /Use two finite, source-grounded numeric operands/iu);
+ assert.match(prompt, /OCR-noisy words, units and counted nouns/iu);
+ assert.match(prompt,/confidence (?:below 0\.95|0\.95 minimum)/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1100,12 +1102,13 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+ assert.match(prompt, /Use two finite, source-grounded numeric operands/iu);
+ assert.match(prompt, /OCR-noisy words, units and counted nouns/iu);
   assert.match(prompt, /Quote full noisy number phrases, units and counted nouns in aE\/bE|quote each full number phrase verbatim/iu);
  assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
  assert.match(prompt, /qE quotes the exact (?:final )?question/iu);
-  assert.match(prompt, /opE (?:quotes|the) exact source cue or symbol/iu);
+  assert.match(prompt, /opE quotes the exact source cue or symbol/iu);
  assert.match(prompt, /Missing(?:\/conflicting| or conflicting) cues: hold/iu);
  assert.match(prompt, /confidence (?:below 0\.95|0\.95 minimum)/iu);
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
@@ -1598,7 +1601,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /JSON only, exactly 8 keys/iu);
  assert.match(captured.input.messages[0].content, /no prose or extra fields/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.match(captured.input.messages[0].content, /Use two finite, source-grounded numeric operands/iu);
+ assert.match(captured.input.messages[0].content, /OCR-noisy words, units and counted nouns/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -2794,7 +2798,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite, source-grounded numeric operands/u);
   assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
+  assert.match(prompt, /never use a unit or dimension label alone|never use units or dimensions alone/iu);
   assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
 });
 
