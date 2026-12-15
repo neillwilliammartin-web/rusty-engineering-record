@@ -376,7 +376,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
     const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
-      text: briefText(item.text, maxChars <= 400 ? 32 : 52),
+      text: briefText(item.text, maxChars <= 400 ? 42 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
       jokeMechanism: briefText(item.jokeMechanism, maxChars <= 300 ? 20 : 24),
       openingKey: briefText(item.openingKey, maxChars <= 300 ? 12 : 24)
@@ -624,15 +624,37 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
     const recentWritingHistory = [];
-    const seenRecentWriting = new Set();
+    const recentWritingIndexes = new Map();
     for (const item of [
       ...recentPublicCommentHistory,
       ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
     ]) {
       const text = briefText(item?.text, 320);
       const key = text.toLocaleLowerCase('en-GB').replace(/\\s+/gu, ' ').trim();
-      if (!key || seenRecentWriting.has(key)) continue;
-      seenRecentWriting.add(key);
+      if (!key) continue;
+      const existingIndex = recentWritingIndexes.get(key);
+      if (existingIndex !== undefined) {
+        const existing = recentWritingHistory[existingIndex];
+        // The public readback supplies the trusted text and timestamp; merge
+        // the learning record's creative fingerprints without duplicating the
+        // same comment in the rolling no-copy window.
+        recentWritingHistory[existingIndex] = {
+          ...item,
+          ...existing,
+          category: existing.category ?? item.category,
+          premise: existing.premise ?? item.premise,
+          angle: existing.angle ?? item.angle,
+          angleKey: existing.angleKey ?? item.angleKey,
+          jokeMechanism: existing.jokeMechanism ?? item.jokeMechanism,
+          openingPattern: existing.openingPattern ?? item.openingPattern,
+          structureKey: item.structureKey ?? existing.structureKey,
+          openingKey: item.openingKey ?? existing.openingKey,
+          topics: item.topics ?? existing.topics,
+          vocabularyTags: item.vocabularyTags ?? existing.vocabularyTags
+        };
+        continue;
+      }
+      recentWritingIndexes.set(key, recentWritingHistory.length);
       recentWritingHistory.push(item);
     }
     const recentCommentStyleGuard = kind === 'comment'
@@ -965,6 +987,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
                 ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
