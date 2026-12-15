@@ -1185,10 +1185,10 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
       draftOutcome: 'transient-failure', draftFailureReason: 'ai-provider-error' }
   ]) {
     const repository = makeRepository();
-    const notificationId = 'moltbook-notification:policy-upgrade-' + fixture.suffix;
+    const commentId = 'comment-policy-upgrade-' + fixture.suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
     const jobId = 'notification-reply:policy-upgrade-' + fixture.suffix;
     const postId = 'post-policy-upgrade-' + fixture.suffix;
-    const commentId = 'comment-policy-upgrade-' + fixture.suffix;
     const receivedAt = '2026-12-12T15:47:33.329Z';
     const now = '2026-12-15T15:10:00.000Z';
     await repository.setNotificationPageCursor('saved-page-cursor');
@@ -1254,7 +1254,8 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
 
 test('v3 notification holds caused by resource exhaustion do not receive a policy-upgrade retry', async () => {
   const repository = makeRepository();
-  const notificationId = 'moltbook-notification:resource-policy-upgrade';
+  const commentId = 'comment-resource-policy-upgrade';
+  const notificationId = 'moltbook-notification:' + commentId;
   const jobId = 'notification-reply:resource-policy-upgrade';
   const receivedAt = '2026-12-15T15:09:00.000Z';
   const now = '2026-12-15T15:10:00.000Z';
