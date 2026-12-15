@@ -1420,9 +1420,88 @@ function deriveExplicitClawForceScale(challengeText) {
     aE, bE, opE, qE: question, _evidenceDerivedFromSource: true };
 }
 
+function deriveExplicitForceGainSolution(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!raw.trim() || physicalDimension(raw) !== 'force' || unitSignature(raw) !== '*newton') return null;
+  const question = deriveQuestionEvidence(raw);
+  if (!question || !normalizeEvidence(question).includes('totalforce')) return null;
+
+  const operations = Object.entries(OPERATOR_INFERENCE_CUES)
+    .filter(([, pattern]) => operationCueMatches(pattern, raw))
+    .map(([operator]) => operator);
+  if (operations.length !== 1 || operations[0] !== '+') return null;
+  const operationEvidence = findOperationCue(OPERATOR_INFERENCE_CUES['+'], raw);
+  if (!operationEvidence) return null;
+
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
+  const operation = normalizeEvidence(operationEvidence);
+  const operationIndex = normalized.indexOf(operation);
+  if (operationIndex < 0 || normalized.indexOf(operation, operationIndex + operation.length) >= 0) return null;
+
+  const rawSpan = (start, length) => {
+    const first = offsets[start];
+    const last = offsets[start + length - 1];
+    if (!Number.isInteger(first) || !Number.isInteger(last) || last < first) return null;
+    return raw.slice(first, last + 1).trim() || null;
+  };
+  const numberPhrases = [...NUMBER_WORD_VALUES.entries()]
+    .map(([phrase, value]) => ({ phrase: normalizeEvidence(phrase), value }))
+    .filter(item => item.phrase)
+    .sort((left, right) => right.phrase.length - left.phrase.length);
+  const baselineCandidates = [];
+  for (const candidate of numberPhrases) {
+    let index = normalized.indexOf(candidate.phrase);
+    while (index >= 0 && index < operationIndex) {
+      const firstRaw = offsets[index];
+      const lastRaw = offsets[index + candidate.phrase.length - 1];
+      const before = raw[firstRaw - 1] ?? '';
+      const after = raw[lastRaw + 1] ?? '';
+      if (!/[a-z0-9]/iu.test(before) && !/[a-z0-9]/iu.test(after)) {
+        const evidence = rawSpan(index, candidate.phrase.length);
+        if (evidence && parseLeadingNumberEvidence(evidence) === candidate.value &&
+            unitSignatureAfterEvidence(raw, evidence) === '*newton') {
+          baselineCandidates.push({ value: candidate.value, evidence });
+        }
+      }
+      index = normalized.indexOf(candidate.phrase, index + 1);
+    }
+  }
+  const uniqueBaselines = [...new Map(baselineCandidates.map(item => [item.value + ':' + item.evidence, item])).values()];
+  if (uniqueBaselines.length !== 1) return null;
+
+  const tailStart = operationIndex + operation.length;
+  const delta = matchLeadingChallengeNumber(normalized.slice(tailStart));
+  if (!delta || delta.number <= 0) return null;
+  const deltaPhrase = normalizeEvidence(delta.phrase);
+  if (!deltaPhrase || !normalized.slice(tailStart).startsWith(deltaPhrase)) return null;
+  const deltaEvidence = rawSpan(tailStart, deltaPhrase.length);
+  if (!deltaEvidence || parseLeadingNumberEvidence(deltaEvidence) !== delta.number ||
+      unitSignatureAfterEvidence(raw, deltaEvidence) ||
+      !normalized.slice(tailStart + deltaPhrase.length).startsWith('more')) return null;
+
+  const operationRaw = rawSpan(operationIndex, operation.length);
+  if (!operationRaw || !evidenceOccursInSource(raw, operationRaw)) return null;
+  return {
+    operandA: uniqueBaselines[0].value,
+    operandB: delta.number,
+    operator: '+',
+    confidence: 0.99,
+    aE: uniqueBaselines[0].evidence,
+    bE: deltaEvidence,
+    opE: operationRaw,
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
-  if (!item) return value;
+  const explicitForceGain = deriveExplicitForceGainSolution(challengeText);
+  if (!item) return explicitForceGain ?? value;
+  if (explicitForceGain &&
+      (finiteOperand(item.operandA) === null || finiteOperand(item.operandB) === null)) {
+    item = { ...item, ...explicitForceGain };
+  }
   const existing = {
     aE: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
     bE: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
