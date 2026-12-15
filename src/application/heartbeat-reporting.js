@@ -298,12 +298,21 @@ export function buildHeartbeatReport({
     event.details?.jobKind === kind;
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
     .includes(event.details?.actionKind ?? event.details?.jobKind);
+  const resolutionState = (event) => typeof event.details?.resolution === 'string'
+    ? event.details.resolution
+    : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
+  const definitivelyNotVisible = (event) => attempted(event) && !confirmed(event) &&
+    resolutionState(event) === 'not-visible';
+  const notVerified = (event) => attempted(event) && !confirmed(event) &&
+    !definitivelyNotVisible(event);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
     commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
     commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
+    commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
+    commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
       event.details?.verificationRequired === true && event.details?.verificationStatus !== 'verified'),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
@@ -363,7 +372,7 @@ export function buildHeartbeatReport({
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    counts.errors > 0 || counts.commentActionsUnconfirmed > 0 ||
+    counts.errors > 0 || counts.commentActionsNotVisible > 0 ||
     (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
