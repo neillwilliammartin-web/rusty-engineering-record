@@ -74,7 +74,7 @@ function parsePartialJsonObject(source) {
     operandA: number('operandA'),
     operator: readPartialJsonString(source, 'operator'),
     operandB: number('operandB'),
-    confidence: number('confidence'),
+    confidence: number('confidence') ?? number('numeric_confidence') ?? number('numericConfidence'),
     aE: readPartialJsonString(source, 'aE'),
     bE: readPartialJsonString(source, 'bE'),
     opE: readPartialJsonString(source, 'opE'),
@@ -230,13 +230,14 @@ function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence', 'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'];
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
-  const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
+  const confidenceRaw = record.confidence ?? record.numeric_confidence ?? record.numericConfidence ?? record.confidence_score ?? record.confidenceScore;
+  const confidenceShape = solverValueShape(confidenceRaw, confidenceKeys);
   const operandA = strictModelScalar(record.operandA, operandKeys);
   const operandB = strictModelScalar(record.operandB, operandKeys);
-  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
+  const confidence = strictModelScalar(confidenceRaw, confidenceKeys, { percentage: true });
   return {
     ...record,
     operandA,
@@ -1278,7 +1279,7 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
   const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'numeric_confidence', 'numericConfidence', 'confidence_score', 'confidenceScore', 'probability', 'percentage', 'percent', 'certainty'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
@@ -1291,7 +1292,8 @@ function normalizeChallengeSolverOutput(value) {
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (bE ? parseLeadingNumberEvidence(bE) : null)
     : strictModelScalar(rawOperandB, operandKeys);
-  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const confidenceRaw = item.confidence ?? item.numeric_confidence ?? item.numericConfidence ?? item.confidence_score ?? item.confidenceScore;
+  const confidence = strictModelScalar(confidenceRaw, confidenceKeys, { percentage: true });
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
@@ -2552,6 +2554,17 @@ export function createMoltbookVerificationHandler({
         (!sourceHasExplicitOperationCue &&
           attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
           attempts[0].evidence?.question === attempts[1].evidence?.question));
+
+    const safeAmbiguityFailure = attempts.flatMap(item => item.localCheckFailures ?? [])
+      .find(failure => ['force-direction-ambiguous', 'multiple-or-conflicting-operation-cues'].includes(failure));
+    if (safeAmbiguityFailure && !first && !second) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: safeAmbiguityFailure
+      });
+    }
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
