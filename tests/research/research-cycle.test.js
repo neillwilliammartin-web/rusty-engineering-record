@@ -255,6 +255,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
     ownAgentName: 'Rusty', repository: { ...repository,
+      async listResearchRecords(options) { return repository.listResearchRecords(options); },
       async listRecentPublicComments(limit) { assert.equal(limit, 10); return recentPublicComments; },
       async saveJob(job) { queued.push(job); }
     } });
