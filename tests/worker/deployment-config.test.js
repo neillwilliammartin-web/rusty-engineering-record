@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import isolatedWorker, { createIsolatedScheduledWorker, createScheduledTestRuntime } from '../../src/worker/isolated-test-entry.js';
+import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createReleaseRuntime } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
 
@@ -96,124 +96,10 @@ test('offline test harness config has no Cloudflare AI, database, storage or pub
 });
 
 
-test('isolated Worker scheduled entrypoint uses the D1-only offline resource preflight', async () => {
-  assert.equal(typeof isolatedWorker.scheduled, 'function');
+test('isolated diagnostic Worker has no scheduled handler or Cron trigger', () => {
   assert.equal(typeof isolatedWorker.fetch, 'function');
-  const calls = [];
-  const result = await isolatedWorker.scheduled(
-    { cron: '15,45 * * * *', scheduledTime: Date.now() },
-    {
-      DB: {
-        prepare(sql) {
-          calls.push(sql);
-          return {
-            bind(...values) {
-              calls.push(values);
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'offline',
-                      offUntil: '2099-01-01T00:00:00.000Z',
-                      stopReason: 'allowance-exhausted'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  );
-  assert.equal(result.preflight, true);
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'offline');
-  assert.equal(result.stepBatch.stepCount, 0);
-  assert.equal(result.stepBatch.publicWrites, 0);
-  assert.deepEqual(calls, [
-    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
-    ['operation_mode', 'singleton']
-  ]);
+  assert.equal(isolatedWorker.scheduled, undefined);
 });
-
-
-test('offline resource exhaustion is fail-closed and never starts the isolated runtime', async () => {
-  const calls = [];
-  let runtimeCalls = 0;
-  const worker = createIsolatedScheduledWorker({
-    logger: { info() {} },
-    runtimeFactory: async () => {
-      runtimeCalls += 1;
-      throw new Error('offline resource lock must not create runtime');
-    }
-  });
-  const result = await worker.scheduled(
-    { cron: '15,45 * * * *', scheduledTime: Date.now() },
-    {
-      DB: {
-        prepare(sql) {
-          calls.push(sql);
-          return {
-            bind(...values) {
-              calls.push(values);
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'offline',
-                      stopReason: 'allowance-exhausted',
-                      offUntil: '2099-01-01T00:00:00.000Z'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  );
-  assert.equal(result.preflight, true);
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'offline');
-  assert.equal(result.reason, 'Cloudflare Workers AI daily Neuron allowance exhausted');
-  assert.equal(result.stepBatch.stepCount, 0);
-  assert.equal(result.stepBatch.publicWrites, 0);
-  assert.equal(runtimeCalls, 0);
-  assert.deepEqual(calls, [
-    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
-    ['operation_mode', 'singleton']
-  ]);
-});
-
-test('isolated scheduled handler records preflight, runtime and step phase timings in one log', async () => {
-  const logs = [];
-  const worker = createIsolatedScheduledWorker({
-    logger: { info(event) { logs.push(event); } },
-    preflight: async () => null,
-    runtimeFactory: async () => ({
-      async runScheduledStep() {
-        return {
-          ran: true,
-          publicWrites: 0,
-          heartbeatStatus: 'completed',
-          heartbeatReport: { status: 'completed' }
-        };
-      }
-    })
-  });
-  const result = await worker.scheduled(
-    { cron: '15,45 * * * *', scheduledTime: Date.now() },
-    {}
-  );
-  assert.equal(result.stepBatch.stepCount, 1);
-  assert.equal(logs.length, 1);
-  const phases = logs[0].phaseTimings.map(item => item.phase);
-  assert.deepEqual(phases, ['operation-mode-preflight', 'runtime-create', 'scheduled-step-0']);
-  assert.ok(logs[0].phaseTimings.every(item => Number.isFinite(item.durationMs) && item.durationMs >= 0));
-});
-
 
 test('retired isolated AI self-test endpoint stays disabled and cannot consume Workers AI', async () => {
   let aiCalls = 0;
@@ -240,43 +126,6 @@ test('retired isolated AI self-test endpoint stays disabled and cannot consume W
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
   assert.equal(aiCalls, 0, 'the retired diagnostic must never invoke Workers AI');
-});
-
-
-test('isolated scheduled heartbeat uses local offline adapters without network retries', async () => {
-  const DB = createD1();
-  const initialAt = '2026-12-10T00:00:00.000Z';
-  await DB.prepare(`INSERT INTO rusty_runtime_records
-    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
-    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'online', version: 0 })).run();
-  const logs = [];
-  const worker = createIsolatedScheduledWorker({
-    logger: { info(event) { logs.push(event); } },
-    runtimeFactory: env => createScheduledTestRuntime(env, { clock: { now: () => '2026-12-10T00:15:02.000Z' } })
-  });
-  const result = await worker.scheduled({
-    cron: '15,45 * * * *',
-    scheduledTime: Date.parse('2026-12-10T00:15:00.000Z')
-  }, { DB });
-
-  assert.equal(result.ran, true, JSON.stringify(result));
-  assert.equal(result.publicWrites, 0);
-  assert.ok(['completed', 'in-progress'].includes(result.heartbeatStatus), JSON.stringify(result));
-  assert.equal(logs.length, 1);
-  assert.equal(logs[0].publicWrites, 0);
-  assert.ok(logs[0].stepCount >= 1 && logs[0].stepCount <= 2);
-
-  const selfTest = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test?benchmark=skip', {
-      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
-    }),
-    { DB, TEST_KV: { async get() { return null; } }, RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' }
-  );
-  const proof = await selfTest.json();
-  assert.equal(selfTest.status, 410);
-  assert.equal(proof.reason, 'real-ai-self-test-disabled-in-isolated-worker');
-  assert.equal(proof.externalFetchAttempts, 0, 'retired diagnostic must not reach the blocked network fetch');
-  assert.equal(proof.publicWritesEnabled, false);
 });
 
 
