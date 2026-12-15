@@ -888,10 +888,10 @@ export function createMoltbookHeartbeatPlatform({
           : 'individual-post-and-public-profile-api-list-confirmed')
         : (verificationStatus === 'pending'
           ? 'individual-post-visible-but-verification-pending'
-          : (renderedListed === false
-            ? 'individual-post-visible-but-missing-from-rendered-profile'
-            : (!profileListed
-              ? 'individual-post-visible-but-not-profile-listed'
+          : (!profileListed
+            ? 'individual-post-visible-but-not-profile-listed'
+            : (renderedListed === false
+              ? 'individual-post-visible-but-missing-from-rendered-profile'
               : 'individual-post-visible-but-verification-not-confirmed')))
     };
   }
