@@ -870,7 +870,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
-          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
+          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
