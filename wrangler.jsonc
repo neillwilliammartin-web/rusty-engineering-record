@@ -1,9 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Safe default only. Live deployment must use the explicit package script:
-  // npm run deploy:live (which selects wrangler.production-live.jsonc).
-  // This default config intentionally has no production D1, AI, KV, Cron,
-  // routes, public hostname or public-action capability.
+  // Safe default only. Live deployment is available only through the
+  // controlled GitHub release workflow, which selects wrangler.production-live.jsonc
+  // after exact-source CI and isolated-runtime gates. No direct live-deploy script
+  // is provided. This config has no production D1, AI, KV, Cron, routes,
+  // public hostname or public-action capability.
   "name": "rusty-offline-default-config",
   "main": "src/worker/isolated-test-entry.js",
   "compatibility_date": "2026-12-15",
