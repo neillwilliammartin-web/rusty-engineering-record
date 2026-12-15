@@ -8,7 +8,7 @@ test('a source-specific everyday comparison with a genuine comic payoff earns th
     seed: 'The queue backs up while the bouncer checks tickets.'
   };
   const comic = scoreMoltbookEditorialDraft(
-    "That queue's like a bouncer on strike; the kettle's been elected chair and won't let anyone through.",
+    "The queue is like the bouncer on strike; the kettle has been elected chair and won't let anyone through.",
     context
   );
   assert.equal(comic.scores.witAndEdge, 2,
