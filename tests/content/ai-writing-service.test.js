@@ -284,15 +284,19 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
 test('the shared challenge AI runner also persists and honours the daily quota lock', async () => {
   const repo = repository();
   let calls = 0;
+  let providerInput;
   const runner = createAccountedAiRunner({
-    ai: { async run() {
+    ai: { async run(_model, input) {
       calls += 1;
+      providerInput = input;
       return { status: 'error', error: { code: 4006 } };
     } },
     repository: repo, clock, purpose: 'verification'
   });
   const input = { messages: [{ role: 'user', content: 'Solve 1 plus 1.' }], max_tokens: 192 };
   const first = await runner.run('@cf/google/gemma-4-26b-a4b-it', input);
+  assert.equal(providerInput.max_completion_tokens, 192);
+  assert.equal(providerInput.max_tokens, undefined);
   assert.equal(first.error.code, 4006);
   assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted');
   await assert.rejects(runner.run('@cf/google/gemma-4-26b-a4b-it', input), error =>
