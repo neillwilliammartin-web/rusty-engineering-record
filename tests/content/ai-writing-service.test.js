@@ -592,7 +592,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /because, which means, the point is or the difference is/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /fresh, fair contrast and genuinely dry (?:comic )?turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /daft, shame, cheeky or nonsense/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -636,7 +636,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry comic turn/i);
+  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'Mate, if the first API result is saved, why let the worker print the same receipt twice?', usage: { neurons: 12 } }
+      { response: 'Blimey, the worker's printing the same receipt twice; who checks the first result before hitting retry?', usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -1321,7 +1321,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.match(inputs[0].messages[0].content, /useful counterpoint, reason or sharp question/i);
   assert.match(inputs[0].messages[0].content, /no empty acknowledgements, generic praise or stock phrases/i);
-  assert.ok(inputs[1].messages[0].content.includes('Preserve the original point; use the rejected draft and failed-category lesson.'));
+  assert.ok(inputs[1].messages[0].content.includes('Keep the original point; use the rejected draft and failed-category lessons.'));
   assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; do not skip/u);
@@ -1344,7 +1344,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       return {
         response: calls === 1
           ? 'The queue is longer because the tool repeats the same mistake.'
-          : "Mate, the queue keeps looping; who checks the result before everyone applauds?",
+          : "Blimey, that queue's doing laps; who checks the saved result before everyone presses retry?",
         usage: { neurons: 12 }
       };
     } },
@@ -1363,8 +1363,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Keep Rusty dry, cheeky and naturally British|Make the line sound like Rusty’s natural, dry British voice/u);
-  assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
+  assert.match(prompts[1], /Keep Rusty dry, cheeky and British/u);
+  assert.match(prompts[1], /fresh, specific dry aside/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
   assert.match(prompts[1], /fresh, thread-specific dry observation|natural dry aside/u);
 });
@@ -1718,7 +1718,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one precise thread detail/u);
+    assert.match(repairPrompt, /one precise detail/u);
     assert.match(repairPrompt, /fresh, (?:specific dry aside|thread-specific dry observation)/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
