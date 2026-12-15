@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
-import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
@@ -13,6 +13,21 @@ function job(id, kind, priority, now, scheduledAt = null) {
     payload: { text: `text for ${id}` }, scheduledAt, createdAt: now
   });
 }
+
+test('visible but unverified comments stay in readback-only recovery instead of completed', () => {
+  for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
+    const intent = createPublicActionIntent({
+      id: 'action-' + kind, idempotencyKey: 'key-' + kind,
+      kind, sourceId: 'source-' + kind, payload: { text: 'Exact public text.' },
+      createdAt: '2026-12-15T19:00:00.000Z'
+    });
+    const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
+    assert.equal(result.state, 'uncertain', kind);
+    assert.equal(result.retryable, false, kind);
+    assert.match(result.reason, /verification-pending/u, kind);
+  }
+});
+
 
 test('prioritises a due original post and saves intent before submit and public readback', async () => {
   assert.equal(typeof engine.runHeartbeat, 'function');
