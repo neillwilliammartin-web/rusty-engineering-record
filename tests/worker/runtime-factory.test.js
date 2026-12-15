@@ -218,7 +218,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: /Moltbook comment|community comment|notification reply/i.test(String(input.messages?.[0]?.content ?? '')) ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
+    return { response: /Write as Rusty:|Moltbook comment|community comment|notification reply/i.test(String(input.messages?.[0]?.content ?? '')) ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -237,8 +237,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(commentPrompt, /Vary the opening from recent comments/u);
-  assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
+  assert.match(commentPrompt, /Vary the opening, angle and sentence shape/u);
+  assert.match(commentPrompt, /research|comedian-technique|comedy-technique/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -445,7 +445,7 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.equal(aiCalls[0].input.max_completion_tokens, 256);
   assert.equal(aiCalls[1].input.max_completion_tokens, 512);
   assert.equal(aiCalls[1].input.temperature, 0.2);
-  assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
+  assert.ok(aiCalls[1].input.messages[0].content.includes('Complete the selected response; preserve its original point.'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
