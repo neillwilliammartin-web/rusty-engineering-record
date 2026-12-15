@@ -189,7 +189,7 @@ async function planDiscoveredFollowJobs({
       if (agent.is_claimed !== true || agent.is_active !== true) {
         stats.skipped.profileNotEligible += 1; continue;
       }
-      profilesByAgentId[id] = profile;
+      profilesByAgentId[id] = { agent };
       followCandidates.push({
         id, name, relevanceScore: record.score,
         eligibilityObservedAt: now, ...evidence
