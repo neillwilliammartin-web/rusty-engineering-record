@@ -2166,7 +2166,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
-
+    ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_800) return null;
     const lessonBudget = Math.max(0, 2_800 - basePrompt.length - 1);
