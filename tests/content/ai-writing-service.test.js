@@ -1248,10 +1248,15 @@ test('successful writing examples enter the model prompt only as bounded craft r
     kind: 'post', subject: 'A new idea',
     writingBrief: {
       successfulExamples: [
-        { tier: 'gold', text: 'A short Gold example with a sharp reversal.' },
-        { tier: 'silver', text: 'A useful Silver example with a concrete detail.' },
-        { tier: 'gold', text: 'Third bounded example.' },
-        { tier: 'gold', text: 'Fourth must be excluded.' }
+        { tier: 'gold', text: 'A short Gold example with a sharp reversal.', publicationConfirmed: true,
+          profileListed: true, renderedListed: true, profileReadbackSource: 'rendered-public-profile-posts-tab-and-api', verificationStatus: 'verified' },
+        { tier: 'silver', text: 'A useful Silver example with a concrete detail.', publicationConfirmed: true,
+          profileListed: true, renderedListed: null, profileReadbackSource: 'public-profile-api-only-fallback', verificationStatus: 'not-required' },
+        { tier: 'gold', text: 'Third bounded example.', publicationConfirmed: true,
+          profileListed: true, renderedListed: true, profileReadbackSource: 'rendered-public-profile-posts-tab-and-api', verificationStatus: 'verified' },
+        { tier: 'gold', text: 'Unverified legacy must be excluded.' },
+        { tier: 'gold', text: 'Fourth must be excluded.', publicationConfirmed: true,
+          profileListed: true, renderedListed: true, profileReadbackSource: 'rendered-public-profile-posts-tab-and-api', verificationStatus: 'verified' }
       ]
     }
   });
