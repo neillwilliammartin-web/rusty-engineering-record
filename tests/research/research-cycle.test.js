@@ -844,7 +844,7 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
     async getFollowingOverview() { return { observedAgentNames: [] }; },
     async getAgentProfile(name) {
       profileReads++;
-      return { id: 'agent-b', name, is_claimed: true, is_active: true };
+      return { agent: { id: 'agent-b', name, is_claimed: true, is_active: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
