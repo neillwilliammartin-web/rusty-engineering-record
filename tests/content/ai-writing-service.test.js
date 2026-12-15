@@ -934,7 +934,8 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    if (scenario.purpose === 'notification-reply') assert.match(firstPrompt, /obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);\n    else assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings/i);
+    if (scenario.purpose === 'notification-reply') assert.match(firstPrompt, /obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
+    else assert.match(firstPrompt, /Respect recentStyleGuard: avoid listed terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
