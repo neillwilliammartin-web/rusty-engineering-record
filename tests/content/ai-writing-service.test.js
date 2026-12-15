@@ -969,7 +969,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompt = input.messages.map(message => message.content).join('\n');
-      return { response: 'The queue has appointed the oldest unfinished job as chair; at least someone is checking the minutes.', usage: { neurons: 12 } };
+      return { response: 'Right mate, the queue has appointed the oldest unfinished job as chair; otherwise the minutes would vanish.', usage: { neurons: 12 } };
     } },
     repository: repo, clock
   });
@@ -1509,7 +1509,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary the opening and structure/i);
   assert.match(prompt, /Respect recentStyleGuard: avoid listed terms, frames and openings; change the angle/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
-  assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
+  assert.match(prompt, /On light topics, use a specific comic mechanism such as reversal, personification, mock-authority or absurd comparison tied to the thread/i);
   assert.match(prompt, /on serious topics, be useful and gentle/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
@@ -1533,7 +1533,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(readerValueAndWit, /thread-specific comic mechanism: reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1544,7 +1544,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(personalityReaderValueAndWit, /thread-specific comic mechanism: reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1552,7 +1552,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
 for (const historical of [
   {
     name: 'reader value and wit need improvement',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1579,7 +1579,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?', usage: { neurons: 6 } }
+      { response: 'Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1628,7 +1628,7 @@ for (const historical of [
   {
     name: '13:16 reader-value and wit rejection',
     expectedAccepted: true,
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1723,7 +1723,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?", usage: { neurons: 5 } }
+      { response: "Blimey, malloc's a wet biscuit landlord; what proves your arraylist's block will stay put?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
