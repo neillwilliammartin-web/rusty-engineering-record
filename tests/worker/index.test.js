@@ -124,6 +124,31 @@ test('an explicit Cloudflare D1 daily row-read limit puts Rusty OFFLINE until UT
   assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
 });
 
+test('preflight recognises a D1 daily read limit nested inside multiple error causes', async () => {
+  const root = new Error('worker-preflight-failed', {
+    cause: new Error('storage-adapter-failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    })
+  });
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() { return { async first() { throw root; } }; } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env,
+    now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+});
+
 test('a transient D1 read error still holds preflight without declaring OFFLINE', async () => {
   const env = {
     DB: {
