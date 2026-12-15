@@ -366,7 +366,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
       catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error; scheduledLondonDate = null; }
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        scheduledLondonDate = null;
+      }
     }
     if (!scheduledLondonDate) {
       const keyDate = /^(\\d{4}-\\d{2}-\\d{2}):/.exec(candidate.payload.postSlotKey)?.[1];
