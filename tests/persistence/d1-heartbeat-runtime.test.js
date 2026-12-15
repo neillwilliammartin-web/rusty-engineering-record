@@ -655,7 +655,7 @@ test('uncertain community write is durably held and never blindly sent again', a
   const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000 });
   assert.equal(first.status, 'held', JSON.stringify(first)); // The public action is held; the heartbeat report still records a safe PASS.
   assert.equal(first.heartbeatReport.status, 'completed-with-holds');
-  assert.equal(first.heartbeatReport.outcome, 'PASS');
+  assert.match(first.heartbeatReport.text, /Result: PASS/);
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal(submissions, 1);
