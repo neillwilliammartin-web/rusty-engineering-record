@@ -147,7 +147,8 @@ export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
-  enforceEditorialScore = false
+  enforceEditorialScore = false,
+  researchCycle = runAutonomousResearchCycle
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -166,6 +167,7 @@ export function createRustyWorkerRuntime(env, {
   const agentId = requiredBinding(env.MOLTBOOK_AGENT_ID, 'MOLTBOOK_AGENT_ID is required');
   const defaultSubmolt = requiredBinding(env.MOLTBOOK_DEFAULT_SUBMOLT, 'MOLTBOOK_DEFAULT_SUBMOLT is required');
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
+  if (typeof researchCycle !== 'function') throw new TypeError('research cycle must be a function');
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
   const readClient = createMoltbookReadClient({
@@ -603,9 +605,10 @@ export function createRustyWorkerRuntime(env, {
     return drafted;
   };
   runtime.ports.research = {
-    runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
+    runCycle: ({ now, workProfile = 'all', publicActionState = null }) => researchCycle({
       workProfile,
       now,
+      publicActionState,
       settings: researchSettings,
       sources: researchSources,
       repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
