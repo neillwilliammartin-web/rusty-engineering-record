@@ -303,7 +303,7 @@ test('transient connection failures retry up to three times with bounded recover
 
 test('transient Moltbook 5xx responses retry up to three times on idempotent GETs', async () => {
   const fake = fakeFetch([
-    response({ error: 'temporary upstream failure' }, { status: 503 }),
+    response({ error: 'temporary upstream failure' }, { status: 500 }),
     response({ error: 'temporary upstream failure' }, { status: 502 }),
     response({ success: true, data: { notifications: [] } })
   ]);
