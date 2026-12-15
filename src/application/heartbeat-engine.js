@@ -372,6 +372,100 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
+async function releaseOneScheduledPostAfterGemmaRecovery(input, ports, now) {
+  // A post can exhaust its single technical retry while Gemma is temporarily
+  // unavailable. Permit one final same-slot attempt only after a later,
+  // successful first-pass Gemma writing result proves the provider recovered.
+  // This is never a blind retry: any saved intent/outcome remains readback-only.
+  if (typeof ports.storage?.listHeldJobs !== 'function' ||
+      typeof ports.storage?.getPublicActionIntent !== 'function' ||
+      typeof ports.storage?.getPublicOutcome !== 'function' ||
+      typeof ports.storage?.getJob !== 'function' ||
+      typeof ports.storage?.updateJob !== 'function' ||
+      typeof ports.researchRepository?.listResearchRecords !== 'function') return;
+
+  let heldJobs;
+  let draftOutcomes;
+  try {
+    heldJobs = await ports.storage.listHeldJobs(200);
+    if (!Array.isArray(heldJobs)) return;
+    const eligible = heldJobs.filter(candidate =>
+      candidate.kind === 'post' &&
+      candidate.state === 'held' &&
+      candidate.reason === 'ai-post-ai-provider-error' &&
+      candidate.payload?.postSlotKey &&
+      Number(candidate.payload?.postDraftTechnicalRetryCount ?? 0) === 1 &&
+      Number(candidate.payload?.postDraftAttemptCount ?? 0) === 0 &&
+      !candidate.payload?.postDraftProviderRecoveryAttemptedAt &&
+      typeof candidate.nextAttemptAt === 'string' &&
+      Date.parse(candidate.nextAttemptAt) <= Date.parse(now) &&
+      typeof candidate.scheduledAt === 'string' &&
+      getLondonDate(candidate.scheduledAt) === getLondonDate(now)
+    );
+    if (!eligible.length) return;
+    draftOutcomes = await ports.researchRepository.listResearchRecords({
+      kind: 'writing-draft-outcome',
+      limit: 50
+    });
+    if (!Array.isArray(draftOutcomes)) return;
+
+    for (const candidate of eligible) {
+      const retryAt = Date.parse(candidate.nextAttemptAt);
+      const providerRecovered = draftOutcomes.some(record =>
+        record?.contentType === 'comment' &&
+        record?.status === 'accepted' &&
+        record?.outcomeClass === 'passed' &&
+        record?.sloEligible === true &&
+        record?.sloFirstPass === true &&
+        record?.qualityCheckPassed === true &&
+        record?.responseDiagnostics?.completionState === 'text-returned' &&
+        Number(record?.responseDiagnostics?.textCharacters ?? 0) > 0 &&
+        typeof record?.createdAt === 'string' &&
+        Date.parse(record.createdAt) > retryAt + 120_000
+      );
+      if (!providerRecovered) continue;
+
+      let latest;
+      let savedIntent;
+      let savedOutcome;
+      try {
+        latest = await ports.storage.getJob(candidate.id);
+        savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+        savedOutcome = await ports.storage.getPublicOutcome(candidate.id);
+      } catch {
+        // An unreadable durable record is never evidence that a retry is safe.
+        continue;
+      }
+      if (!latest || latest.state !== 'held' ||
+          latest.reason !== 'ai-post-ai-provider-error' ||
+          latest.payload?.postDraftProviderRecoveryAttemptedAt ||
+          savedIntent || savedOutcome) continue;
+
+      const recovered = createJob({
+        ...latest,
+        state: 'queued',
+        reason: 'scheduled-post-provider-recovered-once',
+        nextAttemptAt: null,
+        payload: {
+          ...latest.payload,
+          postDraftProviderRecoveryAttemptedAt: now
+        }
+      });
+      try {
+        const saved = await ports.storage.updateJob(recovered);
+        if (saved !== true) continue;
+        const index = input.jobs.findIndex(item => item.id === recovered.id);
+        if (index >= 0) input.jobs[index] = recovered;
+        else input.jobs.push(recovered);
+      } catch {
+        // Keep the durable hold if the recovery transition is not confirmed.
+      }
+    }
+  } catch {
+    // Recovery evidence is optional; a failed read leaves every post held.
+  }
+}
+
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -625,6 +719,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
   await expireStaleScheduledPosts(input, ports, now);
+  await releaseOneScheduledPostAfterGemmaRecovery(input, ports, now);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
