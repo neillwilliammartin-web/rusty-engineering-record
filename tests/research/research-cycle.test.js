@@ -1184,7 +1184,8 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     settings,
     sources,
     repository,
-    ownAgentName: 'rustybollocks'
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
   });
   assert.equal(first.votesAttempted, 1);
   assert.equal(first.votesAccepted, 1);
@@ -1198,7 +1199,8 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     settings,
     sources,
     repository,
-    ownAgentName: 'rustybollocks'
+    ownAgentName: 'rustybollocks',
+    workProfile: 'b'
   });
   assert.equal(second.votesAttempted, 1);
   assert.equal(second.votesAccepted, 1);
