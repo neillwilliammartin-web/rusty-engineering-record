@@ -252,7 +252,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
-  assert.match(postPrompt, /strong hook and comic payoff|genuinely dry turn/iu);
+  assert.match(postPrompt, /fresh, fair contrast and genuinely dry comic turn|genuinely dry comic turn/u);
   assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
@@ -895,7 +895,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /one exact thread detail and a new consequence, counterpoint or pointed question/);
+  assert.match(prompt, /Use one thread detail and add a useful counterpoint, reason or sharp question/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1297,58 +1297,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
   assert.equal(outcome.reservationDiagnostics.bucket, 'aiConversationReturns');
   assert.equal(outcome.reservationDiagnostics.providerInvoked, false);
 });
-test('a due 09:00 participation post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
-  const now = '2026-12-15T12:50:00.000Z';
-  const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
-    aiCalls.push({ model, input });
-    return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
-  const h = createHarness({ now, visibleIds: ['scheduled-post:2026-12-15:participation'] });
-  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
-  assert.ok(slot, 'the original 09:00 participation slot must exist');
-  const job = createJob({
-    id: 'scheduled-post:2026-12-15:participation',
-    idempotencyKey: 'post-slot:2026-12-15:participation',
-    priority: 1,
-    state: 'held',
-    reason: 'ai-post-ai-provider-error',
-    nextAttemptAt: '2026-12-15T09:45:54.793Z',
-    kind: 'post',
-    sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftTechnicalRetryCount: 1, postDraftAttemptCount: 0 },
-    scheduledAt: slot.scheduledAtUtc,
-    createdAt: '2026-12-15T00:15:52.538Z'
-  });
-  await runtime.repository.saveJob(job);
-  const ports = {
-    ...runtime.ports,
-    clock: h.clock,
-    platform: h.platform,
-    storage: runtime.repository,
-    ideaRepository: runtime.repository,
-    researchRepository: runtime.researchRepository,
-    notifications: null,
-    research: null
-  };
-  const result = await runHeartbeat({
-    runId: 'held-09-participation-provider-retry',
-    leaseMs: 60_000,
-    jobs: [job],
-    heartbeatState: h.heartbeatState,
-    utcDateCount: 0
-  }, ports);
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.job.id, job.id);
-  assert.equal(result.job.idempotencyKey, job.idempotencyKey);
-  assert.equal(result.job.payload.postSlotKey, slot.key);
-  assert.equal(aiCalls.length, 1);
-  assert.equal(h.platform.writes.length, 1);
-  assert.equal(h.platform.writes[0].id, job.id);
-});
-
-test('a due 12:00 scheduled post deferred after a pre-text provider error is recovered once with its original idempotency key', async () => {
+test('a due 12:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
@@ -1362,7 +1311,7 @@ test('a due 12:00 scheduled post deferred after a pre-text provider error is rec
     id: 'scheduled-post:2026-12-15:provocative-opinion',
     idempotencyKey: 'post-slot:2026-12-15:provocative-opinion',
     priority: 1,
-    state: 'deferred',
+    state: 'held',
     reason: 'ai-post-ai-provider-error',
     nextAttemptAt: '2026-12-15T12:46:02.361Z',
     kind: 'post',
@@ -1391,7 +1340,7 @@ test('a due 12:00 scheduled post deferred after a pre-text provider error is rec
   const result = await runHeartbeat({
     runId: 'deferred-12-noon-post-provider-retry',
     leaseMs: 60_000,
-    jobs: [job],
+    jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
@@ -1401,12 +1350,13 @@ test('a due 12:00 scheduled post deferred after a pre-text provider error is rec
   assert.equal(result.job.id, job.id);
   assert.equal(result.job.idempotencyKey, job.idempotencyKey);
   assert.equal(result.job.payload.postSlotKey, slot.key);
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
   assert.equal(aiCalls.length, 1, 'the original 12:00 post should be drafted once after its retry time');
   assert.equal(h.platform.writes.length, 1, 'the original 12:00 post should be submitted exactly once');
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a scheduled post whose single technical retry is exhausted remains held and is not retried again', async () => {
+test('a due 09:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
@@ -1446,8 +1396,67 @@ test('a scheduled post whose single technical retry is exhausted remains held an
     research: null
   };
 
+  const result = await runHeartbeat({
+    runId: 'held-09-post-bounded-provider-recovery',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.id, job.id);
+  assert.equal(result.job.idempotencyKey, job.idempotencyKey);
+  assert.equal(result.job.payload.postSlotKey, slot.key);
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(aiCalls.length, 1, 'the original 09:00 post receives one bounded recovery draft');
+  assert.equal(h.platform.writes.length, 1, 'the original post is submitted exactly once');
+  assert.equal(h.platform.writes[0].id, job.id);
+});
+
+test('a held scheduled post already given its one slot-recovery attempt remains held', async () => {
+  const now = '2026-12-15T12:50:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const h = createHarness({ now, visibleIds: ['scheduled-post:2026-12-15:participation'] });
+  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
+  const job = createJob({
+    id: 'scheduled-post:2026-12-15:participation',
+    idempotencyKey: 'post-slot:2026-12-15:participation',
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    nextAttemptAt: '2026-12-15T09:45:54.793Z',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftTechnicalRetryCount: 1,
+      postDraftAttemptCount: 0,
+      postSlotRecoveryAttemptCount: 1
+    },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-15T00:15:52.538Z'
+  });
+  await runtime.repository.saveJob(job);
+  const ports = {
+    ...runtime.ports,
+    clock: h.clock,
+    platform: h.platform,
+    storage: runtime.repository,
+    ideaRepository: runtime.repository,
+    researchRepository: runtime.researchRepository,
+    notifications: null,
+    research: null
+  };
+
   await runHeartbeat({
-    runId: 'exhausted-held-scheduled-post-no-third-attempt',
+    runId: 'held-post-recovery-already-used',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
@@ -1456,9 +1465,7 @@ test('a scheduled post whose single technical retry is exhausted remains held an
 
   const held = await runtime.repository.listHeldJobs(200);
   assert.equal(held.find(candidate => candidate.id === job.id)?.state, 'held');
-  assert.equal(aiCalls.length, 0, 'an exhausted technical retry must not spend more AI allowance');
-  assert.equal(h.platform.writes.length, 0, 'an exhausted slot must not publish a late duplicate');
+  assert.equal(aiCalls.length, 0, 'a second slot-recovery attempt must not consume AI allowance');
+  assert.equal(h.platform.writes.length, 0, 'a second public post attempt is forbidden');
 });
-
-
 
