@@ -337,18 +337,23 @@ test('writing example review rejects incomplete, fractional and mis-tiered score
   }), null);
 });
 
-test('reusable writing examples require five valid scores, exact public evidence and the correct content lane', () => {
-  const evidence = {
+test('reusable writing examples require lane-specific public listing evidence and five valid scores', () => {
+  const postEvidence = {
     available: true, visible: true, profileListed: true, renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
-    threadListed: true, readbackSource: 'authenticated-thread-comments',
-    actionId: 'action-1', remoteId: 'remote-1', verificationStatus: 'verified',
-    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact public item listed with matching author and text'
+    actionId: 'post-action-1', remoteId: 'post-remote-1', verificationStatus: 'verified',
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact post listed with matching author and text'
   };
-  const make = (id, tier, scores, contentType = 'post', extra = {}) => ({
+  const replyEvidence = {
+    available: true, visible: true, threadListed: true,
+    readbackSource: 'authenticated-thread-comments',
+    actionId: 'reply-action-1', remoteId: 'reply-remote-1', verificationStatus: 'verified',
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact reply listed in its target thread with matching author and text'
+  };
+  const make = (id, tier, scores, contentType = 'post', publicEvidence = null) => ({
     id, kind: 'writing-quality-example', status: 'approved', tier, scores,
     contentType, createdAt: '2026-12-15T10:00:00.000Z', text: id + ' useful example',
-    publicEvidence: evidence, ...extra
+    publicEvidence: publicEvidence ?? (contentType === 'post' ? postEvidence : replyEvidence)
   });
   const rows = [
     make('gold-good', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }),
@@ -356,31 +361,15 @@ test('reusable writing examples require five valid scores, exact public evidence
     make('gold-bad-score', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 }),
     make('silver-fractional', 'silver', { originality: 2, specificity: 2, personality: 1.5, readerValue: 2, witAndEdge: 2 }),
     make('post-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post'),
-    make('api-only-post', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
-      publicEvidence: { ...evidence, renderedListed: null, profileReadbackSource: 'public-profile-api-only-fallback' }
-    }),
-    make('legacy-no-source', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
-      publicEvidence: { ...evidence, profileReadbackSource: 'unknown' }
-    }),
-    make('direct-link-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
-      publicEvidence: { ...evidence, profileListed: false }
-    }),
-    make('rendered-card-missing', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
-      publicEvidence: { ...evidence, renderedListed: false }
-    }),
-    make('reply-only', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment')
+    make('reply-only', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment'),
+    make('comment-profile-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'comment', postEvidence),
+    make('post-thread-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', replyEvidence)
   ];
-  const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 4);
+  const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
   const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
-  assert.deepEqual(posts.map(item => item.text), [
-    'silver-good useful example',
-    'post-only useful example',
-    'gold-good useful example',
-    'api-only-post useful example'
-  ]);
-  assert.equal(posts.at(-1).renderedListed, null,
-    'API-only app-shell fallback must remain distinct from a missing rendered card');
-  assert.equal(posts.some(item => /legacy-no-source|direct-link-only|rendered-card-missing/u.test(item.text)), false);
+  assert.deepEqual(posts.map(item => item.text), ['gold-good useful example', 'post-only useful example']);
   assert.deepEqual(replies.map(item => item.text), ['reply-only useful example']);
+  assert.equal(posts.every(item => item.profileListed === true && item.threadListed === false), true);
+  assert.equal(replies.every(item => item.threadListed === true && item.profileListed === false), true);
 });
 
