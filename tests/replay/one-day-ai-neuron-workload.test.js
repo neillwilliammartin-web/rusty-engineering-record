@@ -124,7 +124,7 @@ const variedComments = [
     }));
   }
 
-  // Twenty ordinary community comments plus three separate conversation returns.
+  // Eighteen ordinary comments, two conversation follow-ups and ten initial discussion comments.
   for (let index = 0; index < 18; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 256,
@@ -183,8 +183,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 3_035, 'Gemma full-day workload uses the live-model allowance');
-  assert.equal(report.protectedReserve, 6_965, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 3_151, 'Gemma funds the full 15-reply notification lane and all other daily work');
+  assert.equal(report.protectedReserve, 6_849, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
