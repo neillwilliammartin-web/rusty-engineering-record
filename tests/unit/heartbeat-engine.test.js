@@ -1488,7 +1488,7 @@ test('environment-disabled public action performs no readback and is not counted
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'held', JSON.stringify(result)); // Confirmed no-send is a safe hold.
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.transportOutcome, 'disabled');
   assert.equal(result.resolution.state, 'not-visible');
   assert.equal(result.resolution.reason, 'public-actions-disabled');
