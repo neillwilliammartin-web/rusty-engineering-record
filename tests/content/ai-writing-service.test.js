@@ -859,7 +859,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney is optional|natural voice, not forced Cockney/i);
-    assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated(?:, conversational)?(?: British English)? voice/i);
+    assert.match(firstPrompt, /dry, cheeky British English|plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated(?:, conversational)?(?: British English)? voice/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation|Translate jargon into ordinary words/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
@@ -957,7 +957,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
-    assert.match(firstPrompt, /plain, cheeky British English|cheeky, opinionated, conversational British English|plain-spoken observation/i);
+    assert.match(firstPrompt, /dry, cheeky British English|plain, cheeky British English|cheeky, opinionated, conversational British English|plain-spoken observation/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
@@ -1375,7 +1375,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'), inputs[1].messages[0].content);
+  assert.ok(/Complete the selected response; preserve its original point(?: and exact thread context)?/.test(inputs[1].messages[0].content), inputs[1].messages[0].content);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
@@ -1507,10 +1507,10 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /every category(?: must score)? at least one/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /retain the subject’s distinctive words/i);
-  assert.match(prompt, /Make the reader value explicit: state a reason, consequence or useful distinction/i);
-  assert.match(prompt, /For ordinary topics, land one original thread-specific British dry turn or fair contrast/i);
+  assert.match(prompt, /Make the reader value explicit (?:with a clear reason or consequence|: state a reason, consequence or useful distinction)/i);
+  assert.match(prompt, /For ordinary topics, land one original thread-specific British dry turn or fair contrast|an original, thread-specific dry comparison or fair contrast in the same sentence/i);
   assert.match(prompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
-  assert.match(prompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
+  assert.match(prompt, /an original, thread-specific dry comparison or fair contrast in the same sentence|land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
   assert.match(prompt, /never force slang or repeat a stock phrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
