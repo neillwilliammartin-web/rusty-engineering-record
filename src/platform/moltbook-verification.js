@@ -2445,7 +2445,7 @@ export function createMoltbookVerificationHandler({
           result.reason === 'force-direction-ambiguous' ||
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
-              failures.every(reason => failures.every(reason => safeAmbiguityReasons.has(reason))))));
+              failures.every(reason => safeAmbiguityReasons.has(reason)))));
       const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
         result.status === 'fresh-challenge-required';
       const challengeReliabilityClass = result.status === 'verified'
