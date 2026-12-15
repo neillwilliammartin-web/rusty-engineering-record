@@ -113,6 +113,14 @@ async function readFollowPlanningRecords(repository, kind, summary) {
   try {
     return await read();
   } catch (firstError) {
+    const errorCode = Number(firstError?.code ?? firstError?.cause?.code);
+    const errorMessage = String(firstError?.message ?? firstError ?? '');
+    const dailyReadLimitReached = errorCode === 7500 ||
+      /exceeded D1['’]s free tier daily row read limit/iu.test(errorMessage);
+    if (dailyReadLimitReached) {
+      summary.warnings.push('follow-planning-' + kind + '-daily-row-read-limit');
+      throw firstError;
+    }
     // These are read-only D1 lookups. Retry one transient storage failure so a
     // single dropped query cannot cancel an otherwise healthy research cycle.
     summary.warnings.push('follow-planning-' + kind + '-read-retry:' +
