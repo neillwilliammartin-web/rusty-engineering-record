@@ -1062,7 +1062,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
   assert.match(prompt, /quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns/iu);
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
- assert.ok(prompt.includes('Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /.'));
+ assert.ok(prompt.includes('qE quotes the exact final question. opE quotes the exact source cue or symbol proving +, -, * or /.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
