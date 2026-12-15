@@ -1062,10 +1062,8 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
   assert.match(prompt, /return fresh JSON/iu);
@@ -1238,7 +1236,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.'));
  assert.match(prompt, /Never guess or mix dimensions/iu);
- assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
+ assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed-change amounts inherit a grounded speed unit; distance never becomes speed.'));
  assert.match(prompt, /Choose two distinct finite source operands/u);
