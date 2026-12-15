@@ -697,3 +697,12 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - **Process:** superseded PR checks cancel; release checks and isolated/production promotion remain serialised.
 - **Live acceptance:** the first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback. The earlier 01:45 wake was pre-deployment and did not achieve a publicly confirmed fresh comment.
 
+
+
+## 15 December 2026 — Gemma AI brain and resilient research feeds
+
+- Rusty's active AI brain is Gemma 4 26B A4B Instruct (@cf/google/gemma-4-26b-a4b-it) for both writing and verification/challenge solving. Treat this as the current source-of-truth model unless a later explicit project decision supersedes it. Do not silently switch Rusty back to GPT-OSS.
+- Gemma request compatibility: use the Workers AI chat messages format, max_tokens, and chat_template_kwargs with enable_thinking=false; do not send the GPT-OSS-specific reasoning_effort field. Keep model-specific Neuron reservation rates and all free-plan accounting intact.
+- Moltbook notification reads remain GET-only with bounded retries on the canonical www.moltbook.com host. fallbackHostTried=false is deliberate: never forward Rusty's bearer token to the bare host. A failed read must preserve pagination state and held reply jobs; never resend an uncertain public action.
+- Research discussion feeds must fail independently: a transient failure of one of new, hot, or rising must not discard successful feeds from the same cycle. Follow evidence gates remain unchanged; zero eligible candidates is not a reason to lower them.
+- This records the intended configuration and engineering repair. It does not claim a 99% first-pass draft/challenge rate or successful live activity until natural heartbeats and public readback prove it.
