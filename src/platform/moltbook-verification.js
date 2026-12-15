@@ -1734,8 +1734,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
         ['claw', 'force', 'push', 'pull', 'vector', 'source'].includes(candidate)
       )
     );
-  const explicitForceReduction = value.operator === '-' &&
-    (!distinctForceSource || operationCueMatches(/grabs?away/u, rawEvidence.operation + ' ' + challengeText)) &&
+  const explicitForceReduction = value.operator === '-' && !distinctForceSource &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' && !distinctForceSource &&
