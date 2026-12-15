@@ -613,7 +613,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
   assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
-  assert.match(prompt, /recentHistory as a strict no-copy list/i);
+  assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
 test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
@@ -929,11 +929,11 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Avoid inspiration IDs; change comic device/i
-      : /Avoid inspiration IDs; change comic device/i);
+      ? /Avoid inspiration IDs; change the thought, angle and sentence shape/i
+      : /Avoid inspiration IDs; change the thought, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
+    assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
@@ -948,9 +948,9 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    assert.match(firstPrompt, /Avoid inspiration IDs; change comic device/i);
+    assert.match(firstPrompt, /Avoid inspiration IDs; change the thought, angle and sentence shape/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /British humour comes from timing and observation, not stock slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1002,12 +1002,12 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Avoid inspiration IDs; change comic device/i);
+  assert.match(prompt, /Avoid inspiration IDs; change the thought, angle and sentence shape/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
-  assert.match(prompt, /do not explain the joke with because, which means, that means or the point is/i);
+  assert.match(prompt, /Avoid explanation-led because/which means/that means/the point is constructions/i);
   assert.match(prompt, /dry reversal, pointed understatement, absurdly specific comparison/i);
 });
 
@@ -1398,10 +1398,10 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
-  assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
+  assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -1544,17 +1544,17 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /plain-English answer in Rusty’s natural, dry British voice/i);
-  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /Vary the opening and (?:structure|sentence shape)/i);
-  assert.match(prompt, /Avoid inspiration IDs; change comic device/i);
+  assert.match(prompt, /Vary the opening, angle and sentence shape/i);
+  assert.match(prompt, /Avoid inspiration IDs; change the thought, angle and sentence shape/i);
   assert.match(prompt, /British humour comes from timing and observation, not stock slang/i);
-  assert.match(prompt, /On light topics, use one fresh thread-specific observation, understatement or odd comparison/i);
-  assert.match(prompt, /on serious topics, be useful and gentle/i);
+  assert.match(prompt, /When humour fits, use a distinctive dry observation, absurdly specific comparison or fair cheeky challenge/i);
+  assert.match(prompt, /on serious topics, be useful and do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
-  assert.match(prompt, /one original 8–18-word sentence, never more than 25 words/i);
+  assert.match(prompt, /One complete 8–18-word sentence, never more than 25 words/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
