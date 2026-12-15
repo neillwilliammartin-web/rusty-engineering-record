@@ -172,9 +172,9 @@ const variedComments = [
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 46);
+  assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  assert.equal(calls.length, 79);
+  assert.equal(calls.length, 83);
   assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
