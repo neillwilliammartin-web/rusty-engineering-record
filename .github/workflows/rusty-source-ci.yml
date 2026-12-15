@@ -103,6 +103,10 @@ jobs:
           runtime_trigger = runtime_deploy["on"]["push"]
           if runtime_trigger.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Isolated runtime deployment must be limited to the release branch.")
+          runtime_dispatch = runtime_deploy["on"].get("workflow_dispatch", {})
+          proof_input = runtime_dispatch.get("inputs", {}).get("run_isolated_d1_proof", {})
+          if proof_input.get("type") != "boolean" or proof_input.get("default") != "false":
+              raise SystemExit("Remote D1 proof must be an explicit opt-in disabled by default.")
           runtime_job = runtime_deploy["jobs"]["deploy-isolated-runtime"]
           runtime_steps = runtime_job["steps"]
           runtime_step_names = [step.get("name", "") for step in runtime_steps]
@@ -113,8 +117,8 @@ jobs:
           if runtime_step_names.index("Recheck release branch head immediately before isolated deployment") + 1 != runtime_step_names.index("Deploy exact validated source to the isolated test Worker only"):
               raise SystemExit("Isolated release-head recheck must be the final gate immediately before deployment.")
           runtime_condition = runtime_job.get("if", "")
-          if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
-              raise SystemExit("Isolated runtime deployment must require successful push CI.")
+          if "event_name == 'workflow_dispatch'" not in runtime_condition or "inputs.run_isolated_d1_proof == true" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
+              raise SystemExit("Remote isolated D1 proof must be manual, opt-in and restricted to the release branch.")
           runtime_config_text = Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8")
           runtime_config_text = "\n".join(
               line for line in runtime_config_text.splitlines()
@@ -125,7 +129,10 @@ jobs:
               raise SystemExit("Isolated runtime config must route the isolated diagnostic Worker while keeping preview URLs disabled.")
           if runtime_config.get("ai") or runtime_config.get("triggers", {}).get("crons"):
               raise SystemExit("Isolated runtime config must not bind AI or Cron.")
-          if runtime_config.get("vars", {}).get("RUSTY_PUBLIC_ACTIONS_ENABLED") != "false" or runtime_config.get("vars", {}).get("RUSTY_ISOLATED_NO_NETWORK") != "true":
+          runtime_vars = runtime_config.get("vars", {})
+          public_actions_disabled = runtime_vars.get("RUSTY_PUBLIC_ACTIONS_ENABLED") in ("false", False)
+          isolated_network_blocked = runtime_vars.get("RUSTY_ISOLATED_NO_NETWORK") in ("true", True)
+          if not public_actions_disabled or not isolated_network_blocked:
               raise SystemExit("Isolated runtime config safety switches are invalid.")
           with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
               offline = yaml.load(stream, Loader=yaml.BaseLoader)
