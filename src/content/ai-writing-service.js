@@ -948,6 +948,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? compactBriefSource.inspiration : Array.isArray(compactBriefSource.creativeIngredients) ? compactBriefSource.creativeIngredients : [];
     const researchItems = Array.isArray(compactBriefSource.research) && compactBriefSource.research.length
       ? compactBriefSource.research : Array.isArray(compactBriefSource.researchContext) ? compactBriefSource.researchContext : [];
+    // The verified ten-comment cooldown is a safety input, not optional context: keep its terms, frames, openings and inspiration IDs in compact comment prompts.
     const compactBrief = compactCommunityRepairPrompt
       ? {
           instruction: typeof brief.instruction === 'string'
