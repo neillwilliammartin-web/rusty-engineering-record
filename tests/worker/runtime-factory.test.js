@@ -766,6 +766,59 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(creativeUse[0].vocabularyTags, result.job.payload.creativeVocabularyTags);
 });
 
+test('scheduled-post technical retries align to the next official heartbeat after a late Worker start', async () => {
+  const now = '2026-12-08T09:15:30.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    const error = new Error('temporary Workers AI provider failure');
+    error.code = 'AI_PROVIDER_BUSY';
+    throw error;
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-08')[0];
+  const job = createJob({
+    id: 'scheduled-post:2026-12-08:participation',
+    idempotencyKey: 'post-slot:2026-12-08:participation',
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: now
+  });
+  await runtime.repository.saveJob(job);
+  const ports = {
+    ...runtime.ports,
+    clock: h.clock,
+    platform: h.platform,
+    storage: runtime.repository,
+    ideaRepository: runtime.repository,
+    researchRepository: runtime.researchRepository,
+    notifications: null,
+    research: null
+  };
+
+  const result = await runHeartbeat({
+    runId: 'scheduled-post-retry-next-official-wake',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(result.status, 'deferred');
+  const saved = await runtime.repository.getJob(job.id);
+  assert.equal(saved.state, 'deferred');
+  assert.equal(saved.reason, 'ai-post-ai-provider-error');
+  assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
+    'a late :15 start must still target the next :45 wake, not :45:30 and the following hour');
+  assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
+  assert.equal(aiCalls.length, 1);
+  assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
+});
+
 test('a deferred scheduled post expires after its London slot day and cannot publish after restart', async () => {
   const db = createD1();
   const start = '2026-12-08T23:50:00.000Z';
