@@ -568,6 +568,61 @@ test('public action history includes every real comment and follow kind but excl
   assert.equal(history.some(item => ['vote', 'subscribe', 'direct-message'].includes(item.kind)), false);
 });
 
+test('recent public comment history returns only verified visible comments, never posts or uncertain actions', async () => {
+  const { repository } = fixture();
+  const cases = [
+    { kind: 'ordinary-comment', payload: { commentText: 'That is daft because the retry missed its window.', postId: 'thread-1' }, visible: true },
+    { kind: 'post', payload: { text: 'A post mentioning rubbish must not enter comment history.' }, visible: true },
+    { kind: 'notification-reply', payload: { text: 'That queue is rubbish because the cursor moved too soon.', postId: 'thread-2' }, visible: true },
+    { kind: 'thread-participation', payload: { commentText: 'That bit about the worker means the same error returns.', threadId: 'thread-3' }, visible: true },
+    { kind: 'ordinary-comment', payload: { commentText: 'An uncertain comment mentioning daft must not be counted.' }, visible: false },
+    { kind: 'follow-agent', payload: { agentName: 'OtherAgent', agentId: 'agent-4' }, visible: true }
+  ];
+  for (const [index, item] of cases.entries()) {
+    const owner = job(`comment-history-owner-${index}`, item.kind, index + 1);
+    await repository.saveJob(owner);
+    const intent = {
+      id: `comment-history-action-${index}`,
+      idempotencyKey: `comment-history-key-${index}`,
+      kind: item.kind,
+      sourceId: item.payload.postId ?? item.payload.threadId ?? item.payload.agentId ?? owner.id,
+      payload: item.payload,
+      createdAt: `2026-12-15T10:00:0${index}.000Z`,
+      state: 'intent-saved'
+    };
+    await repository.savePublicActionIntent(intent, owner.id, 1);
+    await repository.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: item.visible ? 'accepted' : 'timeout',
+      publicReadback: item.visible ? 'visible' : 'unavailable',
+      publicReadbackEvidence: {
+        available: item.visible,
+        visible: item.visible,
+        remoteId: item.visible ? `visible-${index}` : null,
+        verificationStatus: item.visible ? 'verified' : 'unknown',
+        evidence: item.visible ? 'exact-public-readback-confirmed' : [],
+        readbackAt: `2026-12-15T10:00:1${index}.000Z`
+      },
+      resolution: item.visible
+        ? { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+        : { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    });
+  }
+
+  const history = await repository.listRecentPublicComments(10);
+  assert.equal(history.length, 3);
+  assert.deepEqual(history.map(item => item.kind), [
+    'thread-participation', 'notification-reply', 'ordinary-comment'
+  ]);
+  assert.deepEqual(history.map(item => item.publicText), [
+    'That bit about the worker means the same error returns.',
+    'That queue is rubbish because the cursor moved too soon.',
+    'That is daft because the retry missed its window.'
+  ]);
+  assert.ok(history.every(item => item.publicReadback.visible === true));
+});
+
 test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
   const f = fixture();
   const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);
