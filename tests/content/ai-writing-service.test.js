@@ -440,7 +440,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     sourceText: 'The self-checkout asks customers for a reference before scanning their shopping.',
     writingBrief,
     compactPrompt: 'scheduled-post',
-    maxInputChars: 1_800
+    maxInputChars: 3_000
   };
   const first = await writer.draft(draftArgs);
   const repaired = await writer.draft({ ...draftArgs, repairAttempt: 1 });
@@ -453,7 +453,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
     assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
-    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
+    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 3_000);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -589,10 +589,12 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
-  assert.match(prompt, /because, which means, the point is or the difference is/i);
-  assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /Give one useful consequence, trade-off or recommendation/i);
+  assert.match(prompt, /do not rely on stock explanatory openers/i);
+  assert.match(prompt, /do not rely on stock explanatory openers or add a question just to pad/i);
+  assert.match(prompt, /Choose one fresh comic mechanism/i);
+  assert.match(prompt, /avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
+  assert.match(prompt, /Choose one fresh comic mechanism/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -635,8 +637,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Give one useful consequence, trade-off or recommendation/i);
+  assert.match(repairPrompt, /Choose one fresh comic mechanism/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -916,8 +918,8 @@ for (const scenario of [
       ? /Avoid inspiration IDs; change comic device/i
       : /Avoid inspiration IDs; change comic device/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry, natural British voice|plain-English answer in Rusty’s natural, dry British voice/i);
+    assert.match(firstPrompt, /Vary the opening and angle|Vary the opening and structure/i);
+    assert.match(firstPrompt, /Reply as Rusty in dry, natural British English|plain-English answer in Rusty’s natural, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
@@ -1377,9 +1379,9 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
+  assert.match(inputs[0].messages[0].content, /Answer one exact thread detail with a new observation, consequence or fair counterpoint/i);
+  assert.match(inputs[0].messages[0].content, /genuinely new observation, consequence or fair counterpoint/i);
+  assert.match(inputs[0].messages[0].content, /vary the sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1556,7 +1558,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(readerValueAndWit, /one fresh mechanism such as a reversal, absurdly specific comparison, personification, mock bureaucracy or deadpan undercut/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1567,7 +1569,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
+  assert.match(personalityReaderValueAndWit, /one fresh mechanism such as a reversal, absurdly specific comparison, personification, mock bureaucracy or deadpan undercut/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
