@@ -66,7 +66,8 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
     "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
   assert.equal(sharp.maximum, 10);
-  assert.equal(sharp.total, 10);
+  assert.ok(sharp.total >= 8);
+  assert.ok(Object.values(sharp.scores).every(score => score >= 1));
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
