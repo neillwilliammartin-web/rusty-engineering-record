@@ -2896,7 +2896,9 @@ test('a grounded ambiguous force vector stays safely quarantined after one bound
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, false);
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'safe quarantine remains in the first-pass challenge denominator');
+  assert.equal(saved.at(-1)?.challengeSloPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
@@ -2935,7 +2937,9 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, false);
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'safe quarantine remains in the first-pass challenge denominator');
+  assert.equal(saved.at(-1)?.challengeSloPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
