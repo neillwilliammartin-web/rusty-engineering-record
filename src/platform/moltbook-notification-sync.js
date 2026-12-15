@@ -636,6 +636,7 @@ export function createMoltbookNotificationSynchronizer({
         commentsChecked: 0,
         commentPagesRead: 0,
         commentPagesRemaining: false,
+        publicCommentFallbacks: 0,
         notificationsSeen: 0,
         replyJobsCreated: 0,
         replyJobsResumed: 0,
@@ -875,72 +876,91 @@ export function createMoltbookNotificationSynchronizer({
         }
         let commentsResponse;
         let usedSavedNotificationFallback = false;
+        const commentReadOptions = {
+          sort: 'new',
+          limit: maxCommentsPerPost,
+          ...(typeof commentPageState?.cursor === 'string' && commentPageState.cursor
+            ? { cursor: commentPageState.cursor } : {})
+        };
         try {
-          commentsResponse = await readClient.getPostComments(currentPostId, {
-            sort: 'new',
-            limit: maxCommentsPerPost,
-            ...(typeof commentPageState?.cursor === 'string' && commentPageState.cursor
-              ? { cursor: commentPageState.cursor } : {})
-          });
+          commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
         } catch (error) {
-          const savedForPost = pendingNotificationsByPost.get(currentPostId) ?? [];
-          if (savedForPost.length > 0) {
-            // The comment API may be unavailable after a notification was already
-            // captured. Its durable record contains the original comment text,
-            // author, ID and timestamp, so process that known work without
-            // pretending the full thread scan succeeded.
-            usedSavedNotificationFallback = true;
-            commentsResponse = {
-              comments: savedForPost.map(saved => ({
-                id: saved.commentId,
-                content: saved.content,
-                author: { name: saved.authorName },
-                created_at: saved.receivedAt,
-                parent_id: saved.parentCommentId ?? null
-              }))
-            };
-            summary.warnings.push(`Could not refresh comments for post ${currentPostId}; processing only previously captured notifications.`);
-            summary.pendingWork.push(`New comments on post ${currentPostId} remain queued until the comment API is reachable.`);
-          } else {
-            const readFailure = [
-              error?.code ?? error?.name ?? 'unknown',
-              error?.endpoint ? 'endpoint=' + error.endpoint : null,
-              Number.isInteger(error?.status) ? 'http=' + error.status : null,
-              error?.platformError ? 'platformError=' + error.platformError : null,
-              error?.platformHint ? 'platformHint=' + error.platformHint : null,
-              Number.isInteger(error?.retryAttempts) ? 'retries=' + error.retryAttempts : null
-            ].filter(Boolean).join('; ');
-            summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
-            summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
-            let retryMarkerSaved = false;
-            if (typeof repository.setNotificationCommentPageState === 'function') {
-              try {
-                const retryState = {
-                  cursor: commentPageState?.cursor ?? null,
-                  processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
-                    ? [...commentPageState.processedCommentIds].slice(-500) : [],
-                  retry: true
-                };
-                await repository.setNotificationCommentPageState(currentPostId, retryState);
-                commentPageStates.set(currentPostId, retryState);
-                pendingCommentPagePostIds.add(currentPostId);
-                retryMarkerSaved = true;
-              } catch {
-                summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
-              }
+          let readError = error;
+          // Comment threads are public. If the authenticated GET fails only at
+          // the connection layer, retry the same page through the official
+          // unauthenticated endpoint; never forward the bearer token to a
+          // different host or weaken any write/verification safeguard.
+          if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+              [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
+              typeof readClient.getPublicPostComments === 'function') {
+            try {
+              commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
+              summary.publicCommentFallbacks += 1;
+              summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
+            } catch (publicError) {
+              readError = publicError;
             }
-            if (retryMarkerSaved && !isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
-              try {
-                await repository.setNotificationScanCursor(currentPostId);
-                lastCompletedPostId = currentPostId;
-              } catch {
-                summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
-                summary.postScanBlocked = true;
-                break;
+          }
+          if (!commentsResponse) {
+            const savedForPost = pendingNotificationsByPost.get(currentPostId) ?? [];
+            if (savedForPost.length > 0) {
+              // The comment API may be unavailable after a notification was already
+              // captured. Its durable record contains the original comment text,
+              // author, ID and timestamp, so process that known work without
+              // pretending the full thread scan succeeded.
+              usedSavedNotificationFallback = true;
+              commentsResponse = {
+                comments: savedForPost.map(saved => ({
+                  id: saved.commentId,
+                  content: saved.content,
+                  author: { name: saved.authorName },
+                  created_at: saved.receivedAt,
+                  parent_id: saved.parentCommentId ?? null
+                }))
+              };
+              summary.warnings.push(`Could not refresh comments for post ${currentPostId}; processing only previously captured notifications.`);
+              summary.pendingWork.push(`New comments on post ${currentPostId} remain queued until the comment API is reachable.`);
+            } else {
+              const readFailure = [
+                readError?.code ?? readError?.name ?? 'unknown',
+                readError?.endpoint ? 'endpoint=' + readError.endpoint : null,
+                Number.isInteger(readError?.status) ? 'http=' + readError.status : null,
+                readError?.platformError ? 'platformError=' + readError.platformError : null,
+                readError?.platformHint ? 'platformHint=' + readError.platformHint : null,
+                Number.isInteger(readError?.retryAttempts) ? 'retries=' + readError.retryAttempts : null
+              ].filter(Boolean).join('; ');
+              summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
+              summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
+              let retryMarkerSaved = false;
+              if (typeof repository.setNotificationCommentPageState === 'function') {
+                try {
+                  const retryState = {
+                    cursor: commentPageState?.cursor ?? null,
+                    processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
+                      ? [...commentPageState.processedCommentIds].slice(-500) : [],
+                    retry: true
+                  };
+                  await repository.setNotificationCommentPageState(currentPostId, retryState);
+                  commentPageStates.set(currentPostId, retryState);
+                  pendingCommentPagePostIds.add(currentPostId);
+                  retryMarkerSaved = true;
+                } catch {
+                  summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
+                }
               }
+              if (retryMarkerSaved && !isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
+                try {
+                  await repository.setNotificationScanCursor(currentPostId);
+                  lastCompletedPostId = currentPostId;
+                } catch {
+                  summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
+                  summary.postScanBlocked = true;
+                  break;
+                }
+              }
+              summary.postScanBlocked = true;
+              break;
             }
-            summary.postScanBlocked = true;
-            break;
           }
         }
         const commentPageResult = commentPage(commentsResponse);
