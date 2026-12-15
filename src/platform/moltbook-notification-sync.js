@@ -1182,7 +1182,10 @@ export function createMoltbookNotificationSynchronizer({
           if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
             existingJob = await repository.getJob(notification.replyJobId);
           }
-          if (!existingJob && !linkedJobProvided && !notification.replyJobId && typeof repository.getJob === 'function') {
+          if (!existingJob && standardJobId !== notification.replyJobId &&
+              typeof repository.getJob === 'function') {
+            // A stale linked id may coexist with the original deterministic job.
+            // Keep that fallback without re-reading valid joined jobs.
             existingJob = await repository.getJob(standardJobId);
           }
           let jobId = standardJobId;
