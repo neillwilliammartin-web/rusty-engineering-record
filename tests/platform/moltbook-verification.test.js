@@ -1938,7 +1938,7 @@ test('Rusty recovers a unique source-grounded operand without an extra correctio
   assert.equal(submissions, 1);
 });
 
-test('Rusty never exceeds one correction pass per independent parse', async () => {
+test('Rusty uses at most one correction pass across both independent parses', async () => {
   const solverPasses = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
@@ -1955,8 +1955,8 @@ test('Rusty never exceeds one correction pass per independent parse', async () =
   });
   const out = await handler({ success: true, data: { verification: c } });
   assert.equal(out.status, 'quarantined');
-  assert.deepEqual(solverPasses, [1, 2, 3, 4]);
-  assert.equal(out.verificationAttemptCount, 4);
+  assert.deepEqual(solverPasses, [1, 2, 3]);
+  assert.equal(out.verificationAttemptCount, 3);
   assert.equal(submissions, 0);
 });
 
@@ -3004,6 +3004,29 @@ test('one error-only solver response gets one bounded internal retry and never c
   assert.equal(saved.at(-1).challengeSloFirstPass, false,
     'a repaired model response must not be counted as a first-pair success');
   assert.equal(saved.at(-1).challengeSloRepairedPass, true);
+});
+
+test('two provider-error parses receive only one internal retry in total', async () => {
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'one-retry-total',
+    clock: () => Date.parse('2026-12-08T01:50:00Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return { _error: 'model-returned-error' };
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'one-retry-total', kind: 'comment' });
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2, 5]);
+  assert.equal(result.verificationAttemptCount, 3);
+  assert.equal(submissions, 0);
 });
 
 test('error response with empty operand placeholders is a model failure and not a numeric interpretation', async () => {
