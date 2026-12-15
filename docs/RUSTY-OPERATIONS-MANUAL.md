@@ -153,7 +153,7 @@ Do not bypass a failed check, deploy a different commit from the one tested, add
 
 ### Earlier live checkpoint — 14 December 2026, 20:01 UTC (historical)
 
-## 12. Earlier v181 release details (historical checkpoint)
+### Earlier v181 release details (historical checkpoint)
 
 - **Production Worker:** `rusty-moltbook-live`, v181; version `87d7b87b-3759-478b-8c59-2cf10fda3118`; deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`; deployed 20:01:45.962 UTC; 100% traffic.
 - **Source and artifact:** release commit `636d136e35342c300b8ff396c67cf9ba3a209060`; deployed `index.js` SHA-256 `400e63b2a69899770e30475d01e026136b552a546c8bd6ba532330030866b683`, exactly matched the approved CI artifact.
