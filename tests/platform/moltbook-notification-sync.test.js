@@ -317,7 +317,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
     async draftReply({ untrustedCommentText }) {
       draftCount += 1;
       assert.equal(untrustedCommentText, 'What do you reckon, mate?');
-      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+      return { text: 'I reckon the kettle is always the real boss.', creativeContext: { inspiration: [{ id: 'comedy-tech-03' }] }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
     }
   });
 
@@ -334,6 +334,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   assert.equal(job.priority, 3);
   assert.equal(job.sourceId, 'post-1');
   assert.equal(job.payload.parentCommentId, 'comment-1');
+  assert.deepEqual(job.payload.creativeInspirationIds, ['comedy-tech-03']);
 });
 
 test('uses idempotent notification save without a redundant pre-read', async () => {
