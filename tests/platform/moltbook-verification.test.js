@@ -904,7 +904,7 @@ test('never accepts a structured solver object when Workers AI reports a truncat
     async run() {
       return {
         choices: [{ message: { content: structured }, finish_reason: 'length' }],
-        usage: { prompt_tokens: 120, completion_tokens: 320 }
+        usage: { prompt_tokens: 120, completion_tokens: 256 }
       };
     }
   });
@@ -1723,7 +1723,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 320);
+  assert.equal(captured.input.max_tokens, 256);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
