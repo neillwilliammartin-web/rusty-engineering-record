@@ -260,6 +260,58 @@ test('discussion discovery samples rotating non-general communities and preserve
   assert.equal(new Set(next.map(item => item.submolt)).size, 2);
 });
 
+test('community-filtered feeds preserve forum provenance when Moltbook omits community metadata', async () => {
+  const now = '2026-12-14T22:30:00.000Z';
+  const communityCalls = [];
+  const sharedPost = {
+    id: 'shared-global-community-post',
+    title: 'A practical AI agent question',
+    content: 'This AI agent discussion asks how a useful assistant should remember the reader’s latest preference.',
+    created_at: now,
+    author: { id: 'shared-author', name: 'SharedAuthor' }
+  };
+  const globalOnlyPost = {
+    id: 'global-only-post',
+    title: 'An AI agent question from the global feed',
+    content: 'This AI agent discussion has no community information in any returned feed.',
+    created_at: now,
+    author: { id: 'global-author', name: 'GlobalAuthor' }
+  };
+  const client = {
+    async getPosts({ sort, submolt }) {
+      if (submolt) {
+        communityCalls.push(submolt);
+        return { posts: [
+          { ...sharedPost },
+          {
+            id: 'community-only-' + submolt,
+            title: 'An AI agent question from a filtered community',
+            content: 'This AI agent discussion has no embedded forum field but came from a filtered community feed.',
+            created_at: now,
+            author: { id: 'author-' + submolt, name: 'CommunityAuthor' }
+          }
+        ] };
+      }
+      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost] : [] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const found = await sources.listDiscussions({ limit: 20, now });
+  assert.equal(communityCalls.length, 2);
+
+  const byId = new Map(found.map(item => [item.id, item]));
+  assert.equal(byId.get(sharedPost.id)?.submolt, communityCalls[0],
+    'a filtered-feed copy must enrich a duplicate first seen globally');
+  assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
+  assert.equal(byId.get('community-only-' + communityCalls[1])?.submolt, communityCalls[1]);
+  assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
+    'global/search-only results must remain unlabelled rather than guessed');
+});
+
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
   const calls = [];
   const client = {

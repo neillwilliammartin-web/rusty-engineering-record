@@ -221,13 +221,35 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           return { posts: [] };
         }
       }));
-      const seenIds = new Set();
-      const posts = [...baseResponses, ...searchResponses, ...communityResponses].flatMap(postsFrom).filter(post => {
-        const id = post?.id ?? post?.post_id;
-        if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
-        seenIds.add(id);
-        return true;
-      }).sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
+      // Global feeds often omit forum metadata. Retain the requested community
+      // as provenance for posts returned by a community-filtered feed, including
+      // when an earlier global-feed copy of the same post won the first read.
+      // Never infer a forum for a post seen only in a global or search feed.
+      const postsById = new Map();
+      const addPosts = (response, requestedSubmolt = null) => {
+        for (const post of postsFrom(response)) {
+          const rawId = post?.id ?? post?.post_id;
+          if (typeof rawId !== 'string' || !rawId.trim()) continue;
+          const id = rawId.trim();
+          const observedSubmolt = submoltNameFrom(post);
+          const provenanceSubmolt = observedSubmolt ?? requestedSubmolt;
+          const existing = postsById.get(id);
+          if (!existing) {
+            postsById.set(id, !observedSubmolt && provenanceSubmolt
+              ? { ...post, submolt_name: provenanceSubmolt }
+              : post);
+          } else if (!submoltNameFrom(existing) && provenanceSubmolt) {
+            postsById.set(id, { ...existing, submolt_name: provenanceSubmolt });
+          }
+        }
+      };
+      for (const response of baseResponses) addPosts(response);
+      for (const response of searchResponses) addPosts(response);
+      for (let index = 0; index < communityResponses.length; index += 1) {
+        addPosts(communityResponses[index], selectedCommunities[index]);
+      }
+      const posts = [...postsById.values()]
+        .sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
       return posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
