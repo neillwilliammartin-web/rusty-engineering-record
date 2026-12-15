@@ -80,7 +80,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 256 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
-  // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
+  // Hard cap: 30 verification inference calls per UTC day. Each challenge starts with two independent parses; any bounded provider retry or repair consumes the same 30-call pool. Fifteen two-parse challenges is the theoretical maximum only when no retry or repair is needed; excess work remains held.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
   // Reserve one low-priority research recommendation separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
