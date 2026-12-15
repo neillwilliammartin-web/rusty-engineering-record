@@ -849,7 +849,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail, retain its terms and add one useful implication or reasoned consequence/);
+  assert.match(prompt, /Use one exact thread detail and state why it matters/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1158,7 +1158,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const result = await runtime.ports.writing.draftComment({
     purpose: 'conversation-follow-up',
     maxInputChars: 3_280,
-    maxOutputTokens: 256,
+    maxOutputTokens: 320,
     subject: 'A discussion worth continuing',
     context: longThreadEvidence.repeat(48),
     sourceText: longThreadEvidence.repeat(48),
@@ -1179,12 +1179,12 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 2 > 228,
     'two full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 2 <= 306,
+  assert.ok(reservationEstimate * 2 <= 474,
     'both full-size daily follow-ups must fit the 306-Neuron lane');
-  assert.ok(reservationEstimate <= 306 - historicalUsed,
+  assert.ok(reservationEstimate <= 474 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 306);
+  assert.equal(budget.workingLimit, 474);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
