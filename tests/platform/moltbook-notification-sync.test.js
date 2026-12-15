@@ -632,7 +632,6 @@ test('an overlong queued notification draft is held and replaced with one short 
   assert.equal(repository.jobs.get(replacementId).state, 'queued');
   assert.ok(repository.jobs.get(replacementId).payload.text.split(/\s+/u).length <= 25);
   assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
-  assert.equal(linkedJobLookups, 0, 'the pending notification query supplies its linked job without an N+1 D1 lookup');
 });
 
 test('an incomplete queued short reply is held and replaced with a complete short reply', async () => {
@@ -2460,6 +2459,7 @@ test('revisits a pending notification linked to a held replacement job even when
   assert.equal(repository.jobs.get(oldJobId).state, 'held');
   assert.equal(repository.jobs.get(replacementId).state, 'queued');
   assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(linkedJobLookups, 0, 'the pending notification query supplies its linked job without an N+1 D1 lookup');
 });
 
 
