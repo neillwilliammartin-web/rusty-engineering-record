@@ -752,12 +752,13 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     qE: 'new speed'
   };
   const structuredText = JSON.stringify(structured);
-  for (const message of [
-    { parsed: structured, content: structured },
-    { content: structured },
-    { content: { type: 'text', text: structuredText } },
-    { content: { content: { type: 'output_text', text: structuredText } } }
-  ]) {
+  const messages = [
+    { parsed: structured, content: structured, structuredPayload: true },
+    { content: structured, structuredPayload: true },
+    { content: { type: 'text', text: structuredText }, structuredPayload: false },
+    { content: { content: { type: 'output_text', text: structuredText } }, structuredPayload: false }
+  ];
+  for (const { structuredPayload: expectedStructuredPayload, ...message } of messages) {
     const solver = createWorkersAiChallengeSolver({
       async run() {
         return {
@@ -776,7 +777,7 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     assert.equal(parsed.bE, 'five metres per second');
     assert.equal(parsed.opE, 'slows by');
     assert.equal(parsed.qE, 'new speed');
-    assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+    assert.equal(parsed._responseDiagnostics.structuredPayloadFound, expectedStructuredPayload);
     assert.equal(parsed._responseDiagnostics.messageContentType, 'object');
     assert.ok(parsed._responseDiagnostics.messageContentKeys.length > 0);
   }
@@ -949,7 +950,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Re-parse source; correct once; return fresh JSON/iu);
+  assert.match(prompt, /Correct once from source; return fresh JSON/iu);
   assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
   assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.match(prompt, /return fresh JSON/iu);
