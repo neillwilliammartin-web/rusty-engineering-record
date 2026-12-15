@@ -154,7 +154,7 @@ test('legacy observation and non-resource paused states are not OFFLINE', async 
 });
 
 test('an expired daily resource lock no longer prevents ONLINE operation', async () => {
-  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', stoppedAt: '2026-12-12T16:29:42.912Z' });
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', resource: 'Cloudflare D1 daily row-read allowance', stoppedAt: '2026-12-12T16:29:42.912Z' });
   const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T00:05:00.000Z') });
   assert.equal(result, null);
 });
@@ -163,6 +163,7 @@ test('preflight does not unlock a current resource lock from a stale reset times
   const env = d1Row({
     mode: 'offline',
     stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
     stoppedAt: '2026-12-13T02:00:00.000Z',
     offUntil: '2026-12-13T00:00:00.000Z'
   });
@@ -171,8 +172,8 @@ test('preflight does not unlock a current resource lock from a stale reset times
   assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
 });
 
-test('missing resource-lock timestamps reach the scheduler for bounded normalization', async () => {
-  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted' });
+test('identified D1 locks with missing timestamps reach the scheduler for bounded normalization', async () => {
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', resource: 'Cloudflare D1 daily row-read allowance' });
   assert.equal(await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') }), null);
 });
 
