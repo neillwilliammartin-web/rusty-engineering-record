@@ -77,15 +77,15 @@ export function buildRecentStyleGuard(history = []) {
     ['because-led explanation', /\bbecause\b/u],
     ['means-led explanation', /\bmeans\b/u],
     ['which-means explanation', /\bwhich means\b/u],
-    ['not-x-but-y contrast', /\\bnot\\b.{0,60}\\bbut\\b/u]
+    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u]
   ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
   const openingRules = [
-    ['That-opening', /^that\\b/u, 2],
-    ['That bit about opening', /^that bit about\\b/u, 1],
-    ['Treating-opening', /^treating\\b/u, 2],
-    ['The point is opening', /^the point is\\b/u, 2],
-    ['The thing is opening', /^the thing is\\b/u, 2]
+    ['That-opening', /^that\b/u, 2],
+    ['That bit about opening', /^that bit about\b/u, 1],
+    ['Treating-opening', /^treating\b/u, 2],
+    ['The point is opening', /^the point is\b/u, 2],
+    ['The thing is opening', /^the thing is\b/u, 2]
   ];
   const avoidOpenings = openingRules
     .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold
