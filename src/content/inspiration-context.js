@@ -65,7 +65,11 @@ function getRecentHistory(history) {
 }
 
 export function buildRecentStyleGuard(history = []) {
-  const recent = (Array.isArray(history) ? history : []).slice(0, 10);
+  const recent = (Array.isArray(history) ? history : []).filter(item => {
+    const structure = clean(item?.structureKey ?? item?.structure).toLowerCase();
+    const category = clean(item?.category ?? item?.purpose).toLowerCase();
+    return (!structure && !category) || /comment|reply|follow-up/u.test(structure + ' ' + category);
+  }).slice(0, 10);
   const texts = recent.map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const countTerm = term => texts.filter(text => new RegExp('\b' + term + '\b', 'u').test(text)).length;
   const avoidTerms = ['daft', 'rubbish', 'nonsense']
