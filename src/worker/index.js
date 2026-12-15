@@ -40,9 +40,11 @@ function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
       ? nextUtcMidnight(stoppedAtMs)
       : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
     // Let the scheduler normalize and persist a bounded fallback reset when an
-    // explicit exhaustion marker has lost both timestamps.
-    if (!resetAt || Date.parse(resetAt) <= nowMs) return null;
-    if (state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit') {
+    // explicit exhaustion marker has lost both timestamps. Do not let an expired
+    // marker hide a separate valid AI lock recorded for the current UTC day.
+    if (!resetAt || Date.parse(resetAt) <= nowMs) {
+      if (!validAiQuotaLock) return null;
+    } else if (state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit') {
       return {
         resource: 'Cloudflare D1 daily row-read allowance',
         reason: 'Cloudflare D1 daily row-read allowance exhausted',
@@ -53,7 +55,7 @@ function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
       return {
         resource: 'Cloudflare Workers AI daily Neuron allowance',
         reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
-        resetAt
+        resetAt: expectedResetAt
       };
     }
     // Preserve a positively recorded legacy lock without guessing which
