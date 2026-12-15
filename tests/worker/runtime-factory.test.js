@@ -84,17 +84,20 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', '2026-12-07T23:00:00.000Z');
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 228);
-  assert.equal(researchBudget.workingLimit, 228);
+  assert.equal(researchBudget.dailyLimit, 114);
+  assert.equal(researchBudget.workingLimit, 114);
+  assert.equal(notificationRepairBudget.dailyLimit, 77);
+  assert.equal(notificationRepairBudget.workingLimit, 77);
   assert.equal(conversationBudget.dailyLimit, 426);
   assert.equal(conversationBudget.workingLimit, 426);
-  // All 200 core calls plus two separately reserved private recommendations
-  // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9722);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 278);
+  // The planned public workload, one bounded notification repair and one
+  // low-priority recommendation fit under Free with a protected reserve.
+  assert.equal(totalAiBudget.workingLimit, 9835);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 165);
   assert.equal(requests, 0);
 });
 
@@ -241,12 +244,12 @@ test('runtime persists a safe provider failure category without storing the raw 
 
 test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
   const outputs = [
-    'That queue is a proper wet biscuit, but fresh work should get priority.',
-    'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
+    'That queue’s a proper wet biscuit, but check the saved result, which means the same job won’t waste everyone’s afternoon.',
+    'I reckon the parser is a daft fortune teller, but check the source before it invents numbers.',
     'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
     'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
     'That queue is a proper stale start, but checking the saved result would settle the question.',
-    'Why does the team trust an old permission list without checking who still needs access?'
+    'Why does the team trust stale permissions when a quick check stops daft access?'
   ];
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({
@@ -256,7 +259,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+    clock: { now: () => '2026-12-14T08:00:00.000Z' },
+    enforceEditorialScore: true
   });
   await runtime.repository.saveJob({
     id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
@@ -287,18 +291,25 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   let savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
-  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment' && record.openingText === 'That queue’s a proper wet');
+  assert.equal(firstRecord?.openingText, 'That queue’s a proper wet');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloVersion, 3);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
+  assert.equal(firstRecord?.sloFinalPass, true);
+  assert.equal(firstRecord?.sloTargetMetric, 'first-pass-draft-quality');
+  assert.equal(firstRecord?.sloFinalPass, true);
+  assert.equal(firstRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(firstRecord?.sloTargetPercent, 99);
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
+  assert.ok(Number.isFinite(firstRecord?.editorialTotal), 'an accepted first-pass draft retains its five-category score');
+  assert.equal(firstRecord?.firstAttemptEditorialTotal, firstRecord?.editorialTotal);
+  assert.deepEqual(firstRecord?.firstAttemptEditorialScores, firstRecord?.editorialScores);
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -315,6 +326,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
+  assert.equal(latestRecord?.sloFinalPass, true);
+  assert.equal(latestRecord?.sloTargetMetric, 'first-pass-draft-quality');
+  assert.equal(latestRecord?.sloFinalPass, true);
+  assert.equal(latestRecord?.sloTargetMetric, 'first-pass-draft-quality');
   assert.equal(latestRecord?.sloTargetPercent, 99);
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
@@ -337,7 +352,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
   assert.match(thirdPrompt, /I reckon the parser is/u,
     'the latest accepted comment opening is supplied to the next writing prompt');
-  assert.match(thirdPrompt, /That queue is a proper/u,
+  assert.match(thirdPrompt, /That queue’s a proper wet/u,
     'the compact prompt includes older accepted material as part of the recent anti-repetition window');
   assert.match(thirdPrompt, /I reckon the parser is/u,
     'the compact prompt also includes the newest accepted opening');
@@ -356,12 +371,12 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(fourth.repairAttempts, 1);
   assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
     'the check catches a repeated opening from an older comment, not just the latest one');
-  assert.match(fourth.text, /^Why does the team/u);
+  assert.match(fourth.text, /^Why does the team trust stale permissions/u);
   assert.equal(aiCalls.length, 6);
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
     'the model receives the newest accepted opening');
-  assert.match(fourthPrompt, /That queue is a proper/u,
+  assert.match(fourthPrompt, /That queue’s a proper wet/u,
     'the four-comment prompt window retains older accepted material for anti-repetition');
   assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
     'the repair receives the rejected older-opening draft');
@@ -396,6 +411,23 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
+  const outcomes = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = outcomes.find(record => record.purpose === 'community-comment' && record.repairAttempts === 1);
+  assert.equal(outcome?.firstPass, false);
+  assert.equal(outcome?.sloPass, false);
+  assert.equal(outcome?.sloFirstPass, false);
+  assert.equal(outcome?.sloFinalPass, true);
+  assert.equal(outcome?.sloRepairedPass, true);
+  assert.equal(outcome?.sloTargetMetric, 'first-pass-draft-quality');
+  assert.equal(outcome?.sloPass, false);
+  assert.equal(outcome?.sloFirstPass, false);
+  assert.equal(outcome?.sloFinalPass, true);
+  assert.equal(outcome?.sloRepairedPass, true);
+  assert.equal(outcome?.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(outcome?.firstAttemptResponseDiagnostics?.failureClass, 'output-limit');
+  assert.equal(outcome?.firstAttemptResponseDiagnostics?.finishReason, 'length');
 });
 
 test('full runtime factory uses the configured GPT-OSS writer and settles the real D1 repository', async () => {
@@ -456,7 +488,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime leaves enough room for complete source-grounded verification JSON');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -594,8 +626,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the point distinctive with a dry observation or fair challenge when it fits/);
+  assert.ok(aiCalls[0].input.messages[0].content.includes('reader value (state the useful implication with because, which means, the point is or the difference is; a question alone is not enough)'));
+  assert.match(aiCalls[0].input.messages[0].content, /thread-specific cheeky observation, everyday comparison or dry punchline|thread-specific dry turn or fair contrast/);
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
@@ -846,7 +878,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Use one precise thread detail, retain its terms and add one useful implication or reasoned consequence/);
+  assert.match(prompt, /Use one precise thread detail and retain distinctive subject terms\. Add one clear reason, consequence or useful distinction/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1039,27 +1071,27 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
 });
 
-test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+test('one private recommendation and one notification repair fit inside the protected Free AI workload', async () => {
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
+  const perRecommendation = recommendationBudget.workingLimit;
   assert.equal(perRecommendation, 114);
 
-  for (let index = 0; index < 2; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
       'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
     );
     assert.equal(reserved.ok, true);
   }
-  const third = await runtime.repository.reserveUsage(
-    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+  const second = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
-  assert.equal(third.ok, false);
-  assert.equal(third.reason, 'exhausted');
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'exhausted');
 
   const coreBuckets = [
     'aiScheduledPosts',
@@ -1068,6 +1100,7 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiConversationReturns',
     'aiInitialDiscussionComments',
     'aiNotificationReplies',
+    'aiNotificationReplyRepairs',
     'aiVerificationChecks'
   ];
   for (const bucket of coreBuckets) {
@@ -1079,7 +1112,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9722);
+  assert.equal(total.committed, 9835);
   assert.equal(total.remaining, 0);
 });
 

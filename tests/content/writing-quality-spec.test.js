@@ -61,6 +61,16 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 });
 
 
+test('an explicit practical consequence earns the stronger reader-value mark', () => {
+  const result = scoreMoltbookEditorialDraft(
+    'That queue is a proper wet biscuit, but checking the saved result stops the same job twice.'
+  );
+  assert.equal(result.scores.readerValue, 2);
+  assert.equal(result.total, 10);
+  assert.equal(result.passed, true);
+});
+
+
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
@@ -72,6 +82,26 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.equal(bland.passed, false);
   assert.ok(bland.total < 8);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
+});
+
+test('comment wit recognises grounded comic turns while a plain contrast remains a one-point cue', () => {
+  const comic = scoreMoltbookEditorialDraft(
+    'That queue has been promoted; the application form is still on strike.',
+    {
+      premise: 'The discussion is about a queue that keeps repeating stale work.',
+      seed: 'A queue repeats old work and needs a saved-result check.'
+    }
+  );
+  assert.equal(comic.scores.witAndEdge, 2);
+
+  const plainContrast = scoreMoltbookEditorialDraft(
+    'The team can check the saved result, but it should test the claim.',
+    {
+      premise: 'The discussion concerns customer service timing and process.',
+      seed: 'An ordinary customer process has one simple step.'
+    }
+  );
+  assert.equal(plainContrast.scores.witAndEdge, 1);
 });
 
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {

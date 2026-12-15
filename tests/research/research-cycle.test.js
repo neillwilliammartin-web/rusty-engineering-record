@@ -271,7 +271,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('cheeky observation, everyday comparison or dry punchline')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
@@ -752,6 +752,111 @@ test('research queues a selective follow from repeated evidence without requirin
   assert.equal(profileReads, 1);
 });
 
+
+test('follow planning rejects candidates below the same minimum score enforced by the job creator', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...baseRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-15T03:15:00.000Z';
+  await repository.saveResearchRecord({
+    id: 'agent-candidate:low-score', kind: 'agent-candidate', lane: 'moltbook',
+    subjectId: 'agent-low', title: 'LowScore', score: 5, status: 'discovered',
+    createdAt: now,
+    evidencePosts: [
+      { id: 'low-post-1', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-low' },
+      { id: 'low-post-2', createdAt: '2026-12-14T11:00:00.000Z', authorId: 'agent-low' },
+      { id: 'low-post-3', createdAt: '2026-12-15T01:00:00.000Z', authorId: 'agent-low' }
+    ]
+  });
+  let profileReads = 0;
+  const sources = {
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) {
+      profileReads++;
+      return { agent: { id: 'agent-low', name, is_claimed: true, is_active: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now, settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources, repository, ownAgentName: 'Rusty', workProfile: 'b'
+  });
+  assert.equal(result.followJobsQueued, 0);
+  assert.equal(result.followPlanning.skipped.scoreTooLow, 1);
+  assert.equal(result.followPlanning.evidenceQualified, 0);
+  assert.equal(result.followPlanning.profilesChecked, 0);
+  assert.equal(result.followPlanning.candidatesEligible, 0);
+  assert.equal(result.followPlanning.candidatesHeld, 0);
+  assert.equal(profileReads, 0);
+  assert.equal(jobs.length, 0);
+});
+
+test('shared follow planning runs on Profile B when its schedule is due', async t => {
+  const { repository: researchRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...researchRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-15T03:15:00.000Z';
+  const posts = [
+    { id: 'profile-b-post-1', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
+    { id: 'profile-b-post-2', createdAt: '2026-12-14T11:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
+    { id: 'profile-b-post-3', createdAt: '2026-12-15T01:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' }
+  ];
+  await repository.saveResearchRecord({
+    id: 'agent-candidate:agent-b', kind: 'agent-candidate', lane: 'moltbook',
+    subjectId: 'agent-b', title: 'Beta', score: 20, status: 'discovered',
+    createdAt: now, evidencePosts: posts
+  });
+  let profileReads = 0;
+  const sources = {
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) {
+      profileReads++;
+      return { agent: { id: 'agent-b', name, is_claimed: true, is_active: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now, settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources, repository, ownAgentName: 'Rusty', workProfile: 'b'
+  });
+  assert.equal(result.followJobsQueued, 1, JSON.stringify(result.followPlanning));
+  assert.equal(result.followPlanning.status, 'checked');
+  assert.equal(result.followPlanning.jobsQueued, 1);
+  assert.equal(profileReads, 1);
+  assert.equal(jobs[0].kind, 'follow-agent');
+});
 
 test('follow planning skips an agent positively observed in the partial following feed', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);

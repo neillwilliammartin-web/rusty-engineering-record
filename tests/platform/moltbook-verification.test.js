@@ -373,7 +373,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
@@ -614,7 +614,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.match(prompt, /Rule: Force direction explicit/iu);
   assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
   assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
-  assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
+  assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -648,15 +648,48 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(prompts.length, 2);
   assert.equal(saved.at(-1).challengeSloEligible, true);
   assert.equal(saved.at(-1).challengeSloPass, true);
-  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFinalPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetMetric, 'first-pass-verification');
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloVersion, 4);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
-    assert.ok(prompt.includes('opE quotes the exact source cue or symbol for +, -, * or /.'));
-    assert.match(prompt, /valid only for the same named source/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25).'));
+    assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
+    assert.match(prompt, /require the same named source/iu);
+    assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25); factor of N means multiply; “total” alone is not an operation cue.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
+});
+
+test('a successful challenge after one correction is a final pass but not a first-pass SLO success', async () => {
+  const rejectedFirst = { ...s, confidence: 0.5 };
+  const saved = [];
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'first-pass-slo-repair-test',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? rejectedFirst : s;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'repaired-first-pass-slo' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2, 3]);
+  assert.equal(submissions, 1);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, false, 'the 99 percent objective requires the original two parses to pass');
+  assert.equal(saved.at(-1).challengeSloFirstPass, false);
+  assert.equal(saved.at(-1).challengeSloFinalPass, true, 'the successful corrected answer remains visible as a recovery');
+  assert.equal(saved.at(-1).challengeSloRepairedPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetMetric, 'first-pass-verification');
 });
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
@@ -702,7 +735,7 @@ test('challenge solver extracts structured text responses and records bounded re
     }
   });
   const parsed = await solver(c.challenge_text, { pass: 1 });
-  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandA, 20, JSON.stringify(parsed._responseDiagnostics ?? parsed));
   assert.equal(parsed._responseDiagnostics.messageContentType, 'array');
   assert.equal(parsed._responseDiagnostics.rawResponseLength, raw.length);
   assert.equal(parsed._responseDiagnostics.parseFailed, false);
@@ -751,10 +784,14 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     opE: 'slows by',
     qE: 'new speed'
   };
-  for (const message of [
-    { parsed: structured, content: structured },
-    { content: structured }
-  ]) {
+  const structuredText = JSON.stringify(structured);
+  const messages = [
+    { parsed: structured, content: structured, structuredPayload: true },
+    { content: structured, structuredPayload: true },
+    { content: { type: 'text', text: structuredText }, structuredPayload: false },
+    { content: { content: { type: 'output_text', text: structuredText } }, structuredPayload: false }
+  ];
+  for (const { structuredPayload: expectedStructuredPayload, ...message } of messages) {
     const solver = createWorkersAiChallengeSolver({
       async run() {
         return {
@@ -774,68 +811,19 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
     assert.equal(parsed.opE, 'slows by');
     assert.equal(parsed.qE, 'new speed');
     assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+    assert.equal(parsed._responseDiagnostics.structuredPayloadDirect, expectedStructuredPayload, JSON.stringify(parsed._responseDiagnostics));
     assert.equal(parsed._responseDiagnostics.messageContentType, 'object');
+    assert.ok(parsed._responseDiagnostics.messageContentKeys.length > 0);
   }
-});
-
-test('uses GPT-OSS numeric_confidence when the parallel confidence object carries no numeric score', async () => {
-  const structured = {
-    operandA: { value: 20, unit: 'metres per second' },
-    operandB: { amount: 5, unit: 'metres per second' },
-    operator: '-',
-    confidence: { explanation: 'Two independent source-grounded values were found.' },
-    numeric_confidence: '99%',
-    aE: { quote: 'twenty metres per second' },
-    bE: { quote: 'five metres per second' },
-    opE: 'slows by',
-    qE: 'What is the new speed?'
-  };
-  const prompts = [];
-  const aiSolver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
-      prompts.push(request.messages[0].content);
-      return { response: JSON.stringify(structured), usage: { prompt_tokens: 40, completion_tokens: 50 } };
+  const ambiguousSolver = createWorkersAiChallengeSolver({
+    async run() {
+      return { choices: [{ message: { content: {
+        type: 'text', text: structuredText, output_text: JSON.stringify({ ...structured, operandA: 21 })
+      } } }] };
     }
   });
-  const submissions = [];
-  const saved = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
-    solveChallenge: async (_text, { pass }) => aiSolver(c.challenge_text, { pass }),
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, init) => {
-      submissions.push(JSON.parse(init.body));
-      return response({ success: true, content_type: 'post', content_id: 'numeric-confidence-alias' });
-    }
-  });
-  const result = await handler({ success: true, data: { verification: c } });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(prompts.length, 2, 'both independent model parses remain mandatory');
-  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
-  assert.equal(saved.at(-1).challengeSloEligible, true);
-  assert.equal(saved.at(-1).challengeSloPass, true);
-  assert.equal(saved.at(-1).challengeSloFirstPass, true);
-  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
-  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
-});
-
-test('rejects conflicting or multiply-valued numeric_confidence rather than choosing a score', async () => {
-  const base = {
-    operandA: 20, operandB: 5, operator: '-', aE: 'twenty metres per second',
-    bE: 'five metres per second', opE: 'slows by', qE: 'new speed'
-  };
-  for (const confidenceFields of [
-    { confidence: { score: 0.98 }, numeric_confidence: 0.99 },
-    { confidence: { score: 0.98, probability: 0.97 }, numeric_confidence: 0.99 },
-    { confidence: { score: 0.99 }, numeric_confidence: 0.97, numericConfidence: 0.99 }
-  ]) {
-    const solver = createWorkersAiChallengeSolver({
-      async run() { return { response: JSON.stringify({ ...base, ...confidenceFields }) }; }
-    });
-    const parsed = await solver(c.challenge_text, { pass: 1 });
-    assert.equal(parsed.confidence, null, JSON.stringify(parsed._solverValueShapes));
-  }
+  const ambiguous = await ambiguousSolver(c.challenge_text, { pass: 1 });
+  assert.equal(ambiguous._parseFailed, true, 'conflicting object text envelopes are not selected by convenience');
 });
 
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
@@ -996,10 +984,9 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('qE quotes the exact final question.'));
+  assert.match(prompt, /Re-parse source; correct once; return fresh JSON/iu);
+  assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
 
@@ -1086,19 +1073,25 @@ test('failed answer is not retried',async()=>{
 });
 
 
-test('repairs one ungrounded operation phrase from the unique explicit source cue', async () => {
+test('repairs one ungrounded operation phrase without counting it as first-pass success', async () => {
  const calls=[];
  const passes=[];
+ const saved=[];
  const unsupported={...s,opE:'some unrelated wording'};
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async(_text,{pass})=>{passes.push(pass);return pass===1?s:pass===2?unsupported:s;},
+   saveAttempt:async record=>{saved.push(record);return true;},
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
- assert.deepEqual(passes,[1,2]);
+ assert.deepEqual(passes,[1,2,4]);
  assert.equal(calls.length,1);
  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
- assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+ assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
+ assert.equal(out.verificationAttempts.at(-1).acceptedByLocalChecks,true);
+ assert.equal(saved.at(-1).challengeSloFirstPass,false);
+ assert.equal(saved.at(-1).challengeSloFinalPass,true);
+ assert.equal(saved.at(-1).challengeSloRepairedPass,true);
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
@@ -1117,20 +1110,24 @@ test('replaces an unsupported operand quote only with the unique source-grounded
 
 test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
  let prompt='';
+ let requestSeen;
  const solver=createWorkersAiChallengeSolver({async run(_model,request){
+   requestSeen = request;
    prompt=request.messages[0].content;
    return {response:JSON.stringify(s)};
  }});
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
+ assert.equal(requestSeen.response_format, undefined);
+ assert.ok(prompt.includes('JSON only: finite numeric operands; operator + - * /; numeric confidence under exact key "confidence"; string aE/bE/opE/qE; no nested objects.'));
  assert.match(prompt,/distractor/iu);
- assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
+ assert.ok(prompt.includes('Add/subtract only compatible dimensions. Multiply explicit units only for a requested product'));
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('Require one complete, unambiguous cue; ignore names and partial OCR.'));
+ assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+ assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -1156,17 +1153,17 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns'));
- assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
+ assert.ok(prompt.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('quote full number phrases, units and counted nouns in aE/bE'));
+ assert.ok(prompt.includes('Add/subtract only compatible dimensions. Multiply explicit units only for a requested product'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
- assert.ok(prompt.includes('qE quotes the exact final question. opE quotes the exact source cue or symbol for +, -, * or /.'));
+ assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
  assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
- assert.match(prompt, /Factor of N means multiply/u);
+ assert.match(prompt, /factor of N means multiply/iu);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
- assert.match(prompt, /finite, source-grounded numeric operands/u);
+ assert.match(prompt, /finite source-grounded numeric operands/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1180,7 +1177,7 @@ test('verification solver stays within the 2,200-character prompt budget at maxi
  } });
  assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
  assert.equal(calls, 0);
- const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
+ const parsed = await solver('x'.repeat(400), { pass: 2 });
  assert.equal(parsed.operandA, 20);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
  assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
@@ -1460,7 +1457,7 @@ test('replays the exact quarantined scalar-force challenge without owner interve
   assert.equal(submittedAnswer, '45.00');
 });
 
-test('replaces an ungrounded operation phrase when the model chose the right operator', async () => {
+test('corrects an ungrounded operation phrase via bounded parses while preserving first-pass accounting', async () => {
   const challenge = 'A] lOoBsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const solution = {
     operandA: 50, operandB: 25, operator: '+', confidence: 0.99,
@@ -1469,6 +1466,7 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   };
   const passes = [];
   let submittedAnswer = null;
+  const saved=[];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
@@ -1476,6 +1474,7 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
       passes.push(pass);
       return pass <= 2 ? { ...solution } : { ...solution, opE: 'gains' };
     },
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async (_url, init) => {
       submittedAnswer = JSON.parse(init.body).answer;
       return response({ success: true });
@@ -1483,9 +1482,14 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], 'unique source cue repairs both parses without further model calls');
+  assert.deepEqual(passes, [1, 2, 3, 4], 'both invalid original parses require one bounded correction each');
   assert.equal(submittedAnswer, '75.00');
-  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,false);
+  assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
+  assert.ok(out.verificationAttempts.slice(2).every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass,false);
+  assert.equal(saved.at(-1).challengeSloFinalPass,true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass,true);
 });
 
 test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
@@ -1647,11 +1651,12 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 256);
-  assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
+  assert.equal(captured.input.max_tokens, 320);
+  assert.match(captured.input.messages[0].content, /finite source-grounded numeric operands/u);
+  assert.match(captured.input.messages[0].content, /exact key "confidence"/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
+  assert.match(captured.input.messages[0].content, /quote full number phrases, units and counted nouns in aE\/bE/u);
+  assert.ok(captured.input.messages[0].content.includes('Use two finite source-grounded numeric operands; quote full number phrases, units and counted nouns in aE/bE. Never use a unit or dimension alone.'));
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -1757,7 +1762,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       // The deterministic local evidence layer must recover only the wording
       // actually present in the source challenge.
       solution: { operandA: 50, operandB: 22, operator: '-', confidence: 0.99 },
-      answer: '28.00'
+      expectedStatus: 'quarantined'
     },
     {
       name: 'force reduction expressed as reduces force by',
@@ -1793,7 +1798,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
       solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
         aE: 'ThIrTy^ FiVe/ nEu-ToNs', bE: 'TwElVe< nEu-ToNs', opE: 'AdDs-', qE: 'WhAt] Is^ ToTaL/ FoRcE?' },
-      answer: '47.00'
+      expectedStatus: 'quarantined'
     },
     {
       name: 'speed reduction inherits metres-per-minute units from the established speed',
@@ -1831,9 +1836,11 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     const out = await handler({ success: true, data: { verification: {
       ...c, challenge_text: item.challenge
     } } });
-    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out));
-    assert.equal(submissions, 1, item.name);
-    assert.equal(submittedAnswer, item.answer, item.name);
+    const expectedStatus = item.expectedStatus ?? 'verified';
+    assert.equal(out.status, expectedStatus, item.name + ': ' + JSON.stringify(out));
+    assert.equal(submissions, expectedStatus === 'verified' ? 1 : 0, item.name);
+    if (expectedStatus === 'verified') assert.equal(submittedAnswer, item.answer, item.name);
+    else assert.equal(out.reason, item.expectedReason ?? 'force-direction-ambiguous', item.name);
   }
 });
 
@@ -2541,8 +2548,9 @@ test('replays the captured added claw force as a total', { timeout: 15000 }, asy
     opE: 'aDdS',
     qE: 'ToTaL FoRcE'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '64.00');
+  assert.equal(replay.result.status, 'quarantined', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.result.reason, 'force-direction-ambiguous');
+  assert.equal(replay.submissions.length, 0);
 });
 
 test('replays the captured noisy speed increase with a source-grounded inherited unit', { timeout: 15000 }, async () => {
@@ -2652,14 +2660,15 @@ test('uses accepted submission time for the documented five-minute expiry when e
 test('recovers grounded Newton and force evidence from live Moltbook OCR spellings without guessing', async () => {
   const cases = [
     {
-      name: 'grabs away reduces force',
+      name: 'grabs away without explicit direction is held',
       challenge: 'ThE] ClAw^ FoRcE- Of- ThE lOo.oBbSsStErRr~ Is FIfTy {NeUwToNs} BuT| ThE OtHeR ClAw/ GrAbS- aWaY tWeNtY tWo <NeUwToNs>, WhAt Is ThE ToTaL- FoRcE?',
       solution: {
         operandA: 50, operandB: 22, operator: '-', confidence: 1,
         aE: 'Fifty Newtons', bE: 'Twenty two Newtons',
         opE: 'grabs away', qE: 'What Is The Total Force?'
       },
-      answer: '28.00'
+      expectedStatus: 'quarantined',
+      expectedReason: 'force-direction-ambiguous'
     },
     {
       name: 'explicit scalar multiplication of force',
@@ -2693,10 +2702,17 @@ test('recovers grounded Newton and force evidence from live Moltbook OCR spellin
         expires_at: '2026-12-13T08:30:00Z'
       } }
     });
-    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    if (item.expectedStatus === 'quarantined') {
+      assert.equal(out.status, 'quarantined', item.name + ': a second claw without stated vector direction must be held');
+      assert.equal(out.reason, 'force-direction-ambiguous', item.name);
+      assert.equal(submitted, null, item.name + ': ambiguous vectors must never be submitted');
+      assert.equal(out.verificationAttempts.every(attempt => attempt.localCheckFailures?.includes('force-direction-ambiguous')), true, item.name);
+    } else {
+      assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+      assert.equal(submitted, item.answer, item.name);
+      assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
+    }
     assert.equal(solveCalls, 2, item.name);
-    assert.equal(submitted, item.answer, item.name);
-    assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
   }
 });
 
@@ -2811,10 +2827,10 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /finite, source-grounded numeric operands/u);
-  assert.match(prompt, /including OCR-noisy words, units and counted nouns/u);
-  assert.ok(prompt.includes('Never use a unit or dimension label alone.'));
-  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
+  assert.match(prompt, /finite source-grounded numeric operands/u);
+  assert.match(prompt, /quote full number phrases, units and counted nouns in aE\/bE/u);
+  assert.ok(prompt.includes('Never use a unit or dimension alone.'));
+  assert.ok(prompt.includes('scalar counts may multiply one physical quantity.'));
 });
 
 
@@ -2848,25 +2864,109 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
       'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
     ] }] }]
   });
-  assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
-  assert.ok(prompt.includes('total alone is not an operation cue'));
+  assert.ok(prompt.includes('quote full number phrases, units and counted nouns in aE/bE'));
+  assert.ok(prompt.includes('“total” alone is not an operation cue'));
+});
+
+test('normalizes the Workers AI numeric_confidence alias without relaxing confidence validation', async () => {
+  const answer = {
+    operandA: 32,
+    operandB: 7,
+    operator: '+',
+    numeric_confidence: { score: 0.99 },
+    aE: 'ThIrTy TwO',
+    bE: 'SeVeN',
+    opE: 'AdDs',
+    qE: 'WhAt Is ToTaL FoRcE?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(answer) }; }
+  });
+  const parsed = await solver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.operandA, 32);
+  assert.equal(parsed.operandB, 7);
+});
+
+test('uses the numeric confidence alias when the generic confidence object is ambiguous and rejects conflicting values', async () => {
+  const answer = {
+    operandA: 32, operandB: 7, operator: '+',
+    confidence: { label: 'high', source: 'model estimate' },
+    numeric_confidence: { value: 0.99 },
+    aE: 'thirty two newtons', bE: 'seven newtons',
+    opE: 'adds', qE: 'What is total force?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(answer) }; }
+  });
+  const parsed = await solver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(parsed.confidence, 0.99);
+  const conflictingSolver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify({ ...answer, confidence: 0.97 }) }; }
+  });
+  const conflicting = await conflictingSolver('A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?');
+  assert.equal(conflicting.confidence, null, 'conflicting confidence fields must hold rather than select the more convenient value');
+  assert.equal(conflicting._solverValueShapes.confidenceConflict, true);
+});
+
+test('a grounded ambiguous force vector stays safely quarantined after one bounded correction to a truncated second parse', async () => {
+  const challengeText = 'A lobster claw exerts thirty two newtons and another claw adds seven newtons. What is total force?';
+  const passes = [];
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-force-truncated-second-pass',
+    clock: () => Date.parse('2026-12-15T03:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? {
+        operandA: 32, operandB: 7, operator: '+', numeric_confidence: 0.99,
+        aE: 'thirty two newtons', bE: 'seven newtons', opE: 'adds',
+        qE: 'What is total force?'
+      } : {
+        operandA: null, operandB: null, operator: '+',
+        aE: null, bE: null, opE: null, qE: null
+      };
+    },
+    saveAttempt: async record => { saved.push(record); },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force vectors must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_force_truncated_second_pass',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'a valid safe quarantine counts as a first-pass miss, not a pass');
+  assert.equal(saved.at(-1)?.challengeSloPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFinalPass, false);
+  assert.equal(saved.at(-1)?.challengeSloTargetMetric, 'first-pass-verification');
+  assert.equal(saved.at(-1)?.challengeSloVersion, 4);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
   const challengeText = "A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] umm] ~] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeOwOtOnS] {] -] WhAaT] IiS] ThE] ToTaAal] FoRrCe] < > ?";
   const interpretation = {
-    operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
+    operandA: 32, operandB: 17, operator: '+', numeric_confidence: 0.99,
     aE: 'ThIrTy] TwOo] NeOwOtOnS',
     bE: 'SeVeNtEeN] NeOwOtOnS',
     opE: 'ToTaAal] FoRrCe',
     qE: 'WhAaT] IiS] ThE] ToTaAal] FoRrCe'
   };
   const passes = [];
+  const saved = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-live-lobster-ocr-force',
     clock: () => Date.parse('2026-12-14T14:16:00.000Z'),
     solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    saveAttempt: async record => { saved.push(record); },
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'post', content_id: 'offline-live-lobster-ocr-force' });
@@ -2881,10 +2981,14 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
     }
   } });
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.reason, 'force-direction-ambiguous');
   assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
+  assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'a valid safe quarantine counts as a first-pass miss, not a pass');
+  assert.equal(saved.at(-1)?.challengeSloPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));

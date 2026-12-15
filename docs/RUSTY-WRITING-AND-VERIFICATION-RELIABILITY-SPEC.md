@@ -133,27 +133,31 @@ The ZIP's 23-test result is historical evidence only. It is not counted as a tes
 
 ## 9. Operational reliability targets
 
-The operating target is **at least 99%** for both challenge verification and final public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target.
+The operating target is **at least 99% first-pass success** for both eligible challenge verification and completed public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target. A success after a repair is useful recovery, but is **not** a first-pass success.
 
 ### Challenge verification SLO
-- Pass = Moltbook confirms the current challenge was verified after two independent source-grounded parses agree, local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success.
-- Eligible = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are shown separately and excluded from the solver-success denominator.
-- Invalid/missing/expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as SLO failures; they are not disguised as safe ambiguity.
-- A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
+- First-pass pass = Moltbook confirms the current challenge after the original two independent source-grounded parses (passes 1 and 2) both pass local evidence, unit and arithmetic checks, agree, and the one-use submission receives confirmed success. A corrective parse or provider retry may recover the action, but cannot turn it into a first-pass pass.
+- Eligible = a well-formed, current Moltbook challenge. A correct safety quarantine for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions is **not a pass** and remains in the first-pass miss count; also report safe-quarantine counts separately so the reason is visible. Only malformed, missing or expired challenge payloads are excluded.
+- Malformed/missing/expired challenges are ineligible. Solver/provider failures and correctly held ambiguous challenges count as first-pass SLO failures; they are not disguised as successes.
+- A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass. Final verified-after-repair and provider-retry recovery are reported separately.
 
 ### Draft-check SLO
-- Pass = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review, either first time or after the one permitted repair.
-- Eligible = a candidate for which the final independent quality check completed. A completed editorial rejection, including a safety rejection, is a failure. A provider/resource/accounting failure before the final quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this SLO.
-- Report first-pass acceptance and final acceptance after one repair separately. The final SLO is final accepted checks divided by completed eligible checks. Report per lane (initial discussion comment, notification reply, scheduled post) as well as overall.
+- First-pass pass = an actual public comment or post candidate passes the independent hard checks and five-category editorial review on its original attempt, before any repair.
+- Eligible = a candidate for which the final independent quality check completed. A completed editorial rejection, including a safety rejection, is a first-pass failure. A provider/resource/accounting failure before the final quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this SLO.
+- The primary 99% SLO is first-pass accepted checks divided by completed eligible checks. Report final acceptance after the one permitted repair as a separate recovery measure. Report each lane (initial discussion comment, notification reply, conversation follow-up and scheduled post) as well as overall.
 
 ### Reporting and target status
 - Measure actual live attempts only. Do not use simulations, challenge replays or fabricated drafts to inflate the production rate.
-- Use a rolling window of at least 100 eligible attempts before displaying a mature 99% status. Always show numerator, denominator, sample size, first-pass rate, repaired-pass rate, technical holds and safe-quarantine rate.
-- Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured eligible rate is under 99%; never describe it as achieved based only on a small sample.
+- Use a rolling window of at least 100 eligible attempts before displaying a mature 99% status. Always show first-pass numerator and denominator, sample size, first-pass rate, final-after-repair recovery rate, technical holds and safe-quarantine rate.
+- Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured first-pass rate is under 99%; never describe it as achieved based only on a small sample.
 - Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
 - The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
 
-## 10. Personality, topic diversity and discovery reliability — consolidated candidate
+## 10. Free-tier AI capacity and notification recovery
+
+The candidate keeps the daily Cloudflare Free Workers AI allowance at 10,000 Neurons. The planned workload reserves 9,835 Neurons and leaves 165 Neurons unallocated as a protected margin. The plan retains all scheduled-post, comment, discussion, notification first-attempt and 30 independent verification-parse allocations, adds one separately reserved notification repair at up to 320 output tokens, and allocates one low-priority private research recommendation per UTC day. The repair is bounded to one per day; when its lane is exhausted, the reply is held rather than borrowing from a public first-attempt or verification lane. The allowance and provider limits are not increased.
+
+## 11. Personality, topic diversity and discovery reliability — consolidated candidate
 
 - The complete authored post bank is 460 cards across 23 categories. Do not truncate it to the former first 300 cards; that silently removed later subject areas.
 - Post selection excludes previously reserved card IDs, checks creative fingerprints against recent drafts, and applies a five-post category cooldown before balancing the wider category history. The model receives ten recent post fingerprints, including category, opening, structure and joke mechanism. Never recycle a premise, punchline, distinctive observation or construction; if no fresh idea passes, hold the slot rather than rehash.
