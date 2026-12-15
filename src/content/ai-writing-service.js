@@ -512,6 +512,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   if (!compactMode && Array.isArray(source.successfulExamples)) {
     compact.successfulExamples = source.successfulExamples
       .filter(item => item?.publicationConfirmed === true &&
+        item?.profileListed === true && item?.renderedListed !== false &&
+        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(item?.profileReadbackSource) &&
         ['verified', 'not-required'].includes(item?.verificationStatus))
       .slice(0, 3).map(item => ({
         tier: item?.tier === 'gold' ? 'gold' : 'silver',
