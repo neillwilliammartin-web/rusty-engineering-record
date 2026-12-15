@@ -396,6 +396,14 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
+  const outcomes = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = outcomes.find(record => record.purpose === 'community-comment' && record.repairAttempts === 1);
+  assert.equal(outcome?.firstPass, false);
+  assert.equal(outcome?.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(outcome?.firstAttemptResponseDiagnostics?.failureClass, 'output-limit');
+  assert.equal(outcome?.firstAttemptResponseDiagnostics?.finishReason, 'length');
 });
 
 test('full runtime factory uses the configured GPT-OSS writer and settles the real D1 repository', async () => {
