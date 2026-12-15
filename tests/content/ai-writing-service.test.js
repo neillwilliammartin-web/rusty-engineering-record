@@ -900,7 +900,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /follow recentStyleGuard without synonym swaps/i
+      ? /Respect recentStyleGuard: avoid listed terms, frames and openings; change the thought, not synonyms/i
       : /Respect recentStyleGuard: avoid listed terms, frames and openings; do not swap in near-synonyms; change the thought, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Vary the opening/i);
@@ -1359,11 +1359,11 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Reply directly in Rusty’s dry, natural British voice/);
-  assert.match(inputs[0].messages[0].content, /add one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry, natural British voice/);
+  assert.match(inputs[0].messages[0].content, /one exact thread detail and a useful consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening and sentence shape/i);
-  assert.ok(inputs[1].messages[0].content.includes('Repair once; keep the original point and answer the last message directly.'));
+  assert.match(inputs[0].messages[0].content, /Vary the opening and angle/i);
+  assert.ok(inputs[1].messages[0].content.includes('Repair once; keep the point.'));
   assert.match(inputs[1].messages[0].content, /add one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair once; keep the original point/u);
@@ -1519,7 +1519,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /on serious topics, be useful and gentle/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
-  assert.match(prompt, /One 8–18-word sentence (max 25)/i);
+  assert.match(prompt, /one original 8–18-word sentence, never more than 25 words/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
