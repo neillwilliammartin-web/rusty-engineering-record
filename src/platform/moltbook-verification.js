@@ -1297,7 +1297,7 @@ function normalizeChallengeSolverOutput(value) {
   const solverValueShapes = item._solverValueShapes ?? {
     operandA: solverValueShape(rawOperandA, operandKeys),
     operandB: solverValueShape(rawOperandB, operandKeys),
-    confidence: solverValueShape(item.confidence, confidenceKeys)
+    confidence: solverValueShape(confidenceRaw, confidenceKeys)
   };
   return {
     ...item,
