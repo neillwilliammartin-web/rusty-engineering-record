@@ -648,8 +648,11 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(prompts.length, 2);
   assert.equal(saved.at(-1).challengeSloEligible, true);
   assert.equal(saved.at(-1).challengeSloPass, true);
-  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFinalPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetMetric, 'first-pass-verification');
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloVersion, 4);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question. opE: exact source cue/symbol for + - * /; one clear cue only; ignore names/partial OCR.'));
@@ -2896,9 +2899,12 @@ test('a grounded ambiguous force vector stays safely quarantined after one bound
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'safe quarantine remains in the first-pass challenge denominator');
+  assert.equal(saved.at(-1)?.challengeSloEligible, false, 'safe quarantine is reported separately, not counted as a solver attempt');
   assert.equal(saved.at(-1)?.challengeSloPass, false);
   assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
+  assert.equal(saved.at(-1)?.challengeSloFinalPass, false);
+  assert.equal(saved.at(-1)?.challengeSloTargetMetric, 'first-pass-verification');
+  assert.equal(saved.at(-1)?.challengeSloVersion, 4);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
@@ -2937,7 +2943,7 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1)?.challengeSloEligible, true, 'safe quarantine remains in the first-pass challenge denominator');
+  assert.equal(saved.at(-1)?.challengeSloEligible, false, 'safe quarantine is reported separately, not counted as a solver attempt');
   assert.equal(saved.at(-1)?.challengeSloPass, false);
   assert.equal(saved.at(-1)?.challengeSloFirstPass, false);
   assert.ok(result.verificationAttempts.every(attempt =>
