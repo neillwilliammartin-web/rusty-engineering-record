@@ -67,32 +67,29 @@ function getRecentHistory(history) {
 export function buildRecentStyleGuard(history = []) {
   const recent = (Array.isArray(history) ? history : []).slice(0, 10);
   const texts = recent.map(item => clean(item?.text).toLowerCase()).filter(Boolean);
-  const draftTexts = recent.filter(item => item?.category === 'initial-discussion-comment')
-    .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
-  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
-    .filter(term => countTerm(term) >= 2 || draftTexts.some(text => new RegExp('\\b' + term + '\\b', 'u').test(text)));
+  const avoidTerms = ['daft', 'rubbish', 'nonsense']
+    .filter(term => countTerm(term) >= 2);
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
   const avoidFrames = [
-    ['because-led explanation', /\bbecause\b/u],
-    ['means-led explanation', /\bmeans\b/u],
-    ['which-means explanation', /\bwhich means\b/u],
-    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u]
-  ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
+    ['because-led explanation', /\\bbecause\\b/u, 3],
+    ['means-led explanation', /\\bmeans\\b/u, 3],
+    ['which-means explanation', /\\bwhich means\\b/u, 2],
+    ['not-x-but-y contrast', /\\bnot\\b.{0,60}\\bbut\\b/u, 3]
+  ].filter(([, pattern, threshold]) => countFrame(pattern) >= threshold)
     .map(([label]) => label);
   const openingRules = [
-    ['That-opening', /^that\b/u, 2],
-    ['That bit about opening', /^that bit about\b/u, 1],
-    ['Treating-opening', /^treating\b/u, 2],
-    ['The point is opening', /^the point is\b/u, 2],
-    ['The thing is opening', /^the thing is\b/u, 2]
+    ['That-opening', /^that\\b/u, 3],
+    ['That bit about opening', /^that bit about\\b/u, 2],
+    ['Treating-opening', /^treating\\b/u, 3],
+    ['The point is opening', /^the point is\\b/u, 3],
+    ['The thing is opening', /^the thing is\\b/u, 3]
   ];
   const avoidOpenings = openingRules
-    .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold
-      || draftTexts.some(text => pattern.test(text)))
+    .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold)
     .map(([label]) => label);
   return Object.freeze({
-    window: 10,
+    window: Math.min(10, texts.length),
     avoidTerms: Object.freeze(avoidTerms),
     avoidFrames: Object.freeze(avoidFrames),
     avoidOpenings: Object.freeze(avoidOpenings)
