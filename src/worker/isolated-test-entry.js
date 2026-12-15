@@ -1,7 +1,6 @@
 // Isolated release-gate runtime proofs deliberately use a local scheduled-AI stub.
 // The AI-backed challenge replay endpoint is not part of the test or release gate.
 import { createRustyWorkerRuntime } from './runtime-factory.js';
-import { createWorker, readOperationModePreflight } from './index.js';
 import { createOperationModeState } from '../application/operation-mode.js';
 
 async function resetIsolatedRuntimeState(env) {
@@ -29,7 +28,6 @@ async function resetIsolatedRuntimeState(env) {
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
-let lastScheduledDiagnosticAt = 0;
 let isolateInstanceId = null;
 function getIsolateInstanceId() {
   if (!isolateInstanceId) isolateInstanceId = crypto.randomUUID();
@@ -40,45 +38,13 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-const scheduledAiStub = {
-  async run(_model, input = {}) {
-    const systemPrompt = Array.isArray(input.messages)
-      ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
-      : typeof input === 'string' ? input : '';
-    const isPost = /write original Moltbook posts as Rusty/i.test(systemPrompt) ||
-      /public posts between 80 and 500 characters/i.test(systemPrompt);
-    const response = isPost
-      ? 'A filter blockage can make a sound compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those two readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
-      : 'Fair point, mate; checking the evidence first saves a world of bother.';
-    const completionTokens = isPost ? 52 : 14;
-    return {
-      response,
-      finish_reason: 'stop',
-      usage: {
-        prompt_tokens: 8,
-        completion_tokens: completionTokens,
-        total_tokens: 8 + completionTokens,
-        input_tokens: 8,
-        output_tokens: completionTokens
-      }
-    };
-  }
-};
-
-function testRuntime(env, { offlineNotifications = false, clock = null, aiOverride = null, enforceEditorialScore = false } = {}) {
-  const testAi = {
-    async run(_model, input = {}) {
-      const reply = 'Fair point, mate; I would check the figures before calling that a win.';
-      return {
-        response: Number(input.max_tokens ?? 0) <= 192 ? reply :
-          `At ${env.RUSTY_TEST_NOW ?? new Date().toISOString()}, the office kettle submitted a formal complaint about being called a productivity tool. It says the humans have been outsourcing their thinking to machines while still forgetting to switch it off. The kettle requests a seat on the board and a proper tea break.`,
-        usage: { neurons: 12 }
-      };
+function testRuntime(env) {
+  const ai = {
+    async run() {
+      throw new Error('Workers AI is disabled in isolated D1 and network proofs.');
     }
   };
-  const ai = aiOverride ?? testAi;
-  if (!ai || typeof ai.run !== 'function') throw new Error('Isolated Workers AI binding is required for the live draft benchmark.');
-  const runtime = createRustyWorkerRuntime({
+  return createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
     MOLTBOOK_AGENT_NAME: 'isolated-test-agent',
@@ -88,119 +54,9 @@ function testRuntime(env, { offlineNotifications = false, clock = null, aiOverri
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
     AI: ai
-  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore });
-  if (offlineNotifications) {
-    runtime.ports.notifications = {
-      async sync() {
-        return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] };
-      }
-    };
-  }
-  return runtime;
-}
-
-export function createScheduledTestRuntime(env, { clock } = {}) {
-  const runtime = testRuntime(env, {
-    offlineNotifications: true,
-    clock,
-    aiOverride: scheduledAiStub,
-    enforceEditorialScore: true
-  });
-  // The scheduled test harness must not call read adapters that retry against
-  // the deliberately blocked network. Use explicit local responses instead.
-  runtime.ports.platform = {
-    ...runtime.ports.platform,
-    async checkPublicProfile() {
-      return { available: false, reason: 'isolated-network-disabled', posts: [], comments: [] };
-    }
-  };
-  runtime.ports.research = {
-    async runCycle({ now }) {
-      return {
-        agentsSeen: 0,
-        discussionsSeen: 0,
-        feedsChecked: 0,
-        itemsSaved: 0,
-        ownerResearchQueued: 0,
-        initialCommentsQueued: 0,
-        conversationReturnsQueued: 0,
-        warnings: [],
-        completedAt: now
-      };
-    }
-  };
-  return runtime;
-}
-
-/**
- * Create the isolated scheduled handler with per-invocation phase timings.
- * One structured log is emitted at the end, avoiding a log write for every
- * internal phase while preserving enough detail to diagnose CPU outliers.
- */
-export function createIsolatedScheduledWorker({
-  logger = console,
-  runtimeFactory = createScheduledTestRuntime,
-  preflight = readOperationModePreflight
-} = {}) {
-  const createRuntime = async (env) => {
-    const phaseTimings = createRuntime.phaseTimings;
-    const started = performance.now();
-    try {
-      const runtime = await runtimeFactory(env, {
-        // Pass the diagnostic clock explicitly: spreading Cloudflare's Env
-        // object is not a reliable way to override its runtime clock.
-        clock: { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }
-      });
-      const originalStep = runtime.runScheduledStep.bind(runtime);
-      return {
-        ...runtime,
-        async runScheduledStep(input) {
-          const stepStarted = performance.now();
-          try {
-            return await originalStep(input);
-          } finally {
-            phaseTimings.push({
-              phase: 'scheduled-step-' + Number(input?.stepIndex ?? 0),
-              durationMs: Number((performance.now() - stepStarted).toFixed(3))
-            });
-          }
-        }
-      };
-    } finally {
-      phaseTimings.push({
-        phase: 'runtime-create',
-        durationMs: Number((performance.now() - started).toFixed(3))
-      });
-    }
-  };
-  createRuntime.phaseTimings = [];
-
-  const timedPreflight = async (context) => {
-    const started = performance.now();
-    try {
-      return await preflight(context);
-    } finally {
-      createRuntime.phaseTimings.push({
-        phase: 'operation-mode-preflight',
-        durationMs: Number((performance.now() - started).toFixed(3))
-      });
-    }
-  };
-
-  const workerLogger = {
-    info(event) {
-      logger.info({
-        ...event,
-        phaseTimings: [...createRuntime.phaseTimings]
-      });
-      createRuntime.phaseTimings.length = 0;
-    }
-  };
-
-  return createWorker({
-    createRuntime,
-    preflight: timedPreflight,
-    logger: workerLogger
+  }, {
+    fetchImpl: blockedFetch,
+    clock: { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }
   });
 }
 
@@ -338,9 +194,6 @@ async function runD1Replay(env, diagnosticRunId = null) {
 }
 
 export default {
-  async scheduled(controller, env) {
-    return createIsolatedScheduledWorker().scheduled(controller, env);
-  },
   async fetch(request, env) {
     const url = new URL(request.url);
     // All diagnostic endpoints except the read-only health check require a
@@ -358,110 +211,6 @@ export default {
       // is receiving POST requests before the one-shot scheduled diagnostic.
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       return new Response(null, { status: 204 });
-    }
-    if (url.pathname === '/run-scheduled-now') {
-      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-      if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
-        return Response.json({ ok: false, rateLimited: true, message: 'Scheduled diagnostic is limited to one run per minute.' }, { status: 429 });
-      }
-      lastScheduledDiagnosticAt = Date.now();
-      const logEvents = [];
-      const worker = createIsolatedScheduledWorker({
-        logger: { info(event) { logEvents.push(event); } }
-      });
-      try {
-        const now = new Date(env.RUSTY_TEST_NOW ?? new Date().toISOString());
-        const modeRow = await env.DB.prepare(
-          'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
-        ).bind('operation_mode', 'singleton').first();
-        let lastStartedAt = NaN;
-        try {
-          lastStartedAt = Date.parse(JSON.parse(modeRow?.payload_json ?? '{}').lastStartedSlot ?? '');
-        } catch { lastStartedAt = NaN; }
-        // Advance beyond both the real clock and the last diagnostic slot.
-        // Repeated CI runs therefore execute fresh heartbeats instead of
-        // idempotently replaying a slot already completed by an earlier run.
-        const baseTime = Math.max(now.getTime(), Number.isFinite(lastStartedAt) ? lastStartedAt + 1 : now.getTime());
-        const scheduledSlot = new Date(baseTime);
-        const minute = scheduledSlot.getUTCMinutes();
-        if (minute < 15) {
-          scheduledSlot.setUTCMinutes(15, 0, 0);
-        } else if (minute < 45) {
-          scheduledSlot.setUTCMinutes(45, 0, 0);
-        } else {
-          scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() + 1);
-          scheduledSlot.setUTCMinutes(15, 0, 0);
-        }
-        const scheduledTime = scheduledSlot.getTime();
-        await resetIsolatedRuntimeState(env);
-        // Exercise scheduler and persistence paths with deterministic local
-        // AI stubs only. This isolated Worker never invokes a real Workers AI binding.
-        const scheduledEnv = {
-          ...env,
-          RUSTY_TEST_NOW: scheduledSlot.toISOString()
-        };
-        const result = await worker.scheduled({
-          cron: '15,45 * * * *',
-          scheduledTime
-        }, scheduledEnv);
-        // Read the actual saved D1 report for every executed step. The
-        // workflow must gate on durable counts and public-write totals, not
-        // on a fragile substring in a rendered report.
-        const scheduledProofSteps = [];
-        for (const step of Array.isArray(result?.steps) ? result.steps : []) {
-          const heartbeatId = step?.logicalHeartbeatId ?? step?.result?.heartbeatReport?.id ?? null;
-          let savedReport = null;
-          if (typeof heartbeatId === 'string' && heartbeatId) {
-            const row = await env.DB.prepare(
-              'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
-            ).bind('heartbeat_report', heartbeatId).first();
-            try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
-            catch { savedReport = null; }
-          }
-          scheduledProofSteps.push({
-            ran: step?.ran === true,
-            reportFound: Boolean(savedReport),
-            heartbeatId,
-            reportStatus: savedReport?.status ?? step?.heartbeatStatus ?? null,
-            errorCount: Number.isSafeInteger(savedReport?.counts?.errors) ? savedReport.counts.errors : null,
-            publicWrites: Number.isFinite(Number(step?.publicWrites)) ? Number(step.publicWrites) : 0
-          });
-        }
-        const scheduledProof = {
-          stepCount: Number(result?.stepBatch?.stepCount ?? 0),
-          ranSteps: scheduledProofSteps.filter(item => item.ran).length,
-          safeCompletedSteps: scheduledProofSteps.filter(item =>
-            item.ran &&
-            ['completed', 'completed-with-holds'].includes(item.reportStatus) &&
-            item.reportFound && item.errorCount === 0 && item.publicWrites === 0
-          ).length,
-          allSavedReportsErrorFree: scheduledProofSteps.filter(item => item.ran).length > 0 &&
-            scheduledProofSteps.filter(item => item.ran).every(item => item.reportFound && item.errorCount === 0),
-          publicWrites: Number(result?.stepBatch?.publicWrites ?? 0),
-          steps: scheduledProofSteps
-        };
-        return Response.json({
-          ok: true,
-          mode: 'on-demand-isolated-scheduled-handler',
-          eventType: 'fetch-triggered-scheduled-handler',
-          scheduledHandlerExecuted: true,
-          testStateReset: true,
-          scheduledAiStubbed: true,
-          scheduledSlot: scheduledSlot.toISOString(),
-          scheduledProof,
-          publicWritesEnabled: false,
-          outboundNetwork: 'blocked',
-          result,
-          logs: logEvents
-        });
-      } catch (error) {
-        return Response.json({
-          ok: false,
-          mode: 'on-demand-isolated-scheduled-handler',
-          error: String(error?.message ?? error),
-          logs: logEvents
-        }, { status: 500 });
-      }
     }
     // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
     if (url.pathname === '/d1-replay') {
