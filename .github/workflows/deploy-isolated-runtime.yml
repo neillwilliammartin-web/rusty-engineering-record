@@ -1,9 +1,23 @@
-name: Rusty isolated runtime deployment
-
 on:
-  # This proof deploys a remote Worker and writes/deletes marker rows in an
-  # isolated D1 database. D1 free-tier limits are account-wide, so it must
-  # never run automatically on normal source pushes or releases.
+  # The push trigger is retained for release-policy validation, but the job
+  # below is skipped on pushes. The remote D1 proof consumes the account-wide
+  # free-tier read/write allowance and must be explicitly requested.
+  push:
+    branches: [rusty-production-release-20261211]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "migrations/**"
+      - "staging/**"
+      - "wrangler*.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/deploy-isolated-runtime.yml"
+      - "RELEASE-MARKER.txt"
+      - "recovery-artifacts/v98/**"
   workflow_dispatch:
     inputs:
       run_isolated_d1_proof:
