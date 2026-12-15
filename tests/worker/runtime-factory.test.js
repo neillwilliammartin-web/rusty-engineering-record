@@ -93,7 +93,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 296);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9766);
+  assert.equal(totalAiBudget.workingLimit, 9762);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 238);
   assert.equal(requests, 0);
 });
@@ -1082,7 +1082,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9766);
+  assert.equal(total.committed, 9762);
   assert.equal(total.remaining, 0);
 });
 
@@ -1155,7 +1155,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const result = await runtime.ports.writing.draftComment({
     purpose: 'conversation-follow-up',
     maxInputChars: 3_280,
-    maxOutputTokens: 120,
+    maxOutputTokens: 192,
     subject: 'A discussion worth continuing',
     context: longThreadEvidence.repeat(48),
     sourceText: longThreadEvidence.repeat(48),
@@ -1176,12 +1176,12 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 2 > 228,
     'two full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 2 <= 284,
+  assert.ok(reservationEstimate * 2 <= 296,
     'both full-size daily follow-ups must fit the 284-Neuron lane');
-  assert.ok(reservationEstimate <= 284 - historicalUsed,
+  assert.ok(reservationEstimate <= 296 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 284);
+  assert.equal(budget.workingLimit, 296);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
