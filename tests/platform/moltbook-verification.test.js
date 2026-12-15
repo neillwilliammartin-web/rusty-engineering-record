@@ -73,6 +73,40 @@ test('normalizes only the observed OCR forms twoo and neewtons while retaining f
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
+test('recovers the live OCR single-claw force increase from source even when GPT-OSS returns error-shaped fields', async () => {
+  const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-ocr-single-claw-increase',
+    clock: () => Date.parse('2026-12-15T03:46:40.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return { error: { message: 'structured response unavailable' },
+        operandA: {}, operandB: {}, confidence: {}, operator: '+',
+        aE: '', bE: '', opE: '', qE: '' };
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'ocr-single-claw-increase' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ocr_single_claw_increase',
+    challenge_text: challengeText, expires_at: '2026-12-15T03:55:00.000Z'
+  } } }, { actionId: 'ocr-single-claw-increase', kind: 'thread-participation' });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '75.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).status, 'verified');
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 50);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 25);
+});
+
 test('extracts challenge and treats absent challenge as none',()=>{
  assert.equal(extractMoltbookVerificationChallenge({data:{verification:c}}).verificationCode,c.verification_code);
  assert.equal(extractMoltbookVerificationChallenge({data:{id:'p1'}}),null);

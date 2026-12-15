@@ -1420,6 +1420,42 @@ function deriveExplicitClawForceScale(challengeText) {
     aE, bE, opE, qE: question, _evidenceDerivedFromSource: true };
 }
 
+function deriveExplicitSingleClawForceIncrease(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText);
+  // Narrow grammar: one lobster's stated claw force, then an explicit
+  // increase to that same force. "One claw" is descriptive, not an operand.
+  if (!/^alobsterexerts(?:lobster)?/u.test(source) ||
+      !question || !normalizeEvidence(question).includes('totalforce') ||
+      physicalDimension(challengeText) !== 'force' ||
+      unitSignature(challengeText) !== '*newton') return null;
+  const prefix = source.match(/^alobsterexerts(?:lobster)?/u)?.[0];
+  if (!prefix) return null;
+  const afterPrefix = source.slice(prefix.length);
+  const magnitude = matchLeadingChallengeNumber(afterPrefix);
+  if (!magnitude || magnitude.number <= 0) return null;
+  const afterMagnitude = afterPrefix.slice(magnitude.phrase.length);
+  const unit = afterMagnitude.match(/^newtons?/u);
+  if (!unit) return null;
+  let remainder = afterMagnitude.slice(unit[0].length);
+  if (remainder.startsWith('um')) remainder = remainder.slice(2);
+  if (!remainder.startsWith('withoneclawandgains')) return null;
+  remainder = remainder.slice('withoneclawandgains'.length);
+  const increase = matchLeadingChallengeNumber(remainder);
+  if (!increase || increase.number <= 0) return null;
+  remainder = remainder.slice(increase.phrase.length);
+  if (!remainder.startsWith('more') || !remainder.slice(4).includes('duringdominancefight')) return null;
+  const aE = magnitude.display + ' newtons';
+  const bE = increase.display;
+  const opE = 'gains';
+  if (!evidenceOccursInSource(challengeText, aE) ||
+      !evidenceOccursInSource(challengeText, bE) ||
+      !evidenceOccursInSource(challengeText, opE) ||
+      !evidenceOccursInSource(challengeText, question)) return null;
+  return { operandA: magnitude.number, operandB: increase.number, operator: '+',
+    confidence: 0.99, aE, bE, opE, qE: question, _evidenceDerivedFromSource: true };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1432,6 +1468,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
+  const explicitSingleClawIncrease = deriveExplicitSingleClawForceIncrease(challengeText);
+  if (explicitSingleClawIncrease) return { ...item, ...explicitSingleClawIncrease };
   const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
   if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
