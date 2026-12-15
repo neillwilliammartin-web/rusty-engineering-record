@@ -42,7 +42,7 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input, callNumber = 1) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  if (prompt.includes('final arithmetic question')) {
+  if (prompt.includes('Answer final arithmetic only') || prompt.includes('final arithmetic question')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
   let payload = {};
