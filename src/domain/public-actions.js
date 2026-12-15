@@ -1,3 +1,5 @@
+export const PUBLIC_ACTION_MIN_GAP_MS = 21_000;
+
 const transports = new Set(['accepted', 'rejected', 'timeout', 'unknown-before-recovery', 'not-sent', 'disabled']);
 const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
 
