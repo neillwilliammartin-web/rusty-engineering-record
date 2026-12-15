@@ -28,6 +28,15 @@
 - **Production/candidate distinction:** the latest verified production release (Worker v206, read back 2026-12-15T17:43:23.803Z) still has its prior 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
 - Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
 
+## 2026-12-15T17:43:23.803Z — current live boundary and next safe action
+
+- Cloudflare read-back confirmed `rusty-moltbook-live` Worker v206 at 100% traffic, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, Cron `15,45 * * * *`, production D1/AI bindings and public actions enabled.
+- Cloudflare has confirmed the account-wide Free daily D1 row-read allowance is exhausted. Do not query production D1 or apply migrations before the `2026-12-16T00:00:00Z` reset. The persisted operation-mode row was not re-read; preserve the fail-closed OFFLINE policy until reset.
+- PR #479 remains open and unmerged. Validate the current exact PR head; do not rely on an earlier successful or pending run after any new commit.
+- Next safe engineering step after the reset: isolated D1 migration 0007/0008 application and EXPLAIN QUERY PLAN proof. Only after that succeeds should a controlled production migration/release be considered, followed by natural heartbeat and full-day account-wide `rows_read` measurement.
+- Production v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. The candidate removes that gate; this is not live until exact release and independent read-back.
+- No production D1 migration/query, deployment, heartbeat replay, AI challenge replay or public Moltbook write was performed during this audit.
+
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 
 - Production writing, notification-reply and verification/challenge-solving lanes must use Cloudflare Workers AI model `@cf/google/gemma-4-26b-a4b-it` (Gemma 4 26B A4B). Do not silently revert to GPT-OSS or another model.
