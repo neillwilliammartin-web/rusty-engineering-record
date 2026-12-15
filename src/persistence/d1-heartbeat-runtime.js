@@ -124,7 +124,6 @@ export function createD1HeartbeatRuntime({
   db, limits, clock, platform, communityActions = null, notifications = null,
   ideaCards = null, research = null, researchSettings = null,
   researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
-  commentRequirementEnabled = false
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
@@ -153,7 +152,6 @@ export function createD1HeartbeatRuntime({
     platform,
     storage: repository,
     ideaRepository: repository,
-    commentRequirementEnabled: commentRequirementEnabled === true,
     ...(communityActions ? { communityActions } : {}),
     ...(notifications ? { notifications } : {}),
     ...(Array.isArray(ideaCards) ? { ideaCards } : {}),
@@ -644,11 +642,6 @@ export function createD1HeartbeatRuntime({
       let reportStatus = 'in-progress';
       // The live production runtime has communityActions only when public writes are enabled.
       // Isolated/offline tests cannot publish and must not be treated as production heartbeats.
-      const commentRequired = input.requireCommentPerHeartbeat === true && ports.commentRequirementEnabled === true;
-      const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
-        result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
-        result.resolution?.state === 'visible'
-      );
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
@@ -656,17 +649,11 @@ export function createD1HeartbeatRuntime({
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
-        reportStatus = commentRequired && !commentConfirmedThisWake
-          ? 'completed-with-holds' : 'completed';
+        reportStatus = 'completed';
       } else if (input.logicalHeartbeatComplete === true && remainingJobs.length === 0) {
-        reportStatus = commentRequired && !commentConfirmedThisWake
-          ? 'completed-with-holds' : 'completed';
+        reportStatus = 'completed';
       }
       const problems = [...(notificationSync?.warnings ?? [])];
-      if (commentRequired && !commentConfirmedThisWake &&
-          !['failed', 'allowance-exhausted'].includes(result.status)) {
-        problems.push('comment-required-not-publicly-confirmed');
-      }
       if (exhaustedBuckets.length) {
         problems.push(
           `Daily working limit reached for ${exhaustedBuckets.join(', ')}; only work requiring those resources is held until the UTC reset. Other work remains eligible.`
