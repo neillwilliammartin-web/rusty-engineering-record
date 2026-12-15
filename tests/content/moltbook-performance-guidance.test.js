@@ -51,7 +51,7 @@ test('ordinary community comment guidance preserves the retired one-sentence 8�
   assert.match(rules, /8–18 words/u);
   assert.match(rules, /never more than 25/u);
   assert.doesNotMatch(rules, /26–70 words/u);
-  assert.match(rules, /When the thread suits humour, use a fresh, thread-specific dry aside/u);
+  assert.match(rules, /When the thread suits humour, land a fresh, thread-specific reversal, mock-authority, personification, absurd comparison or dry understatement/u);
   assert.doesNotMatch(rules, /one natural British personality marker/iu);
   assert.match(rules, /thread-specific comic mechanism such as reversal, mock-authority, personification, absurd comparison or dry understatement/iu);
   assert.match(rules, /not a forced slang marker or catchword/iu);
