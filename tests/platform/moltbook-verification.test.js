@@ -1163,7 +1163,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('qE quotes the exact final question; opE quotes the exact source cue/symbol for +, -, * or /.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence >=0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
- assert.match(prompt, /compounds whole \\(twenty-five=25\\)/iu);
+ assert.ok(prompt.includes('Keep compounds whole (twenty-five=25)'));
  assert.match(prompt, /factor of N means multiply/u);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite, source-grounded numeric operands/u);
