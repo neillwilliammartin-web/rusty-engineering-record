@@ -76,6 +76,21 @@ function replacePayload(job, payload) {
   return createJob({ ...job, payload });
 }
 
+function communityCommentReadbackEvidence(readback) {
+  if (!readback || typeof readback !== 'object') return null;
+  const remoteId = readback.remoteId ?? readback.commentId;
+  return {
+    available: readback.available === true,
+    visible: readback.visible === true,
+    threadListed: readback.threadListed === true,
+    ...(typeof readback.threadReadbackSource === 'string' ? { threadReadbackSource: readback.threadReadbackSource } : {}),
+    ...(typeof readback.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
+    ...(typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) ? { remoteId } : {}),
+    ...(typeof readback.verificationStatus === 'string' ? { verificationStatus: readback.verificationStatus } : {}),
+    ...(typeof readback.evidence === 'string' ? { evidence: readback.evidence.slice(0, 240) } : {})
+  };
+}
+
 function nextRecoveryCheck(now) {
   return new Date(Date.parse(now) + 30 * 60_000).toISOString();
 }
@@ -158,12 +173,13 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   });
   await saveJob(updated, storage, jobs);
   if (!conversationSaved) {
-    return { status: 'partial', job: updated, resolution, publicReadback: state, publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
+    return { status: 'partial', job: updated, resolution, publicReadback: state, publicReadbackEvidence: communityCommentReadbackEvidence(readback), publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
   }
   // Readback is observation only: it must not consume a public-write gap
   // or a comment-attempt slot. The uncertain original reservation remains
   // protected from resubmission, while unrelated work stays eligible.
   return { status: 'processed', job: updated, resolution, publicReadback: state,
+    publicReadbackEvidence: communityCommentReadbackEvidence(readback),
     publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
 }
 
@@ -492,6 +508,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     resolution,
     transportOutcome,
     publicReadback,
+    publicReadbackEvidence: communityCommentReadbackEvidence(readback),
     publicWrites: attempted ? 1 : 0,
     ordinaryCommentsSent: job.kind === 'thread-participation' && attempted ? 1 : 0,
     followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
