@@ -1311,9 +1311,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
-  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(prompts[1], /one small, thread-specific dry contrast or playful turn/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(prompts[1], /one small, thread-specific dry contrast or playful turn/u);
 });
 
 
@@ -1404,8 +1404,8 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /one fresh point in plain, everyday English/i);
   assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
-  assert.match(prompt, /cheeky observation or dry punchline when it fits/i);
-  assert.match(prompt, /never bolt on a joke or formulaic contrast/i);
+  assert.match(prompt, /one small, thread-specific dry contrast or playful turn/i);
+  assert.match(prompt, /Avoid generic jokes, formulaic contrast and forced slang/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
@@ -1499,7 +1499,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
+      assert.match(repairPrompt, /one small, thread-specific dry contrast or playful turn/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1575,7 +1575,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
+      assert.match(repairPrompt, /one small, thread-specific dry contrast or playful turn/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
