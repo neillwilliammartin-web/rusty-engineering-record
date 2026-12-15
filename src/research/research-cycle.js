@@ -508,6 +508,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.warnings.push(`conversation-check-unavailable:${conversation.threadId ?? conversation.subjectId}`);
             continue;
           }
+          const threadPost = snapshot.post ?? {};
+          // Older joined-conversation records predate community provenance.
+          // Recover it from the authoritative thread read already fetched for
+          // this visit; never infer a forum from the title or a default.
+          const resolvedSubmolt = threadPost.submolt_name ??
+            (typeof threadPost.submolt === 'string' ? threadPost.submolt : threadPost.submolt?.name ?? threadPost.submolt?.slug) ??
+            threadPost.community_name ?? threadPost.community?.name ?? null;
+          const resolvedSourceUrl = threadPost.url ?? threadPost.post_url ?? threadPost.permalink ?? null;
+          const metadataPatch = {};
+          if (!conversation.submolt && typeof resolvedSubmolt === 'string' && resolvedSubmolt.trim()) {
+            metadataPatch.submolt = resolvedSubmolt.trim().slice(0, 100);
+          }
+          if (!conversation.sourceUrl && typeof resolvedSourceUrl === 'string' && resolvedSourceUrl.trim()) {
+            metadataPatch.sourceUrl = resolvedSourceUrl.trim().slice(0, 2048);
+          }
+          if (Object.keys(metadataPatch).length) {
+            Object.assign(conversation, metadataPatch);
+            await repository.saveResearchRecord({ ...conversation, updatedAt: observedAt });
+          }
           const comments = snapshot.comments;
           const previousCount = Number.isInteger(conversation.lastCommentCount) ? conversation.lastCommentCount : 0;
           const previousIds = new Set(Array.isArray(conversation.lastCommentIds) ? conversation.lastCommentIds : []);
@@ -597,7 +616,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             if (latest) {
               const threadId = conversation.threadId ?? conversation.subjectId;
               const replyToId = latest.id ?? latest.comment_id;
-              const threadPost = snapshot.post ?? {};
               const threadContext = {
                 title: threadPost.title ?? conversation.title ?? '',
                 body: threadPost.content ?? threadPost.body ?? threadPost.text ?? '',

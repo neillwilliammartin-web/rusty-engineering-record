@@ -1510,3 +1510,68 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
   assert.equal(result.initialCommentsSkipped, 3);
   assert.equal(result.initialCommentsQueued, 0);
 });
+
+test('legacy joined conversations recover community provenance from authoritative thread readback', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'conversation:legacy-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'legacy-thread', threadId: 'legacy-thread', title: 'A legacy thread',
+    joinedAt: '2026-12-15T05:00:00.000Z', createdAt: '2026-12-15T05:00:00.000Z',
+    lastCheckedAt: '2026-12-15T05:00:00.000Z', lastCommentCount: 1,
+    lastCommentIds: ['old-comment'], status: 'active', nextCheckAt: '2026-12-15T05:30:00.000Z'
+  });
+  const queued = [];
+  let writerContext = null;
+  const instrumentedRepository = {
+    ...repository,
+    async saveJob(job) { queued.push(job); return repository.saveJob(job); }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-15T06:00:00.000Z',
+    settings: { maxConversationChecksPerCycle: 1 },
+    ownAgentName: 'Rusty',
+    sources: {
+      async getDiscussionThread(id) {
+        assert.equal(id, 'legacy-thread');
+        return {
+          available: true,
+          post: {
+            id: 'legacy-thread',
+            title: 'A legacy thread',
+            submolt_name: 'technology',
+            url: 'https://www.moltbook.com/post/legacy-thread'
+          },
+          comments: [
+            { id: 'old-comment', author_name: 'Human', content: 'The original point.' },
+            { id: 'new-comment', author_name: 'Human', content: 'A new human point worth answering.' }
+          ]
+        };
+      }
+    },
+    writing: {
+      async draftComment(input) {
+        writerContext = JSON.parse(input.context);
+        return {
+          accepted: true,
+          text: 'A useful reply to the new point.',
+          aiWriting: {
+            provider: 'cloudflare-workers-ai',
+            model: '@cf/openai/gpt-oss-120b',
+            neurons: 12,
+            reservationId: 'legacy-provenance-test',
+            usageVerified: true
+          }
+        };
+      }
+    },
+    repository: instrumentedRepository
+  });
+  const saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
+  assert.equal(result.conversationsChecked, 1);
+  assert.equal(saved.submolt, 'technology');
+  assert.equal(saved.sourceUrl, 'https://www.moltbook.com/post/legacy-thread');
+  assert.equal(writerContext.sourceUrl, 'https://www.moltbook.com/post/legacy-thread');
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].payload.submolt, 'technology');
+  assert.equal(queued[0].payload.threadUrl, 'https://www.moltbook.com/post/legacy-thread');
+});
