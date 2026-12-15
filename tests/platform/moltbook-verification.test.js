@@ -996,7 +996,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, //One correction only: rederive from source/iu/iu);
+  assert.match(prompt, /One correction only: rederive from source/iu);
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
   assert.ok(prompt.includes('Use two finite, source-grounded numeric operands. Quote each full source number phrase verbatim in aE/bE, including OCR noise, units and counted nouns. Never use a bare unit or dimension.'));
   assert.ok(prompt.includes('qE quotes the exact final question;'));
