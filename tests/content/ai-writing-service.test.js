@@ -885,7 +885,7 @@ for (const scenario of [
       assert.match(repairPrompt, /Use one precise detail from this thread/i);
       assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/i);
       assert.match(repairPrompt, /failed-category lesson/i);
-      assert.match(repairPrompt, /one precise detail from the thread/i);
+      assert.match(repairPrompt, /one precise detail from this thread/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
@@ -973,10 +973,10 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening(?: from recent comments)?/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /one precise thread detail|Use one precise detail from the thread/i);
+      assert.match(repairPrompt, /one precise thread detail|Use one precise detail from this thread/i);
       assert.match(repairPrompt, /Add one thread-specific cheeky observation or everyday comparison when wit needs work/i);
       assert.match(repairPrompt, /failed-category lesson/i);
-      assert.match(repairPrompt, /one precise detail from the thread/i);
+      assert.match(repairPrompt, /one precise detail from this thread/i);
     }
     assert.ok(repairPrompt.includes('PERSONALITY_LESSON: cheeky British voice.'));
     assert.ok(repairPrompt.includes('READER_VALUE_LESSON: state useful consequence.'));
