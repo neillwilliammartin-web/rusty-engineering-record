@@ -89,12 +89,12 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 114);
   assert.equal(researchBudget.workingLimit, 114);
-  assert.equal(conversationBudget.dailyLimit, 306);
-  assert.equal(conversationBudget.workingLimit, 306);
+  assert.equal(conversationBudget.dailyLimit, 296);
+  assert.equal(conversationBudget.workingLimit, 296);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9735);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 265);
+  assert.equal(totalAiBudget.workingLimit, 9850);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 150);
   assert.equal(requests, 0);
 });
 
@@ -157,7 +157,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxOutputTokens, 64);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -369,7 +369,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts at 256 tokens and uses one reserved 512-token repair', async () => {
+test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
@@ -391,7 +391,7 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256);
+  assert.equal(aiCalls[0].input.max_tokens, 192);
   assert.equal(aiCalls[1].input.max_tokens, 512);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
@@ -945,7 +945,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [256, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
@@ -1082,7 +1082,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9735);
+  assert.equal(total.committed, 9766);
   assert.equal(total.remaining, 0);
 });
 
@@ -1155,7 +1155,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const result = await runtime.ports.writing.draftComment({
     purpose: 'conversation-follow-up',
     maxInputChars: 3_280,
-    maxOutputTokens: 256,
+    maxOutputTokens: 192,
     subject: 'A discussion worth continuing',
     context: longThreadEvidence.repeat(48),
     sourceText: longThreadEvidence.repeat(48),
@@ -1176,12 +1176,12 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 2 > 228,
     'two full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 2 <= 306,
-    'both full-size daily follow-ups must fit the 306-Neuron lane');
-  assert.ok(reservationEstimate <= 306 - historicalUsed,
+  assert.ok(reservationEstimate * 2 <= 296,
+    'both full-size daily follow-ups must fit the 296-Neuron lane');
+  assert.ok(reservationEstimate <= 296 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 306);
+  assert.equal(budget.workingLimit, 296);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
