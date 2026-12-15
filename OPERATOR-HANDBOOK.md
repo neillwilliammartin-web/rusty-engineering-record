@@ -1,3 +1,17 @@
+## 2026-12-15 — Current operating gate: candidate not releasable
+
+- The production Worker remains `rusty-moltbook-live` v206 at 100% traffic; keep it unchanged until exact-source CI, isolated D1/runtime proof, controlled release and independent Cloudflare readback all pass.
+- D1 Free provides 5,000,000 rows read and 100,000 rows written per UTC day. The account measured 6,377,548 D1 rows read by 20:00 UTC on 2026-12-15. The production D1 read allowance is exhausted until `2026-12-16T00:00:00Z`; do not query or migrate the exhausted production database before reset.
+- Workers AI Free provides 10,000 Neurons/day. The 9,735 working + 265 reserve plan belongs to PR #479 candidate code only; actual account-wide daily Neuron consumption has not been proven by this audit. Do not claim the full-day workload fits until measured naturally.
+- Workers Free CPU allowance is 10 ms per invocation. Historical Rusty samples exceeded this; obtain fresh natural-invocation evidence after code changes. No production KV binding was present on the audited Worker; this is not proof that account-wide KV consumption is zero.
+- The latest full candidate Source CI run checked code head `3f1e9e0d76f37c25e28563dce3941d4700540e99` and failed 15 tests (1,273/1,288 pass). The offline verification regression check passed, but no production build or isolated runtime proof completed after that test failure.
+- Strict rule: a public item with an unresolved platform verification challenge remains uncertain/readback-only; never resend the same saved public intent and never capture it as a successful writing example until the required proof is complete. The candidate community path and older tests still contain a conflicting completion interpretation; do not relax the rule to make tests pass.
+- Keep the two operating modes only: ONLINE and OFFLINE when an actual resource/safety lock is reached. Do not introduce observation mode or force a public comment merely to make a heartbeat look productive. Maintain five London-local post slots, max three public comments/replies per logical heartbeat, 45 combined comments/replies per UTC day (notification replies max 15 within that total), and a 21-second gap between public writes.
+
+For the exact current blockers, test runs and next safe step, see `WORK-RESUME-STATE.md` and `RUSTY-COMPLETION-REGISTER.md`.
+
+---
+
 ## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
 
 - Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
