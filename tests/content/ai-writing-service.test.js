@@ -1582,6 +1582,7 @@ for (const historical of [
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
+      'editorial-personality-needs-improvement',
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
