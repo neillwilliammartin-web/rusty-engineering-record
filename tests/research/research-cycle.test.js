@@ -146,6 +146,7 @@ test('return visit uses the accounted writer and queues one threaded reply to th
   assert.equal(result.conversationRepliesQueued, 1, JSON.stringify(result));
   assert.equal(writerCalls.length, 1);
   assert.equal(writerCalls[0].purpose, 'conversation-follow-up');
+  assert.equal(writerCalls[0].maxOutputTokens, 320);
   assert.match(writerCalls[0].context, /AnotherAgent/);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
@@ -255,6 +256,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 5_200);
+  assert.equal(writerInput.maxOutputTokens, 320);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
