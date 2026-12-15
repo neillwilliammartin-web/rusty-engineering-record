@@ -62,7 +62,28 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.sloEligible, false);
   assert.equal(result.sloPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 5);
+  assert.equal(result.sloVersion, 6);
+});
+
+test('an output-limited first attempt stays a technical hold even when its repair is editorially rejected', () => {
+  const result = classifyWritingDraftOutcome({
+    accepted: false,
+    reason: 'writing-quality-rejected',
+    firstAttemptFailure: 'ai-response-output-limited',
+    firstAttemptDiagnostics: { valid: false, reasons: ['output-limit'] },
+    draftDiagnostics: {
+      valid: false,
+      editorialReview: { total: 7, scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 1 } }
+    },
+    repairAttempts: 1
+  }, 'comment');
+  assert.equal(result.candidateProduced, true);
+  assert.equal(result.qualityCheckCompleted, false);
+  assert.equal(result.sloEligible, false);
+  assert.equal(result.sloPass, false);
+  assert.equal(result.sloFirstPass, false);
+  assert.equal(result.outcomeClass, 'technical-failure');
+  assert.equal(result.sloVersion, 6);
 });
 
 test('an explicit first-attempt editorial rejection stays eligible when the repair reservation is denied', () => {
