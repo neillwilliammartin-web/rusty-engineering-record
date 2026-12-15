@@ -338,7 +338,7 @@ function fitCompactWritingBrief(value, maxChars, {
     ).filter(item => item.premise || item.category) : [],
     recentHistory: Array.isArray(source.recentHistory) ? selectRecentWritingHistory(source.recentHistory,
       compactHistory ? (maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4) :
-        source.kind === 'comment' ? (maxChars <= 600 ? 2 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
+        maxChars <= 600 ? 2 : 4
     ).map(item => ({
       createdAt: briefText(item?.createdAt, 32),
       text: briefText(item?.text, maxChars <= 600 ? 90 : 110),
@@ -1010,7 +1010,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   })).filter(item => item.category) : [],
             writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
-              ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
+              ? selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
                   category: briefText(item?.category ?? item?.topicKey, 18),
                   premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
