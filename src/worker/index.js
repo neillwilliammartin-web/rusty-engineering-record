@@ -1,4 +1,5 @@
 import { createScheduledHandler } from './scheduled-handler.js';
+import { D1_DAILY_ROW_READ_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
   const factory = runtimeFactory ??
@@ -13,65 +14,24 @@ function nextUtcMidnight(nowMs) {
   )).toISOString();
 }
 
-function activeDailyAllowanceLock(state, aiQuotaLock, nowMs) {
-  // The AI writer persists this exact lock when Cloudflare confirms Neuron
-  // exhaustion. Read it in the same indexed preflight query so later wakes
-  // remain OFFLINE until UTC midnight without spending a second D1 read.
-  const today = new Date(nowMs).toISOString().slice(0, 10);
-  const lockedAtMs = Date.parse(aiQuotaLock?.lockedAt ?? '');
-  const resetAtMs = Date.parse(aiQuotaLock?.resetAt ?? '');
-  const expectedResetAt = nextUtcMidnight(nowMs);
-  const validAiQuotaLock = aiQuotaLock?.dayUtc === today &&
-    aiQuotaLock?.reason === 'cloudflare-daily-neuron-quota-exhausted' &&
-    Number.isFinite(lockedAtMs) &&
-    new Date(lockedAtMs).toISOString().slice(0, 10) === today &&
-    Number.isFinite(resetAtMs) &&
-    new Date(resetAtMs).toISOString() === expectedResetAt &&
-    resetAtMs > nowMs;
-
-  if (state?.stopReason === 'allowance-exhausted') {
-    const resetMs = Date.parse(state.offUntil ?? '');
-    const stoppedAtMs = [state.stoppedAt, state.pausedAt]
-      .map(value => Date.parse(value ?? ''))
-      .find(Number.isFinite);
-    // The lock timestamp is authoritative. A stale or malformed offUntil must
-    // never unlock a current-day resource exhaustion early.
-    const resetAt = Number.isFinite(stoppedAtMs)
-      ? nextUtcMidnight(stoppedAtMs)
-      : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
-    // Let the scheduler normalize and persist a bounded fallback reset when an
-    // explicit exhaustion marker has lost both timestamps. Do not let an expired
-    // marker hide a separate valid AI lock recorded for the current UTC day.
-    if (!resetAt || Date.parse(resetAt) <= nowMs) {
-      if (!validAiQuotaLock) return null;
-    } else if (state.lastLogicalHeartbeat?.reason === 'd1-daily-row-read-limit') {
-      return {
-        resource: 'Cloudflare D1 daily row-read allowance',
-        reason: 'Cloudflare D1 daily row-read allowance exhausted',
-        resetAt
-      };
-    }
-    if (validAiQuotaLock) {
-      return {
-        resource: 'Cloudflare Workers AI daily Neuron allowance',
-        reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
-        resetAt: expectedResetAt
-      };
-    }
-    // Preserve a positively recorded legacy lock without guessing which
-    // resource was exhausted. Never label an unknown lock as Workers AI.
-    return {
-      resource: 'Cloudflare Free daily resource allowance',
-      reason: 'Cloudflare Free daily resource allowance exhausted',
-      resetAt
-    };
-  }
-
-  if (!validAiQuotaLock) return null;
+function activeDailyAllowanceLock(state, nowMs) {
+  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(state.resource)) return null;
+  const resetMs = Date.parse(state.offUntil ?? '');
+  const stoppedAtMs = [state.stoppedAt, state.pausedAt]
+    .map(value => Date.parse(value ?? ''))
+    .find(Number.isFinite);
+  // The lock timestamp is authoritative. A stale or malformed offUntil must
+  // never unlock a current-day resource exhaustion early.
+  const resetAt = Number.isFinite(stoppedAtMs)
+    ? nextUtcMidnight(stoppedAtMs)
+    : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
+  // Let the scheduler normalize and persist a bounded fallback reset when an
+  // explicit exhaustion marker has lost both timestamps.
+  if (!resetAt) return null;
+  if (Date.parse(resetAt) <= nowMs) return null;
   return {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
-    reason: 'Cloudflare Workers AI daily Neuron allowance exhausted',
-    resetAt: expectedResetAt
+    resource: state.resource.trim(),
+    resetAt
   };
 }
 
@@ -95,7 +55,7 @@ function d1ReadLimitPreflight(nowMs) {
       reason: 'Cloudflare D1 daily row-read allowance exhausted',
       offUntil: resetAt,
       resourceLock: {
-        resource: 'Cloudflare D1 daily row-read allowance',
+        resource: D1_DAILY_ROW_READ_RESOURCE,
         resetAt
       }
     }
@@ -128,18 +88,11 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
   try {
     const row = await db.prepare(
-      `SELECT operation_mode.payload_json,
-              ai_quota_lock.payload_json AS ai_quota_lock_payload_json
-       FROM rusty_runtime_records AS operation_mode
-       LEFT JOIN rusty_runtime_records AS ai_quota_lock
-         ON ai_quota_lock.record_type='ai_quota_lock' AND ai_quota_lock.record_id=?
-       WHERE operation_mode.record_type=? AND operation_mode.record_id=?`
-    ).bind(new Date(nowMs).toISOString().slice(0, 10), 'operation_mode', 'singleton').first();
+      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+    ).bind('operation_mode', 'singleton').first();
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
-    const aiQuotaLock = row.ai_quota_lock_payload_json
-      ? JSON.parse(row.ai_quota_lock_payload_json) : null;
-    const resourceLock = activeDailyAllowanceLock(state, aiQuotaLock, nowMs);
+    const resourceLock = activeDailyAllowanceLock(state, nowMs);
     if (!resourceLock) return null;
     return {
       skip: true,
@@ -149,7 +102,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         operationMode: 'offline',
         heartbeatStatus: 'allowance-exhausted',
         publicWrites: 0,
-        reason: resourceLock.reason,
+        reason: `${resourceLock.resource} exhausted`,
         offUntil: resourceLock.resetAt,
         resourceLock
       }
