@@ -948,7 +948,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
-    assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
+    assert.match(firstPrompt, /challenge claims and reasoning, not people|challenge claims, not people|challenge claims, never people/i);
     assert.match(firstPrompt, /Adult humour and swearing only when apt/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening/i);
