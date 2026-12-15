@@ -675,6 +675,89 @@ test('rendered profile read rejects wrong identity and a missing Posts tab', () 
   assert.equal(noPosts.reason, 'rendered-profile-posts-tab-missing');
 });
 
+test('app-shell fallback verifies an exact post only when the author-filtered public Posts API lists it', async () => {
+  const action = intent('post', 'slot-api-only', {
+    text: 'The exact API-only profile fallback post.',
+    title: 'API-only profile fallback'
+  });
+  const item = {
+    id: 'api-only-post',
+    title: 'API-only profile fallback',
+    content_preview: 'The exact API-only profile fallback post.',
+    author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'verified',
+    created_at: action.createdAt
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: {
+          agent: { id: 'rusty-1', name: 'rustybollocks' },
+          recentPosts: [item], recentComments: []
+        } };
+      },
+      async getPosts() { return { success: true, data: { posts: [item] } }; },
+      async getPublicAgentProfilePage() { return { html: publicProfileShell() }; },
+      async getPost(id) {
+        return { success: true, data: { post: {
+          id, title: item.title, content: action.payload.text,
+          author: { id: 'rusty-1', name: 'rustybollocks' },
+          verification_status: 'verified', created_at: action.createdAt
+        } } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.readPublic(action.id, action, { remoteId: item.id });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.profileListed, true);
+  assert.equal(result.renderedListed, null);
+  assert.equal(result.profileReadbackSource, 'public-profile-api-only-fallback');
+  assert.equal(result.evidence, 'individual-post-and-public-profile-api-list-confirmed');
+});
+
+test('a matching public API item is not fully verified when an available rendered Posts tab omits its card', async () => {
+  const action = intent('post', 'slot-rendered-mismatch', {
+    text: 'The individual post is reachable.',
+    title: 'Missing rendered card'
+  });
+  const item = {
+    id: 'rendered-mismatch-post',
+    title: 'Missing rendered card',
+    author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'verified',
+    created_at: action.createdAt
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: {
+          agent: { id: 'rusty-1', name: 'rustybollocks' },
+          recentPosts: [item], recentComments: []
+        } };
+      },
+      async getPosts() { return { success: true, data: { posts: [item] } }; },
+      async getPublicAgentProfilePage() { return { html: renderPublicProfilePage('rustybollocks', []) }; },
+      async getPost(id) {
+        return { success: true, data: { post: {
+          id, title: item.title, content: action.payload.text,
+          author: { id: 'rusty-1', name: 'rustybollocks' },
+          verification_status: 'verified', created_at: action.createdAt
+        } } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.readPublic(action.id, action, { remoteId: item.id });
+  assert.equal(result.visible, true, 'the individual direct post is still reachable');
+  assert.equal(result.verified, false, 'the missing rendered card must prevent a full profile verification');
+  assert.equal(result.profileListed, true);
+  assert.equal(result.renderedListed, false);
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.evidence, 'individual-post-visible-but-missing-from-rendered-profile');
+});
+
 test('post readback confirms an exact direct-link post when the public profile list lags', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
@@ -695,11 +778,14 @@ test('post readback confirms an exact direct-link post when the public profile l
   const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-07T12:00:00.000Z' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-only-link' });
   assert.equal(result.available, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
+  assert.equal(result.visible, true, 'the exact individual post link remains reachable');
+  assert.equal(result.verified, false, 'an individual link alone cannot prove profile-list verification');
+  assert.equal(result.verificationStatus, 'unknown');
   assert.equal(result.profileListed, false);
+  assert.equal(result.renderedListed, false);
+  assert.equal(result.profileReadbackSource, 'rendered-public-profile-posts-tab-and-api');
   assert.equal(result.readbackSource, 'authenticated-individual-post-api');
-  assert.equal(result.evidence, 'individual-post-confirmed-profile-list-lagging');
+  assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
 test('a visible post with an explicit no-challenge result completes without needing a green badge', async () => {
