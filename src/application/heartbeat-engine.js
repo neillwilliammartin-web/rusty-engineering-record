@@ -372,6 +372,33 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
+async function releaseDueScheduledPostRetries(input, ports, nowMs) {
+  // A scheduled post held solely because Gemma failed before producing text
+  // has no public-action intent to reconcile. Once its bounded retry time is
+  // due, release that same idempotent job. Any saved intent remains protected
+  // by the readback-only recovery path and is never resubmitted here.
+  if (typeof ports.storage.getPublicActionIntent !== 'function') return;
+  for (const candidate of [...input.jobs]) {
+    if (candidate.kind !== 'post' || candidate.state !== 'held' ||
+        candidate.reason !== 'ai-post-ai-provider-error' ||
+        !candidate.payload?.postSlotKey ||
+        !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
+    let savedIntent;
+    try {
+      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+    } catch {
+      // An unreadable intent is not proof that no public action was started.
+      continue;
+    }
+    if (savedIntent) continue;
+    const queued = transitionJob(candidate, 'queued', {
+      reason: 'scheduled-post-provider-retry-ready',
+      nextAttemptAt: null
+    });
+    await replaceAndSave(input, ports, candidate, queued);
+  }
+}
+
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -625,6 +652,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
   await expireStaleScheduledPosts(input, ports, now);
+  await releaseDueScheduledPostRetries(input, ports, nowMs);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
