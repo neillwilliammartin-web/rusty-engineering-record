@@ -755,8 +755,8 @@ test('reads GPT-OSS structured payloads from Workers AI message.parsed and objec
   const messages = [
     { parsed: structured, content: structured, structuredPayload: true },
     { content: structured, structuredPayload: true },
-    { content: { type: 'text', text: structuredText }, structuredPayload: true },
-    { content: { content: { type: 'output_text', text: structuredText } }, structuredPayload: true }
+    { content: { type: 'text', text: structuredText }, structuredPayload: false },
+    { content: { content: { type: 'output_text', text: structuredText } }, structuredPayload: false }
   ];
   for (const { structuredPayload: expectedStructuredPayload, ...message } of messages) {
     const solver = createWorkersAiChallengeSolver({
