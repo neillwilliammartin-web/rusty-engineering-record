@@ -1,5 +1,28 @@
 ## 2026-12-15 — v184 live baseline and PR #395 first-pass/forum-diversity candidate
 
+## RUSTY-20261215-NEURON-001 — IN PROGRESS (PR #422; not deployed)
+
+**Production remains Worker v190** at 100% traffic; the candidate branch is `fix/rusty-first-pass-neuron-efficiency-20261215`, PR #422. No production change has occurred.
+
+### Evidence driving the work
+- Natural 06:15 heartbeat: completed-with-holds; one public action attempted, zero confirmed; two safe holds; no challenge arrived.
+- Draft SLO baseline: 23/50 first-pass (46.0%); verification: 0/15 first-pair (0%). 99% targets remain unmet.
+- AI usage: 92 calls total, 82 measured; 2,277.67 measured and 3,053.67 committed Neurons. Conversation-return lane exhausted at 333.99/306; current-pace projection 11,626.9/day.
+
+### Candidate scope
+- Improve first-pass prompt guidance and scorer recognition of natural British voice and concrete non-joke observations; keep 8/10 and all category minimums.
+- Raise comment output ceiling to320 and align callers/reservations.
+- Rebalance the Free workload to9,872/10,000 with128 reserve; follow-up lane474; one repair and one research recommendation retained.
+- Cap verification recovery at one extra inference per challenge across the two independent parses; preserve challenge safety and first-pair measurement.
+
+### Completion gates — still pending
+- Latest exact-head Source CI and all offline regression tests green.
+- Offline fixture diagnostic green (no AI provider); isolated runtime/network guard and fresh-isolate D1 persistence green.
+- Diagnostic access removed; reproducible production artifact matches approved source SHA.
+- Automatic promotion completed; Cloudflare version/deployment/bundle/bindings/100% traffic independently read back.
+- Natural heartbeat and public readback demonstrate post-release behaviour. No manual heartbeat, public test write, paid resource, quota increase or AI-backed challenge replay.
+
+
 - **Verified production:** `rusty-moltbook-live` v184; exact source `0c393bd972a9cf8844a5d07d81e4970df0a50784`; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 04:25:50.354479Z; bundle SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
 - **Observed first-pass draft SLO:** two eligible drafts after v184, zero accepted on first pass (0/2). One failed editorial QA at 6/10 and one output-limited response; do not extrapolate this tiny sample.
 - **Observed challenge SLO:** zero eligible natural verification challenges after v184; first-pass verification rate remains unmeasured.
