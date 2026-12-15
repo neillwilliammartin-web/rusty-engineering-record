@@ -146,7 +146,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 3_200,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 64),
+      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 112),
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
         kind: 'comment',
