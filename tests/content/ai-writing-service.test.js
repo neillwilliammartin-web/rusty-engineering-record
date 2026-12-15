@@ -825,6 +825,12 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: {
         instruction: 'Answer the actual point in one useful sentence.',
+        writingFeedbackRules: [
+          'PERSONALITY_LESSON: sound unmistakably like Rusty.',
+          'READER_VALUE_LESSON: state one useful consequence.',
+          'WIT_LESSON: land a dry turn tied to this thread.',
+          'PLAIN_LANGUAGE_LESSON: translate technical terms.'
+        ],
         recentHistory: Array.from({ length: 8 }, (_, index) => {
           const n = String(index + 1).padStart(2, '0');
           return {
@@ -855,28 +861,32 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
-    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
-    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English/i);
+    assert.match(firstPrompt, /Vary the opening.*observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional|Cockney and adult humour are welcome when natural/i);
+    assert.match(firstPrompt, /plain, everyday English|plain-English answer|plain everyday English|plain language/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.match(firstPrompt, /prefer a cheeky, funny observation or quick retort/i);
-      assert.match(firstPrompt, /never force a joke/i);
-      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
-      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /dry, memorable turn the default/i);
+      assert.match(firstPrompt, /without forcing humour|without forcing a gag/i);
+      assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
+      assert.match(firstPrompt, /translate specialist ideas into plain language/i);
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
+      assert.match(repairPrompt, /one precise thread detail|Use one precise detail from the thread/i);
+      assert.match(repairPrompt, /specific dry turn tied to the thread/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
+    assert.ok(repairPrompt.includes('PERSONALITY_LESSON: sound unmistakably like Rusty.'));
+    assert.ok(repairPrompt.includes('READER_VALUE_LESSON: state one useful consequence.'));
+    assert.ok(repairPrompt.includes('WIT_LESSON: land a dry turn tied to this thread.'));
+    assert.ok(repairPrompt.includes('PLAIN_LANGUAGE_LESSON: translate technical terms.'));
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
