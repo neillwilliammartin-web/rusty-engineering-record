@@ -1,4 +1,5 @@
 import { createScheduledHandler } from './scheduled-handler.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
@@ -33,19 +34,6 @@ function activeDailyAllowanceLock(state, nowMs) {
     resource: state.resource.trim(),
     resetAt
   };
-}
-
-function isD1DailyRowReadLimitError(error) {
-  const seen = new Set();
-  let current = error;
-  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
-    seen.add(current);
-    const code = Number(current.code ?? current.cause?.code);
-    const message = String(current.message ?? '');
-    if (code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
-    current = current.cause;
-  }
-  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
 }
 
 function d1ReadLimitPreflight(nowMs) {
