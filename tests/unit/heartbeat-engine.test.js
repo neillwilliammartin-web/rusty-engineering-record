@@ -1162,6 +1162,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
     verificationRequired: true,
     verificationStatus: 'verified',
     verified: true,
+    answerSubmissionAttempted: true,
     actionId: intent.id
     };
   };
@@ -1199,6 +1200,8 @@ test('heartbeat timestamps public readback after the exact platform submission',
   assert.equal(outcome.submissionEvidence.verificationRequired, true);
   assert.equal(outcome.submissionEvidence.verificationStatus, 'verified');
   assert.equal(outcome.submissionEvidence.verified, true);
+  assert.equal(outcome.submissionEvidence.verificationAnswerWasSubmitted, true);
+  assert.equal(Object.hasOwn(outcome.submissionEvidence, 'verificationAnswerSubmitted'), false);
   assert.equal(outcome.publicReadbackEvidence.available, true);
   assert.equal(outcome.publicReadbackEvidence.visible, true);
   assert.equal(outcome.publicReadbackEvidence.remoteId, 'moltbook-post-proof-1');
