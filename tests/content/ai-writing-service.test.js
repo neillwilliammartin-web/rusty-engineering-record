@@ -1553,7 +1553,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /on serious topics, be useful and do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, never more than 25 words/i);
+  assert.match(prompt, /One complete 8–18-word sentence, never more than 25, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
