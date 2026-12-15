@@ -1460,7 +1460,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'Without the original receipt, that confident claim is just guesswork in a borrowed suit.', usage: { neurons: 12 } };
+      return { response: 'Check the original receipt first; a confident headline without evidence is guesswork in a borrowed suit.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
