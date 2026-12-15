@@ -1152,11 +1152,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       }
     }
     if (kind === 'comment') {
-      const draftDiagnostics = purpose === 'notification-reply'
+      const isNotificationReplyPurpose = ['notification-reply', 'notification-reply-repair'].includes(purpose);
+      const draftDiagnostics = isNotificationReplyPurpose
         ? inspectMoltbookNotificationReplyDraft(text)
         : inspectMoltbookCommentDraft(text);
       if (!draftDiagnostics.valid) {
-        const reason = purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long'
+        const reason = isNotificationReplyPurpose ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated';
         const repairOutputTokens = Math.min(maxOutputTokens,
           purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit);
