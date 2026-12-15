@@ -385,7 +385,8 @@ export function createRustyWorkerRuntime(env, {
     const {
       candidateProduced, outcomeClass, qualityCheckCompleted,
       qualityCheckPassed, sloEligible, sloPass, sloFirstPass, sloRepairedPass,
-      sloTargetPercent, sloFirstPassTargetPercent, sloVersion
+      sloTargetPercent,
+      sloFirstPassTargetPercent, sloFirstPassTargetPercent, sloVersion
     } = reliability;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
