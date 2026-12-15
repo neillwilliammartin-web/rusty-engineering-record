@@ -75,6 +75,15 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('because-led wording alone does not earn full reader-value credit', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The queue is longer because the tool repeats the same mistake.'
+  );
+  assert.equal(review.scores.readerValue, 1);
+  assert.equal(review.scores.witAndEdge, 0);
+  assert.equal(review.passed, false);
+});
+
 test('repeated catchwords do not earn personality or wit without a fresh comic mechanism', () => {
   const catchwords = scoreMoltbookEditorialDraft(
     'That is daft because the queue is rubbish and the plan is nonsense.'
