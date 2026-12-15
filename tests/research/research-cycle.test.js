@@ -853,7 +853,10 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
   });
   assert.equal(result.followJobsQueued, 1, JSON.stringify(result.followPlanning));
   assert.equal(result.followPlanning.status, 'checked');
+  assert.equal(result.followPlanning.checkedAt, now);
   assert.equal(result.followPlanning.jobsQueued, 1);
+  assert.deepEqual(result.followPlanning.heldReasons, []);
+  assert.equal(result.followPlanning.remainingFollowSlots, 2);
   assert.equal(profileReads, 1);
   assert.equal(jobs[0].kind, 'follow-agent');
 });
