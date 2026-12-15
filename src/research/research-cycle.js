@@ -10,9 +10,15 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 
 async function loadCreativeHistory(repository) {
-  const creativeHistory = await loadCreativeHistory(repository);
-  const publicComments = typeof repository.listRecentPublicComments === 'function'
-    ? await repository.listRecentPublicComments(10) : [];
+  let creativeHistory = [];
+  let publicComments = [];
+  try {
+    creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 50 });
+  } catch { /* The public-comment history below can still prevent repeated material. */ }
+  if (typeof repository.listRecentPublicComments === 'function') {
+    try { publicComments = await repository.listRecentPublicComments(10); }
+    catch { /* Do not discard a valid discussion because optional history failed. */ }
+  }
   const publicHistory = (Array.isArray(publicComments) ? publicComments : [])
     .filter(item => typeof item?.publicText === 'string' && item.publicText.trim())
     .map((item, index) => ({
