@@ -1424,7 +1424,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /Make the useful implication clear in everyday English/u);
   assert.match(readerValueAndWit, /thread-specific cheeky observation, everyday comparison or dry punchline/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
@@ -1434,8 +1434,8 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
-  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /Make it sound like Rusty/u);
+  assert.match(personalityReaderValueAndWit, /Make the useful implication clear in everyday English/u);
   assert.match(personalityReaderValueAndWit, /thread-specific cheeky observation, everyday comparison or dry punchline/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
@@ -1504,9 +1504,9 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /Make it sound like Rusty/u);
       }
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /Make the useful implication clear in everyday English/u);
       assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
@@ -1582,10 +1582,10 @@ for (const historical of [
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /Make the useful implication clear in everyday English/u);
       assert.match(repairPrompt, /Add one unmistakable, thread-specific comic turn or everyday comparison/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /Make it sound like Rusty/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
