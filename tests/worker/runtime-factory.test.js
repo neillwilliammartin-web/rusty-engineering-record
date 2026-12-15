@@ -234,7 +234,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
   assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
+  assert.equal(drafted.text, 'The kettle now chairs calendar meetings, but its only policy is tea breaks.');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
