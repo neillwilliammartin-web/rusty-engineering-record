@@ -460,10 +460,20 @@ export function createMoltbookNotificationSynchronizer({
       let paginationCursorUnavailable = false;
       let notificationInboxReadFailed = false;
       let notificationInboxReadError = null;
+      let notificationInboxRecoveryRetries = 0;
       try {
-        // Read one bounded API page per wake. Do not advance its cursor until
-        // every post and every bounded draft opportunity in that page is done.
-        const pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        // Read one bounded API page per wake. A second read is safe because
+        // this is an idempotent GET with the exact same saved cursor. Never
+        // advance that cursor unless the page is fully processed.
+        let pageResponse;
+        try {
+          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        } catch (error) {
+          if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
+          notificationInboxRecoveryRetries = 1;
+          await new Promise(resolve => setTimeout(resolve, 250));
+          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        }
         const page = notificationPage(pageResponse);
         if (!Array.isArray(page.items)) {
           notificationInboxReadFailed = true;
@@ -587,6 +597,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
+        notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
