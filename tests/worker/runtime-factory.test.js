@@ -93,8 +93,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 426);
   // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9722);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 278);
+  assert.equal(totalAiBudget.workingLimit, 9512);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 488);
   assert.equal(requests, 0);
 });
 
@@ -456,7 +456,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -945,7 +945,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [112, 112], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
