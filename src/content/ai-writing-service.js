@@ -391,7 +391,7 @@ function fitCompactWritingBrief(value, maxChars, {
   // Keep Rusty's distinctive vocabulary and anti-repetition fingerprints ahead of optional garnish.
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 72), summary: briefText(item.summary, 48) }));
-  if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt)) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
     const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
@@ -424,6 +424,29 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
+  if (compactNotificationPrompt && maxChars <= 300) {
+    // The 1,280-character notification lane needs a much smaller evidence
+    // bundle. Preserve one lesson and a short style guard; optional garnish
+    // yields before thread, safety or editorial instructions.
+    compact.instruction = briefText(source.instruction, 36);
+    compact.voice = [];
+    compact.rules = [];
+    compact.inspiration = [];
+    compact.research = [];
+    compact.cockneyVocabulary = [];
+    compact.ideaPromptPool = [];
+    compact.recentHistory = [];
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 56);
+    if (compact.recentStyleGuard) {
+      compact.recentStyleGuard = {
+        window: compact.recentStyleGuard.window,
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 1, 24)
+      };
+    }
+  }
   if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard) {
     compact.recentStyleGuard = {
       window: compact.recentStyleGuard.window,
@@ -893,7 +916,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(480, Math.max(300, Math.floor((inputLimit - 800) * 0.30)))
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(480, Math.max(400, Math.floor((inputLimit - 800) * 0.30)))
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
