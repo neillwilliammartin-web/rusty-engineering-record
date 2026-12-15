@@ -1134,8 +1134,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
         draftDiagnostics: diagnostics, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
     }
+    let editorialReview = null;
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
+      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
       if (!editorialReview.passed) {
         // A score of 1 is valid but below target; name that category so the repair knows exactly what to strengthen.
         const editorialReasons = buildEditorialLessonReasons(editorialReview);
@@ -1158,6 +1159,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
     }
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+      editorialReview,
       responseDiagnostics, repairAttempts: repairAttempt,
       aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
