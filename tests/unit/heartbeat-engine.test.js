@@ -84,6 +84,100 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
+test('failed verified-example storage resumes as a local learning task without another public write', async () => {
+  const now = '2026-12-15T19:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'verified-post-learning-retry';
+  const payload = {
+    text: 'The kettle has promoted the calendar because tea breaks have better attendance.',
+    title: 'A practical promotion',
+    postDraftId: 'AI-verified-post-learning-retry',
+    postDraftEditorialReview: {
+      passed: true, tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+    }
+  };
+  const queued = createJob({
+    id, idempotencyKey: 'moltbook:' + id, priority: 1, kind: 'post',
+    sourceId: 'slot-2026-12-15-18', reason: 'verified post example capture retry',
+    payload, scheduledAt: now, createdAt: now
+  });
+  const intent = createPublicActionIntent({
+    id, idempotencyKey: queued.idempotencyKey, kind: 'post',
+    sourceId: queued.sourceId, payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey: queued.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'remote-post-verified-retry',
+      verificationStatus: 'verified', profileListed: true, renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      readbackAt: now, evidence: 'exact author, post and green challenge confirmed in the public profile'
+    },
+    submissionEvidence: {
+      remoteId: 'remote-post-verified-retry', verificationRequired: true,
+      verificationStatus: 'verified', verified: true
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  let saveAttempts = 0;
+  const savedRecords = [];
+  const researchRepository = {
+    async listResearchRecords() { return savedRecords; },
+    async saveResearchRecord(record) {
+      if (record.kind === 'writing-quality-example') {
+        saveAttempts += 1;
+        if (saveAttempts <= 2) {
+          throw Object.assign(new Error('temporary storage network timeout'), { code: 'ETIMEDOUT' });
+        }
+      }
+      savedRecords.push(record);
+      return record;
+    }
+  };
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('a saved verified action must never be submitted again');
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    throw new Error('the saved verified receipt should be sufficient for local learning retry');
+  };
+
+  const first = await engine.runHeartbeat({
+    runId: 'verified-example-capture-first', leaseMs: 60_000,
+    jobs: [queued], heartbeatState: h.heartbeatState
+  }, { ...h.ports, researchRepository });
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.reason, 'writing-example-capture-pending');
+  assert.equal(first.job.payload.writingExampleCaptureAttempts, 1);
+  assert.equal(first.publicWrites, 0);
+  assert.equal(saveAttempts, 2);
+
+  h.clock.advanceBy(60 * 60_000);
+  const second = await engine.runHeartbeat({
+    runId: 'verified-example-capture-retry', leaseMs: 60_000,
+    jobs: [first.job], heartbeatState: h.heartbeatState
+  }, { ...h.ports, researchRepository });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(second.job.reason, 'public-readback-already-confirmed');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(saveAttempts, 3);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 0);
+  const examples = savedRecords.filter(record => record.kind === 'writing-quality-example');
+  assert.equal(examples.length, 1);
+  assert.equal(examples[0].publicEvidence.remoteId, 'remote-post-verified-retry');
+});
+
 test('rechecks deferred jobs after inbox work so a retry becoming due mid-invocation is not missed', async () => {
   let clockNow = '2026-12-11T04:15:47.000Z';
   const h = createHarness({ now: clockNow, visibleIds: ['comment-due-during-wake'] });
