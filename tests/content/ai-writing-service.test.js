@@ -724,7 +724,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
-  const result = await runner.run('@cf/openai/gpt-oss-120b', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_completion_tokens: 256 });
+  const result = await runner.run('@cf/openai/gpt-oss-120b', { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_tokens: 256 });
   assert.equal(inferenceStarted, true);
   assert.equal(result.usage.neurons, 7.25);
   assert.equal(repo.calls[0][0], 'reserve');
