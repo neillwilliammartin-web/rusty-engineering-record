@@ -962,6 +962,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
                 ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 32),
                 category: briefText(item?.category ?? item?.topicKey, 20),
@@ -980,6 +981,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 52),
                 category: briefText(item?.category ?? item?.topicKey, 24),
@@ -1000,6 +1002,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 100) } : {}),
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 60),
                 category: briefText(item?.category ?? item?.topicKey, 20),
