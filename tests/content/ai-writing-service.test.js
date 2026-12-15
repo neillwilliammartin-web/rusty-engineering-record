@@ -859,7 +859,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: 'The duplicate API call is a photocopier with a jammed switch; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
+      { response: 'Check the saved response before retrying; otherwise one timeout can quietly print the same invoice twice.', usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -949,7 +949,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompt = input.messages.map(message => message.content).join('\\n');
-      return { response: 'A saved cursor only moves once every page has been checked and safely stored.', usage: { neurons: 12 } };
+      return { response: 'Keep the old page token until the inbox confirms its successor; otherwise a missing page gets waved through.', usage: { neurons: 12 } };
     } },
     repository: repo, clock
   });
@@ -1460,7 +1460,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'Without the original receipt, that confident claim is just guesswork in a borrowed suit.', usage: { neurons: 12 } };
+      return { response: 'No original receipt, no confident verdict; otherwise we are auditing a photocopy and calling it the till.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
