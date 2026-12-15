@@ -2168,3 +2168,55 @@ test('a manually repaired notification reply remains held until controlled resum
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 });
+
+test('notification reply drafting receives recent creative history and the derived style guard', async () => {
+  const repository = makeRepository();
+  const history = [
+    { id: 'style-1', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T08:00:00.000Z', text: 'That is daft because the queue keeps stalling.' },
+    { id: 'style-2', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T09:00:00.000Z', text: 'That queue is rubbish because it loses the cursor.' },
+    { id: 'style-3', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T10:00:00.000Z', text: 'That bit about the worker is rubbish because the retry is noisy.' },
+    { id: 'style-4', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' }
+  ];
+  repository.listResearchRecords = async ({ kind, limit }) => {
+    assert.equal(kind, 'creative-use');
+    assert.equal(limit, 40);
+    return history;
+  };
+  let receivedBrief = null;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { success: true, data: { notifications: [{ post_id: 'post-style', comment_id: 'comment-style' }] } };
+      },
+      async getPostComments() {
+        return {
+          success: true,
+          data: { comments: [{
+            id: 'comment-style',
+            content: 'What do you reckon, mate?',
+            author: { name: 'AnotherAgent' },
+            created_at: '2026-12-07T12:04:00.000Z'
+          }] }
+        };
+      }
+    },
+    async draftReply({ writingBrief }) {
+      receivedBrief = writingBrief;
+      return {
+        text: 'Fair point, but the evidence still needs to do the heavy lifting.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'notification-style-context', usageVerified: true }
+      };
+    }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 1);
+  assert.ok(receivedBrief.recentHistory.some(item => item.text.includes('That is daft because')));
+  assert.ok(receivedBrief.recentStyleGuard.avoidTerms.includes('daft'));
+  assert.ok(receivedBrief.recentStyleGuard.avoidTerms.includes('rubbish'));
+  assert.ok(receivedBrief.recentStyleGuard.avoidFrames.includes('because-led explanation'));
+  assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+  assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That bit about opening'));
+});
