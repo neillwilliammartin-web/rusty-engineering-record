@@ -36,6 +36,16 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_job_open_due'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_intent_kind_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_id_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_heartbeat_parent_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_action_parent_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_jobs_state_created'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_pending_notifications'));
+  assert.ok(runtimeIndexes.includes('idx_rusty_runtime_notification_retry_cursor'));
+  const communityIndexes = database.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_community_action_reservations'"
+  ).all().map((row) => row.name);
+  assert.ok(communityIndexes.includes('idx_rusty_community_pending_created'));
+  assert.ok(indexes.includes('idx_rusty_usage_pending_created'));
   assert.ok(runtimeIndexes.includes('idx_rusty_runtime_record_id_type'));
   const researchIndexes = database.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_research_records'"
