@@ -59,8 +59,8 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
     { pass: 1 }
   );
   assert.equal(result.operator, '*');
-  assert.match(capturedPrompt, /twenty-five=25/u);
-  assert.match(capturedPrompt, /Factor of N means multiply/u);
+  assert.match(capturedPrompt, /Keep compound numbers whole/u);
+  assert.match(capturedPrompt, /Factor of N multiplies/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
@@ -90,7 +90,7 @@ test('solver receives five distinct recent failure lessons within its fixed prom
   );
   assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
   assert.equal(parsed._responseDiagnostics.learningRuleCount, 5);
-  assert.ok(capturedPrompt.length <= 2_800);
+  assert.ok(capturedPrompt.length <= 2_200);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
@@ -141,8 +141,8 @@ test('solver prompt keeps factor wording when recent learning concerns operation
       }]
     }
   );
-  assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /total alone is not an operation/u);
+  assert.match(capturedPrompt, /Factor of N multiplies/u);
+  assert.match(capturedPrompt, /“total” alone is no cue/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
