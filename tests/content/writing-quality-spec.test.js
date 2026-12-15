@@ -360,7 +360,7 @@ test('reusable writing examples require five valid scores, exact public evidence
   ];
   const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
   const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
-  assert.deepEqual(posts.map(item => item.text), ['gold-good useful example', 'post-only useful example']);
+  assert.deepEqual(posts.map(item => item.text), ['silver-good useful example', 'post-only useful example', 'gold-good useful example']);
   assert.deepEqual(replies.map(item => item.text), ['reply-only useful example']);
 });
 
