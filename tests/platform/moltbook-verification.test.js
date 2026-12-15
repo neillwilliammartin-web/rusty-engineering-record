@@ -654,7 +654,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   for (const prompt of prompts) {
     assert.ok(prompt.includes('opE quotes the exact source cue/symbol for +, -, * or /.'));
     assert.match(prompt, /require the same named source/iu);
-    assert.ok(prompt.includes('Keep compounds whole (twenty-five=25).'));
+    assert.ok(prompt.includes('Keep compounds whole (twenty-five=25); factor of N means multiply; total alone is no cue.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
 });
@@ -1163,7 +1163,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('qE quotes the exact final question; opE quotes the exact source cue/symbol for +, -, * or /.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold; confidence >=0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence/iu);
- assert.match(prompt, /compound numbers whole \(twenty-five=25\)/iu);
+ assert.match(prompt, /compounds whole \\(twenty-five=25\\)/iu);
  assert.match(prompt, /factor of N means multiply/u);
  assert.ok(prompt.includes('Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.'));
  assert.match(prompt, /finite, source-grounded numeric operands/u);
@@ -2814,7 +2814,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /finite, source-grounded numeric operands/u);
   assert.match(prompt, /including OCR noise, units and counted nouns/u);
   assert.ok(prompt.includes('Never use a bare unit or dimension.'));
-  assert.ok(prompt.includes('a scalar count may multiply one physical quantity.'));
+  assert.ok(prompt.includes('scalar counts may multiply one physical quantity.'));
 });
 
 
