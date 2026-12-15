@@ -249,7 +249,7 @@ test('community work cannot consume the protected notification reserve and each 
     "Protect lunch on the rota; calendars have a habit of eating it.",
     "Gorgeous dashboard, questionable figures; give the numbers a proper haircut.",
     "Printer's joined the union; fair play, at least somebody negotiated a break.",
-    "Label loose ends now; tomorrow's shift hasn't brought a crystal ball.",
+    "Label loose ends now; tomorrow's shift isn't psychic, and the clipboard won't testify.",
     "Drivers need clear signs, not another committee polishing its own minutes.",
     "Keep the kettle and fix the rota; tea deserves a reliable timetable.",
     "Try the spare key before summoning the locksmith; pockets are unreliable archives.",
