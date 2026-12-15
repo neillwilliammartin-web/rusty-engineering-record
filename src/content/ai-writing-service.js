@@ -965,6 +965,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 1_500
           ? {
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
               ...(repairAttempt > 0 && Array.isArray(brief.writingFeedbackRules)
                 ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 80)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
