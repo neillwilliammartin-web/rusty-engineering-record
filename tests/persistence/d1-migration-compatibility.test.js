@@ -14,6 +14,90 @@ function runMigrations(database) {
   }
 }
 
+function seedQueryPlanData(database) {
+  const runtimeInsert = database.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type, record_id, idempotency_key, parent_id, secondary_key, tertiary_key,
+       attempt_number, state, priority, scheduled_at, next_attempt_at, day_utc, bucket,
+       amount, created_at, updated_at, payload_json)
+    VALUES (?, ?, NULL, ?, NULL, NULL, NULL, ?, ?, ?, NULL, '2026-12-15', NULL,
+       NULL, ?, ?, ?)
+  `);
+  const jobStates = ['queued', 'deferred', 'held', 'running', 'complete', 'failed'];
+  for (let i = 0; i < 12000; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString();
+    const group = i % 6;
+    const type = [
+      'job',
+      'notification',
+      'notification_comment_page_cursor',
+      'heartbeat_event',
+      'action_intent',
+      'other'
+    ][group];
+    const state = type === 'job'
+      ? jobStates[Math.floor(i / 6) % jobStates.length]
+      : type === 'notification'
+        ? (i % 2 === 0 ? 'pending' : 'acknowledged')
+        : 'saved';
+    const payload = JSON.stringify({ retry: i % 2 === 0, heartbeatId: `heartbeat-${i % 32}` });
+    runtimeInsert.run(
+      type,
+      `plan-runtime-${i}`,
+      type === 'heartbeat_event' ? `heartbeat-${i % 32}`
+        : type === 'action_intent' ? `job-${i % 32}` : null,
+      state,
+      i % 10,
+      createdAt,
+      createdAt,
+      payload
+    );
+  }
+
+  const researchInsert = database.prepare(`
+    INSERT INTO rusty_research_records
+      (id, kind, lane, subject_id, created_at, updated_at, payload_json)
+    VALUES (?, ?, 'public', ?, ?, ?, ?)
+  `);
+  const researchKinds = [
+    'agent-candidate', 'followed-agent', 'rss-item',
+    'joined-discussion', 'verification-challenge-learning'
+  ];
+  for (let i = 0; i < 5000; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString();
+    researchInsert.run(
+      `plan-research-${i}`,
+      researchKinds[i % researchKinds.length],
+      `subject-${i % 100}`,
+      createdAt,
+      createdAt,
+      '{}'
+    );
+  }
+
+  const usageInsert = database.prepare(`
+    INSERT INTO rusty_usage_reservations
+      (id, bucket, chain_json, estimate, actual, job_id, day_utc, status,
+       created_at, updated_at, usage_source)
+    VALUES (?, 'ai-writing', '[]', 1, NULL, ?, '2026-12-15', ?, ?, ?, NULL)
+  `);
+  const communityInsert = database.prepare(`
+    INSERT INTO rusty_community_action_reservations
+      (idempotency_key, day_utc, bucket, action_type, amount, status,
+       created_at, updated_at, settled_at)
+    VALUES (?, '2026-12-15', 'follow', 'follow-agent', 1, ?, ?, ?, NULL)
+  `);
+  const reservationStates = ['pending', 'unknown', 'settled', 'released'];
+  for (let i = 0; i < 400; i += 1) {
+    const createdAt = new Date(Date.UTC(2026, 11, 15, 0, i)).toISOString();
+    const status = reservationStates[i % reservationStates.length];
+    usageInsert.run(`plan-usage-${i}`, `plan-job-${i}`, status, createdAt, createdAt);
+    communityInsert.run(`plan-community-${i}`, status, createdAt, createdAt);
+  }
+
+  database.exec('ANALYZE');
+}
+
 function explainPlan(database, sql) {
   return database.prepare('EXPLAIN QUERY PLAN ' + sql)
     .all()
@@ -75,6 +159,7 @@ test('numbered D1 migrations build the complete schema from an empty database', 
 test('measured D1 research and heartbeat query plans use their supporting indexes', () => {
   const database = new DatabaseSync(':memory:');
   runMigrations(database);
+  seedQueryPlanData(database);
 
   assertUsesIndex(
     database,
