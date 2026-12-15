@@ -421,7 +421,7 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.equal(outcome?.sloFinalPass, true);
   assert.equal(outcome?.sloRepairedPass, true);
   assert.equal(outcome?.sloTargetMetric, 'first-pass-draft-quality');
-  assert.equal(outcome?.sloPass, false);
+  assert.equal(outcome?.sloPass, true, 'legacy sloPass means the repaired draft was eventually accepted');
   assert.equal(outcome?.sloFirstPass, false);
   assert.equal(outcome?.sloFinalPass, true);
   assert.equal(outcome?.sloRepairedPass, true);
