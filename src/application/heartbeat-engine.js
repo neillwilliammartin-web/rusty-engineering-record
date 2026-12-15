@@ -432,7 +432,10 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   await replaceAndSave(input, ports, running, updated);
 
   return {
-    status: 'processed',
+    // Report the durable job state, not merely that the readback-only worker
+    // pass ran. An unresolved public action remains held until evidence changes.
+    status: updated.state === 'completed' ? 'processed'
+      : updated.state === 'deferred' ? 'deferred' : 'held',
     job: updated,
     resolution: outcomeSaved ? resolution : {
       state: 'uncertain', retryable: false, reason: 'public-readback-outcome-save-not-confirmed'
