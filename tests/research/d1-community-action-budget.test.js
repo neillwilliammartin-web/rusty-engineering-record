@@ -132,3 +132,41 @@ test('D1 adapter cannot settle an action without verified public visibility', as
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.follow.used, 1);
 });
+
+
+test('community action allowance resets at UTC midnight without clearing an uncertain prior-day hold', async () => {
+  const db = fakeD1();
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const held = await repository.reserveCommunityAction({
+    idempotencyKey: 'follow-before-midnight',
+    actionType: 'follow-agent',
+    now: '2026-12-14T23:59:59.000Z'
+  });
+  assert.equal(held.ok, true);
+  await repository.markCommunityActionUncertain(
+    'follow-before-midnight', '2026-12-14T23:59:59.500Z'
+  );
+
+  for (let index = 0; index < 3; index += 1) {
+    const fresh = await repository.reserveCommunityAction({
+      idempotencyKey: 'follow-after-midnight-' + index,
+      actionType: 'follow-agent',
+      now: new Date(Date.parse('2026-12-15T00:00:00.000Z') + index * 1000).toISOString()
+    });
+    assert.equal(fresh.ok, true);
+  }
+  const overLimit = await repository.reserveCommunityAction({
+    idempotencyKey: 'follow-after-midnight-over-limit',
+    actionType: 'follow-agent',
+    now: '2026-12-15T00:00:04.000Z'
+  });
+  assert.equal(overLimit.ok, false);
+
+  const yesterday = await repository.getCommunityActionBudgetSnapshot('2026-12-14T23:59:59.999Z');
+  const today = await repository.getCommunityActionBudgetSnapshot('2026-12-15T00:00:04.000Z');
+  assert.equal(yesterday.buckets.follow.uncertain, 1);
+  assert.equal(yesterday.buckets.follow.committed, 1);
+  assert.equal(today.buckets.follow.pending, 3);
+  assert.equal(today.buckets.follow.remaining, 0);
+  assert.equal(db.rows.size, 4, 'midnight changes the daily partition; it does not delete historical reservations');
+});

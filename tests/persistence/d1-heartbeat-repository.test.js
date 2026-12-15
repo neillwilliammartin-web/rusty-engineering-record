@@ -1172,3 +1172,33 @@ test('daily AI quota lock persists across repository recreation and is immutable
   assert.equal(await reopened.getAiQuotaLock('2026-12-13'), null);
 });
 
+
+
+test('AI Neuron reservations start a fresh UTC-day allowance at midnight and retain prior-day audit rows', async () => {
+  const f = fixture();
+  const beforeMidnight = await f.repository.reserveUsage(
+    'aiNeurons', 500, 'ai-before-midnight', '2026-12-14T23:59:59.000Z'
+  );
+  assert.equal(beforeMidnight.ok, true);
+  await f.repository.settleUsage(beforeMidnight.reservation.id, 480);
+
+  const atMidnight = await f.repository.reserveUsage(
+    'aiNeurons', 300, 'ai-at-midnight', '2026-12-15T00:00:00.000Z'
+  );
+  assert.equal(atMidnight.ok, true);
+
+  const yesterday = await f.repository.getBudgetSnapshots('2026-12-14T23:59:59.999Z');
+  const today = await f.repository.getBudgetSnapshots('2026-12-15T00:00:00.000Z');
+  assert.equal(yesterday.aiNeurons.used, 480);
+  assert.equal(yesterday.aiNeurons.pending, 0);
+  assert.equal(today.aiNeurons.used, 0);
+  assert.equal(today.aiNeurons.pending, 300);
+
+  const retained = f.database.prepare(
+    'SELECT day_utc, status FROM rusty_usage_reservations ORDER BY created_at ASC'
+  ).all();
+  assert.deepEqual(retained.map(row => [row.day_utc, row.status]), [
+    ['2026-12-14', 'settled'],
+    ['2026-12-15', 'pending']
+  ]);
+});

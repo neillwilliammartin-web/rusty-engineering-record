@@ -1717,7 +1717,7 @@ test('technical empty AI post response is persisted and deferred without editori
         accepted: false,
         reason: 'ai-response-empty',
         responseDiagnostics: {
-          failureClass: 'empty-output', responseShape: ['response'],
+          failureClass: 'empty-output', providerCode: 'upstream-unavailable', responseShape: ['response'],
           status: 'completed', finishReason: 'stop', incompleteReason: null,
           textCharacters: 0, inputTokens: 33, outputTokens: 0
         }
@@ -1738,6 +1738,7 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(records[0].kind, 'writing-draft-outcome');
   assert.equal(records[0].status, 'technical-failure');
   assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
+  assert.equal(records[0].responseDiagnostics.providerCode, 'upstream-unavailable');
   assert.equal(records[0].responseDiagnostics.inputTokens, 33);
   assert.equal(Object.hasOwn(records[0], 'text'), false);
 });
