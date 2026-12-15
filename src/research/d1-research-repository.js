@@ -20,13 +20,21 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     const storageLane = record.lane ?? 'owner_other';
     for (const [key, cached] of recordCache) {
       const [kind, lane] = JSON.parse(key);
+      const wasPresent = cached.records.some(item => item.id === record.id);
       const records = cached.records.filter(item => item.id !== record.id);
       if ((!kind || record.kind === kind) && (!lane || storageLane === lane)) records.push(structuredClone(record));
       records.sort((a, b) =>
         String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
         String(b.id).localeCompare(String(a.id))
       );
-      recordCache.set(key, { ...cached, records: records.slice(0, cached.limit) });
+      const bounded = records.slice(0, cached.limit);
+      // If an entry leaves or falls out of an incomplete top-N view, another
+      // older row must be fetched to refill the window on the next read.
+      if (!cached.complete && wasPresent && bounded.length < cached.limit) {
+        recordCache.delete(key);
+        continue;
+      }
+      recordCache.set(key, { ...cached, records: bounded });
     }
   };
   return Object.freeze({
