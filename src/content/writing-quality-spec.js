@@ -127,7 +127,7 @@ function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege|terms and conditions|filed a complaint|formal complaint)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|as though|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|terms and conditions|filed a complaint|formal complaint)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
