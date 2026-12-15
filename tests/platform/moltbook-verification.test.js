@@ -649,6 +649,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloEligible, true);
   assert.equal(saved.at(-1).challengeSloPass, true);
   assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
@@ -1589,7 +1590,9 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 256);
   assert.match(captured.input.messages[0].content, /finite, source-grounded numeric operands/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /exactly these keys: operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
+  assert.match(captured.input.messages[0].content, /confidence is a decimal from 0.95 to 1/iu);
+  assert.match(captured.input.messages[0].content, /no prose, markdown, error wrapper, extra keys or nested objects/iu);
   assert.match(captured.input.messages[0].content, /including OCR-noisy words, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two finite, source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including OCR-noisy words, units and counted nouns. Never use a unit or dimension label alone.'));
 });
