@@ -1095,7 +1095,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (kind === 'post') {
       const completion = inspectPostCompletion(text);
       if (!completion.valid) {
-        const diagnostics = { reasons: completion.reasons };
+        const diagnostics = { valid: completion.valid, reasons: completion.reasons };
         const repaired = await retryPostOnce(diagnostics, 'post-incomplete-or-unpunctuated');
         if (repaired) return repaired;
         return {
