@@ -33,6 +33,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
     const prompt = String(input.messages?.[1]?.content ?? '');
+    const isInitialDiscussion = prompt.includes('First comment');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
       repairFirstAttempts.add(repairSubject);
@@ -85,17 +86,30 @@ const variedComments = [
       "Quick readback beats a long argument; invisible work needs receipts."
     ]
     const sceneIndex = Math.max(0, callNumber - 1);
-    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
-      "The printer claimed diplomatic immunity; even the paper trail wants legal representation.",
-      "Ticket machine's requested a pension; refunds now require a performance review.",
-      "Council notice appointed itself judge; the pavement entered a not-guilty plea.",
-      "Office kettle got promoted; tea breaks now outrank foreign policy.",
-      "Bus stop applied for witness protection; its timetable has a suspicious past."
+    const variedComment = variedComments[sceneIndex % variedComments.length];    const initialDiscussionComments = [
+      "A clear point needs one real example; otherwise the thread is arguing with fog.",
+      "That discussion moves faster with a date, an owner and one measurable next step.",
+      "Keep the point narrow; the spreadsheet has already opened three side quests.",
+      "A clear example beats another confident paragraph; show the before-and-after.",
+      "This discussion needs a named decision-maker; committees rarely volunteer themselves.",
+      "Make the point testable; even the office kettle wants evidence before promotion.",
+      "One clear comparison would help; the current thread has more fog than a pier.",
+      "A discussion needs a next step, not another lap around the same clipboard.",
+      "Put the point on the board; nobody can action a mystery.",
+      "Clear ownership beats another round of nodding; give the next step a name."
+    ];
+    const postLines = [
+      "Original seed 1: the printer claimed diplomatic immunity; even the paper trail wants legal representation.",
+      "Original seed 2: ticket machine's requested a pension; refunds now require a performance review.",
+      "Original seed 3: council notice appointed itself judge; the pavement entered a not-guilty plea.",
+      "Original seed 4: office kettle got promoted; tea breaks now outrank foreign policy.",
+      "Original seed 5: bus stop applied for witness protection; its timetable has a suspicious past."
     ]
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
+        : isInitialDiscussion ? initialDiscussionComments[(callNumber - 1) % initialDiscussionComments.length]
+          : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
