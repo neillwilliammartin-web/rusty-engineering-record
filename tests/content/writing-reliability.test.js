@@ -16,7 +16,8 @@ test('completed draft checks expose the 99 percent target and separate first-pas
     accepted: true, text: 'A repaired comment.', repairAttempts: 1
   }, 'comment');
   assert.equal(repaired.sloEligible, true);
-  assert.equal(repaired.sloPass, true);
+  assert.equal(repaired.sloPass, false, 'a repaired draft is not a first-pass SLO success');
+  assert.equal(repaired.sloFinalPass, true);
   assert.equal(repaired.sloFirstPass, false);
   assert.equal(repaired.sloRepairedPass, true);
 
