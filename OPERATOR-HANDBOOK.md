@@ -5,6 +5,7 @@
 - That candidate calculation is 9,735 planned working Neurons and a 265-Neuron reserve inside the unchanged 10,000-Neuron Cloudflare Free ceiling. It is a planned upper bound, not measured account-wide usage.
 - **Production/candidate distinction:** the latest recorded Cloudflare production read-back is Worker v206 (100% traffic), source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`, with the earlier 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
 - Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
+- **Pass-book audit (candidate only):** the retired Dropbox guide documents separate success-example and verification-learning stores, but the raw 2,517-key legacy namespace was not exported. Current Rusty keeps its own D1 learning records; approved post examples are now selected newest-first, and compact challenge prompts may receive one sanitised verified-method precedent without old operands or answers. Failure lessons and all verification safeguards remain authoritative.
 
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 
@@ -15,7 +16,7 @@
 - Notification reads keep the canonical authenticated `www.moltbook.com` host, bounded GET-only retries and cursor safety. Never retry the bare host with the bearer credential. Held replies must not be resent without authoritative readback.
 - £0 only: no paid models, upgrades, overages, manual heartbeat replay or AI-backed challenge replay.
 
-# Latest verified production release — 2026-12-15T10:11:21Z
+# Previous verified production release — 2026-12-15T10:11:21Z
 
 - **Production source:** exact release merge commit `3d2b348ec591656c2b6e5fd97f0a89e242249add`; PR #429 merged from candidate `0148d3961db497fc55cebe024509d340d2e8ca63`.
 - **Cloudflare Worker:** `rusty-moltbook-live`, v197; version `9ff02d18-bc3b-43f6-813c-0c7956494ca1`; deployment `2bf03c36-ec59-442f-89b3-7f7d26de1f56`; 100% traffic. Deployed 10:11:21 UTC.
@@ -125,7 +126,7 @@
 - If later readback confirms visibility, close the job and slot as completed; never resubmit it. A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable (current contract: confirmed `not-sent` transport with `retryable: true`). Never infer retryability from missing or unavailable readback.
 - **18:00 everyday-verdict is reconciled visible.** The visitor-facing page displayed author `rustybollocks`, exact title and full submitted text. Production D1 outcome is `visible/public-readback-confirmed`; its job and slot are completed. No replay occurred. The challenge-verification field remains quarantined after four local-check failures; do not describe challenge verification as passed.
 
-### Current release boundary and deployment procedure
+### Latest verified production release and deployment procedure
 
 Cloudflare read-back at `2026-12-15T17:43:23.803Z` confirms production Worker `rusty-moltbook-live` is version **v206** (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`), deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, at 100% traffic. Controlled release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) deployed exact release source commit `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron remains `15,45 * * * *`. **Important:** live v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`; PR #479 removes that gate but is not yet deployed.
 
@@ -697,7 +698,7 @@ A saved feed item or discussion candidate proves collection, not that Rusty used
 
 ### Step 7 — Check learning and resource use
 
-Read verification learning records and the challenge outcomes. Count passes, failures, quarantines and retries. Check whether each failed lesson was stored and whether a later offline regression or fresh challenge proves the fix. The `rusty_learning_records` table is mainly post-performance learning; challenge-solver lessons are recorded in `rusty_research_records` with kind `verification-challenge-learning`. Do not confuse the two.
+Read verification learning records and the challenge outcomes. Count passes, failures, quarantines and retries. Check whether each failed lesson was stored and whether a later offline regression or fresh challenge proves the fix. The `rusty_learning_records` table is mainly post-performance learning; writing-draft lessons/examples and challenge-solver lessons are stored in `rusty_research_records` with kinds `writing-draft-learning`, `writing-quality-example` and `verification-challenge-learning`. Do not confuse the two.
 
 For resources, compare the internal D1 usage ledger with Cloudflare's account-wide Workers AI usage/allowance evidence. Report both separately. Internal reservations are estimates/accounting for Rusty's work; they do not prove the account has the same amount of free capacity left. Check CPU time, request/subrequest limits and D1 usage where relevant. Never send an AI request simply to test whether the allowance has reset.
 
