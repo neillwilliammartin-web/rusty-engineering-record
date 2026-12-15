@@ -32,7 +32,10 @@ export function rankAgents(candidates, {
 }
 
 function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory = []) {
-  const communityKey = value => text(value).trim().toLowerCase().replace(/^m\\//u, '');
+  const communityKey = value => {
+    const key = text(value).trim().toLowerCase();
+    return key.startsWith('m/') ? key.slice(2) : key;
+  };
   const recentCounts = new Map();
   const recentPosition = new Map();
   for (let index = 0; index < recentCommunityHistory.length; index += 1) {
@@ -57,7 +60,7 @@ function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory 
       const community = communityKey(item.submolt);
       return community && !selectedCommunities.has(community);
     });
-    const pool = nonGeneralFreshCommunities.length
+    let pool = nonGeneralFreshCommunities.length
       ? nonGeneralFreshCommunities
       : freshCommunities.length ? freshCommunities : remaining;
 
