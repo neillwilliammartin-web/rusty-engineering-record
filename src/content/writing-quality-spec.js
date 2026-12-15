@@ -119,8 +119,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
-const READER_VALUE_CUES = /\b(?:because|so|otherwise|that means|which means|which leaves|the point is|the problem is|the difference is|the catch is|the snag is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that is why|that’s why|the downside|the upside)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|mate|fair enough|to be fair|mind you|I think|I have|I've|we've|you'd|that's|isn't|can't|I'm|it's|we're|you're|they're|you've|don't|doesn't|won't|wouldn't|shouldn't|I'd|we'd|there's)\b/iu;
+const READER_VALUE_CUES = /\b(?:because|so|otherwise|that means|which means|which leaves|the point is|the problem is|the difference is|the catch is|the snag is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that is why|that’s why|the downside|the upside|the reason is|the result is|in practice|worth checking|worth asking|so you can|that way|which makes|which stops|which avoids|which costs|which saves)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
@@ -203,7 +203,8 @@ export function scoreMoltbookEditorialDraft(text, {
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
       : (hasComicTurn ? 2 : witty && (hasContrast || argumentative || hasQuestion) ? 2
-        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ||
+          (READER_VALUE_CUES.test(clean) && concrete >= 2) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
