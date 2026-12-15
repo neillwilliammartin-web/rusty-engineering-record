@@ -1,3 +1,15 @@
+## 2026-12-15T20:25Z — latest candidate passed; release still blocked
+
+- Last confirmed production state: Worker rusty-moltbook-live v206, 100% traffic, last read-back at 17:43 UTC; Cron remains 15,45 * * * *. No deployment has been performed in this audit.
+- Candidate PR #479: exact head 01f4a0e11ba2f7576d42756b431fe210db1341f4, open/mergeable, 1,288/1,288 tests passed; reproducible build, immutable artifact and isolated binding dry-runs passed. Offline verification and fast feedback also green.
+- D1 index PR #478: exact head 0951b5a3addbec8ce8e0b0ada45edf3859bbd81c, open/mergeable; full CI and fast feedback passed. Migrations 0007/0008 are not applied.
+- AI model: Gemma 4 26B is the user's current selection for writing and verification. Code-level daily reservation plan is 3,035 Neurons with 6,965 unallocated from the 10,000 Free allowance. This is not live measured usage.
+- Resource lock: last recorded D1 use was 6,377,548 rows read by 20:00 UTC (5m/day Free allowance) and 11,145 rows written (100k/day). Do not query production D1 until 2026-12-16 00:00 UTC. Index creation writes one index row per existing row, so projected D1 migration writes must be measured and bounded before applying.
+- Release blocked: production workflow rejects migrations 0007/0008 and currently does not apply D1 migrations. It also contains a comment saying isolated success never triggers production while a workflow_run trigger does automatically promote after owner-authorized isolated success. Reconcile this before release.
+- Next gate: safe migration preflight/write budget, release workflow reconciliation, isolated D1/KV deployment with network guard and fresh-isolate persistence proof, then natural-heartbeat monitoring. No production migration or promotion before all gates pass.
+
+---
+
 ## 2026-12-15T17:43:23.803Z — fresh Cloudflare production read-back and D1 resource lock
 
 - **Live Worker:** `rusty-moltbook-live`, Cloudflare version **v206** (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`), deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, **100% traffic**.

@@ -1,3 +1,16 @@
+## 2026-12-15T20:25Z — five-priority audit checkpoint; exact candidate CI green, release blocked
+
+- Priority 1 — writing knowledge: PASS in candidate CI. Positive examples require approved Gold/Silver status, recency/score qualification and public proof (profile/thread listing, authoritative readback, remote ID, and verified/not-required challenge status). Failed-draft lessons are allow-listed, persisted and delivered to the next relevant prompt. No copying of historical example wording.
+- Priority 2 — verification: PASS in offline regression checks. Two independent parsing passes, strict agreement, sanitized historical method/local-check lessons, and refusal/quarantine when evidence is ambiguous. No historical challenge answers are reused.
+- Priority 3 — free resources: PARTIAL / NOT LIVE-PROVEN. Gemma 4 26B is the selected model; code reserves 3,035 Neurons for the planned daily workload and leaves 6,965 outside that plan. This is calculated, not measured. Production D1 reads were exhausted by 20:00 UTC (6,377,548 vs 5m/day); no production D1 SQL before 00:00 UTC. PR #478 index migrations passed CI but are unapplied; DDL/index creation has a per-row write cost that must be estimated before execution. CPU/KV/AI account-wide live usage still needs natural-heartbeat measurement.
+- Priority 4 — consistency: PASS IN TESTS, LIVE MONITORING PENDING. Five London-local posts/day, max three public actions per heartbeat, shared 45/day public comment/reply cap, 21-second public-write spacing, notification pagination and safe recovery remain covered. Uncertain accepted writes now report held, not processed; disabled public actions do not send or read back.
+- Priority 5 — release: BLOCKED. PR #479 head 01f4a0e passed 1,288/1,288 tests, reproducible candidate build and isolated binding dry-runs. PR #478 head 0951b5a passed full CI and D1 query-plan tests. Both PRs are open/unmerged. Production release guard rejects migrations 0007/0008 and has contradictory wording around automatic promotion after owner-authorized isolated success. Define exact-SHA migration preflight/application and align workflow wording/guards before any merge or promotion.
+- 99% objective: remains a target only. No department is marked 99% without its own natural-live numerator/denominator. No synthetic heartbeat replay is used as live evidence.
+
+Full exact resume detail: WORK-RESUME-STATE.md.
+
+---
+
 ## 2026-12-15T20:32Z — five-priority audit checkpoint; source candidate green, release still blocked
 
 - **Priority 1 — writing knowledge:** PR #479 exact-head candidate `01f4a0e11ba2f7576d42756b431fe210db1341f4` passes the complete source suite. Positive writing examples require public readback and approval; accepted examples are craft-only and never copied; failed-draft lessons reach the next relevant prompt; compact notification/discussion prompts preserve useful examples, research cues and anti-repetition history. Draft-history retrieval is capped at the 40 records the selector actually examines, with exact saved-slot lookup preserving scheduled-post idempotency.
