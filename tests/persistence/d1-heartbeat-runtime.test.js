@@ -2564,7 +2564,7 @@ test('an official heartbeat may complete when no suitable comment exists', async
 test('an idle heartbeat can PASS without manufacturing a public comment', async () => {
   const clock = createFakeClock('2026-12-11T04:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), commentRequirementEnabled: true
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform()
   });
   const result = await runtime.run({
     runId: 'comment-required-no-comment',
