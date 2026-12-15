@@ -350,7 +350,8 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   });
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
-  assert.equal(accepted.editorialReview, undefined);
+  assert.equal(accepted.editorialReview?.passed, true);
+  assert.equal(accepted.editorialReview?.total, 9);
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
@@ -849,7 +850,7 @@ for (const scenario of [
     assert.equal(result.firstAttemptDiagnostics.editorialReview.scores.witAndEdge, 0);
     assert.ok(result.editorialReview?.passed, 'the accepted repair must carry its own final editorial score');
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /FIRST-PASS QUALITY: use a natural but\/yet\/instead\/however contrast or a genuine question/iu);
+    assert.match(firstPrompt, /FIRST-PASS: use a natural but\/yet\/instead\/however contrast/iu);
     assert.match(firstPrompt, /on light threads make it a fresh, thread-specific dry turn/iu);
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
