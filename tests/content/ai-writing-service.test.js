@@ -1278,7 +1278,11 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 256);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
+  assert.match(inputs[0].messages[0].content, /Answer the last message directly; do not summarise or merely agree/i);
+  assert.match(inputs[0].messages[0].content, /useful counterpoint, concrete reason or sharp question/i);
+  assert.match(inputs[0].messages[0].content, /avoid empty acknowledgements, stock phrases/i);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
+  assert.match(inputs[1].messages[0].content, /Answer the last message directly; do not paraphrase or merely agree/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
