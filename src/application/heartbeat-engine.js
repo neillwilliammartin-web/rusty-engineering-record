@@ -809,19 +809,32 @@ export async function runHeartbeat(input, ports) {
     }
     input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
     input.notificationSyncThisStep = input.notificationSyncSummary;
-    if (notificationSync.available === true) {
+    const durableNotificationBacklogAvailable = notificationSync.available !== true &&
+      (notificationSync.durableBacklogAvailable === true ||
+        notificationSync.pendingNotificationRecordsLoaded > 0 ||
+        notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0);
+    if (notificationSync.available === true || durableNotificationBacklogAvailable) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
-      if ((notificationSync.replyJobsCreated > 0 || notificationSync.expiredReplyJobs > 0) &&
+      if ((notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0 ||
+           notificationSync.expiredReplyJobs > 0 || durableNotificationBacklogAvailable) &&
           typeof ports.storage.listOpenJobs === 'function') {
         const refreshed = await ports.storage.listOpenJobs(500);
         input.jobs.splice(0, input.jobs.length, ...refreshed);
       }
+      if (durableNotificationBacklogAvailable) {
+        input.notificationSyncSummary = {
+          ...input.notificationSyncSummary,
+          durableBacklogAvailable: true
+        };
+      }
     } else {
-      // A notification read outage must not stop scheduled posts or community comments.
+      // A live inbox outage must not strand already-saved replies. Only durable
+      // pending notifications may run; the page cursor remains unchanged.
       input.pendingNotificationWork = [];
       input.notificationSyncSummary = {
         ...notificationSync,
+        durableBacklogAvailable: false,
         warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings
           : [`notification-inbox-unavailable:${notificationSync.reason ?? 'unknown'}`]
       };
@@ -831,7 +844,9 @@ export async function runHeartbeat(input, ports) {
           heartbeatId: input.logicalHeartbeatId,
           at: now,
           type: 'notification-inbox-unavailable',
-          description: 'Rusty could not read notifications, so notification replies are waiting. Scheduled posts and comments may still continue.',
+          description: durableNotificationBacklogAvailable
+            ? 'The live inbox is unavailable; Rusty is safely processing saved notification replies without advancing the inbox cursor.'
+            : 'Rusty could not read notifications; saved replies remain queued until a safe read is available. Scheduled posts and comments may still continue.',
           details: {
             workerRunId: input.runId,
             wakeSlot: input.wakeSlot ?? null,
@@ -858,7 +873,8 @@ export async function runHeartbeat(input, ports) {
     !(candidate.kind === 'notification-reply' &&
       !isReadbackRecoveryJob(candidate) &&
       typeof ports.notifications?.sync === 'function' &&
-      input.notificationSyncSummary?.available === false);
+      input.notificationSyncSummary?.available === false &&
+      input.notificationSyncSummary?.durableBacklogAvailable !== true);
   const selectRunnableJob = () => {
     // Respect the shared public-work order: posts, community comments,
     // notification replies, then lower-priority work. Notification capacity
