@@ -94,8 +94,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(notificationRepairBudget.workingLimit, 77);
   assert.equal(conversationBudget.dailyLimit, 426);
   assert.equal(conversationBudget.workingLimit, 426);
-  // All 200 core calls plus two separately reserved private recommendations
-  // fit under the Free daily ceiling while preserving a protected reserve.
+  // The planned public workload, one bounded notification repair and one
+  // low-priority recommendation fit under Free with a protected reserve.
   assert.equal(totalAiBudget.workingLimit, 9835);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 165);
   assert.equal(requests, 0);
@@ -1071,7 +1071,7 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
 });
 
-test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+test('one private recommendation and one notification repair fit inside the protected Free AI workload', async () => {
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
@@ -1087,7 +1087,7 @@ test('two private research recommendations cannot consume the reserved capacity 
     );
     assert.equal(reserved.ok, true);
   }
-  const third = await runtime.repository.reserveUsage(
+  const second = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:second', at
   );
   assert.equal(third.ok, false);
