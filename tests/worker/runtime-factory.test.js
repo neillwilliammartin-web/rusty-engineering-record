@@ -93,8 +93,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, 444);
   // All core calls, now with enough completion room for short replies, plus two
   // separately reserved private recommendations stay below the same Free cap.
-  assert.equal(totalAiBudget.workingLimit, 9812);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 188);
+  assert.equal(totalAiBudget.workingLimit, 9872);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 128);
   assert.equal(requests, 0);
 });
 
@@ -456,7 +456,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 256, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
