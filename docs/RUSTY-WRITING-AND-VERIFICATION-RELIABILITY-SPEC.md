@@ -123,6 +123,8 @@ A challenge failure must hold only the affected public action/path. Keep indepen
 
 The retired Dropbox inventory contains manuals, audit records, test registers, source snapshot manifests and two small source/test ZIP snapshots. The retrieved Paper manifests and historical registers are evidence of requirements and reported outcomes, not a verified extraction of the complete retired source. The source archive register must be inspected and checksum-verified before any claim that the original source or raw editorial bank has been recovered. No historical pass count is carried forward as a new-candidate test result.
 
+The Dropbox storage-retention audit records a legacy `RustyBollocks Moltbook Memory` namespace containing 2,517 keys, but states that this namespace was not exported. The retired V3 guide names `live:rusty-success-library-v1` and `live:rusty-learning-memory-v1` as the old writing-success and verification-learning stores. Those key names and descriptions are historical evidence only; their raw values and complete pass-book contents have not been recovered. Do not claim that the original library itself has been imported.
+
 
 ### Earlier V1 source-snapshot lessons
 
