@@ -655,7 +655,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
     assert.ok(prompt.includes('opE quotes the exact source cue or symbol proving +, -, * or /.'));
     assert.match(prompt, /valid only for the same named source/iu);
     assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25);'));
-    assert.match(prompt, /Separate force vectors need explicit same\/opposite direction; identical-source counts do not/u);
+    assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
   }
 });
 
@@ -1026,7 +1026,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
+ assert.ok(prompt.includes('Addition/subtraction require compatible dimensions. Multiply two explicit units only for a requested product'));
  assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; identical-source counts do not.'));
  assert.ok(prompt.includes('Use one complete operation cue; ignore names and OCR fragments; hold conflicts.'));
