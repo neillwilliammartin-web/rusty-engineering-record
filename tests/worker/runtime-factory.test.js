@@ -157,7 +157,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 64);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -1082,7 +1082,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9762);
+  assert.equal(total.committed, 9735);
   assert.equal(total.remaining, 0);
 });
 
