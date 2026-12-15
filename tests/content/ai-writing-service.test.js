@@ -363,7 +363,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle has promoted the work calendar; tea breaks now outrank every daft meeting.', usage: { neurons: 11 } }
+    { response: 'The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -521,7 +521,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle outranks the work calendar; even meetings must ask before stealing tea breaks.",
+        response: "The kettle outranks the work calendar because it delivers tea breaks, not another bloody meeting.",
         usage: { neurons: 14 }
       };
     } },
