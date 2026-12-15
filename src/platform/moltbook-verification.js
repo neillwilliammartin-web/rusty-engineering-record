@@ -2394,7 +2394,7 @@ export function createMoltbookVerificationHandler({
         verifiedInterpretation?.solverPasses?.[1] === 2;
       const challengeSloFinalPass = challengeReliabilityClass === 'passed';
       const challengeSloRepairedPass = challengeSloFinalPass && !challengeSloFirstPass &&
-        verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true);
+        verificationAttempts.some(attempt => (attempt.pass === 3 || attempt.pass === 4) && attempt.acceptedByLocalChecks === true);
       const challengeSloInternalRetryPass = challengeSloFinalPass && !challengeSloFirstPass &&
         verificationAttempts.some(attempt => attempt.pass >= 5 && attempt.acceptedByLocalChecks === true);
       let learningRecordSaved = false;
