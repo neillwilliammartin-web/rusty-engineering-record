@@ -664,6 +664,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : null;
           return {
             ...item,
+            category: matchingBriefEntry?.category ?? item.topicKey,
+            jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism,
+            structureKey: matchingBriefEntry?.structureKey ?? item.structureKey,
+            openingKey: matchingBriefEntry?.openingKey ?? item.openingKey,
             inspirationIds: item.inspirationIds?.length
               ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
           };
