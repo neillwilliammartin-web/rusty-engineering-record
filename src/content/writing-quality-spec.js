@@ -266,7 +266,7 @@ export function sanitiseWritingExampleReview(result) {
   if (!review || review.passed !== true || !['gold', 'silver'].includes(review.tier) ||
       !review.scores || typeof review.scores !== 'object') return null;
   const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
-    .filter(category => Number.isFinite(review.scores[category]) &&
+    .filter(category => Number.isInteger(review.scores[category]) &&
       review.scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory &&
       review.scores[category] <= 2)
     .map(category => [category, review.scores[category]]));
@@ -276,7 +276,8 @@ export function sanitiseWritingExampleReview(result) {
       total > EDITORIAL_SCORE_RULES.maximumTotal ||
       (Number.isFinite(review.total) && review.total !== total) ||
       (review.tier === 'gold' && total !== EDITORIAL_SCORE_RULES.goldMinimum) ||
-      (review.tier === 'silver' && total < EDITORIAL_SCORE_RULES.silverMinimum)) return null;
+      (review.tier === 'silver' && (total < EDITORIAL_SCORE_RULES.silverMinimum ||
+        total >= EDITORIAL_SCORE_RULES.goldMinimum))) return null;
   return Object.freeze({ passed: true, tier: review.tier, total, scores: Object.freeze(scores) });
 }
 
@@ -312,6 +313,14 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
         !['verified', 'not-required'].includes(evidence.verificationStatus) ||
         !Number.isFinite(readbackAt) || readbackAt < cutoff || readbackAt > nowMs + 5 * 60_000 ||
         typeof evidence.evidence !== 'string' || !evidence.evidence.trim()) return false;
+    const scoreKeys = EDITORIAL_SCORE_CATEGORIES;
+    const scores = item.scores;
+    if (!scores || !scoreKeys.every(category => Number.isInteger(scores[category]) &&
+        scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory && scores[category] <= 2)) return false;
+    const total = scoreKeys.reduce((sum, category) => sum + scores[category], 0);
+    if (total < EDITORIAL_SCORE_RULES.minimumTotal || total > EDITORIAL_SCORE_RULES.maximumTotal ||
+        (item.tier === 'gold' && total !== EDITORIAL_SCORE_RULES.goldMinimum) ||
+        (item.tier === 'silver' && total >= EDITORIAL_SCORE_RULES.goldMinimum)) return false;
     const fingerprint = normalise(item.text);
     if (!fingerprint || seen.has(fingerprint)) return false;
     seen.add(fingerprint);
