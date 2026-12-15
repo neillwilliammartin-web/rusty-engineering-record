@@ -161,6 +161,18 @@ function markContentRejected(diagnostics) {
   return { ...diagnostics, failureClass: 'content-rejected', completionState: 'text-returned' };
 }
 
+function safeProviderErrorClass(error) {
+  const raw = String(error?.code ?? error?.name ?? '').toLowerCase();
+  if (raw !== 'typeerror') return null;
+  const message = String(error?.message ?? '').toLowerCase();
+  if (/max_tokens|max_completion_tokens|token limit/u.test(message)) return 'token-limit-parameter-typeerror';
+  if (/chat_template_kwargs|enable_thinking/u.test(message)) return 'chat-template-parameter-typeerror';
+  if (/messages|message content|role/u.test(message)) return 'message-shape-typeerror';
+  if (/cannot read properties|undefined|null|cannot convert/u.test(message)) return 'undefined-value-typeerror';
+  if (/not a function|is not a function|not callable/u.test(message)) return 'binding-method-typeerror';
+  return 'unclassified-typeerror';
+}
+
 function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const message = String(error?.message ?? '').toLowerCase();
@@ -189,6 +201,7 @@ function classifyProviderError(error) {
       responseShape: 'none',
       failureClass: 'provider-error',
       providerCode: code,
+      ...(safeProviderErrorClass(error) ? { providerErrorClass: safeProviderErrorClass(error) } : {}),
       textReturned: false,
       textCharacters: 0,
       inputTokens: null,
