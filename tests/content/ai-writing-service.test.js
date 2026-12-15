@@ -791,7 +791,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /exactly one complete 8–18-word sentence, never over 25/u);
+  assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence \(max 25\)/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -847,7 +847,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10 or better/iu);
+    assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
     assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
@@ -859,7 +859,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
-    assert.match(firstPrompt, /plain, cheeky British English|cheeky, opinionated, conversational British English/i);
+    assert.match(firstPrompt, /plain, cheeky British English|plain, everyday British English with Rusty’s cheeky, opinionated voice/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'notification-reply') {
@@ -945,7 +945,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10 or better/iu);
+    assert.match(firstPrompt, /Target 8\/10; every category at least one/iu);
     assert.match(firstPrompt, /every category (?:must score )?at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback|challenge claims, (?:not|never) people/i);
     assert.match(firstPrompt, /challenge claims, not people|challenge claims, never people/i);
@@ -963,7 +963,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /land one original thread-specific British dry turn or fair contrast in the same sentence; make the joke a punchline/i);
-      assert.match(firstPrompt, /without forcing humour|without forcing a gag|keep it gentle on serious topics and never bolt on an unrelated joke/i);
+      assert.match(firstPrompt, /For genuinely serious topics, do not force a gag; give a humane, plain-spoken observation with a useful implication/i);
       assert.match(firstPrompt, /cheeky, opinionated, conversational British English/i);
       assert.match(firstPrompt, /Avoid technical-helpdesk language; explain necessary terms simply/i);
       assert.match(firstPrompt, /explain necessary terms simply/i);
