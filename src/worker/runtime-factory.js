@@ -488,7 +488,8 @@ export function createRustyWorkerRuntime(env, {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const purpose = input.purpose ?? (kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment');
     const compactNotification = ['community-comment', 'conversation-follow-up', 'notification-reply'].includes(purpose) || input.compactPrompt === true;
-    const includeSharedBrief = input.compactPrompt === 'initial-discussion' || compactNotification ||
+    const compactCommunityRepair = purpose === 'community-comment-repair';
+    const includeSharedBrief = input.compactPrompt === 'initial-discussion' || compactCommunityRepair || compactNotification ||
       purpose === 'conversation-follow-up' ||
       purpose === 'research-recommendation';
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
@@ -540,7 +541,7 @@ export function createRustyWorkerRuntime(env, {
       },
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
-      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
+      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
     });
     if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
