@@ -360,11 +360,13 @@ test('matches digit evidence to one exact spelled-out source number without repa
     qE: 'How much total claw force?'
   };
   const passes = [];
+  const saved = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-numeric-evidence',
     clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
     solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force direction must never submit'); }
   });
   const result = await handler({ success: true, data: { verification: {
@@ -377,6 +379,12 @@ test('matches digit evidence to one exact spelled-out source number without repa
   assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, true, 'a valid ambiguous live challenge remains a first-pass SLO miss');
+  assert.equal(saved.at(-1).challengeSloPass, false);
+  assert.equal(saved.at(-1).challengeSloFirstPass, false);
+  assert.equal(saved.at(-1).challengeSloFinalPass, false);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
 });
 
 test('matches numeric evidence to a spelled-out source value but keeps an incomplete force product held', async () => {
@@ -648,10 +656,15 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(prompts.length, 2);
   assert.equal(saved.at(-1).challengeSloEligible, true);
   assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloFinalPass, true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
+  assert.equal(saved.at(-1).challengeSloInternalRetryPass, false);
+  assert.equal(saved.at(-1).challengeSloTargetMetric, 'first-pass-verification');
   assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.equal(saved.at(-1).challengeSloFirstPassTargetPercent, 99);
-  assert.equal(saved.at(-1).challengeSloFirstPass, true);
-  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
+  assert.equal(saved.at(-1).challengeSloVersion, 4);
+  assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 2]);
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE quotes the exact question; opE the exact source cue or symbol for +, -, *, /.'));
     assert.match(prompt, /Count identical named force sources as a scalar multiplier, never as vector addition./iu);
@@ -1032,6 +1045,7 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  const unsupported={...s,opE:'some unrelated wording'};
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async(_text,{pass})=>{passes.push(pass);return pass===1?s:pass===2?unsupported:s;},
+   saveAttempt:async record=>{ calls.push(record); return true; },
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
@@ -1039,6 +1053,8 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  assert.equal(calls.length,1);
  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+ const saved = calls.find(item => item && item.challengeSloVersion === 4);
+ assert.ok(saved);
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
