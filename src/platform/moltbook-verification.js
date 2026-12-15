@@ -2345,6 +2345,7 @@ export function createMoltbookVerificationHandler({
           challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.slice(0, 2).length === 2 && verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks === true),
           challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
           challengeSloTargetPercent: 99,
+          challengeSloFirstPassTargetPercent: 99,
           challengeSloVersion: 3,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
