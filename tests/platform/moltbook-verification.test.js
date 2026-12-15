@@ -676,7 +676,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE quotes the final question; opE quotes one explicit operation cue or symbol.'));
     assert.match(prompt, /Same-source counts scale one quantity; separate forces need an explicitly shared direction/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole. “Factor of N” multiplies; “total” alone is no cue.'));
+    assert.ok(prompt.includes('Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue.'));
     assert.ok(prompt.includes('Same-source counts scale one quantity; separate forces need an explicitly shared direction.'));
   }
 });
@@ -1235,7 +1235,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
  assert.match(prompt, /never guess/iu);
  assert.match(prompt, /Keep compound numbers whole/iu);
- assert.match(prompt, /“Factor of N” multiplies/u);
+ assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
  assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
