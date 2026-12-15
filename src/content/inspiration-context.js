@@ -69,9 +69,9 @@ export function buildRecentStyleGuard(history = []) {
     const structure = clean(item?.structureKey ?? item?.structure).toLowerCase();
     const category = clean(item?.category ?? item?.purpose).toLowerCase();
     return (!structure && !category) || /comment|reply|follow-up/u.test(structure + ' ' + category);
-  }).slice(0, 10);
+  }).sort((a, b) => (Date.parse(b?.createdAt ?? '') || 0) - (Date.parse(a?.createdAt ?? '') || 0)).slice(0, 10);
   const texts = recent.map(item => clean(item?.text).toLowerCase()).filter(Boolean);
-  const countTerm = term => texts.filter(text => new RegExp('\b' + term + '\b', 'u').test(text)).length;
+  const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
   const avoidTerms = ['daft', 'rubbish', 'nonsense']
     .filter(term => countTerm(term) >= 2);
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
