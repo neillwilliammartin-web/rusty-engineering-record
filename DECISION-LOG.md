@@ -2,7 +2,7 @@
 
 ## Decision 050 — Reduce failed drafting and verification inference without weakening checks
 **Recorded:** 2026-12-15 06:28:57 UTC  
-**Change:** RUSTY-20261215-NEURON-001 / PR #422
+**Change:** RUSTY-20261215-NEURON-001 / PR #423
 **Exact candidate code/test source commit:** `1671ee2deaf841f83eaea5b3a4cd305c63bb2390`.
 
 ### Decision
