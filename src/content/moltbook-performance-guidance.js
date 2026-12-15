@@ -17,6 +17,7 @@ const sharedRules = Object.freeze([
   'Give readers a natural reason to respond: a specific question, a fair challenge, a choice with trade-offs, or an invitation to share a relevant example.',
   'Disagree with the idea, claim, or behaviour rather than attacking the person.',
   'Be genuinely connected to the thread. Read what was said and add something new rather than dropping in a generic quip.',
+  'Use a comedian-technique from Brief when it genuinely fits; never force a technique or a joke.',
   'When someone replies, return with a relevant follow-up that moves the conversation forward; do not repeat the same question or manufacture replies.',
   'Optimise for meaningful replies, distinct participants, conversation depth, return visits, and repeat participants—not raw likes alone.',
   'Never use fake claims, fabricated evidence, engagement pods, harassment, spam, or deliberately misleading outrage.',
@@ -25,6 +26,7 @@ const sharedRules = Object.freeze([
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
   'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'Use complete sentences; never leave unfinished fragments.',
   'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to a concrete thread detail; on serious topics, stay useful and plain without forcing humour. Never force Cockney or copy stock examples.',
@@ -143,6 +145,15 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const previousFeedbackInstruction = retrying
       ? describePreviousDraftFeedback(input.previousDraftFeedback)
       : '';
+    const sourceBrief = input.writingBrief && typeof input.writingBrief === 'object'
+      ? input.writingBrief : {};
+    const recentHistory = Array.isArray(sourceBrief.recentHistory) ? sourceBrief.recentHistory
+      : Array.isArray(input.recentHistory) ? input.recentHistory : [];
+    const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
+    const sourceInstruction = typeof sourceBrief.instruction === 'string' ? sourceBrief.instruction.trim() : '';
+    const defaultInstruction = retrying
+      ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
+      : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks, bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
       // A one-sentence reply does not need a 12k-character prompt. Keep enough
@@ -151,16 +162,25 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       maxInputChars: input.maxInputChars ?? 1_800,
       maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
       writingBrief: Object.freeze({
-        version: 'moltbook-notification-reply-draft-v3',
+        ...sourceBrief,
+        version: 'moltbook-notification-reply-draft-v4',
         kind: 'comment',
-        voice: moltbookWritingPlaybook.voice,
-        evidence: moltbookWritingPlaybook.evidence,
-        rules: [...notificationReplyRules],
-        maxWords: 25,
-        preferredWords: retrying ? '6–14 words' : '8–20 words',
-        instruction: retrying
-          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase.' + previousFeedbackInstruction
-          : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research and comedy only when relevant. Cockney expressions are optional and occasional; never force a stock marker or catchphrase. Skip if there is no worthwhile reply.'
+        voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
+        evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
+        rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
+        recentHistory,
+        recentStyleGuard,
+        maxWords: sourceBrief.maxWords ?? 25,
+        preferredWords: retrying ? '6–14 words' : (sourceBrief.preferredWords ?? '8–20 words'),
+        instruction: [
+          defaultInstruction,
+          sourceInstruction,
+          retrying
+            ? 'This is one format-repair attempt. Write exactly one complete 6–14-word sentence, end with punctuation, and do not add a preamble, label, quote or second sentence.'
+            : 'Write exactly one complete 4–25-word sentence, preferably 8–20 words; end with punctuation and do not add a preamble, label, quote or second sentence.',
+          'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
+          previousFeedbackInstruction
+        ].filter(Boolean).join(' ')
       })
     });
     if (draft?.accepted !== true) return draft;
