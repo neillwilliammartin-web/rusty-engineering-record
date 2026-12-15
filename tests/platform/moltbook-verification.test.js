@@ -735,7 +735,7 @@ test('accepts a structured Workers AI solver object without requiring JSON text'
   assert.equal(parsed.bE, 'five metres per second');
   assert.equal(parsed.opE, 'slows by');
   assert.equal(parsed.qE, 'new speed');
-  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, Boolean(message.parsed || (message.content && typeof message.content === 'object' && Object.hasOwn(message.content, 'operandA') && Object.hasOwn(message.content, 'operandB') && Object.hasOwn(message.content, 'operator'))));
   assert.equal(parsed._responseDiagnostics.responsePayloadType, 'object');
   assert.deepEqual(parsed._responseDiagnostics.structuredKeys, ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']);
 });

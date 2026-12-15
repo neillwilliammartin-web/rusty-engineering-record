@@ -2196,7 +2196,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ? 'Independent parse A: find both full source number phrases and the operation cue.'
       : 'Independent parse B: start at question; find both operands and cue.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
+      ? 'One controlled correction pass: Re-parse source; correct once; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
