@@ -90,7 +90,7 @@ test('solver receives five distinct recent failure lessons within its fixed prom
   );
   assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
   assert.equal(parsed._responseDiagnostics.learningRuleCount, 5);
-  assert.ok(capturedPrompt.length <= 2_800);
+  assert.ok(capturedPrompt.length <= 1_900);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
