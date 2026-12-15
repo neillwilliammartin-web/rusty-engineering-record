@@ -36,3 +36,15 @@ test('shared writing feedback retains several category-specific improvement less
   assert.match(rules[2], /precise detail/u);
   assert.match(rules[3], /useful implication/u);
 });
+
+test('sentence feedback never asks for multi-sentence public comments', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { diagnosticReasons: ['not-one-sentence', 'sentence-count-out-of-range'] }
+  ]);
+  assert.equal(rules.length, 2);
+  for (const rule of rules) {
+    assert.match(rule, /exactly one complete sentence/u);
+    assert.match(rule, /8–18 words/u);
+    assert.doesNotMatch(rule, /2–4|longer comments/u);
+  }
+});
