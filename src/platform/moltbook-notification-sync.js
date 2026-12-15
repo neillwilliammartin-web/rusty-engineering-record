@@ -837,7 +837,6 @@ export function createMoltbookNotificationSynchronizer({
         }
         let commentsResponse;
         let usedSavedNotificationFallback = false;
-        let usedPublicCommentFallback = false;
         const commentReadOptions = {
           sort: 'new',
           limit: maxCommentsPerPost,
@@ -856,7 +855,6 @@ export function createMoltbookNotificationSynchronizer({
               typeof readClient.getPublicPostComments === 'function') {
             try {
               commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
-              usedPublicCommentFallback = true;
               summary.publicCommentFallbacks += 1;
               summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
             } catch (publicError) {
