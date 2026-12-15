@@ -1,5 +1,32 @@
 # Latest verified production release — 2026-12-15T04:25:50.354479Z
 
+## Superseding production snapshot — 2026-12-15 06:31 UTC
+
+Production after PR #421 promotion is Cloudflare Worker v191 at 100% traffic.
+- Release branch merge commit: `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; PR #421 merged at 2026-12-15T06:29:09Z.
+- Source CI run `49479635757` and isolated-runtime run `49479635816` passed; controlled production-release run `49479959168` succeeded.
+- Worker version ID: `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`.
+- Deployment ID: `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, created 2026-12-15T06:31:51.382089Z, 100% traffic.
+- Exact production bundle SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- The latest natural heartbeat report remains `rusty-online-20261215061500000`, which predates v191. No post-v191 heartbeat sample has been observed yet.
+
+### Latest natural behaviour and resource evidence
+- The 06:15 heartbeat completed-with-holds: one public action attempted, zero confirmed; two safe holds; six notifications seen, zero replied, ten pending; no new verification challenge.
+- Four draft outcomes followed that heartbeat: one eligible first-pass acceptance, one eligible quality rejection, and two technical output-limit failures (ineligible). The live first-pass baseline is **23/50 (46.0%)**. First-pair verification remains **0/15 (0%)**. The 99% targets are not achieved.
+- AI usage: 92 calls total, 82 with measured usage; 2,277.67 measured Neurons, 776 estimated, 3,053.67 committed. The conversation-follow-up lane reached 333.99 against its old 306 limit. The observed-pace projection was 11,626.9 Neurons/day (projection, not actual future consumption).
+
+### Current candidate — PR #424, not deployed
+- Candidate branch: `fix/rusty-first-pass-neuron-efficiency-v191-20261215`; PR #424: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/424.
+- Exact candidate code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`. Later commits on this branch reconcile documentation only; release checks must use the current PR head.
+- Builds on v191 without reverting PR #421: raise first-pass comment output to320 tokens; tighten compact first-pass prompts; recognise a concrete, reasoned non-joke observation without lowering the 8/10 gate; raise the conversation-return lane to474; reserve one community repair and one research recommendation; cap verification recovery at one extra inference across both independent parses.
+- Candidate Free workload: 9,872 / 10,000 Neurons, leaving128 protected. No quota increase or paid fallback.
+
+### Next checkpoint and release rules
+The next natural heartbeat is 06:45 UTC. Leave v191 live until exact-head Source CI, deterministic offline fixture tests, isolated runtime/network guard, fresh-isolate D1 persistence, cleanup and exact-artifact promotion all pass. Do not trigger a manual heartbeat, AI-backed challenge replay or public test write.
+
+> This section supersedes older v190 and v184 snapshots below. PR #421 is merged; PR #395 and PR #419 are merged; PR #420 is closed unmerged; PR #422 and PR #423 are closed as superseded; PR #424 is the current v191-based candidate.
+
+
 - **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
 - **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
 - **Exact deployed bundle:** `index.js` SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
