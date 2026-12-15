@@ -4,7 +4,7 @@ import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, sc
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
-import { buildInspirationContext } from '../content/inspiration-context.js';
+import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
@@ -861,6 +861,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
+      const recentDraftHistory = [];
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
@@ -929,11 +930,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             rules: [...moltbookWritingPlaybook.commentRules,
               'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
             creativeIngredients: creativeContext.inspiration,
-            recentHistory: [...creativeContext.recentHistory].reverse(),
+            recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
+            recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use a comedian-technique from Brief when it genuinely fits; never force a joke. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -991,6 +993,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             continue;
           }
           const commentText = drafted.text.trim();
+          if (commentText) {
+            recentDraftHistory.unshift({
+              createdAt: observedAt,
+              text: commentText,
+              category: 'initial-discussion-comment',
+              openingPattern: commentText.split(/\s+/u).slice(0, 4).join(' ').toLowerCase(),
+              structureKey: /\bmeans\b/iu.test(commentText) ? 'means-led-explanation'
+                : /\bbecause\b/iu.test(commentText) ? 'because-led-explanation' : 'single-point-observation'
+            });
+            if (recentDraftHistory.length > 5) recentDraftHistory.length = 5;
+          }
           const duplicate = commentText.length < 8 || commentText.length > 2000 ||
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
