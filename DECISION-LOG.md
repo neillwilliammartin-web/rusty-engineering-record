@@ -1,5 +1,19 @@
 # Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
 
+## Decision 050 — Reduce failed drafting and verification inference without weakening checks
+**Recorded:** 2026-12-15 06:28:57 UTC  
+**Change:** RUSTY-20261215-NEURON-001 / PR #422
+
+### Decision
+Keep the 8/10 editorial gate and the 99% first-pass / first-pair targets unchanged. Improve the prompts and rubric so serious, concrete observations can earn a non-joke edge point; increase comment output headroom to320; align live callers and reservations; cap verification recovery to one extra inference across the two independent parses. Reallocate within the existing 10,000-Neuron Free ceiling to a 9,872 planned workload with128 reserve.
+
+### Evidence
+The natural 06:15 report showed a 23/50 (46.0%) first-pass draft baseline, 0/15 verification first-pair, 333.99/306 conversation-return usage, 92 AI calls (82 measured), 2,277.67 measured Neurons and a 3,053.67 committed total. Current-pace projection was 11,626.9 Neurons/day. Repeated failed drafts and solver retries are therefore a real resource-efficiency problem.
+
+### Constraints
+No threshold weakening, challenge replay, public-write retry, manual heartbeat, public test write, D1 migration, paid service, quota increase, Cron or identity change. The first-pair metric excludes recovery attempts. Release only after exact-head Source CI, isolated runtime/persistence, cleanup and exact-artifact promotion gates pass.
+
+
 **Recorded:** 2026-12-13T20:44:25Z  
 **Proven release:** source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; Cloudflare Worker version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`.
 
