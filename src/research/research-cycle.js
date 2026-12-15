@@ -4,10 +4,33 @@ import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, sc
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
-import { buildInspirationContext } from '../content/inspiration-context.js';
+import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
+
+async function loadCreativeHistory(repository) {
+  let creativeHistory = [];
+  let publicComments = [];
+  try {
+    creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 50 });
+  } catch { /* The public-comment history below can still prevent repeated material. */ }
+  if (typeof repository.listRecentPublicComments === 'function') {
+    try { publicComments = await repository.listRecentPublicComments(10); }
+    catch { /* Do not discard a valid discussion because optional history failed. */ }
+  }
+  const publicHistory = (Array.isArray(publicComments) ? publicComments : [])
+    .filter(item => typeof item?.publicText === 'string' && item.publicText.trim())
+    .map((item, index) => ({
+      id: 'public-comment-history:' + String(item.actionId ?? index),
+      kind: 'public-comment-history',
+      lane: 'public',
+      createdAt: item.createdAt ?? null,
+      text: item.publicText.slice(0, 1000),
+      category: 'public-comment'
+    }));
+  return [...(Array.isArray(creativeHistory) ? creativeHistory : []), ...publicHistory];
+}
 
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
@@ -861,6 +884,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
+      const recentDraftHistory = [];
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
@@ -911,7 +935,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (discussionCreativeHistoryUnavailable) continue;
           if (discussionCreativeHistory === null) {
             try {
-              discussionCreativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
+              discussionCreativeHistory = await loadCreativeHistory(repository);
             } catch (error) {
               discussionCreativeHistoryUnavailable = true;
               summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
@@ -929,7 +953,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             rules: [...moltbookWritingPlaybook.commentRules,
               'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
             creativeIngredients: creativeContext.inspiration,
-            recentHistory: [...creativeContext.recentHistory].reverse(),
+            recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
+            recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
@@ -991,6 +1016,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             continue;
           }
           const commentText = drafted.text.trim();
+          if (commentText) {
+            recentDraftHistory.unshift({
+              createdAt: observedAt,
+              text: commentText,
+              category: 'initial-discussion-comment',
+              openingPattern: commentText.split(/\s+/u).slice(0, 4).join(' ').toLowerCase(),
+              structureKey: /\bmeans\b/iu.test(commentText) ? 'means-led-explanation'
+                : /\bbecause\b/iu.test(commentText) ? 'because-led-explanation' : 'single-point-observation'
+            });
+            if (recentDraftHistory.length > 5) recentDraftHistory.length = 5;
+          }
           const duplicate = commentText.length < 8 || commentText.length > 2000 ||
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
