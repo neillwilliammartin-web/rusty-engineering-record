@@ -635,7 +635,7 @@ test('verification parses use distinct A and B instructions and scope correction
   assert.match(prompts[1], /Independent parse B:/u);
   assert.doesNotMatch(prompts[1], /Independent parse A:/u);
   assert.match(prompts[2], /Independent parse A:/u);
-  assert.match(prompts[2], /One controlled correction pass: One controlled correction: fresh JSON from source; return fresh JSON/u);
+  assert.match(prompts[2], /One controlled correction pass: Correct once from source; return fresh JSON/u);
   assert.doesNotMatch(prompts[0], /One controlled correction pass/u);
   assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
 });
@@ -676,7 +676,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   for (const prompt of prompts) {
     assert.ok(prompt.includes('qE: exact final question; opE: exact source cue/symbol for + - * /.'));
     assert.match(prompt, /Identical force sources: same named source only; count is scalar multiplication, not vector addition/iu);
-    assert.ok(prompt.includes('Keep compound numbers whole; Factor of N means multiply; “total” alone is no cue; quote “thirty two”, not 32.'));
+    assert.ok(prompt.includes('Keep compound numbers whole; Factor of N multiplies; “total” alone is no cue; quote “thirty two”, not 32.'));
     assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction.'));
   }
 });
@@ -1062,10 +1062,10 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /One controlled correction: fresh JSON from source/iu);
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('qE quotes the exact final question.'));
   assert.match(prompt, /return fresh JSON/iu);
@@ -1198,10 +1198,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('One clear cue; partial/conflicting OCR holds.'));
  assert.ok(prompt.includes('Missing/conflicting cues: hold. Confidence >=0.95; never guess or mix dimensions.'));
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
  assert.match(prompt,/confidence >=0.95/iu);
  assert.ok(prompt.includes('JSON: exactly 8 keys operandA, operandB, operator, confidence, aE, bE, opE, qE; numeric operands/confidence, string evidence; flat, no extras.'));
@@ -1230,7 +1230,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
  assert.ok(prompt.includes('Add/subtract only compatible dimensions; multiply two explicit units only for a requested product'));
@@ -1724,7 +1724,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /Choose two distinct finite source operands/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/iu);
+  assert.match(captured.input.messages[0].content, /flat, no extras/iu);
   assert.match(captured.input.messages[0].content, /OCR, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Choose two distinct finite source operands. aE/bE quote complete source number phrases with OCR, units and counted nouns; units alone are not operands.'));
 });
@@ -2924,7 +2924,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     ] }] }]
   });
   assert.ok(prompt.includes('Quote exact source phrases.'));
-  assert.ok(prompt.includes('total alone is not an operation cue'));
+  assert.ok(prompt.includes('“total” alone is no cue'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
