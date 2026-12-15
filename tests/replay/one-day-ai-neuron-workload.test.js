@@ -31,7 +31,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     const callNumber = calls.length;
     const isVerification = String(input.messages?.[0]?.content ?? '').includes('final arithmetic only');
     const systemText = String(input.messages?.[0]?.content ?? '');
-    const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
+    const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 192;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
@@ -127,21 +127,21 @@ const variedComments = [
   // Twenty ordinary community comments plus three separate conversation returns.
   for (let index = 0; index < 20; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'community-comment', maxOutputTokens: 120,
+      purpose: 'community-comment', maxOutputTokens: 192,
       subject: `Ordinary comment ${index + 1}`, sourceText: `A real discussion point ${index + 1}.`,
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 2; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'conversation-follow-up', maxOutputTokens: 120,
+      purpose: 'conversation-follow-up', maxOutputTokens: 192,
       subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'initial-discussion-comment', maxOutputTokens: 120,
+      purpose: 'initial-discussion-comment', maxOutputTokens: 192,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
@@ -301,9 +301,9 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(communityBudget.dailyLimit, 2_320);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 984);
+  assert.equal(notificationBudget.dailyLimit, 968);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 984);
+  assert.equal(notificationBudget.remaining, 968);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
