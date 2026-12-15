@@ -1,5 +1,24 @@
 # Branch / PR checkpoint — 2026-12-15T04:53:18Z
 
+## Current release branch and PR state — 2026-12-15 06:31 UTC
+
+Production after PR #421 promotion is Cloudflare Worker v191 at 100% traffic.
+- Release branch merge commit: `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`; PR #421 merged at 2026-12-15T06:29:09Z.
+- Source CI run `49479635757` and isolated-runtime run `49479635816` passed; controlled production-release run `49479959168` succeeded.
+- Worker version ID: `1af9c2ec-f313-4c78-a9ed-b32fe84ca65c`.
+- Deployment ID: `1ba8fe5b-abf0-45a3-bc3d-8335998f9f1e`, created 2026-12-15T06:31:51.382089Z, 100% traffic.
+- Exact production bundle SHA-256: `955c8974bd5fd803f6421a3a2ebf5d6dc91bdf321302a482ff4ca808fea55ef2`.
+- The latest natural heartbeat report remains `rusty-online-20261215061500000`, which predates v191. No post-v191 heartbeat sample has been observed yet.
+
+- PR #421 is merged; its exact merge commit is `847d64a994ece1aab0e9b43ffc3b1ce463b711a0`. It introduced the compact-prompt/voice improvement and the conditional provider-error retry. It did not change the comment output ceiling, editorial scorer, protected AI lanes or Free budget.
+- PR #422 and PR #423 were closed as superseded; neither was merged or deployed.
+- Current candidate PR #424 uses branch `fix/rusty-first-pass-neuron-efficiency-v191-20261215`, based directly on the v191 release commit. Exact code/test source commit: `6381dd2606a77148c1feb38657c38d38de7caa6f`.
+- Candidate changes: first-pass comment output320, improved compact prompts, non-joke observational edge in the rubric with the 8/10 threshold retained, Free workload9,872/10,000 with128 reserve, conversation-return lane474, one repair and one research recommendation, one local verification correction across both parses.
+- All four production workflow copies were previously checked against main and their blob SHAs match. PR #421's Source CI, isolated runtime and controlled production release workflows passed.
+
+No production deployment is authorized for PR #424 until its exact current head passes Source CI, isolated runtime and persistence, cleanup, reproducible artifact and independent Cloudflare readback.
+
+
 - Production release branch baseline: `rusty-production-release-20261211` at `45a6f67b32d05be830414ca55cc70d2a95d6a715`; Cloudflare production is v184 (see current release snapshot).
 - PR [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395) is open from `fix/rusty-first-pass-and-forum-diversity-20261215`. It contains filtered-feed community provenance preservation, bounded 192-token first-pass notification/follow-up replies, prompt cues for clear value and fair contrast, and regression tests.
 - First PR-head full Source CI run: [49466576563](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49466576563) failed 2 of 1,173 tests, both stale expected Neuron budget values after the planned lane update; 1,171 passed. Offline verification regression run [49466576571](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49466576571) passed. Corrected assertions are now in the candidate; latest exact-head tests must be rerun.
