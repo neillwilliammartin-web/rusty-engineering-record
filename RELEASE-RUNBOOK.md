@@ -293,7 +293,7 @@
 ## Two-mode release rules
 
 1. Persist only `online` or `offline`. Legacy `normal`, `observation` and non-resource `paused` values normalize to `online`.
-2. `offline` is reserved for a confirmed daily Workers AI resource-exhaustion lock. The lock must carry a UTC reset; missing or stale reset evidence must not create an indefinite offline state.
+2. Whole-Worker `offline` is reserved for positively confirmed account-wide D1 daily row-read exhaustion, because durable runtime state cannot then be safely read. The lock must carry the exact D1 resource and UTC reset; missing or stale reset evidence must not create an indefinite offline state. Workers AI Neuron exhaustion is an AI-lane hold only; keep the Worker ONLINE and continue safe non-AI work.
 3. Do not expose manual pause/resume controls. Rusty comes online automatically after the resource reset.
 4. A held or uncertain public action remains held. It must not terminate the scheduled batch or starve the other profile, research, inbox or safe jobs.
 5. A public action with an uncertain outcome is never blindly resubmitted. Resolve by authoritative readback only.
