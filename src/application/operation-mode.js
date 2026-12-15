@@ -116,7 +116,7 @@ export function startOnlineMode(state, at, intervalMs = DEFAULT_ONLINE_INTERVAL_
   const interval = validInterval(intervalMs);
   const current = normalizeOperationModeState(state);
   if (current.mode === 'offline' && current.stopReason === 'allowance-exhausted') {
-    throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+    throw new Error('daily Cloudflare resource allowance remains locked until the next UTC reset');
   }
   if (current.activeLogicalHeartbeat) throw new Error('cannot start online mode while a logical heartbeat is active');
   return {
@@ -154,7 +154,7 @@ export function resumeOperationMode(state, at) {
     const resumedAt = Date.parse(validTime(at, 'resume time'));
     if (Number.isFinite(stoppedAt) &&
         new Date(stoppedAt).toISOString().slice(0, 10) === new Date(resumedAt).toISOString().slice(0, 10)) {
-      throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+      throw new Error('daily Cloudflare resource allowance remains locked until the next UTC reset');
     }
   }
   return next;
