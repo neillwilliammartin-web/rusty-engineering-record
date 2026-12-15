@@ -251,7 +251,8 @@ function selectRecentWritingHistory(history, limit) {
 
 function fitCompactWritingBrief(value, maxChars, {
   instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
-  preserveFeedback = false, preserveHistory = false, compactHistory = false, compactNotificationPrompt = false
+  preserveFeedback = false, preserveHistory = false, compactHistory = false, compactNotificationPrompt = false,
+  preserveInspiration = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
@@ -302,7 +303,19 @@ function fitCompactWritingBrief(value, maxChars, {
   // Keep Rusty's distinctive vocabulary and anti-repetition fingerprints ahead of optional garnish.
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 48), summary: briefText(item.summary, 16) }));
-  if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt) delete compact.inspiration;
+  // Keep one real creative-technique card in first-discussion prompts. The
+  // ten-comment style guard carries the broad cooldown; two examples are
+  // enough to avoid repeating old lines without crowding out inspiration.
+  if (JSON.stringify(compact).length > maxChars && preserveInspiration &&
+      compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
+    compact.recentHistory = compact.recentHistory.slice(0, 2).map(item => ({
+      text: briefText(item.text, 42),
+      category: briefText(item.category, 18),
+      jokeMechanism: briefText(item.jokeMechanism, 18),
+      openingKey: briefText(item.openingKey, 18)
+    }));
+  }
+  if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt && !preserveInspiration) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt) delete compact.cockneyVocabulary;
   if (compactHistory && compact.recentHistory.length) {
     const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
@@ -693,7 +706,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
-            ? Math.min(650, Math.max(450, Math.floor((inputLimit - 900) * 0.35)))
+            ? Math.min(750, Math.max(450, Math.floor((inputLimit - 900) * 0.35)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
@@ -705,7 +718,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt > 0),
         preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
         compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
-        compactNotificationPrompt
+        compactNotificationPrompt,
+        preserveInspiration: compactDiscussionPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
       if (retainedWritingFeedbackRules.length && (repairAttempt === 0 || compactNotificationPrompt)) {
