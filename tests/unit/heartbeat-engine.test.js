@@ -1472,6 +1472,48 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.equal(records.some(record => record.kind === 'writing-draft-learning'), false);
 });
 
+test('scheduled post prompt selects the three newest approved writing examples', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-15T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-newest-writing-examples'] });
+  const slot = createDailyPostSlots('2026-12-15')[0];
+  const post = createJob({ id: 'post-newest-writing-examples', idempotencyKey: 'moltbook:newest-writing-examples',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  }) });
+  const records = [
+    { id: 'example-newest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z' },
+    { id: 'example-second', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z' },
+    { id: 'example-third', kind: 'writing-quality-example', status: 'approved', tier: 'silver', text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z' },
+    { id: 'example-oldest', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z' }
+  ];
+  let capturedExamples = [];
+  const writing = { async draftPost(input) {
+    capturedExamples = input.writingBrief.successfulExamples;
+    return { accepted: true, text: makePremiseAlignedPost(input) };
+  } };
+  const researchRepository = {
+    async listResearchRecords() { return records; },
+    async saveResearchRecord(record) { records.push(record); return record; }
+  };
+  await engine.runHeartbeat({
+    runId: 'run-newest-writing-examples', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
+  assert.deepEqual(capturedExamples.map(item => item.text), [
+    'NEWEST APPROVED EXAMPLE',
+    'SECOND NEWEST APPROVED EXAMPLE',
+    'THIRD NEWEST APPROVED EXAMPLE'
+  ]);
+});
+
 test('heartbeat performs exactly one controlled editorial rewrite and stores an approved example', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
