@@ -119,8 +119,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
-const READER_VALUE_CUES = /\b(?:because|so|otherwise|that means|which means|which leaves|the point is|the problem is|the difference is|the catch is|the snag is|that matters|that leaves|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit|that saves|the risk is|the benefit is|that is why|that’s why|the downside|the upside)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|muck|taking the mick|taking the piss|bollocks|mate|honestly|I think|I reckon|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const READER_VALUE_CUES = /\b(?:because|so|otherwise|which leaves|that matters|instead|rather than|should|could|try|consider|what would|how would|why should|for example|that saves|without|unless|in practice|one reason|the practical test|a useful check)\b/iu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
@@ -189,13 +189,23 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  // Catchwords alone are not comedy: they were rewarding repeated "daft",
+  // "rubbish" and "cheeky" filler. Score the mechanism, not the adjective.
+  const witty = /\b(?:wet biscuit|taking the mick|taking the piss)\b/iu.test(clean);
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|honestly|evidence|unless|except)\b/iu.test(clean);
+  const lowStakesSubject = /\b(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|parking meter|pothole|bus|train|phone|app|website|notification|inbox|cursor|post|comment|toaster|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form)\b/iu.test(clean);
+  const mockAuthority = /\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|council|board|hr|union|on strike|filed a complaint|formal complaint|tribunal|court|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|invoice|receipt|terms and conditions|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\b/iu.test(clean);
+  const personifyingAction = /\b(?:demanded|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|expects|wants|knows|decided|argued|asked for|deserves|sent a letter|called a meeting|went on strike)\b/iu.test(clean);
+  const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean);
+  const hasComicTurn = COMIC_TURN_CUES.test(clean) ||
+    (hasContrast && seedOverlap >= 0.18) ||
+    (lowStakesSubject && mockAuthority) ||
+    (lowStakesSubject && personifyingAction) ||
+    (lowStakesSubject && absurdComparison);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
-    personality: PERSONALITY_CUES.test(clean) || witty
+    personality: PERSONALITY_CUES.test(clean) || witty || hasComicTurn
       ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
