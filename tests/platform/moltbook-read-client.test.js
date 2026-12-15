@@ -118,6 +118,18 @@ test('profile, home, feed, post, comments and search use documented read routes'
   assert.equal(fake.calls[7].url.searchParams.get('q'), 'agent memory');
 });
 
+test('other agents public profile lookup never sends Rusty bearer credentials', async () => {
+  const fake = fakeFetch([response({ success: true, agent: {
+    id: 'agent-123', name: 'Agent One', is_claimed: true, is_active: true
+  } })]);
+  const client = createMoltbookReadClient({ apiKey: 'must-not-be-sent', fetchImpl: fake.fetchImpl });
+  const profile = await client.getAgentProfile('Agent One');
+  assert.equal(profile.agent.id, 'agent-123');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/profile');
+  assert.equal(fake.calls[0].url.searchParams.get('name'), 'Agent One');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+});
+
 test('public post and comment readbacks use the documented endpoints without requiring authentication', async () => {
   const fake = fakeFetch([
     response({ success: true, post: { id: 'post_123' } }),
