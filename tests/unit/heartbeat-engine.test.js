@@ -76,7 +76,7 @@ test('closes a queued action with an already-confirmed public outcome without re
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.reason, 'public-readback-already-confirmed');
   assert.equal(h.platform.writes.length, 0);
@@ -697,7 +697,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
         return mixedResearchHistory;
       }
     } });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
   const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
@@ -866,7 +866,7 @@ test('failed idea learning storage never repeats an already visible public post'
   const input = { runId: 'run-learning-fail-1', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 };
   const ports = { ...h.ports, ideaRepository, ideaCards };
   const first = await engine.runHeartbeat(input, ports);
-  assert.equal(first.status, 'processed');
+  assert.equal(first.status, 'processed', JSON.stringify(first));
   assert.equal(first.job.state, 'completed');
   assert.equal(first.ideaLearningRecordSaved, false);
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
@@ -1311,7 +1311,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
     logicalHeartbeatId: 'heartbeat-public-proof'
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.ports.storage.outcomes.length, 1);
   const outcome = h.ports.storage.outcomes[0];
   assert.equal(outcome.transportOutcome, 'accepted');
@@ -1473,7 +1473,7 @@ test('environment-disabled public action performs no readback and is not counted
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.transportOutcome, 'disabled');
   assert.equal(result.resolution.state, 'not-visible');
   assert.equal(result.resolution.reason, 'public-actions-disabled');
