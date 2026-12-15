@@ -231,13 +231,25 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           return { posts: [] };
         }
       }));
-      const seenIds = new Set();
-      const posts = [...baseResponses, ...searchResponses, ...communityResponses].flatMap(postsFrom).filter(post => {
+      const postsById = new Map();
+      for (const post of [...baseResponses, ...searchResponses, ...communityResponses].flatMap(postsFrom)) {
         const id = post?.id ?? post?.post_id;
-        if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
-        seenIds.add(id);
-        return true;
-      }).sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
+        if (typeof id !== 'string' || !id.trim()) continue;
+        const previous = postsById.get(id);
+        if (!previous) {
+          postsById.set(id, post);
+          continue;
+        }
+        // A global-feed copy may arrive before the same post from a scoped
+        // community request. Enrich the first copy with that stronger forum
+        // provenance instead of allowing de-duplication to erase it.
+        const forum = submoltNameFrom(post) ?? submoltNameFrom(previous);
+        if (forum && forum !== submoltNameFrom(previous)) {
+          postsById.set(id, { ...previous, submolt_name: forum });
+        }
+      }
+      const posts = [...postsById.values()]
+        .sort((a, b) => Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0));
       return posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
