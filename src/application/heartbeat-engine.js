@@ -1065,6 +1065,10 @@ export async function runHeartbeat(input, ports) {
       });
       const compactCreativeContext = {
         timestamp: inspirationContext.timestamp,
+        // Put the dialect material before longer context so the live post prompt retains it under strict input limits.
+        cockneyVocabulary: inspirationContext.cockneyVocabulary.slice(0, 4).map(item => ({
+          phrase: item.phrase, meaning: item.meaning, category: item.category
+        })),
         inspiration: inspirationContext.inspiration.slice(0, 3).map(item => ({
           id: item.id, kind: item.kind, guidance: String(item.guidance ?? '').slice(0, 150),
           tags: (item.tags ?? []).slice(0, 2)
@@ -1072,9 +1076,6 @@ export async function runHeartbeat(input, ports) {
         research: inspirationContext.research.slice(0, 2).map(item => ({
           id: item.id, title: String(item.title ?? '').slice(0, 80),
           summary: String(item.summary ?? '').slice(0, 180), source: item.source
-        })),
-        cockneyVocabulary: inspirationContext.cockneyVocabulary.slice(0, 4).map(item => ({
-          phrase: item.phrase, meaning: item.meaning, category: item.category
         })),
         recentHistory: inspirationContext.recentHistory.slice(-10).map(item => ({
           createdAt: item.createdAt ?? null, topicKey: item.topicKey, category: item.category,
