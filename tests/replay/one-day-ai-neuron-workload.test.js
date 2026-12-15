@@ -205,7 +205,7 @@ const variedComments = [
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_570);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_140);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
   // are still bounded by their shared community-writing parent.
@@ -310,11 +310,11 @@ test('community work cannot consume the protected notification reserve and each 
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.equal(communityWritingBudget.dailyLimit, 4_033);
+  assert.equal(communityWritingBudget.dailyLimit, 1_239);
   assert.ok(communityWritingBudget.used > 0);
-  assert.equal(notificationBudget.dailyLimit, 1_023);
+  assert.equal(notificationBudget.dailyLimit, 319);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 1_023);
+  assert.equal(notificationBudget.remaining, 319);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
@@ -343,7 +343,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 9_735 - nextDayUsage);
+  assert.equal(report.remaining, 3_035 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
