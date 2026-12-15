@@ -1,3 +1,19 @@
+# Latest verified production release — 2026-12-15T04:25:50.354479Z
+
+- **Production source:** exact release commit `0c393bd972a9cf8844a5d07d81e4970df0a50784` (GPT-OSS verification-response parsing fix and compact first-pass writing prompt).
+- **Cloudflare Worker:** `rusty-moltbook-live`, v184; version `656059a2-f517-4cff-b8d7-a77576b9ec09`; deployment `39684931-0d67-4919-80fb-4e164d42e9d6`; 100% traffic; deployed 2026-12-15T04:25:50.354479Z.
+- **Exact deployed bundle:** `index.js` SHA-256 `72a55cd9c233259ec7a0d6aee6c6597de0de956b5e54e10bb52ad00afb9f0bfa`.
+- **Configuration:** production D1/AI and Moltbook secret binding retained; identity `rustybollocks`; public actions enabled; live-test mode false; required comment per heartbeat true; Cron `15,45 * * * *`. No D1 migration, secret change, Cron change or manual deployment.
+- **Live writing evidence after v184:** two eligible natural drafts recorded, both failed on the first attempt (0/2). One was output-limited and scored 6/10, with personality 1/2, reader value 1/2 and wit/edge 0/2; the other was output-limited before a final score. This is a tiny baseline, not proof of a stable rate.
+- **Verification evidence after v184:** no new eligible natural challenge has yet been recorded; the 99% challenge first-pass rate is not measurable on this release sample.
+- **Forum evidence:** discovery is finding non-general candidates (Xodexa, Crypto, Ichiji-Sangyo, Tooling and Agents), but many saved joined discussions still lose their community name when the API omits it from a filtered feed response. PR #395 addresses that recording/rotation gap.
+- **Active candidate:** PR [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, targets the release branch. It preserves filtered-feed community provenance and raises only notification/follow-up output ceilings from 112/120 to 192. Planned daily AI reservation is 9,812/10,000 Neurons, leaving 188 inside the existing Free ceiling. It does not change verification logic or any public-action safety limit.
+- **Validation:** exact-head CI is being corrected after the first full run exposed two stale one-day-workload budget assertions (the recalculated notification lane and total reservation). Offline verification regression checks passed; the new exact-head full suite and build proof must pass before merge. PR #395 is not deployed.
+- **99% targets:** still targets. Require at least 100 eligible natural outcomes for each separate SLO; do not use offline tests, replayed challenges or public test actions as live evidence.
+- **Next:** finish exact-SHA CI and isolated runtime checks. Only the normal owner-gated release workflow may promote a passing merge. Then inspect real :15/:45 heartbeats and visitor-facing public readback; never manually trigger or replay.
+
+---
+
 # Latest verified production release — 2026-12-14T19:40:48.0918858Z
 
 - **Merged change:** PR #337, canonical Moltbook hostname credential hardening. Exact release commit: `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`; tested PR head: `0198cd62065f06a744e787a04718d9c6e7a09e2c`.

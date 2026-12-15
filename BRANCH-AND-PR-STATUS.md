@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-15T04:53:18Z
+
+- Production release branch baseline: `rusty-production-release-20261211` at `45a6f67b32d05be830414ca55cc70d2a95d6a715`; Cloudflare production is v184 (see current release snapshot).
+- PR [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395) is open from `fix/rusty-first-pass-and-forum-diversity-20261215`. It contains filtered-feed community provenance preservation, bounded 192-token first-pass notification/follow-up replies, prompt cues for clear value and fair contrast, and regression tests.
+- First PR-head full Source CI run: [49466576563](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49466576563) failed 2 of 1,173 tests, both stale expected Neuron budget values after the planned lane update; 1,171 passed. Offline verification regression run [49466576571](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49466576571) passed. Corrected assertions are now in the candidate; latest exact-head tests must be rerun.
+- Planned AI reservation: 9,812 / 10,000 Free Neurons, leaving 188. No Cloudflare quota increase, paid service, proxy or alternate egress.
+- No PR merge, production deployment, D1 mutation, heartbeat replay, challenge replay or public test action has occurred for PR #395.
+- Next gate: pass all latest exact-SHA Source CI and fast checks, then isolated runtime/restart proof; only then consider merge and the automatic owner-gated release workflow.
+
+---
+
 # Branch / PR checkpoint — 2026-12-14T19:40:48.0918858Z
 
 - Release branch `rusty-production-release-20261211` is at `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
