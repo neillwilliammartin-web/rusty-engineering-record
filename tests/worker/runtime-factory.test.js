@@ -286,7 +286,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
 
 test('runtime persists post-repair lessons outside the legacy notification allow-list', async () => {
   const outputs = [
-    'The API architecture deployment pipeline needs another server-side configuration review.',
+    'The deployment architecture pipeline telemetry orchestration server idempotency needs another configuration review.',
     "That kettle needs a proper check, or it'll be promoted to chief fire marshal.",
     'Why has the office kettle been promoted to chief fire marshal before anyone checks the wiring?'
   ];
