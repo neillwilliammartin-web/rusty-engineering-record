@@ -106,6 +106,7 @@ async function ensureLiveStartedAt(repository, at, configuredLiveStartedAt = nul
     if (saved?.saved === true && saved.state?.liveStartedAt === target) return target;
     throw new Error('live start time save was not confirmed');
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     // Two first heartbeats can arrive together. The one that saves first owns
     // the launch time; the other must reuse it rather than resetting the clock.
     const latest = await repository.getOperationModeState();
@@ -192,7 +193,8 @@ export function createD1HeartbeatRuntime({
               readback = await platform.readPublic(action.actionId, action.intent);
               verifiedVisible = readback?.visible === true;
             }
-          } catch {
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
             verifiedVisible = false;
           }
           publicReadback = readback;
@@ -361,7 +363,11 @@ export function createD1HeartbeatRuntime({
         const result = {};
         let batched = null;
         if (typeof repository.getBudgetSnapshots === 'function') {
-          try { batched = await repository.getBudgetSnapshots(at); } catch { batched = null; }
+          try { batched = await repository.getBudgetSnapshots(at); }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            batched = null;
+          }
         }
         for (const bucket of Object.keys(limits)) {
           if (batched?.[bucket]) {
@@ -369,11 +375,17 @@ export function createD1HeartbeatRuntime({
             continue;
           }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
-          catch { result[bucket] = { status: 'unknown', used: null, remaining: null }; }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            result[bucket] = { status: 'unknown', used: null, remaining: null };
+          }
         }
         if (typeof repository.getAiUsageReport === 'function') {
           try { result.aiUsage = await repository.getAiUsageReport(at); }
-          catch { result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) }; }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
+          }
         }
         return result;
       };
@@ -407,6 +419,7 @@ export function createD1HeartbeatRuntime({
           heartbeatState
         }, ports);
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const failedAt = clock.now();
         const failureEvent = {
           id: `${runId}:error`,
@@ -613,7 +626,10 @@ export function createD1HeartbeatRuntime({
       let communityBudgetSnapshot = null;
       try {
         communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
-      } catch { communityBudgetSnapshot = null; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        communityBudgetSnapshot = null;
+      }
       const activityCounter = (snapshot, fallbackLimit) => {
         if (!snapshot || typeof snapshot !== 'object') return null;
         const used = Number(snapshot.committed ?? snapshot.used);
