@@ -651,6 +651,8 @@ test('uncertain community write is durably held and never blindly sent again', a
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(job);
+  assert.equal((await runtime.repository.getJob(job.id))?.state, 'queued');
+  assert.deepEqual((await runtime.repository.listOpenJobs(500)).map(item => item.id), [job.id]);
 
   const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000 });
   assert.equal(first.status, 'held', JSON.stringify(first)); // The public action is held; the heartbeat report still records a safe PASS.
