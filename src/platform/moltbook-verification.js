@@ -2160,7 +2160,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Only unitless accelerates/slows-by amounts inherit a grounded speed unit; never turn distance into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.',
       'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE/bE/opE/qE; no nested objects.',
-      'After rejection, re-read the full source; never repeat a rejected answer.',
+      'After rejection, re-parse the full source; never repeat a rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
