@@ -294,6 +294,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
   assert.equal(firstRecord?.sloTargetPercent, 99);
+  assert.equal(firstRecord?.sloFirstPassTargetPercent, 99);
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
@@ -316,6 +317,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
   assert.equal(latestRecord?.sloTargetPercent, 99);
+  assert.equal(latestRecord?.sloFirstPassTargetPercent, 99);
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
