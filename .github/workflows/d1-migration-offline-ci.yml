@@ -1,0 +1,49 @@
+name: Rusty D1 migration offline validation
+
+on:
+  push:
+    branches:
+      - fix/rusty-d1-read-indexes-current-20261215
+    paths:
+      - "migrations/0007_daily_read_efficiency.sql"
+      - "migrations/0008_remaining_heartbeat_read_paths.sql"
+      - "tests/persistence/d1-migration-compatibility.test.js"
+      - "D1-MIGRATION-RUNBOOK.md"
+      - ".github/workflows/d1-migration-offline-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-d1-migration-offline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact migration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run full offline test suite
+        run: npm test
+
+      - name: Verify reviewed migration files and whitespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check HEAD^ HEAD
+          sha256sum migrations/0007_daily_read_efficiency.sql migrations/0008_remaining_heartbeat_read_paths.sql
+          echo "Offline validation only: no Cloudflare credentials, D1 remote queries, Worker deployment, AI inference, or public Moltbook actions."
