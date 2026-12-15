@@ -490,11 +490,11 @@ function fitCompactWritingBrief(value, maxChars, {
       category: briefText(item.category, 16)
     })) : [];
     compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
-      ? compact.recentHistory.slice(0, 2).map(item => ({
-          text: briefText(item.text, 56),
-          category: briefText(item.category, 18),
-          jokeMechanism: briefText(item.jokeMechanism, 18),
-          openingKey: briefText(item.openingKey, 18)
+      ? compact.recentHistory.slice(0, 4).map(item => ({
+          text: briefText(item.text, 48),
+          category: briefText(item.category, 16),
+          jokeMechanism: briefText(item.jokeMechanism, 16),
+          openingKey: briefText(item.openingKey, 16)
         }))
       : [];
     compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
