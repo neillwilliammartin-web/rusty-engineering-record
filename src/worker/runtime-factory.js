@@ -74,12 +74,14 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_280, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 112 },
+  // One bounded recovery for a notification reply truncated on its first attempt.
+  { bucket: 'aiNotificationReplyRepairs', purpose: 'notification-reply-repairs', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 1_280, maxOutputTokens: 320 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 320 },
   // Reserve two low-priority research recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -112,6 +114,7 @@ function createLimits() {
     aiConversationReturns: { dailyLimit: AI_DAILY_BUDGET.aiConversationReturns, parent: 'aiNeurons' },
     aiInitialDiscussionComments: { dailyLimit: AI_DAILY_BUDGET.aiInitialDiscussionComments, parent: 'aiNeurons' },
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
+    aiNotificationReplyRepairs: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplyRepairs, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
     // beneath the tested shared Neuron working ceiling.
