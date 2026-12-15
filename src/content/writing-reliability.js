@@ -13,7 +13,15 @@ export function classifyWritingDraftOutcome(result, kind) {
     typeof result.draftDiagnostics === 'object' &&
     (typeof result.draftDiagnostics.valid === 'boolean' ||
       Array.isArray(result.draftDiagnostics.reasons));
-  const firstAttemptEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+  const firstAttemptEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ??
+    (Number(result?.repairAttempts ?? 0) === 0 ? finalEditorialReview : null);
+  const editorialScores = finalEditorialReview?.scores && typeof finalEditorialReview.scores === 'object'
+    ? { ...finalEditorialReview.scores } : null;
+  const firstAttemptEditorialScores = firstAttemptEditorialReview?.scores && typeof firstAttemptEditorialReview.scores === 'object'
+    ? { ...firstAttemptEditorialReview.scores } : null;
+  const editorialTotal = Number.isFinite(finalEditorialReview?.total) ? finalEditorialReview.total : null;
+  const firstAttemptEditorialTotal = Number.isFinite(firstAttemptEditorialReview?.total)
+    ? firstAttemptEditorialReview.total : null;
   const firstAttemptDraftDiagnostics = result?.firstAttemptDiagnostics &&
     typeof result.firstAttemptDiagnostics === 'object' &&
     (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
@@ -43,6 +51,10 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloFirstPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) === 0,
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
     sloTargetPercent: 99,
-    sloVersion: 2
+    sloVersion: 2,
+    editorialTotal,
+    editorialScores,
+    firstAttemptEditorialTotal,
+    firstAttemptEditorialScores
   });
 }
