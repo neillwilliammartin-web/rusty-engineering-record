@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
+import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 
 function d1Row(payload) {
   const calls = [];
@@ -37,7 +38,7 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
     },
     logger: { info() {} }
   });
-  const result = await app.scheduled({ cron: '* * * * *', scheduledTime: 1_797_000_000_000 }, environment);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:15:00.000Z') }, environment);
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
