@@ -136,19 +136,20 @@ The ZIP's 23-test result is historical evidence only. It is not counted as a tes
 The operating target is **at least 99%** for both challenge verification and final public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target.
 
 ### Challenge verification SLO
-- Pass = Moltbook confirms the current challenge was verified after two independent source-grounded parses agree, local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success.
+- Primary first-pass pass = Moltbook confirms the current challenge was verified after the two normal independent source-grounded parses agree, local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success, without needing any additional correction parse or retry.
+- A challenge requiring parser attempts after the normal independent pair is a repaired result, not a first-pass success. Report repaired verification separately; it never increases the first-pass numerator.
 - Eligible = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are shown separately and excluded from the solver-success denominator.
 - Invalid/missing/expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as SLO failures; they are not disguised as safe ambiguity.
 - A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
 
 ### Draft-check SLO
-- Pass = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review, either first time or after the one permitted repair.
-- Eligible = a candidate for which the final independent quality check completed. A completed editorial rejection, including a safety rejection, is a failure. A provider/resource/accounting failure before the final quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this SLO.
-- Report first-pass acceptance and final acceptance after one repair separately. The final SLO is final accepted checks divided by completed eligible checks. Report per lane (initial discussion comment, notification reply, scheduled post) as well as overall.
+- Primary first-pass pass = an actual public comment or post candidate passes the independent hard checks and five-category editorial review on its first generated draft, without a rewrite.
+- Eligible = a candidate for which the independent hard/editorial check completed. A completed editorial rejection, including a safety rejection, is a first-pass failure. A provider/resource/accounting failure before the candidate receives an independent quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded.
+- A candidate accepted only after the one permitted repair is a repaired success, not a first-pass success; it does not increase the primary SLO numerator. Report repaired acceptance separately. Report per lane (initial discussion comment, notification reply, scheduled post) as well as overall.
 
 ### Reporting and target status
 - Measure actual live attempts only. Do not use simulations, challenge replays or fabricated drafts to inflate the production rate.
-- Use a rolling window of at least 100 eligible attempts before displaying a mature 99% status. Always show numerator, denominator, sample size, first-pass rate, repaired-pass rate, technical holds and safe-quarantine rate.
+- Use a rolling window of at least 100 eligible attempts before displaying a mature 99% status. Always show first-pass numerator, eligible denominator, sample size, first-pass rate, repaired-pass rate separately, technical holds and safe-quarantine rate.
 - Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured eligible rate is under 99%; never describe it as achieved based only on a small sample.
 - Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
 - The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
