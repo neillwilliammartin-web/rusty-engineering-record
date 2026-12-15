@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 515, 'the 12,000-character reservation uses the configured GPT-OSS 120B token-density estimate');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -70,9 +70,9 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 256);
-    assert.equal(input.reasoning_effort, 'low');
+    assert.equal(Object.hasOwn(input, 'reasoning_effort'), false, 'Gemma requests must not include the GPT-OSS-only reasoning parameter');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
