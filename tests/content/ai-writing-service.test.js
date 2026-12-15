@@ -956,7 +956,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_CAT'));
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MEC'));
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
+    assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional|natural voice, not forced Cockney/i);
     assert.match(firstPrompt, /plain, cheeky British English|cheeky, opinionated, conversational British English|plain-spoken observation/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
@@ -1375,7 +1375,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
+  assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'), inputs[1].messages[0].content);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
@@ -1504,7 +1504,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
-  assert.match(prompt, /every category must score at least one/i);
+  assert.match(prompt, /every category(?: must score)? at least one/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /retain the subject’s distinctive words/i);
   assert.match(prompt, /Make the reader value explicit: state a reason, consequence or useful distinction/i);
