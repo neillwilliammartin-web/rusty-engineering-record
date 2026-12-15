@@ -1357,7 +1357,7 @@ test('a due 12:00 scheduled post deferred after a pre-text provider error is rec
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a due scheduled post held after a pre-text provider error is released without changing its idempotency key', async () => {
+test('a scheduled post whose single technical retry is exhausted remains held and is not retried again', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
@@ -1397,23 +1397,19 @@ test('a due scheduled post held after a pre-text provider error is released with
     research: null
   };
 
-  const result = await runHeartbeat({
-    runId: 'held-scheduled-post-provider-retry',
+  await runHeartbeat({
+    runId: 'exhausted-held-scheduled-post-no-third-attempt',
     leaseMs: 60_000,
-    // Held jobs are absent from listOpenJobs; the recovery routine must
-    // discover this one through the durable held-job listing.
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
 
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.job.id, job.id);
-  assert.equal(result.job.idempotencyKey, job.idempotencyKey);
-  assert.equal(result.job.payload.postSlotKey, slot.key);
-  assert.equal(aiCalls.length, 1, 'the original scheduled post should be drafted once after the retry time');
-  assert.equal(h.platform.writes.length, 1, 'the original post should be submitted exactly once');
-  assert.equal(h.platform.writes[0].id, job.id);
+  const held = await runtime.repository.listHeldJobs(200);
+  assert.equal(held.find(candidate => candidate.id === job.id)?.state, 'held');
+  assert.equal(aiCalls.length, 0, 'an exhausted technical retry must not spend more AI allowance');
+  assert.equal(h.platform.writes.length, 0, 'an exhausted slot must not publish a late duplicate');
 });
+
+
 

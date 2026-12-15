@@ -372,46 +372,6 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
-async function releaseDueScheduledPostRetries(input, ports, nowMs) {
-  // A scheduled post held solely because Gemma failed before producing text
-  // has no public-action intent to reconcile. Once its bounded retry time is
-  // due, release that same idempotent job. Any saved intent remains protected
-  // by the readback-only recovery path and is never resubmitted here.
-  if (typeof ports.storage.getPublicActionIntent !== 'function') return;
-  const candidates = new Map(input.jobs.map(candidate => [candidate.id, candidate]));
-  // Held jobs are intentionally excluded from listOpenJobs. Query the durable
-  // held-job store explicitly so eligible scheduled posts are not stranded.
-  if (typeof ports.storage.listHeldJobs === 'function') {
-    try {
-      for (const candidate of await ports.storage.listHeldJobs(200)) {
-        if (candidate?.id) candidates.set(candidate.id, candidate);
-      }
-    } catch {
-      // A failed held-job listing must not block ordinary deferred post recovery.
-    }
-  }
-  for (const candidate of candidates.values()) {
-    if (candidate.kind !== 'post' || !['held', 'deferred'].includes(candidate.state) ||
-        candidate.reason !== 'ai-post-ai-provider-error' ||
-        !candidate.payload?.postSlotKey ||
-        !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
-    let savedIntent;
-    try {
-      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-    } catch {
-      // An unreadable intent is not proof that no public action was started.
-      continue;
-    }
-    if (savedIntent) continue;
-    if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
-    const queued = transitionJob(candidate, 'queued', {
-      reason: 'scheduled-post-provider-retry-ready',
-      nextAttemptAt: null
-    });
-    await replaceAndSave(input, ports, candidate, queued);
-  }
-}
-
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -665,7 +625,6 @@ export async function runHeartbeat(input, ports) {
     }
   }
   await expireStaleScheduledPosts(input, ports, now);
-  await releaseDueScheduledPostRetries(input, ports, nowMs);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
