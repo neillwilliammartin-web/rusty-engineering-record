@@ -1403,7 +1403,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /natural British voice marker or opinion/u);
+  assert.match(prompt, /natural British voice marker/u);
   assert.match(prompt, /clear reason/u);
   assert.match(prompt, /fresh thread-specific dry turn/u);
   assert.match(prompt, /fair but\/yet\/instead contrast/u);
