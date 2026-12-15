@@ -3006,6 +3006,33 @@ test('one error-only solver response gets one bounded internal retry and never c
   assert.equal(saved.at(-1).challengeSloRepairedPass, true);
 });
 
+test('does not spend two extra solver calls when both independent first passes return provider errors', async () => {
+  const passes = [];
+  const saved = [];
+  const calls = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-model-errors',
+    clock: () => Date.parse('2026-12-08T01:50:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return { _error: 'model-returned-error' };
+    },
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'offline-two-model-errors', kind: 'comment' });
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(calls.length, 0, 'no answer may be submitted without two grounded parses');
+  assert.equal(saved.at(-1).challengeSloFirstPass, false);
+  assert.equal(saved.at(-1).challengeSloPass, false);
+});
+
 test('error response with empty operand placeholders is a model failure and not a numeric interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
