@@ -184,6 +184,8 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   ).all().map((row) => row.name);
   assert.ok(researchIndexes.includes('idx_rusty_research_created_id'));
   assert.ok(researchIndexes.includes('idx_rusty_research_kind_created_id'));
+  assert.equal(researchIndexes.includes('idx_rusty_research_kind_created'), false,
+    'the longer indexed prefix replaces the older write-amplifying index');
   database.close();
 });
 
