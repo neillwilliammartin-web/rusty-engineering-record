@@ -2383,6 +2383,7 @@ export function createMoltbookVerificationHandler({
           challengeSloEligible,
           challengeSloPass: challengeReliabilityClass === 'passed',
           challengeSloFirstPass: result.status === 'verified' && challengeReliabilityClass === 'passed' && verificationAttempts.length === 2 && verificationAttempts.every(attempt => attempt.acceptedByLocalChecks === true),
+          challengeSloFirstPassTargetPercent: 99,
           challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
           challengeSloTargetPercent: 99,
           challengeSloVersion: 3,
