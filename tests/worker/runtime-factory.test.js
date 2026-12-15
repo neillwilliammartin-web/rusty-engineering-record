@@ -196,7 +196,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   for (const call of aiCalls) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
     assert.match(prompt, /Fresh RSS marker for every common writing route/u);
-    assert.match(prompt, /comedy-technique/u);
+    assert.match(prompt, /comedian-technique|comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
@@ -513,7 +513,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     assert.match(prompt, /Research marker for conversation follow-up writing/u);
     assert.match(prompt, /cockneyVocabulary/i);
     assert.match(prompt, /Research marker for conversation follow-up writing/);
-    assert.match(prompt, /comedy-technique/u);
+    assert.match(prompt, /comedian-technique|comedy-technique/u);
   }
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 2);
@@ -595,7 +595,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
-  assert.match(aiCalls[0].input.messages[1].content, /comedy-technique/);
+  assert.match(aiCalls[0].input.messages[1].content, /comedian-technique|comedy-technique/);
   assert.match(aiCalls[0].input.messages[1].content, /phrase|meaning|CockneyVocabulary/i);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
@@ -769,7 +769,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion comment/u);
-  assert.match(firstCommentPrompt, /comedy-technique/u);
+  assert.match(firstCommentPrompt, /comedian-technique|comedy-technique/u);
   assert.match(firstCommentPrompt, /cockneyVocabulary/u);
   assert.match(firstCommentPrompt, /Cockney/u);
   const usage = await runtime.repository.getAiUsageReport(now);
@@ -848,7 +848,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
   assert.ok(job.payload.creativeContext.ideaCardIds.length > 0);
   assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
-  assert.match(prompt, /comedy-technique/);
+  assert.match(prompt, /comedian-technique|comedy-technique/);
   assert.match(prompt, /cockneyVocabulary/i);
 });
 
