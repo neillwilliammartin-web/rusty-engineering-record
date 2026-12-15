@@ -238,7 +238,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary opening, angle, comic device and sentence shape using recentStyleGuard/u);
-  assert.match(commentPrompt, /Use relevant research or comedian-technique from Brief only when it fits/u);
+  assert.match(commentPrompt, /Use one relevant comedy technique, Cockney phrase or research detail from Brief only when it genuinely fits/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
