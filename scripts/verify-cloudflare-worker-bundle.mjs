@@ -49,7 +49,8 @@ export function canonicalizeWorkerModuleBytes(moduleBytes) {
 }
 
 export async function verifyWorkerBundle(options) {
-  const maxAttempts = 3;
+  // Allow up to 31 seconds for Cloudflare's post-deploy content readback to propagate.
+  const maxAttempts = 6;
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
@@ -66,7 +67,8 @@ export async function verifyWorkerBundle(options) {
       if (!retryable || attempt === maxAttempts) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 16_000);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
   throw lastError;
