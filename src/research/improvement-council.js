@@ -51,8 +51,8 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     stageOnly: true,
     maxOutputTokens: 120,
     context: JSON.stringify({
-      evidence,
-      task: 'You are the opportunity scout. Find one concrete Rusty capability gap or improvement opportunity. State the evidence, why it matters, and one measurable £0 test. Do not write the final recommendation.'
+      task: 'You are the opportunity scout. Find one concrete Rusty capability gap or improvement opportunity. State the evidence, why it matters, and one measurable £0 test. Do not write the final recommendation.',
+      evidence
     }),
     writingBrief: {
       ...base.writingBrief,
@@ -74,9 +74,9 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     stageOnly: true,
     maxOutputTokens: 120,
     context: JSON.stringify({
-      evidence,
+      task: "You are the independent devil's advocate. Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful.",
       scoutProposal: clean(scout.text).slice(0, 320),
-      task: "You are the independent devil's advocate. Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful."
+      evidence
     }),
     writingBrief: {
       ...base.writingBrief,

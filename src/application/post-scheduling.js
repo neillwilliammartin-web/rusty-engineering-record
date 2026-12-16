@@ -101,7 +101,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         if (!confirmedNotVisibleRetryable) continue;
       }
     }
-    if (!confirmedNotSentRetry && existingJob?.state === 'held' && ['queued', 'deferred'].includes(slot.state)) {
+    if (existingJob?.state === 'held' && existingJob.reason === 'scheduled-post-slot-expired' &&
+        ['queued', 'deferred'].includes(slot.state)) {
       // Keep the durable calendar view aligned with a held no-draft job. Do
       // not reset its recovery count, reservation or original idempotency key.
       const heldSlot = { ...slot, state: 'held' };
