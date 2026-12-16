@@ -73,9 +73,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 7_002);
-  assert.equal(budget.safetyReserve, 2_998);
-  assert.equal(calculateAiDailyBudget().workingLimit, 7_697,
+  assert.equal(budget.workingLimit, 7_130);
+  assert.equal(budget.safetyReserve, 2_870);
+  assert.equal(calculateAiDailyBudget().workingLimit, 7_825,
     'the selected specialist mix prices every first-draft and repair lane independently');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -148,8 +148,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const criticBudget = await runtime.repository.getBudgetSnapshot('aiWritingCritiques', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 31);
-  assert.equal(researchBudget.workingLimit, 31);
+  assert.equal(researchBudget.dailyLimit, 159);
+  assert.equal(researchBudget.workingLimit, 159);
   assert.equal(communityWritingBudget.dailyLimit, 3_506);
   assert.equal(communityWritingBudget.workingLimit, 3_506);
   assert.equal(conversationBudget.dailyLimit, null);
@@ -159,10 +159,10 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(verificationBudget.dailyLimit, 1_515);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
-  // All core calls plus one separately reserved low-priority research recommendation
+  // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 7697);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2303);
+  assert.equal(totalAiBudget.workingLimit, 7825);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2175);
   assert.equal(requests, 0);
 });
 
@@ -702,21 +702,26 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
-  assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
-  assert.ok(aiCalls.every(call => call.model === '@cf/zai-org/glm-4.7-flash'),
-    'conversation follow-ups and research recommendations use their assigned GLM model');
+  assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted');
+  assert.deepEqual(aiCalls.map(call => call.model), [
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ], 'the research council uses three independent specialist models');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
-  const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
+  const scoutPrompt = prompts.find(prompt => /opportunity scout/u.test(prompt));
+  const skepticPrompt = prompts.find(prompt => /independent devil's advocate/u.test(prompt));
+  const synthesizerPrompt = prompts.find(prompt => /independent chair/u.test(prompt));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
-  assert.ok(recommendationPrompt, 'research recommendation route was used');
+  assert.ok(scoutPrompt && skepticPrompt && synthesizerPrompt, 'all three research council roles were used');
   assert.match(followUpPrompt, /Research marker for conversation follow-up writ/i);
   assert.match(followUpPrompt, /cockneyVocabulary/i);
   assert.match(followUpPrompt, /comedian-technique|comedy-technique/u);
-  assert.match(recommendationPrompt, /private research recommendation/u);
   const usage = await runtime.repository.getAiUsageReport(now);
-  assert.equal(usage.calls, 2);
-  assert.equal(usage.measured, 36);
+  assert.equal(usage.calls, 4);
+  assert.equal(usage.measured, 72);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
 });
 
@@ -1400,7 +1405,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 7697);
+  assert.equal(total.committed, 7825);
   assert.equal(total.remaining, 0);
 });
 
