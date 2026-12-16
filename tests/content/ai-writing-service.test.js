@@ -585,7 +585,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
@@ -781,8 +781,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
   assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1089,7 +1089,7 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /7\/10/iu);
+    assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1647,7 +1647,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -1729,7 +1729,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /7\/10/i);
+  assert.match(prompt, /8\/10/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1826,7 +1826,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
-  assert.match(readerValueAndWit, /7\/10/u);
+  assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -1837,7 +1837,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
-  assert.match(personalityReaderValueAndWit, /7\/10/u);
+  assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
 
