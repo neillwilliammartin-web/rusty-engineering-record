@@ -1053,6 +1053,7 @@ for (const scenario of [
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+    if (scenario.purpose === 'notification-reply') assert.equal(brief.instruction, 'Answer the actual point in one useful sentence.');
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
