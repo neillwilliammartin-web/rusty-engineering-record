@@ -219,3 +219,33 @@ test('blocked incomplete and unknown-cost recommendations are not regenerated ev
   });
   assert.deepEqual(selected, []);
 });
+
+
+test('Moltbook recommendation evidence preserves the original post date, not discovery time', () => {
+  const source = {
+    id: 'discussion-candidate:thread-1',
+    kind: 'discussion-candidate',
+    subjectId: 'thread-1',
+    title: 'A useful agent discussion',
+    sourceUrl: 'https://www.moltbook.com/post/thread-1',
+    sourceCreatedAt: '2026-12-08T10:00:00.000Z',
+    createdAt: now
+  };
+  const [selected] = selectRecommendationSources({ now, sources: [source] });
+  assert.ok(selected);
+  const record = buildRecommendationRecord({ now, source: selected });
+  assert.equal(record.sourcePublishedAt, source.sourceCreatedAt);
+});
+
+test('old Moltbook threads are filtered using the original post date', () => {
+  const selected = selectRecommendationSources({
+    now,
+    sources: [{
+      id: 'discussion-candidate:old-thread',
+      kind: 'discussion-candidate',
+      sourceCreatedAt: '2026-10-01T10:00:00.000Z',
+      createdAt: now
+    }]
+  });
+  assert.deepEqual(selected, []);
+});
