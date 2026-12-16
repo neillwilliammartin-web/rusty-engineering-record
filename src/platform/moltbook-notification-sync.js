@@ -1414,10 +1414,13 @@ export function createMoltbookNotificationSynchronizer({
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
               failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
+              failureDiagnostics: draft && typeof draft === 'object'
+                ? draft.draftDiagnostics ?? draft.responseDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
-            summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
+            const safeProviderCode = draft?.responseDiagnostics?.providerCode;
+            summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ')' +
+              (safeProviderCode ? ' [provider: ' + safeProviderCode + ']' : '') + ' and recorded.');
             summary.pendingWork.push(held.resourceExhausted
               ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
               : held.contentRejected
