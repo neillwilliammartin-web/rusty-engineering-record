@@ -303,7 +303,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     publishedAt: '2026-12-08T01:55:00.000Z', createdAt: '2026-12-08T02:00:00.000Z', status: 'new'
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
-  assert.equal(drafted.accepted, true);
+  assert.equal(drafted.accepted, true, JSON.stringify({ reason: drafted.reason, diagnostics: drafted.draftDiagnostics ?? drafted.editorialReview ?? drafted.reservationDiagnostics }));
   assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
