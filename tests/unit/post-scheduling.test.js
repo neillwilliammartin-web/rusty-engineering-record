@@ -221,7 +221,7 @@ test('a saved outcome explicitly proving no submission may be queued for its saf
     liveStartedAt: '2026-12-13T00:00:00.000Z'
   });
 
-  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).state, 'queued', JSON.stringify({ job: repository.jobs.get(jobId), slot: repository.slots.get(slot.key), intent: repository.intents.get(jobId), outcome: repository.outcomes.get(jobId) }));
   assert.equal(repository.jobs.get(jobId).reason, 'confirmed-no-send-retry');
   assert.equal(repository.slots.get(slot.key).state, 'queued');
 });
