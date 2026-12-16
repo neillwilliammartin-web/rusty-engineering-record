@@ -2442,15 +2442,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       !(hasUsableOperands && hasUsableOperator && hasUsableConfidence && hasGroundedEvidence);
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
-    const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
-      typeof parsed.operator !== 'string' || !parsed.operator.trim() ||
-      !['aE', 'bE', 'opE', 'qE'].every(key => typeof parsed[key] === 'string' && parsed[key].trim());
+    const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence);
     if (activeModel !== fallbackModel &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
-      // Truncated JSON, invalid scalar/schema output and provider error
-      // envelopes are retried once with the separately-accounted GPT-OSS
-      // fallback. Ambiguous but well-formed interpretations still go through
-      // the strict local checks and are never overridden by another guess.
+      // Truncated JSON, missing confidence and provider error envelopes are
+      // retried once with the separately-accounted fallback. Missing source
+      // operands can still be recovered locally from exact quoted evidence;
+      // ambiguous but well-formed interpretations remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: fallbackModel, fallbackModel });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
