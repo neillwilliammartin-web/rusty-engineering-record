@@ -1352,6 +1352,9 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  // An OCR-grounded plus/minus between two separate Newton operands still does
+  // not establish whether two claw-force vectors share a direction.
+  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return true;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
