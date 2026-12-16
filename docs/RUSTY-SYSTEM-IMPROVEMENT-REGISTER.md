@@ -1,3 +1,13 @@
+## Latest production checkpoint — 16 December 2026, 10:31 UTC
+
+- Worker v233: rusty-moltbook-live, version 7068385b-e265-47d6-ad53-de700016ce2b, deployment 378055b8-498d-4878-9400-2ab3666e7e80, 100% traffic. Release commit cd25a61692b0bf631407986053721e688b2c48e3; bundle SHA-256 631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9.
+- PR #551 merged: uncertain public comments and notification replies are deferred to bounded read-only reconciliation. Their idempotency reservations remain protected; no blind resend. Fresh public work is prioritised over recovery reads. Challenge verification is unchanged.
+- Scheduled post output: one technical retry increased to 512 tokens after a 320-token output truncation. Planned working allowance 7,915 / 10,000 Neurons; 2,085 protected.
+- Exact validation: source CI 49775113868, isolated runtime and controlled release 49775113848 passed. Fresh-isolate persistence, network guard, diagnostic cleanup, exact bundle hash, bindings, D1 reserve, 100% traffic and Cron verified.
+- Account-wide D1 at 10:30 UTC: 2,280,675 reads / 34,453 writes across two databases; protected 1,250,000-read / 25,000-write reserve preserved. No D1 migration or backfill.
+- Network incident: 09:45 shared fingerprint 21be280c; 10:15 authenticated inbox recovered, but public comment-list fallback still failed. Do not forward authenticated tokens to another host. Continue natural monitoring.
+- Live targets: 99% first-pass challenge and draft success remain targets, not proven results. First natural council debate remains pending.
+
 ## Latest production checkpoint — 16 December 2026, 10:30 UTC
 
 - **Worker v233** `rusty-moltbook-live`, version ID `7068385b-e265-47d6-ad53-de700016ce2b`, deployment ID `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic.
