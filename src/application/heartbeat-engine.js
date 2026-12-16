@@ -459,72 +459,6 @@ function replaceAndSave(input, ports, oldJob, newJob) {
   });
 }
 
-function previousLondonDate(value) {
-  const date = new Date(Date.parse(value + 'T12:00:00.000Z'));
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
-
-async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
-  const payload = candidate.payload ?? {};
-  let scheduledLondonDate;
-  try {
-    scheduledLondonDate = getLondonDate(candidate.scheduledAt);
-  } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
-    return false;
-  }
-  if (scheduledLondonDate !== previousLondonDate(todayLondon) ||
-      !payload.postSlotKey ||
-      Number(payload.postDraftAttemptCount ?? 0) > 0 ||
-      typeof payload.text === 'string' || typeof payload.content === 'string' ||
-      typeof payload.postDraftId === 'string') return false;
-
-  const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
-  const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
-  // The caller only supplies queued/deferred slot jobs. Their internal hold
-  // reason is deliberately not used as a proxy for whether a post was sent:
-  // absence of draft text/ID and the authoritative no-intent read are the
-  // safety boundary. Any such missed slot gets at most one carry-over.
-  if (!alreadyPending && recoveryCount !== 0) return false;
-
-  const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
-  if (candidate.nextAttemptAt && !Number.isFinite(nextAttemptMs)) return false;
-  const due = !Number.isFinite(nextAttemptMs) || nextAttemptMs <= nowMs;
-  if (!due && getLondonDate(candidate.nextAttemptAt) !== todayLondon) return false;
-
-  if (!alreadyPending) {
-    if (typeof ports.storage.getPublicActionIntent !== 'function') return false;
-    try {
-      const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-      if (savedIntent) return false;
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      // An unreadable intent is not evidence that a public action was never sent.
-      return false;
-    }
-  }
-
-  const recoveredPayload = {
-    ...payload,
-    postSlotRecoveryAttemptCount: 1,
-    postSlotRecoveryPending: true,
-    postSlotRecoveryAttemptedAt: payload.postSlotRecoveryAttemptedAt ?? now
-  };
-  let recovered;
-  if (due && candidate.state === 'deferred') {
-    const queued = transitionJob(candidate, 'queued', {
-      reason: 'scheduled-post-next-day-recovery-ready',
-      nextAttemptAt: null
-    });
-    recovered = createJob({ ...queued, payload: recoveredPayload });
-  } else {
-    recovered = createJob({ ...candidate, payload: recoveredPayload });
-  }
-  await replaceAndSave(input, ports, candidate, recovered);
-  return true;
-}
-
 async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
@@ -544,10 +478,6 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
-    // A UTC allowance reset can land exactly on the London date boundary.
-    // Preserve one no-draft/no-intent recovery on the new day; the post still
-    // consumes that day's five-post allowance and keeps its original key.
-    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
       nextAttemptAt: null
@@ -591,8 +521,6 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
         !Number.isInteger(recoveryAttempts) || recoveryAttempts !== 0 ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
-        (candidate.reason === 'scheduled-post-slot-expired' &&
-          (draftAttempts !== 0 || technicalRetries !== 0)) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
     try {
