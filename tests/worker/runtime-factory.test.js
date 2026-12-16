@@ -239,7 +239,7 @@ test('notification reply repair translates editorial rejection reasons into acti
   ]);
   assert.equal(rules.length, 7);
   assert.match(rules[0], /thread-specific reversal/u);
-  assert.match(rules[1], /at least 7\/10/u);
+  assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
   assert.match(rules[4], /natural cheeky/u);
