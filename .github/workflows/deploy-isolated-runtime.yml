@@ -1,5 +1,4 @@
 name: Rusty isolated runtime deployment
-# Exact-head validation trigger: tie release-branch runtime changes to fresh source-CI and isolated proof.
 
 on:
   workflow_dispatch:
