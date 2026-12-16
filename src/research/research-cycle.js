@@ -45,6 +45,8 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v2-initial-comment-2026-12-16';
+
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was too short; write at least four complete words.',
   'too-many-words': 'The previous draft exceeded 25 words; keep it to one complete sentence of no more than 25 words.',
@@ -925,9 +927,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
         'comment-too-long'
       ]);
-      const isTerminallySkippedCandidate = item => item.terminalSkip === true ||
+      const isPromptRevisionRetryCandidate = item => item.status === 'ai-skipped' &&
+        item.lastDraftReason === 'writing-quality-rejected' &&
+        Number(item.draftQaAttemptCount ?? 0) > 0 &&
+        Number(item.draftAttemptCount ?? 0) <= 1 &&
+        item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
+      const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
+        item.terminalSkip === true ||
         (item.status === 'ai-skipped' &&
-          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)));
+          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)))
+      );
       const temporarilySkipped = candidates.filter(item =>
         item.status === 'join-queued' ||
         isTerminallySkippedCandidate(item) ||
@@ -1003,6 +1012,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           firstDiscoveredAt: priorCandidate?.firstDiscoveredAt ?? priorCandidate?.createdAt ?? observedAt,
           draftAttemptCount: priorDraftAttemptCount,
           draftQaAttemptCount: priorQaAttemptCount,
+          draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION,
           draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
@@ -1052,7 +1062,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             vocabularySeed: `discussion:${item.id}`
           });
           const writingBrief = {
-            version: 'rusty-final-v1-initial-comment-2026-12-08', kind: 'comment',
+            version: INITIAL_DISCUSSION_PROMPT_VERSION, kind: 'comment',
             voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
             rules: [...moltbookWritingPlaybook.commentRules,
               'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
