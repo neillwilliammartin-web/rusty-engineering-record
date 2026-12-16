@@ -11,6 +11,7 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
+import { runImprovementCouncil } from './improvement-council.js';
 
 async function loadCreativeHistory(repository) {
   let creativeHistory = [];
@@ -1305,7 +1306,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const source = candidates[0];
       if (source) {
         const recommendation = buildRecommendationRecord({ source, now: observedAt });
-        const drafted = await writing.draftRecommendation({
+        const recommendationInput = {
+          purpose: 'research-recommendation',
           subject: `Assess a possible improvement for ${recommendation.targetLabel}: ${source.title}`,
           context: JSON.stringify({
             target: recommendation.targetLabel,
@@ -1332,7 +1334,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               'Never recommend paid services, subscriptions, plans, APIs, add-ons, billing or provisioning. COST must say £0 only when verified; otherwise write UNKNOWN and state that it is blocked until verified £0.'
             ]
           }
-        });
+        };
+        const drafted = recommendation.lane === 'rusty_self'
+          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source })
+          : await writing.draftRecommendation(recommendationInput);
         if (drafted?.accepted === true && typeof drafted.text === 'string' && drafted.text.trim() && drafted.text.trim() !== '[SKIP]') {
           const structured = parseStructuredRecommendation(drafted.text);
           const sourceMissingFields = [];
@@ -1361,6 +1366,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             recommendationActionable: complete && structured.actionable,
             missingFields,
             aiWriting: drafted.aiWriting ?? null,
+            improvementCouncil: drafted.council ?? null,
             status,
             createdAt: observedAt
           };
@@ -1382,6 +1388,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               sourceUrl: recommendation.sourceUrl,
               sourceTitle: recommendation.sourceTitle,
               sourceDate: recommendation.sourcePublishedAt,
+              improvementCouncil: drafted.council ?? null,
               status
             });
             if (recommendation.lane === 'rusty_self') summary.selfRecommendationsCreated += 1;
