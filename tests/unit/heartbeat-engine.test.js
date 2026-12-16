@@ -92,7 +92,7 @@ test('prioritises a due original post and saves intent before submit and public 
   }, h.ports);
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-1');
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'completed'); // Public readback is visible and Moltbook did not require a challenge.
   assert.equal(h.events.indexOf('save-intent') < h.events.indexOf('submit'), true);
   assert.equal(h.events.indexOf('submit') < h.events.indexOf('readback'), true);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
