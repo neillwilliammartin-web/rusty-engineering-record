@@ -1139,7 +1139,7 @@ function operationCueMatches(pattern, value) {
 function deriveExplicitSingleClawForceMultiplier(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  if (!question || !normalizeEvidence(question).includes('totalforce') ||
+  if (!question || !normalizeEvidence(question).includes('total') ||
       physicalDimension(challengeText) !== 'force' ||
       unitSignature(challengeText) !== '*newton') return null;
 
