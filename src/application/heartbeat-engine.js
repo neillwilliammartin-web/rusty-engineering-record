@@ -430,7 +430,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       reason: hasMoreChecks
         ? 'submission-accepted-verification-passed-readback-pending'
         : 'submission-accepted-public-visibility-unconfirmed',
-      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null
+      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null,
+      payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
     });
   } else {
     const reason = hasMoreChecks
