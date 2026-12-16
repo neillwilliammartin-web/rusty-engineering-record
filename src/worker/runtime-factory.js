@@ -77,7 +77,7 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   // GPT-OSS handles high-value original posts, first-time discussion joins and
   // verification; GLM handles routine high-volume replies; Gemma is the repair
-  // specialist. This mix is performance-led and keeps a 2,085-Neuron reserve.
+  // specialist. This mix is performance-led and keeps a 330-Neuron protected reserve.
   scheduledPosts: '@cf/openai/gpt-oss-20b',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
@@ -90,6 +90,8 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
   verificationSolver: '@cf/openai/gpt-oss-20b',
+  verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
+  verificationFallbackSolver: '@cf/openai/gpt-oss-20b',
   // Compatibility alias for budget overrides and older diagnostics.
   verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
@@ -113,9 +115,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
-  // Budget fifteen daily challenges: one Gemma evidence read and one independent GPT-OSS solve each.
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
   // plus one owner-project recommendation; all four calls share a protected lane.
   { bucket: 'aiResearchRecommendations', modelLane: 'researchScouts', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
@@ -288,18 +292,11 @@ export function createRustyWorkerRuntime(env, {
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    maxInputChars: 2_200, maxOutputTokens: 384
+    maxInputChars: 2_200, maxOutputTokens: 512
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    modelsByPass: {
-      1: AI_MODEL_ASSIGNMENTS.verificationReader,
-      2: AI_MODEL_ASSIGNMENTS.verificationSolver,
-      3: AI_MODEL_ASSIGNMENTS.verificationReader,
-      4: AI_MODEL_ASSIGNMENTS.verificationSolver,
-      5: AI_MODEL_ASSIGNMENTS.verificationReader,
-      6: AI_MODEL_ASSIGNMENTS.verificationSolver
-    }
+    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,

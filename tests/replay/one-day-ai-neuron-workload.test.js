@@ -10,8 +10,8 @@ const NOW = '2026-12-08T23:59:00.000Z';
 
 test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
   const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(gemma.workingLimit, 7_342);
-  assert.equal(gemma.safetyReserve, 2_658);
+  assert.equal(gemma.workingLimit, 8_722);
+  assert.equal(gemma.safetyReserve, 1_278);
 
   assert.throws(
     () => calculateAiDailyBudget('@cf/openai/gpt-oss-20b'),
@@ -181,7 +181,7 @@ const variedComments = [
   // Fifteen daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 384
+    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 512
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 15; index += 1) {
@@ -206,8 +206,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 7_915, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 2_085, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 9_670, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 330, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -230,7 +230,7 @@ const variedComments = [
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_235);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_515);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
   // are still bounded by their shared community-writing parent.
@@ -328,9 +328,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 7915);
+  assert.equal(report.workingLimit, 9670);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 2085);
+  assert.equal(report.protectedReserve, 330);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -369,7 +369,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 7915 - nextDayUsage);
+  assert.equal(report.remaining, 9670 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);

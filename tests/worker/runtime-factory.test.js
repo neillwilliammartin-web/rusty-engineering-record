@@ -73,10 +73,10 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 7_230);
-  assert.equal(budget.safetyReserve, 2_770);
-  assert.equal(calculateAiDailyBudget().workingLimit, 7_915,
-    'the selected specialist mix prices every first-draft and repair lane independently');
+  assert.equal(budget.workingLimit, 8_985);
+  assert.equal(budget.safetyReserve, 1_015);
+  assert.equal(calculateAiDailyBudget().workingLimit, 9_670,
+    'the selected specialist mix reserves two independent parses and two bounded fallbacks');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
@@ -156,13 +156,13 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_235);
-  assert.equal(verificationBudget.dailyLimit, 1_515);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 7915);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2085);
+  assert.equal(totalAiBudget.workingLimit, 9670);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 330);
   assert.equal(requests, 0);
 });
 
@@ -207,7 +207,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_515);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_270);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -651,7 +651,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens, 384, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_completion_tokens, 512, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1422,7 +1422,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 7915);
+  assert.equal(total.committed, 9670);
   assert.equal(total.remaining, 0);
 });
 

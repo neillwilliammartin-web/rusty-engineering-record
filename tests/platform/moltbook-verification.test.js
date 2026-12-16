@@ -337,7 +337,7 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
-test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+test('preflights a noisy total-force challenge with no direction before any model call', async () => {
   const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
   let solverCalls = 0;
   let submissions = 0;
@@ -792,25 +792,33 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('verification parses use distinct A and B instructions and scope correction to repair attempts', async () => {
-  const prompts = [];
+test('verification parses use distinct A/B providers and switch provider for correction passes', async () => {
+  const calls = [];
   const solver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
-      prompts.push(request.messages[0].content);
+    async run(model, request) {
+      calls.push({ model, prompt: request.messages[0].content });
       return { response: JSON.stringify(s) };
     }
   });
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
-  assert.match(prompts[0], /Independent parse A:/u);
-  assert.doesNotMatch(prompts[0], /Independent parse B:/u);
-  assert.match(prompts[1], /Independent parse B:/u);
-  assert.doesNotMatch(prompts[1], /Independent parse A:/u);
-  assert.match(prompts[2], /Independent parse A:/u);
-  assert.match(prompts[2], /One controlled correction pass: Correct once from source; return fresh JSON/u);
-  assert.doesNotMatch(prompts[0], /One controlled correction pass/u);
-  assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
+  await solver(c.challenge_text, { pass: 5 });
+  assert.match(calls[0].prompt, /Independent parse A:/u);
+  assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
+  assert.match(calls[1].prompt, /Independent parse B:/u);
+  assert.doesNotMatch(calls[1].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /One controlled correction pass: Correct once from source; return fresh JSON/u);
+  assert.doesNotMatch(calls[0].prompt, /One controlled correction pass/u);
+  assert.doesNotMatch(calls[1].prompt, /One controlled correction pass/u);
+  assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it',
+    'the independent second parse uses the other free provider');
+  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a corrected first parse switches away from its failed primary provider');
+  assert.equal(calls[3].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a retry also uses the other provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
@@ -1890,8 +1898,8 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(captured.input.max_completion_tokens, 384);
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(captured.input.max_completion_tokens, 512);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, undefined);
@@ -1899,6 +1907,45 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
+});
+
+
+test('challenge solver uses one accounted Gemma fallback after a transient GPT-OSS provider error', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) throw Object.assign(new TypeError('upstream reset'), { code: 'ECONNRESET' });
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2, 'provider fallback is bounded to one additional call');
+  assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
+});
+
+test('challenge solver falls back once when the primary model truncates its JSON response', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) {
+        return { response: '{"operandA":20,"operandB":5', finish_reason: 'length' };
+      }
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -2761,6 +2808,21 @@ test('holds separate claw magnitudes without a stated common direction', { timeo
   });
   assert.notEqual(replay.result.status, 'verified');
   assert.equal(replay.submissions.length, 0);
+});
+
+test('replays the exact 13:15 live force-multiplied-by-four challenge from its source evidence', { timeout: 15000 }, async () => {
+  const challenge = String.raw`A] lOoObSsTtEeR] cLlAaWw FfOoRrCcEe Is] tW/eNnTtYy fIiVVe] nEu-WwTtOoNs ^*^ fOoRrCe\\ mUlTiPlIiEeD] bY] fOoUr, wHaT] iIs] tHe] tOoTaLl? ~lOo.bSsTtEr hUh um`;
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 25, operandB: 4, operator: '*', confidence: 0.99,
+    aE: 'tW/eNnTtYy fIiVVe nEu-WwTtOoNs',
+    bE: 'fOoUr',
+    opE: 'mUlTiPlIiEeD] bY',
+    qE: 'wHaT] iIs] tHe] tOoTaLl'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.deepEqual(replay.submissions, [{
+    verification_code: replay.verificationCode, answer: '100.00'
+  }]);
 });
 
 test('replays the captured force multiplied by four lobsters', { timeout: 15000 }, async () => {
