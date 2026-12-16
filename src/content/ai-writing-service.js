@@ -1385,7 +1385,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
+            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 80)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
@@ -1443,8 +1443,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 600, {
-        instructionLimit: 180, feedbackLimit: 48, feedbackItems: 3,
+      compactBrief = fitCompactWritingBrief(compactBrief, 700, {
+        instructionLimit: 180, feedbackLimit: 80, feedbackItems: 3,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
       });
