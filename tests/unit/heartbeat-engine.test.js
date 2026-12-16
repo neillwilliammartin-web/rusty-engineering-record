@@ -3070,8 +3070,11 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
   assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
 });
 
-test('same-day scheduled-post recovery does not run after the bounded slot window', async () => {
+test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-16T09:45:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const held = createJob({
@@ -3079,11 +3082,62 @@ test('same-day scheduled-post recovery does not run after the bounded slot windo
     idempotencyKey: 'post-slot:' + slot.key,
     priority: 1,
     state: 'held',
-    reason: 'ai-post-writing-quality-rejected',
-    nextAttemptAt: null,
+    reason: 'ai-post-ai-response-output-limited',
+    nextAttemptAt: '2026-12-16T09:45:00.000Z',
     kind: 'post',
     sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now, visibleIds: [held.id] });
+  h.storage.listHeldJobs = async () => [held];
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  let draftCalls = 0;
+  const writing = { async draftPost(input) {
+    draftCalls += 1;
+    return { accepted: true, text: makePremiseAlignedPost(input) };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-at-retry-time',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: {
+    async listResearchRecords() { return []; },
+    async saveResearchRecord(record) { return record; }
+  } });
+
+  assert.equal(result.status, 'processed', JSON.stringify(result));
+  assert.equal(draftCalls, 1, 'the missed slot receives exactly one bounded recovery draft');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 1);
+  assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key reserves exactly one public action');
+  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
+});
+
+test('same-day scheduled-post recovery expires a missed slot after the one-hour window', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T10:15:00.000Z';
+  const slot = createDailyPostSlots('2026-12-16')[0];
+  const held = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-ai-response-output-limited',
+    nextAttemptAt: '2026-12-16T09:45:00.000Z',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1, postSlotRecoveryAttemptCount: 0 },
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });
@@ -3091,20 +3145,19 @@ test('same-day scheduled-post recovery does not run after the bounded slot windo
   h.storage.listHeldJobs = async () => [held];
   let draftCalls = 0;
   const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
-  const result = await engine.runHeartbeat({
+  await engine.runHeartbeat({
     runId: 'same-day-post-recovery-window-expired',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, { ...h.ports, writing });
-  assert.equal(draftCalls, 0);
-  assert.equal(held.state, 'held');
-  assert.equal(h.storage.jobs.length, 0);
+
+  assert.equal(draftCalls, 0, 'an expired slot must never be published late');
+  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'held' && job.reason === 'scheduled-post-slot-expired'), true);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 });
-
 
 test('previous-day held quality and provider failures recover once within the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
