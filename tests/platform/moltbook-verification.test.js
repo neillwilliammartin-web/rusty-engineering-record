@@ -792,25 +792,30 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('verification parses use distinct A and B instructions and scope correction to repair attempts', async () => {
-  const prompts = [];
+test('verification parses use distinct A/B providers and switch provider for correction passes', async () => {
+  const calls = [];
   const solver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
-      prompts.push(request.messages[0].content);
+    async run(model, request) {
+      calls.push({ model, prompt: request.messages[0].content });
       return { response: JSON.stringify(s) };
     }
   });
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
-  assert.match(prompts[0], /Independent parse A:/u);
-  assert.doesNotMatch(prompts[0], /Independent parse B:/u);
-  assert.match(prompts[1], /Independent parse B:/u);
-  assert.doesNotMatch(prompts[1], /Independent parse A:/u);
-  assert.match(prompts[2], /Independent parse A:/u);
-  assert.match(prompts[2], /One controlled correction pass: Correct once from source; return fresh JSON/u);
-  assert.doesNotMatch(prompts[0], /One controlled correction pass/u);
-  assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
+  assert.match(calls[0].prompt, /Independent parse A:/u);
+  assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
+  assert.match(calls[1].prompt, /Independent parse B:/u);
+  assert.doesNotMatch(calls[1].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /One controlled correction pass: Correct once from source; return fresh JSON/u);
+  assert.doesNotMatch(calls[0].prompt, /One controlled correction pass/u);
+  assert.doesNotMatch(calls[1].prompt, /One controlled correction pass/u);
+  assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it',
+    'the independent second parse uses the other free provider');
+  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a corrected first parse switches away from its failed primary provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
