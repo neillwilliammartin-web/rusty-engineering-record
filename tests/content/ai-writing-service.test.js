@@ -1742,7 +1742,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
-  assert.match(personalityReaderValueAndWit, /8\/10/u);
+  assert.match(personalityReaderValueAndWit, /7\.5\/10/u);
 });
 
 
