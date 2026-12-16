@@ -12,10 +12,10 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 8,
+  minimumTotal: 7.5,
   maximumTotal: 10,
   goldMinimum: 10,
-  silverMinimum: 8,
+  silverMinimum: 7.5,
   rewriteLimit: 1
 });
 
@@ -93,7 +93,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, find a fresh, premise-specific comic turn or hold the seed; for serious comments, a clear grounded stance or useful challenge can satisfy wit/edge without humour. Never force stock contrasts or catchwords.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
-  'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
+  'editorial-score-below-threshold': 'Pass at 7.5/10 or better; every category must score at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and natural British phrasing. Cockney language is optional and occasional; never force slang or rely on stock catchwords such as daft, rubbish or cheeky as a substitute for personality.',
@@ -216,7 +216,8 @@ export function scoreMoltbookEditorialDraft(text, {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
-      ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+      ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
+        : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
@@ -268,7 +269,8 @@ export function sanitiseWritingExampleReview(result) {
   if (!review || review.passed !== true || !['gold', 'silver'].includes(review.tier) ||
       !review.scores || typeof review.scores !== 'object') return null;
   const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
-    .filter(category => Number.isInteger(review.scores[category]) &&
+    .filter(category => Number.isFinite(review.scores[category]) &&
+      Number.isInteger(review.scores[category] * 2) &&
       review.scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory &&
       review.scores[category] <= 2)
     .map(category => [category, review.scores[category]]));
@@ -317,7 +319,8 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
         typeof evidence.evidence !== 'string' || !evidence.evidence.trim()) return false;
     const scoreKeys = EDITORIAL_SCORE_CATEGORIES;
     const scores = item.scores;
-    if (!scores || !scoreKeys.every(category => Number.isInteger(scores[category]) &&
+    if (!scores || !scoreKeys.every(category => Number.isFinite(scores[category]) &&
+        Number.isInteger(scores[category] * 2) &&
         scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory && scores[category] <= 2)) return false;
     const total = scoreKeys.reduce((sum, category) => sum + scores[category], 0);
     if (total < EDITORIAL_SCORE_RULES.minimumTotal || total > EDITORIAL_SCORE_RULES.maximumTotal ||
