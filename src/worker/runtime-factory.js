@@ -13,9 +13,9 @@ import { createMoltbookResearchSources } from '../platform/moltbook-research-sou
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, FALLBACK_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, FALLBACK_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -66,35 +66,33 @@ export function buildNotificationQualityFeedbackRules(reasons) {
 
 const AI_FREE_DAILY_LIMIT = 10_000;
 
-// Budget reservations follow Rusty's selected live inference model.
-// Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-
-// These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
-// Each allocation is calculated from the actual model reservation formula,
-// expected daily call count and output-token ceiling for that work lane.
+// First public drafts and primary challenge parses use GPT-OSS; bounded repairs,
+// independent second parses, correction passes and private recommendations use Gemma.
+// The weighted allowance keeps the expected full workload below Cloudflare Free's 10,000 Neurons.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 15, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus two repair allowances each.
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 }, // Two bounded repairs for each of eighteen community comments.
-  // Two follow-ups plus two bounded repairs each; keep the 384-token challenge solver protected.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 6, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_500, maxOutputTokens: 256 }, // Ten initial comments plus two bounded repairs each.
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 45, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus two bounded repairs each.
-  // Each community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
-  // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
-  // Reserve one low-priority research recommendation separately so they cannot
-  // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: AI_BUDGET_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts-first-pass', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts-repair', model: FALLBACK_WRITING_MODEL, calls: 10, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments-first-pass', model: DEFAULT_WRITING_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: FALLBACK_WRITING_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups-first-pass', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups-repair', model: FALLBACK_WRITING_MODEL, calls: 4, maxInputChars: 3_280, maxOutputTokens: 320 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments-first-pass', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments-repair', model: FALLBACK_WRITING_MODEL, calls: 20, maxInputChars: 2_500, maxOutputTokens: 320 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies-first-pass', model: DEFAULT_WRITING_MODEL, calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies-repair', model: FALLBACK_WRITING_MODEL, calls: 30, maxInputChars: 1_800, maxOutputTokens: 320 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-independent-primary', model: DEFAULT_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-independent-secondary', model: FALLBACK_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-correction', model: FALLBACK_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: FALLBACK_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
-export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
-  if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI budget model is required');
+export function calculateAiDailyBudget(model = null) {
+  if (model !== null && (typeof model !== 'string' || !model.trim())) throw new TypeError('AI budget model is required');
   const allocation = {};
   for (const item of AI_DAILY_WORKLOAD) {
-    allocation[item.bucket] = item.calls * estimateWritingReservation({
-      model,
+    const selectedModel = model ?? item.model;
+    allocation[item.bucket] = (allocation[item.bucket] ?? 0) + item.calls * estimateWritingReservation({
+      model: selectedModel,
       maxInputChars: item.maxInputChars,
       maxOutputTokens: item.maxOutputTokens
     });
@@ -271,10 +269,28 @@ export function createRustyWorkerRuntime(env, {
   });
 
   const aiWriting = env.AI && !draftNotificationReply
-    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL, maxOutputTokens: 512, enforceEditorialScore })
+    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: DEFAULT_WRITING_MODEL, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  let researchRepository = runtime.researchRepository;
+  const baseResearchRepository = researchRepository;
+  if (baseResearchRepository && typeof baseResearchRepository.saveResearchRecord === 'function') {
+    // Both runtime and D1 repository adapters may be immutable. Copy bound
+    // methods into a wrapper rather than proxying or mutating the frozen owner.
+    researchRepository = Object.freeze({
+      ...Object.fromEntries(Object.entries(baseResearchRepository).map(([key, value]) => [
+        key, typeof value === 'function' ? value.bind(baseResearchRepository) : value
+      ])),
+      saveResearchRecord: async (...args) => {
+        const saved = await baseResearchRepository.saveResearchRecord(...args);
+        if (['rss-item', 'research-observation', 'discussion-candidate'].includes(args[0]?.kind)) {
+          sharedResearchRecordsPromise = null;
+        }
+        return saved;
+      }
+    });
+  }
   let sharedWritingLessonsPromise;
   let sharedWritingPostExamplesPromise;
   let sharedWritingReplyExamplesPromise;
@@ -302,8 +318,8 @@ export function createRustyWorkerRuntime(env, {
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 28 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ limit: 28 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -314,8 +330,8 @@ export function createRustyWorkerRuntime(env, {
     // newer RSS/community records before the next isolate starts.
     sharedWritingLessonsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -324,8 +340,8 @@ export function createRustyWorkerRuntime(env, {
 
     sharedCommentHistoryPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -351,8 +367,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'post') {
       sharedWritingPostExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           return [];
@@ -364,8 +380,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'comment') {
       sharedWritingReplyExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           return [];
@@ -459,7 +475,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
-    if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!diagnosticReasons.length || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const createdAt = clock.now();
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
@@ -470,7 +486,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Learning storage must not turn a safe draft rejection into a public action. */
@@ -478,7 +494,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
-    if (!['comment', 'post'].includes(kind) || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!['comment', 'post'].includes(kind) || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const reasons = [
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
@@ -612,7 +628,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Metrics must never block a safe draft or public-action checks. */
@@ -626,7 +642,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 3_280,
     'initial-discussion-comment': 2_500,
     'notification-reply': 1_800,
-    'research-recommendation': 2_048
+    'research-recommendation': 1_024
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
@@ -635,7 +651,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 256,
     'initial-discussion-comment': 256,
     'notification-reply': 256,
-    'research-recommendation': 400
+    'research-recommendation': 256
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
@@ -653,12 +669,22 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons, kind)).slice(0, 6);
+    // Keep the in-isolate accepted-draft ring explicit in the prompt history.
+    // It is updated after every accepted draft and must not disappear when a
+    // shared-materials snapshot was built before the latest draft was saved.
+    const mergedRecentCommentHistory = kind === 'comment'
+      ? [
+          ...sharedRecentAcceptedComments,
+          ...(sharedCreativeContext.recentHistory ?? [])
+        ].filter((item, index, all) => typeof item?.text === 'string' && item.text.trim() &&
+          all.findIndex(other => other?.text === item.text) === index)
+      : sharedCreativeContext.recentHistory;
     const recentCommentHistoryForPrompt = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
-      : sharedCreativeContext.recentHistory;
+      ? mergedRecentCommentHistory.slice(0, 4)
+      : mergedRecentCommentHistory;
     const recentCommentHistoryForQuality = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 40)
-      : sharedCreativeContext.recentHistory;
+      ? mergedRecentCommentHistory.slice(0, 40)
+      : mergedRecentCommentHistory;
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
       : sharedCreativeContext;
@@ -693,6 +719,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
+      modelOverride: kind === 'recommendation' ? FALLBACK_WRITING_MODEL : draftInput.modelOverride,
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
@@ -714,7 +741,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       publicActionState,
       settings: researchSettings,
       sources: researchSources,
-      repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
+      repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
         draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input, purpose: 'research-recommendation' }, 'recommendation', 'research-recommendation')
@@ -748,8 +775,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           authorName: input.notification?.authorName ?? null,
           postId: input.currentPostId ?? null,
           receivedAt: input.notification?.receivedAt ?? null
-        },
-        sharedCreativeContext: creativeContextForWriting
+        }
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 256,
@@ -834,9 +860,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     })
   }) : null;
   runtime.ports.writing = writing;
-  runtime.ports.researchRepository = runtime.researchRepository;
+  runtime.ports.researchRepository = researchRepository;
   return Object.freeze({
     ...runtime,
+    researchRepository,
     publicWritesEnabled,
     writing,
     networkGuard: Object.freeze({
