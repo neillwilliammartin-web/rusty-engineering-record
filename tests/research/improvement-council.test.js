@@ -39,7 +39,7 @@ test('improvement council makes three sequential specialist calls and passes eac
   assert.equal(calls[0].stageOnly, true);
   assert.equal(calls[1].stageOnly, true);
   assert.notEqual(calls[2].stageOnly, true);
-  assert.match(calls[1].context, /OPPORTUNITY/u, 'the skeptic must see the scout proposal');
+  assert.match(calls[0].context, /ThreadMember: retries should stop/u, 'the scout must receive recent thread replies as evidence');\n  assert.match(calls[1].context, /OPPORTUNITY/u, 'the skeptic must see the scout proposal');
   assert.match(calls[2].context, /OBJECTION/u, 'the synthesizer must see the skeptic challenge');
   assert.equal(result.accepted, true);
   assert.equal(result.neurons, 21);
