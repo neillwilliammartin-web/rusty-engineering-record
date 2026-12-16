@@ -1671,7 +1671,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     }
   });
   assert.equal(retry.status, 'held', 'only one technical retry is allowed');
-  assert.deepEqual(requestedOutputTokens, [192, 320], 'technical retry must not reuse the truncated token ceiling');
+  assert.deepEqual(requestedOutputTokens, [192, 512], 'technical retry must exceed the production-truncated 320-token ceiling');
 
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.platform.writes.length, 0);
