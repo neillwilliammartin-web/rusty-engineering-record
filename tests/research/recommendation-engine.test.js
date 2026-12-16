@@ -113,6 +113,9 @@ test('research cycle creates a sourced Rusty self-improvement recommendation usi
 
 test('research cycle saves owner-project recommendations separately and never edits the project', async () => {
   const records = [{
+    id: 'recommendation:rusty-self-prior', kind: 'rusty-recommendation', lane: 'rusty_self',
+    sourceRecordId: 'thread:prior', createdAt: now, status: 'pending-owner-review'
+  }, {
     id: 'feed:factory-1', kind: 'rss-item', lane: 'owner_factory', title: 'Free workflow automation',
     summary: 'A public article about workflow automation.', sourceUrl: 'https://example.org/automation',
     publishedAt: '2026-12-08T10:00:00Z', createdAt: now
