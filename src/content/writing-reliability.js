@@ -59,8 +59,8 @@ export function classifyWritingDraftOutcome(result, kind) {
     sloPass: sloEligible && result?.accepted === true,
     sloFirstPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) === 0,
     sloRepairedPass: sloEligible && result?.accepted === true && Number(result?.repairAttempts ?? 0) > 0,
-    sloTargetPercent: 99,
-    sloFirstPassTargetPercent: 99,
-    sloVersion: 7
+    sloTargetPercent: 100,
+    sloFirstPassTargetPercent: 100,
+    sloVersion: 8
   });
 }
