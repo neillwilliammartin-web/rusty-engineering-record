@@ -340,7 +340,7 @@ export function buildHeartbeatReport({
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
-    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
+    notificationDraftFailures: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftFailures'),
     initialCommentsDraftFailures: normalizedEvents.reduce((total, event) => {
       if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
       const value = Number(event.details?.initialCommentsDraftFailures ?? event.details?.summary?.initialCommentsDraftFailures ?? 0);
