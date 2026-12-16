@@ -18,13 +18,6 @@ on:
       - ".github/workflows/deploy-isolated-runtime.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
-  workflow_run:
-    workflows:
-      - Rusty source CI
-    types:
-      - completed
-    branches:
-      - rusty-production-release-20261211
 permissions:
   contents: read
   actions: read
@@ -35,19 +28,19 @@ concurrency:
 
 jobs:
   deploy-isolated-runtime:
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty source CI' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Check out the exact source-CI commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Reject a superseded candidate
         shell: bash
         env:
-          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin rusty-production-release-20261211
@@ -62,7 +55,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           run_id=""
@@ -130,7 +123,7 @@ jobs:
       - name: Recheck release branch head immediately before isolated deployment
         shell: bash
         env:
-          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin rusty-production-release-20261211
