@@ -39,8 +39,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
     repository: repo, clock,
     modelsByPurpose: {
       'community-comment': '@cf/zai-org/glm-4.7-flash',
-      'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
-      repair: '@cf/google/gemma-4-26b-a4b-it'
+      'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
     }
   });
   const result = await writer.draft({
@@ -59,7 +58,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
     'the returned proof identifies the model that produced the accepted repair');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls[0][1], 'aiCommunityComments');
-  assert.equal(repo.calls[1][1], 'aiCommunityCommentRepairs');
+  assert.equal(repo.calls[2][1], 'aiCommunityCommentRepairs');
   for (let index = 0; index < inputs.length; index += 1) {
     const inputChars = inputs[index].messages.reduce((total, message) => total + message.content.length, 0);
     const outputTokens = inputs[index].max_completion_tokens ?? inputs[index].max_tokens;
