@@ -50,7 +50,6 @@ jobs:
           {
             "name": "rusty-reviewed-d1-migration-runner",
             "compatibility_date": "2026-12-16",
-            "migrations_dir": "$RUNNER_TEMP/rusty-reviewed-migrations",
             "d1_databases": [
               {
                 "binding": "DB",
