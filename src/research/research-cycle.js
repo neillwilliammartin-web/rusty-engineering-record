@@ -1291,13 +1291,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       // Reserve one of the two daily private recommendations for Rusty's own
       // improvement and the other for the owner's projects. Prefer the AI
       // factory lane, then other owner projects, then stocks/shares.
+      const availableSources = [...rssItems, ...discussionItems, ...observations];
+      const hasRustySource = availableSources.some(item =>
+        item.lane === 'rusty_self' || item.kind === 'discussion-candidate'
+      );
       const preferredLanes = !hasRustyRecommendationToday
-        ? ['rusty_self']
+        ? hasRustySource ? ['rusty_self'] : ['owner_factory', 'owner_other', 'owner_stocks_shares']
         : !hasOwnerRecommendationToday
           ? ['owner_factory', 'owner_other', 'owner_stocks_shares']
           : [];
       const candidates = selectRecommendationSources({
-        sources: [...rssItems, ...discussionItems, ...observations],
+        sources: availableSources,
         existingRecommendations: prior,
         now: observedAt,
         preferredLanes,
