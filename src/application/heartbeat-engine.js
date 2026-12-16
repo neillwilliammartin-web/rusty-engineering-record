@@ -427,7 +427,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     // Keep the accepted public action out of the held lane. A low-priority
     // deferred pass performs readback only; after the bounded checks, close
     // the local job while retaining public visibility as unconfirmed.
-    updated = transitionJob(running, hasMoreChecks ? 'deferred' : 'completed', {
+    updated = recreateJob(running, {
+      state: hasMoreChecks ? 'deferred' : 'completed',
       reason: hasMoreChecks
         ? 'submission-accepted-verification-passed-readback-pending'
         : 'submission-accepted-public-visibility-unconfirmed',
