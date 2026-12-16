@@ -669,12 +669,12 @@ test('runtime wires due conversation returns through live thread reads and the N
   await runtime.researchRepository.setSchedule('recommendations', '2001-01-01T00:00:00.000Z');
   const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
-  const summary = await runtime.ports.research.runCycle({ now });
+  const summary = await runtime.ports.research.runCycle({ now, workProfile: 'b' });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
-  assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
+  assert.equal(aiCalls.length, 2, `one conversation follow-up and one private recommendation are drafted: ${JSON.stringify(summary)}`);
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
