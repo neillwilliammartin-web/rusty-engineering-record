@@ -64,6 +64,28 @@ export function buildNotificationQualityFeedbackRules(reasons) {
     .filter(Boolean);
 }
 
+export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
+  if (typeof fetchImpl !== 'function') throw new TypeError('subrequest fetch implementation is required');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new TypeError('subrequest budget must be between 1 and 50');
+  const budgetName = typeof name === 'string' && name.trim() ? name.trim() : 'external';
+  let used = 0;
+  const budgetedFetch = async (...args) => {
+    if (used >= limit) {
+      const error = new Error('Cloudflare Worker external subrequest budget exhausted (' + budgetName + ').');
+      error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+      error.notSent = true;
+      error.budgetName = budgetName;
+      error.budgetLimit = limit;
+      error.budgetUsed = used;
+      throw error;
+    }
+    used += 1;
+    return fetchImpl(...args);
+  };
+  budgetedFetch.getBudgetSnapshot = () => ({ name: budgetName, limit, used, remaining: Math.max(0, limit - used) });
+  return budgetedFetch;
+}
+
 const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
@@ -214,6 +236,12 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
+  // Workers Free permits 50 external subrequests per invocation. Keep separate
+  // hard budgets so research cannot consume the allowance reserved for public
+  // actions, and read retries cannot starve the scheduled writer.
+  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 20, name: 'core-reads' });
+  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 18, name: 'research' });
+  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 10, name: 'public-actions' });
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -224,17 +252,21 @@ export function createRustyWorkerRuntime(env, {
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
   const readClient = createMoltbookReadClient({
-    apiKey, fetchImpl: runtimeFetch,
+    apiKey, fetchImpl: coreReadFetch,
     // Isolated no-network proofs must fail immediately rather than spend the
     // production GET retry budget against a deliberately blocked fetch.
     connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 3
+  });
+  const researchReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchFetch,
+    connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 2
   });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
-    apiKey, agentName, agentId, defaultSubmolt, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter
+    apiKey, agentName, agentId, defaultSubmolt, readClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const platform = Object.freeze({
@@ -249,7 +281,7 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
     : null;
 
   const researchInterests = Object.freeze([
@@ -268,8 +300,8 @@ export function createRustyWorkerRuntime(env, {
     'hobbies', 'relationships', 'education', 'weather', 'everyday life'
   ]);
   const researchSources = {
-    ...createMoltbookResearchSources({ client: readClient, interests: researchInterests }),
-    readFeed: createRssFeedReader({ fetchImpl: runtimeFetch }),
+    ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
+    readFeed: createRssFeedReader({ fetchImpl: researchFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
   // The same interest list must reach both discovery and ranking. Without this,
@@ -300,7 +332,7 @@ export function createRustyWorkerRuntime(env, {
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
-    fetchImpl: runtimeFetch,
+    fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
