@@ -329,7 +329,7 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
-test('transient primary writing-provider failures fall back once to accounted GPT-OSS', async () => {
+test('transient primary GPT-OSS writing-provider failures fall back once to accounted Gemma', async () => {
   const repo = repository();
   const calls = [];
   const writer = createAccountedAiWritingService({
@@ -353,15 +353,15 @@ test('transient primary writing-provider failures fall back once to accounted GP
     maxOutputTokens: 160, maxInputChars: 1_800, compactPrompt: true
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.equal(result.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(calls.length, 2, 'fallback is bounded to one additional provider call');
-  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(calls[1].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('Gemma TypeError failures are classified safely without retaining provider messages', async () => {
+test('GPT-OSS TypeError failures are classified safely without retaining provider messages', async () => {
   const repo = repository();
   const sensitiveMessage = 'Cannot read properties of undefined while processing a private provider response';
   const writer = createAccountedAiWritingService({
@@ -374,12 +374,12 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
   assert.equal(result.responseDiagnostics.providerMessageClass, 'unclassified');
   assert.match(result.responseDiagnostics.providerMessageFingerprint, /^[a-f0-9]{16}$/u);
-  assert.equal(result.responseDiagnostics.providerModel, '@cf/openai/gpt-oss-20b');
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('Gemma provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
+test('Writing provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
   for (const [message, expectedClass] of [
     ['Capacity temporarily exceeded; try again later.', 'capacity'],
     ['socket connection reset by peer', 'network'],
