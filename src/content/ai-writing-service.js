@@ -1026,7 +1026,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => briefText(item, 180)).filter(Boolean),
       successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_000 ? 2 : 4).map(item => ({
+      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_000 ? 3 : 4).map(item => ({
         text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
