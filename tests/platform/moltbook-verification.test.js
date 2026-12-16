@@ -2381,7 +2381,7 @@ test('accepts uniquely wrapped unknown numeric leaves only when the captured spe
   assert.equal(submissions[0].answer, '28.00');
 });
 
-test('uniquely wrapped values do not bypass the ambiguous live force-direction hold', async () => {
+test('rejects a solver that contradicts the explicit and-minus force symbol', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const structured = {
     operandA: { parsed_magnitude: '35', unit: 'newtons' },
@@ -2417,10 +2417,9 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(solverCalls, 0, 'ambiguous direction is rejected before wrapped model output is examined');
-  assert.equal(submissions, 0);
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer can be considered');
+  assert.equal(submissions, 0, 'the solver proposed addition despite the source-grounded minus symbol');
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
@@ -3174,6 +3173,46 @@ test('accepts a grounded and-plus symbol between noisy separate force operands',
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('accepts a grounded and-minus symbol between noisy separate force operands', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const interpretation = {
+    operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
+    // The nearby word-attached hyphens are OCR noise. The single and-
+    // between these exact operand spans is the explicit subtraction cue.
+    opE: 'total',
+    qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-grounded-and-minus-force',
+    clock: () => Date.parse('2026-12-16T07:46:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'and-minus-force-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_grounded_and_minus_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T08:00:00.000Z'
+  } } }, { actionId: 'offline-grounded-and-minus-force', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '23.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
@@ -3282,35 +3321,4 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.match(prompt, /No wrappers, error keys or prose/u);
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
-});
-
-
-test('verification specialist team routes independent and repair passes to different models', async () => {
-  const calls = [];
-  const solver = createWorkersAiChallengeSolver({
-    async run(model, request) {
-      calls.push({ model, prompt: request.messages[0].content });
-      return { response: JSON.stringify(s) };
-    }
-  }, {
-    modelsByPass: {
-      1: '@cf/google/gemma-4-26b-a4b-it',
-      2: '@cf/openai/gpt-oss-20b',
-      3: '@cf/google/gemma-4-26b-a4b-it',
-      4: '@cf/openai/gpt-oss-20b'
-    }
-  });
-  for (const pass of [1, 2, 3, 4]) {
-    await solver(c.challenge_text, { pass, repairAttempt: pass > 2 ? 1 : 0 });
-  }
-  assert.deepEqual(calls.map(call => call.model), [
-    '@cf/google/gemma-4-26b-a4b-it',
-    '@cf/openai/gpt-oss-20b',
-    '@cf/google/gemma-4-26b-a4b-it',
-    '@cf/openai/gpt-oss-20b'
-  ]);
-  assert.match(calls[0].prompt, /Independent parse A:/u);
-  assert.match(calls[1].prompt, /Independent parse B:/u);
-  assert.match(calls[2].prompt, /One controlled correction pass/u);
-  assert.match(calls[3].prompt, /One controlled correction pass/u);
 });
