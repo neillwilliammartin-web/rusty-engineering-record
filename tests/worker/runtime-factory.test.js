@@ -841,7 +841,9 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
     'a late :15 start must still target the next :45 wake, not :45:30 and the following hour');
   assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 2, 'a primary provider failure gets one bounded fallback');
+  assert.equal(aiCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(aiCalls[1].model, '@cf/openai/gpt-oss-20b');
   assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
 });
 
