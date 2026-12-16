@@ -1,5 +1,6 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { fetchMoltbookApi } from './moltbook-fetch.js';
+import { safeTransportErrorName, safeTransportErrorCode, safeTransportErrorMessageClass, safeTransportErrorFingerprint } from './moltbook-read-client.js';
 import { isMoltbookVerificationRequired } from './moltbook-verification.js';
 const API_ORIGIN = 'https://www.moltbook.com';
 const API_BASE = API_ORIGIN + '/api/v1';
@@ -333,11 +334,15 @@ function responseCommentId(response) {
 }
 
 export class MoltbookHeartbeatPlatformError extends Error {
-  constructor(message, { status = null, code = 'PLATFORM_ERROR' } = {}) {
+  constructor(message, { status = null, code = 'PLATFORM_ERROR', transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null } = {}) {
     super(message);
     this.name = 'MoltbookHeartbeatPlatformError';
     this.status = status;
     this.code = code;
+    this.transportErrorName = transportErrorName;
+    this.transportErrorCode = transportErrorCode;
+    this.transportErrorMessageClass = transportErrorMessageClass;
+    this.transportErrorFingerprint = transportErrorFingerprint;
   }
 }
 
@@ -390,7 +395,8 @@ export function createMoltbookHeartbeatPlatform({
         headers: {
           Authorization: 'Bearer ' + key,
           Accept: 'application/json',
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'User-Agent': 'RustyMoltbookAgent/1.0'
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs)
@@ -400,7 +406,13 @@ export function createMoltbookHeartbeatPlatform({
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       throw new MoltbookHeartbeatPlatformError(
         timedOut ? 'Moltbook write timed out; its result is unknown.' : 'Moltbook write connection failed; its result is unknown.',
-        { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED' }
+        {
+          code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
+          transportErrorName: safeTransportErrorName(error?.name ?? error?.cause?.name),
+          transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+          transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(Boolean).join('|')),
+          transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
+        }
       );
     }
 
