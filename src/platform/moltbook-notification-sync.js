@@ -672,6 +672,7 @@ export function createMoltbookNotificationSynchronizer({
         errorEndpoint: notificationInboxReadError?.endpoint ?? null,
         transportErrorName: notificationInboxReadError?.transportErrorName ?? null,
         transportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
+        transportErrorHint: notificationInboxReadError?.transportErrorHint ?? null,
         platformError: notificationInboxReadError?.platformError ?? null,
         platformHint: notificationInboxReadError?.platformHint ?? null,
         responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
