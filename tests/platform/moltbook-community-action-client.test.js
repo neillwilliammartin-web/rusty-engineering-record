@@ -852,7 +852,7 @@ test('public post-page readback refuses to attribute another agent\'s matching t
   assert.equal(result.available, false); assert.equal(result.visible, false);
 });
 
-test('comment readback uses the unauthenticated public agent-comments endpoint when both authenticated reads fail', async () => {
+test('comment readback uses documented public profile recentComments when thread and authenticated reads fail', async () => {
   let publicProfileCalls = 0;
   const client = createMoltbookCommunityActionClient({
     apiKey: 'key',
@@ -869,17 +869,16 @@ test('comment readback uses the unauthenticated public agent-comments endpoint w
           code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/Rusty/comments'
         });
       },
-      async getPublicAgentComments(name, options) {
+      async getPublicAgentProfile(name) {
         publicProfileCalls += 1;
         assert.equal(name, 'Rusty');
-        assert.equal(options.limit, 100);
-        return { success: true, comments: [{
+        return { success: true, recentComments: [{
           id: 'c-public-profile',
           content: 'A useful contribution.',
           post: { id: 'post_123' },
           created_at: '2026-12-07T12:00:03.000Z',
           verification_status: 'pending'
-          // Public agent-comments feed is scoped to Rusty's profile and omits author/parent fields.
+          // The public profile recentComments list is scoped to Rusty's profile.
         }] };
       }
     }),
