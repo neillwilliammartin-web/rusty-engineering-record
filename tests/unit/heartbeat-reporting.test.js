@@ -50,6 +50,29 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.match(report.plainEnglish, /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
 });
 
+test('later follow reconciliation confirms the earlier action without double-counting an attempt', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'follow-attempt', heartbeatId: 'hb-follow', at: '2026-12-16T01:15:00.000Z',
+      type: 'public-action-attempted', description: 'Rusty attempted a follow.',
+      details: { attempted: true, actionKind: 'follow-agent', actionId: 'follow-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'follow-reconciled', heartbeatId: 'hb-follow', at: '2026-12-16T01:45:00.000Z',
+      type: 'public-action-confirmed', description: 'Rusty confirmed a previously uncertain follow.',
+      details: { attempted: false, confirmed: true, reconciled: true, actionKind: 'follow-agent', actionId: 'follow-1' }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-follow', startedAt: '2026-12-16T01:15:00.000Z',
+    updatedAt: '2026-12-16T01:45:00.000Z', status: 'completed', events,
+    pendingWork: [], problems: [], resourceUsage: {}
+  });
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.followsConfirmed, 1);
+});
+
 test('report refuses to call in-progress work completed and records no evidence as unknown', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-2', startedAt: '2026-12-07T14:15:00.000Z',
