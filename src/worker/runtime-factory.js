@@ -862,6 +862,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   runtime.ports.researchRepository = researchRepository;
   return Object.freeze({
     ...runtime,
+    researchRepository,
     publicWritesEnabled,
     writing,
     networkGuard: Object.freeze({
