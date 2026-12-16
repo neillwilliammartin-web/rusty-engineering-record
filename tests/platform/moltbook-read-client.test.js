@@ -791,3 +791,27 @@ test('public comment reads use the fallback host only without authentication', a
   ]);
   assert.ok(fake.calls.every(call => call.options.headers.Authorization === undefined));
 });
+
+
+test('Worker subrequest exhaustion is not retried or sent to the bare host', async () => {
+  let calls = 0;
+  const client = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    connectionRetries: 3,
+    fetchImpl: async () => {
+      calls += 1;
+      const error = new Error('Too many subrequests by single Worker invocation');
+      error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+      throw error;
+    }
+  });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.failureCategory, 'worker_resource_limit');
+    assert.equal(error.fallbackHostTried, false);
+    assert.equal(error.retryAttempts, 0);
+    return true;
+  });
+  assert.equal(calls, 1, 'a hard invocation limit must not trigger futile retries');
+});
