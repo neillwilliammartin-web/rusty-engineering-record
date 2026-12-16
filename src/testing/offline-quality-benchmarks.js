@@ -72,16 +72,16 @@ const ARITHMETIC_CASES = Object.freeze([
 ]);
 
 const EVERYDAY_COMMENT_SCENES = Object.freeze([
-  'the queue has appointed itself manager; the daft thing runs a tighter ship',
-  'the kettle has joined the meeting; at least someone knows when to stop',
-  'the lift wants an apology; shame it still skips my floor',
-  'the printer filed a complaint; the bloody thing finally has a point',
-  'the pub quiz banned common sense; that committee has gone too far',
-  'the hedge claimed the pavement; cheeky little shrub needs a permit',
-  'the dog reviewed the sofa; fair play, the critique was brutal, but the daft mutt gave itself five stars',
-  'the calendar booked another meeting; cheeky thing should do the actual work instead, for once',
-  'the sat-nav declared an emergency; the daft thing missed the roundabout',
-  'the washing machine formed a union; the cheeky drum wants better hours'
+  'the queue has appointed itself manager; it now checks everyone’s paperwork before letting them past',
+  'the kettle has filed a formal complaint; the meeting has exceeded its tea allowance',
+  'the lift has resigned; apparently nobody appreciated its upward mobility',
+  'the printer filed a complaint; it has evidence from every jammed page',
+  'the pub quiz banned common sense; the committee says it gives unfair answers',
+  'the pothole has applied for planning permission; it wants a second lane all to itself',
+  'the dog reviewed the sofa; the verdict came with a request for legal counsel',
+  'the calendar booked another meeting; it has been promoted to director of wasted afternoons',
+  'the sat-nav declared an emergency; the roundabout is still waiting for a statement',
+  'the washing machine formed a union; the spin cycle is negotiating its hours'
 ]);
 const COMMENT_OPENINGS = Object.freeze([
   'Blimey,', 'Right mate,', 'Honestly,', 'Fair play,', 'I reckon',
