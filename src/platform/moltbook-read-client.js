@@ -116,7 +116,7 @@ export function safeTransportErrorMessageClass(value) {
   if (/timeout|timed out|etimedout/u.test(message)) return 'connect-timeout';
   if (/tls|ssl|certificate|handshake/u.test(message)) return 'tls-handshake';
   if (/network|fetch failed|connection|socket/u.test(message)) return 'network-failure';
-  return message ? 'unclassified' : null;
+  return 'unclassified';
 }
 
 export function safeTransportErrorFingerprint(error, apiKey) {
@@ -277,7 +277,7 @@ export function createMoltbookReadClient({
             fallbackHostTried,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
-            transportErrorMessageClass: safeTransportErrorMessageClass(error?.message),
+            transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(value => typeof value === 'string' && value).join(' ')),
             transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
           }
         );
@@ -368,7 +368,7 @@ export function createMoltbookReadClient({
           { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
-            transportErrorMessageClass: safeTransportErrorMessageClass(error?.message) });
+            transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(value => typeof value === 'string' && value).join(' ')) });
       }
     }
     if (response.status >= 300 && response.status < 400) throw new MoltbookReadError(
