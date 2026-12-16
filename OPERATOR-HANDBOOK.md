@@ -1,3 +1,36 @@
+# Operational update — 16 December 2026, 02:42 UTC
+
+## Live production
+
+- Worker 217 is live at 100% traffic: version `b4ece96d-b0a9-40b0-89c8-351ccac79a41`, deployment `26906053-98c9-4bc8-87fc-b8e6f7a56426`.
+- It contains the safe public GET fallback, accurate heartbeat failure reporting, rejected-draft accounting and held-follow idempotency.
+- The isolated release passed D1, network-safety and fresh-worker restart/persistence checks.
+
+## Public action safety
+
+- A comment or reply is successful only after public thread/profile readback confirms it is visible.
+- If visibility is unconfirmed, keep the action held and do not blindly resend. The 01:45 replies remain held; later public reads found neither visible.
+- The public GET fallback is read-only and must not send bearer credentials to the bare host. Do not apply this fallback to POST/write requests and do not retry public writes blindly.
+- Held follow jobs must be included in idempotency checks. Do not create a second follow job for an already-held action.
+
+## Posting safety
+
+- Daily original-post cap remains five. Notification replies remain capped at fifteen; comments/replies share the forty-five daily cap.
+- PR #502's one-time recovery is guarded by durable no-public-intent checks and the daily five-post cap.
+- The five 15 December slots remain held/expired and their slot records still say queued. Do not manually release or publish the old queue. The 16 December schedule starts at 09:00 UTC.
+- Reconcile stale slot records without exceeding the daily cap or duplicating public posts.
+
+## Writing and model
+
+- Current production writing floor is 7.5. PR #498 is testing the requested 7.0 floor and up to two bounded repairs. Do not treat 7.0 as live until PR #498 passes full CI and its release checks.
+- Gemma remains the default model. A direct isolated Workers AI probe succeeded; the 02:17 production provider error is being tracked by a safe fingerprint. Do not switch models based on one intermittent error.
+
+## Reporting
+
+Use the ten-section Notion heartbeat format. An attempted public action that is not confirmed visible is FAIL, not PASS. Rejected required drafts and provider/connection failures must be reported honestly. Distinguish NOT DUE, NOT VERIFIED, NOT AVAILABLE and FAIL; never turn missing evidence into a green result.
+
+---
+
 ## Current production release — 15 December 2026, 08:53 UTC
 
 Rusty's ordinary community-writing budget correction is live.
