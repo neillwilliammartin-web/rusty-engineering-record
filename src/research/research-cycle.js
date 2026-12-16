@@ -1476,6 +1476,39 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  // Keep source-level discovery failures and warning details durable. The
+  // heartbeat's compact status counters are not enough to diagnose a profile
+  // that returns no usable discussions, especially after a Worker restart.
+  const unavailableDiscussionSources = Array.isArray(summary.discussionSourceDiagnostics?.sources)
+    ? summary.discussionSourceDiagnostics.sources.filter(source => source?.status === 'unavailable').length
+    : 0;
+  if (summary.warnings.length > 0 || unavailableDiscussionSources > 0 ||
+      Number(summary.discussionSourceDiagnostics?.eligibleDiscussionCount) === 0) {
+    try {
+      await repository.saveResearchRecord({
+        id: `research-cycle-diagnostics:${workProfile}:${observedAt}`,
+        kind: 'research-cycle-diagnostics',
+        lane: 'rusty_self',
+        subjectId: workProfile,
+        title: 'Research cycle diagnostics (' + workProfile.toUpperCase() + ')',
+        status: summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed',
+        createdAt: observedAt,
+        summary: `${summary.warnings.length} warning(s); ${unavailableDiscussionSources} discussion source(s) unavailable; ${Number(summary.discussionSourceDiagnostics?.eligibleDiscussionCount ?? 0)} eligible discussion(s).`,
+        evidence: {
+          workProfile,
+          warnings: summary.warnings.slice(0, 50).map(item => String(item).slice(0, 240)),
+          discussionSourceDiagnostics: summary.discussionSourceDiagnostics ?? null,
+          followPlanning: summary.followPlanning ?? null,
+          feedScans: Array.isArray(summary.feedScans) ? summary.feedScans.slice(0, 20) : []
+        }
+      });
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push('research-diagnostics-save-failed:' +
+        (error?.code ?? error?.name ?? 'write-failed'));
+    }
+  }
+
   return summary;
 }
 
