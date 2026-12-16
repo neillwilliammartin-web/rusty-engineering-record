@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
-          ISOLATED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || (inputs.release_sha != null && inputs.release_sha != '' && github.run_id) || '' }}
+          ISOLATED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || (github.event_name != 'workflow_dispatch' && inputs.release_sha != null && inputs.release_sha != '' && github.run_id) || '' }}
           RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || github.event_name == 'workflow_run' && 'workflow_run' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
