@@ -88,8 +88,15 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
-    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 6, name: 'research-optional' }),
+    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 5, name: 'research-optional' }),
     discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'research-discovery' })
+  });
+}
+
+export function createReadbackSubrequestBudgetPools(fetchImpl) {
+  return Object.freeze({
+    immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'authoritative-readback' }),
+    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 2, name: 'readback-recovery' })
   });
 }
 
@@ -243,11 +250,11 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
-  // Workers Free permits 50 external subrequests per invocation. Split the
-  // 48-request working allowance into explicit lanes: core/profile reads (6),
-  // notifications (11), optional research (6), dedicated discussion discovery (7),
-  // public writes/challenge submission (11), and authoritative public readback (7).
-  // Two requests remain as headroom. No read lane can consume public readback capacity.
+  // Workers Free permits 50 external subrequests per invocation. Split 49
+  // requests into protected lanes: core/profile reads (6), notifications (11),
+  // optional research (5), dedicated discussion discovery (7), public writes/
+  // challenge submission (11), immediate authoritative readback (7), and held
+  // action recovery readback (2). One request remains as headroom.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
@@ -256,7 +263,7 @@ export function createRustyWorkerRuntime(env, {
   const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
     createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
-  const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'authoritative-readback' });
+  const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -291,7 +298,12 @@ export function createRustyWorkerRuntime(env, {
   });
   const readbackClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackFetch,
-    // Readback is read-only and will retry on a later wake if unavailable.
+    // Fresh public actions keep the full seven-request authoritative lane.
+    connectionRetries: 0
+  });
+  const readbackRecoveryClient = createMoltbookReadClient({
+    apiKey, fetchImpl: readbackRecoveryFetch,
+    // Reconciliation of older uncertain actions cannot spend fresh confirmation capacity.
     connectionRetries: 0
   });
   let verificationHandler = null;
@@ -315,7 +327,7 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
     : null;
 
   const researchInterests = Object.freeze([
