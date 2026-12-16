@@ -473,7 +473,7 @@ test('reconciles an uncertain public write by readback only and never resubmits 
     runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
-  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.state, 'deferred');
 
   h.clock.set('2026-12-07T12:30:00.000Z');
   h.platform.readbacks.push('comment-uncertain');
@@ -508,8 +508,8 @@ test('keeps uncertain actions held with a bounded readback-only retry time', asy
   }, h.ports);
 
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.job.state, 'held');
-  assert.equal(second.job.reason, 'public-readback-not-confirmed');
+  assert.equal(second.job.state, 'deferred');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
@@ -542,8 +542,8 @@ test('stops automatic readback recovery after six checks without resending the p
   }
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'public-readback-recovery-exhausted');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'submission-accepted-public-visibility-unconfirmed');
   assert.equal(result.job.nextAttemptAt, null);
   assert.equal(result.job.payload.publicReadbackAttemptCount, 6);
   assert.equal(h.platform.writes.length, 1);
