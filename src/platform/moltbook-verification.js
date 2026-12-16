@@ -1322,8 +1322,14 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   if (spans.some(span => !span) || spans[0].end >= spans[1].start) return false;
   const hasNumberImmediatelyBeforeUnit = unitStart => {
     const segment = raw.slice(Math.max(0, unitStart - 60), unitStart);
-    const tokens = segment.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
-    if (/^\d+(?:\.\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
+    const tokens = segment.toLocaleLowerCase('en-US').match(/\\d+(?:\\.\\d+)?|[a-z]+/gu) ?? [];
+    if (/^\\d+(?:\\.\\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
+    // OCR may split one number word into fragments ("thIrT y FivE").
+    // Apply the same bounded normalisation as the main evidence parser and
+    // require a complete number phrase immediately before the unit.
+    const normalisedSegment = normalizeEvidence(segment);
+    if ([...NUMBER_WORD_VALUES.keys()].some(phrase =>
+      normalisedSegment.endsWith(normalizeEvidence(phrase)))) return true;
     for (let index = Math.max(0, tokens.length - 4); index < tokens.length; index += 1) {
       const match = numberWordMatch(tokens, index);
       if (match && !match.ambiguous && index + match.size === tokens.length) return true;
