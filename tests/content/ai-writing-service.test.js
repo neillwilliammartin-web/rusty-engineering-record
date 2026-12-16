@@ -1108,7 +1108,6 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1824,7 +1823,6 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
   assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
   assert.match(prompt, /never force it on serious topics/i);
   assert.match(prompt, /Challenge claims, not people/i);
