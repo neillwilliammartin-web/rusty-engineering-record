@@ -354,7 +354,7 @@ jobs:
                 typeof item.meta.rows_read !== 'number' || typeof item.meta.rows_written !== 'number')) {
             throw new Error('Production D1 release-gate query failed or omitted usage metadata.');
           }
-          const normalize = value => String(value ?? '').replace(/\\s+/g, ' ').trim().toLowerCase();
+          const normalize = value => String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
           const expected = new Map([
             ['idx_rusty_research_created_id', 'CREATE INDEX idx_rusty_research_created_id ON rusty_research_records(created_at DESC, id DESC)'],
             ['idx_rusty_research_kind_created_id', 'CREATE INDEX idx_rusty_research_kind_created_id ON rusty_research_records(kind, created_at DESC, id DESC)'],
