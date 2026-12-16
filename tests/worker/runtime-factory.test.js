@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -52,6 +52,27 @@ test('public-action availability does not make a comment mandatory for heartbeat
   assert.equal(disabled.ports.platform.submit instanceof Function, true);
   assert.equal(disabled.ports.communityActions, undefined);
   assert.equal(Object.hasOwn(live.ports, 'commentRequirementEnabled'), false);
+});
+
+test('daily AI budget prices each specialist lane using its own assigned model', () => {
+  const specialistMix = {
+    ...AI_MODEL_ASSIGNMENTS,
+    scheduledPosts: '@cf/zai-org/glm-4.7-flash',
+    communityComments: '@cf/zai-org/glm-4.7-flash',
+    communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
+    conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
+    initialDiscussionComments: '@cf/zai-org/glm-4.7-flash',
+    notificationReplies: '@cf/zai-org/glm-4.7-flash',
+    verification: '@cf/openai/gpt-oss-20b',
+    researchRecommendations: '@cf/zai-org/glm-4.7-flash'
+  };
+  const budget = calculateAiDailyBudget(specialistMix);
+  assert.equal(budget.workingLimit, 6_589);
+  assert.equal(budget.safetyReserve, 3_411);
+  assert.equal(calculateAiDailyBudget().workingLimit, 6_766,
+    'the unbenchmarked default remains the existing all-Gemma full-day allocation');
+  assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
+    /no verified Neuron rates/u);
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
