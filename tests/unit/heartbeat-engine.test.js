@@ -1937,7 +1937,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
+test('scheduled post quality allows two bounded repair attempts across the AI writer and heartbeat retry', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -2004,8 +2004,9 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   const first = await runPost(original, rejectedAfterInternalRepair);
   assert.equal(first.calls.length, 1);
   assert.equal(first.calls[0].repairAttempt, 0);
-  assert.equal(first.result.status, 'held', 'the writer has already used the single repair');
-  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(first.result.status, 'deferred', 'the final bounded repair is scheduled after the first repair');
+  assert.equal(first.result.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 2);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
@@ -2016,7 +2017,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     state: 'deferred',
     reason: 'ai-post-writing-quality-repair-retry',
     nextAttemptAt: now,
-    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
+    payload: { ...original.payload, postDraftAttemptCount: 2, postDraftQaFeedback: { errors } }
   });
   const rejectedWithoutInternalRepair = {
     ...rejectedAfterInternalRepair,
@@ -2024,10 +2025,10 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
   assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed repair must not start another internal repair');
+  assert.equal(second.calls[0].repairAttempt, 2, 'the resumed draft is the second and final bounded repair');
   assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 2);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 3);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
@@ -2839,4 +2840,109 @@ test('D1 daily read exhaustion from inbox storage aborts the heartbeat before pu
   );
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.events.includes('submit'), false);
+});
+
+
+test('held scheduled slots recover only after a durable no-intent check and remain within two recoveries', async () => {
+  const now = '2026-12-16T02:15:00.000Z';
+  const slotRows = [
+    { name: 'interesting-discovery', reason: 'ai-post-writing-quality-rejected', recovery: 0, repairs: 1, technical: 0 },
+    { name: 'participation', reason: 'ai-post-writing-quality-rejected', recovery: 1, repairs: 1, technical: 0 },
+    { name: 'provocative-opinion', reason: 'ai-post-ai-provider-error', recovery: 1, repairs: 0, technical: 1 },
+    { name: 'everyday-verdict', reason: 'ai-post-writing-quality-rejected', recovery: 1, repairs: 1, technical: 0 },
+    { name: 'mischief-humour', reason: 'scheduled-post-slot-expired', recovery: 1, repairs: 0, technical: 1 }
+  ];
+  const heldJobs = slotRows.map((row, index) => createJob({
+    id: 'held-post-recovery-' + row.name,
+    idempotencyKey: 'moltbook:held-post-recovery:' + row.name,
+    priority: 1,
+    state: 'held',
+    reason: row.reason,
+    kind: 'post',
+    sourceId: '2026-12-15:' + row.name,
+    payload: {
+      postSlotName: row.name,
+      postSlotKey: '2026-12-15:' + row.name,
+      postSlotRecoveryAttemptCount: row.recovery,
+      postDraftAttemptCount: row.repairs,
+      postDraftTechnicalRetryCount: row.technical,
+      ...(row.reason === 'ai-post-writing-quality-rejected'
+        ? { postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] } }
+        : {})
+    },
+    scheduledAt: '2026-12-15T' + ['09:00','12:00','14:00','18:00','21:00'][index] + ':00.000Z',
+    createdAt: '2026-12-15T08:00:00.000Z'
+  }));
+  const input = { jobs: [...heldJobs] };
+  const saved = [];
+  const intentReads = [];
+  const ports = {
+    storage: {
+      async listHeldJobs() { return heldJobs; },
+      async getPublicActionIntent(id) { intentReads.push(id); return null; },
+      async updateJob(job) { saved.push(job); return true; }
+    }
+  };
+
+  await engine.releaseBoundedHeldScheduledPostRecovery(input, ports, now, Date.parse(now));
+  assert.equal(saved.length, 5);
+  assert.equal(intentReads.length, 5);
+  const recovered = input.jobs;
+  assert.ok(recovered.every(job => job.state === 'queued'));
+  assert.deepEqual(recovered.map(job => job.payload.postSlotRecoveryAttemptCount), [1, 2, 2, 2, 2]);
+  assert.ok(recovered.every(job => job.payload.postSlotRecoveryPending === true));
+  assert.ok(recovered.every(job => job.payload.postDraftAttemptCount === 0));
+  assert.equal(recovered[1].payload.postDraftQaFeedback.errors[0], 'editorial-wit-and-edge-below-minimum');
+  assert.equal(recovered[0].reason, 'scheduled-post-quality-recovery-ready');
+  assert.equal(recovered[2].reason, 'scheduled-post-provider-recovery-ready');
+  assert.equal(recovered[4].reason, 'scheduled-post-expired-slot-recovery-ready');
+
+  const beforePreserve = saved.length;
+  const preserved = await engine.preserveOneDayScheduledPostRecovery(
+    input, ports, recovered[1], now, '2026-12-16', Date.parse(now)
+  );
+  assert.equal(preserved, true);
+  assert.equal(saved.length, beforePreserve + 1);
+  assert.equal(input.jobs.find(job => job.id === recovered[1].id).payload.postSlotRecoveryAttemptCount, 2);
+});
+
+test('held scheduled post recovery fails closed when an action intent exists or draft text is already saved', async () => {
+  const now = '2026-12-16T02:15:00.000Z';
+  const withIntent = createJob({
+    id: 'held-post-with-intent',
+    idempotencyKey: 'moltbook:held-post-with-intent',
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-writing-quality-rejected',
+    kind: 'post',
+    sourceId: '2026-12-15:slot',
+    payload: { postSlotKey: '2026-12-15:slot', postDraftAttemptCount: 1 },
+    scheduledAt: '2026-12-15T09:00:00.000Z',
+    createdAt: '2026-12-15T08:00:00.000Z'
+  });
+  const withText = createJob({
+    id: 'held-post-with-text',
+    idempotencyKey: 'moltbook:held-post-with-text',
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-writing-quality-rejected',
+    kind: 'post',
+    sourceId: '2026-12-15:slot2',
+    payload: { postSlotKey: '2026-12-15:slot2', postDraftAttemptCount: 1, text: 'A saved public post draft.' },
+    scheduledAt: '2026-12-15T12:00:00.000Z',
+    createdAt: '2026-12-15T08:00:00.000Z'
+  });
+  const input = { jobs: [withIntent, withText] };
+  let updates = 0;
+  const ports = {
+    storage: {
+      async listHeldJobs() { return [withIntent, withText]; },
+      async getPublicActionIntent() { return { id: 'existing-public-intent' }; },
+      async updateJob() { updates += 1; return true; }
+    }
+  };
+  await engine.releaseBoundedHeldScheduledPostRecovery(input, ports, now, Date.parse(now));
+  assert.equal(updates, 0);
+  assert.equal(input.jobs[0].state, 'held');
+  assert.equal(input.jobs[1].state, 'held');
 });
