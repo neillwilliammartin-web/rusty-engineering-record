@@ -415,6 +415,55 @@ test('a saved intent without an outcome is treated as unknown and read back befo
   assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
 });
 
+test('accepted and challenge-verified public writes are not held by unavailable readback', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true, status: 201, remoteId: 'accepted-verified-comment',
+      verificationRequired: true, verificationStatus: 'verified', verified: true,
+      submittedAt: now, actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown',
+      evidence: 'temporary-readback-unavailable' };
+  };
+  const jobs = [job('accepted-verified-comment', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'accepted-verified-readback-outage-first', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(first.resolution.state, 'uncertain', 'public visibility must remain unconfirmed');
+  assert.equal(first.publicReadback, 'unavailable');
+  assert.equal(first.job.state, 'deferred', 'accepted, verified submission must enter readback-only recovery, not held state');
+  assert.equal(first.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(first.publicWrites, 1);
+  assert.equal(submissions, 1);
+  assert.equal(h.storage.outcomes.at(-1).submissionEvidence.verified, true, JSON.stringify(h.storage.outcomes.at(-1)));
+  assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, false);
+
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  jobs[0] = first.job;
+  const second = await engine.runHeartbeat({
+    runId: 'accepted-verified-readback-outage-recheck', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.notEqual(second.job.state, 'held', 'later readback outage must remain background work, not a hold');
+  assert.equal(second.job.state, 'deferred', 'later readback outage must remain background work, not held');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(second.resolution.state, 'uncertain');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(submissions, 1, 'readback recovery must never resubmit an accepted action');
+  assert.equal(readbacks, 2);
+});
+
 test('reconciles an uncertain public write by readback only and never resubmits it', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
@@ -423,7 +472,7 @@ test('reconciles an uncertain public write by readback only and never resubmits 
     runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
-  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.state, 'deferred');
 
   h.clock.set('2026-12-07T12:30:00.000Z');
   h.platform.readbacks.push('comment-uncertain');
@@ -442,7 +491,7 @@ test('reconciles an uncertain public write by readback only and never resubmits 
   assert.equal(h.events.filter(event => event === 'readback').length, 2);
 });
 
-test('keeps uncertain actions held with a bounded readback-only retry time', async () => {
+test('keeps accepted verified actions in background readback recovery without holding them', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
   const jobs = [job('comment-still-uncertain', 'ordinary-comment', 2, now)];
@@ -458,8 +507,8 @@ test('keeps uncertain actions held with a bounded readback-only retry time', asy
   }, h.ports);
 
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.job.state, 'held');
-  assert.equal(second.job.reason, 'public-readback-not-confirmed');
+  assert.equal(second.job.state, 'deferred');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
@@ -472,7 +521,7 @@ test('stops automatic readback recovery after six checks without resending the p
   const first = await engine.runHeartbeat({
     runId: 'run-recovery-limit-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.state, 'deferred');
 
   let result = first;
   for (let attempt = 1; attempt <= 6; attempt += 1) {
@@ -492,8 +541,8 @@ test('stops automatic readback recovery after six checks without resending the p
   }
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'public-readback-recovery-exhausted');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'submission-accepted-public-visibility-unconfirmed');
   assert.equal(result.job.nextAttemptAt, null);
   assert.equal(result.job.payload.publicReadbackAttemptCount, 6);
   assert.equal(h.platform.writes.length, 1);
