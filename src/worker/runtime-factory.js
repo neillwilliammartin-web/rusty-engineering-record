@@ -240,8 +240,8 @@ export function createRustyWorkerRuntime(env, {
   // hard budgets so research cannot consume the allowance reserved for public
   // actions, and read retries cannot starve the scheduled writer.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 20, name: 'core-reads' });
-  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 18, name: 'research' });
-  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 10, name: 'public-actions' });
+  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 17, name: 'research' });
+  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
