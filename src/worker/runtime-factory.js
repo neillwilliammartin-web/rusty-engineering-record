@@ -89,7 +89,9 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verification: '@cf/openai/gpt-oss-20b',
-  researchRecommendations: '@cf/zai-org/glm-4.7-flash'
+  researchRecommendations: '@cf/zai-org/glm-4.7-flash',
+  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
 // Price first drafts and repairs separately. Several repair attempts share the
@@ -107,7 +109,9 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
   // Budget fifteen daily challenges with two independent parses each.
   { bucket: 'aiVerificationChecks', modelLane: 'verification', calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
+  // At most five scheduled posts and ten first discussion joins receive an independent critique.
+  { bucket: 'aiCommunityComments', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_500, maxOutputTokens: 120 }
 ]);
 
 export function calculateAiDailyBudget(modelAssignments = AI_MODEL_ASSIGNMENTS) {
@@ -314,7 +318,8 @@ export function createRustyWorkerRuntime(env, {
     'initial-discussion-comment-repair': AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs,
     'notification-reply': AI_MODEL_ASSIGNMENTS.notificationReplies,
     'notification-reply-repair': AI_MODEL_ASSIGNMENTS.notificationReplyRepairs,
-    'research-recommendation': AI_MODEL_ASSIGNMENTS.researchRecommendations
+    'research-recommendation': AI_MODEL_ASSIGNMENTS.researchRecommendations,
+    'writing-critic': AI_MODEL_ASSIGNMENTS.writingCritic
   });
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL,
