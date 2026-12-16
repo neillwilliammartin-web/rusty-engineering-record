@@ -461,7 +461,6 @@ function replaceAndSave(input, ports, oldJob, newJob) {
 
 async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
-  const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         !['queued', 'deferred'].includes(candidate.state)) continue;
