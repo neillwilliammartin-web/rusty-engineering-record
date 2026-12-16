@@ -465,10 +465,10 @@ test('a saved intent without an outcome is treated as unknown and read back befo
   assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
 });
 
-test('reconciles an uncertain public write by readback only and never resubmits it', async () => {
+test('reconciles an uncertain notification reply by readback only and never resubmits it', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
-  const jobs = [job('comment-uncertain', 'ordinary-comment', 2, now)];
+  const jobs = [job('notification-reply-uncertain', 'notification-reply', 2, now)];
   const first = await engine.runHeartbeat({
     runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -476,7 +476,7 @@ test('reconciles an uncertain public write by readback only and never resubmits 
   assert.equal(first.job.state, 'deferred');
 
   h.clock.set('2026-12-07T12:30:00.000Z');
-  h.platform.readbacks.push('comment-uncertain');
+  h.platform.readbacks.push('notification-reply-uncertain');
   jobs[0] = createJob({
     ...first.job, state: 'queued', reason: 'retrying-readback-only-recovery', nextAttemptAt: null
   });
