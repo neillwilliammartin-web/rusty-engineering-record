@@ -245,9 +245,9 @@ export function createRustyWorkerRuntime(env, {
     : fetchImpl;
   // Workers Free permits 50 external subrequests per invocation. Split the
   // 48-request working allowance into explicit lanes: core/profile reads (6),
-  // notifications (12), research (13), public writes/challenge submission (11),
-  // and authoritative public readback (6). The remaining two are headroom.
-  // No read lane can consume the requests reserved for confirming a public write.
+  // notifications (11), optional research (6), dedicated discussion discovery (7),
+  // public writes/challenge submission (11), and authoritative public readback (7).
+  // Two requests remain as headroom. No read lane can consume public readback capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
