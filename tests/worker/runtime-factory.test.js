@@ -281,7 +281,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
     const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
-    return { response: isPost ? "The kettle now chairs calendar meetings, but its only policy is tea breaks." : "That stale note is doing laps, mate, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
+    return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "That stale note is doing laps, mate, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -303,7 +303,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(commentPrompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
   assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
-  const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
+  const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 18.5);
   assert.equal(aiCalls.length, 2);
@@ -318,6 +318,12 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(postPrompt, /Choose one fresh comic mechanism and land a fair, dry payoff tied to the premise/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
+  const postOutcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(item => item.contentType === 'post');
+  assert.equal(postOutcome.editorialScoreEnforced, true);
+  assert.equal(postOutcome.editorialScorePassed, true);
+  assert.ok(postOutcome.editorialTotal >= 8);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 37);
