@@ -2465,6 +2465,52 @@ test('quarantines a repeated total-force challenge with no direction after two i
 });
 
 
+test('holds a mixed first-pair OCR force result without spending repair calls', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
+  const firstParse = {
+    operandA: 32, operandB: 14, operator: '+', confidence: 0.95,
+    aE: 'tHiRr T yY t wOo nEe-UtOnS',
+    bE: 'FoUrT EeN nOoTOnS',
+    opE: '+',
+    qE: 'hOw mUcH ToTaL fOrCe?'
+  };
+  const secondParse = {
+    operandA: 32, operandB: 14, operator: '+', confidence: 0.95,
+    aE: 'ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS',
+    bE: 'ThE oThEr- ClAw iS FoUrT EeN nOoTOnS',
+    opE: 'ToTaL',
+    qE: 'hOw mUcH ToTaL fOrCe?'
+  };
+  const passes = [];
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-mixed-force-direction-first-pair',
+    clock: () => Date.parse('2026-12-16T07:16:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? firstParse : secondParse;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_mixed_force_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T07:30:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, [1, 2], 'do not spend two repair calls on the same missing vector direction');
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+});
+
 test('bounded nested-value recovery rejects wrappers that exceed traversal limits', async () => {
   const challengeText = 'A runner speeds up. What is the new velocity?';
   const overWide = { parsed_magnitude: '23' };
