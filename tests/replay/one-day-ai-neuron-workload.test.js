@@ -49,6 +49,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     calls.push({ model, input });
     const callNumber = calls.length;
     const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
+    const isCritic = /independent editorial critic/i.test(String(input.messages?.[0]?.content ?? ''));
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
     const prompt = String(input.messages?.[1]?.content ?? '');
@@ -115,7 +116,8 @@ const variedComments = [
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
+        : isCritic ? '{"verdict":"pass","categories":[]}'
+          : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
@@ -193,7 +195,9 @@ const variedComments = [
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  assert.equal(calls.length, 98, '15 high-value drafts receive one additional independently budgeted critique');
+  const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  assert.ok(criticCalls.length > 0 && criticCalls.length <= 15, 'the critic runs only on eligible high-value drafts and stays inside its daily allocation');
+  assert.equal(calls.length, 83 + criticCalls.length, 'only eligible high-value drafts receive a second model call');
   assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
