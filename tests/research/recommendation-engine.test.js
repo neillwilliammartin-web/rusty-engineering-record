@@ -273,3 +273,15 @@ test('Rusty self-improvement falls back to RSS when no suitable Moltbook thread 
   });
   assert.equal(selected.id, 'rss-fallback');
 });
+
+
+test('a Rusty-only recommendation slot never falls through to an owner project source', () => {
+  const selected = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'owner-only', kind: 'rss-item', lane: 'owner_factory', title: 'Factory automation', publishedAt: '2026-12-08T11:00:00Z' }
+    ]
+  });
+  assert.deepEqual(selected, []);
+});
