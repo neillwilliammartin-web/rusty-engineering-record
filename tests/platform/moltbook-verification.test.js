@@ -1008,7 +1008,7 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(prompts.length, 2, 'both independent parses remain mandatory');
+  assert.equal(prompts.length, 4, 'both independent parses remain mandatory and each may use one bounded model fallback');
   assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
