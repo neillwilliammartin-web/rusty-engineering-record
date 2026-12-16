@@ -184,7 +184,7 @@ function buildScheduledWakeSummaries(events) {
     }
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
     if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
-      if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
+      if (event.details?.attempted === true || (event.type !== 'public-action-held' && event.details?.attempted !== false)) wake.publicActionsAttempted += 1;
       if (event.type === 'public-action-confirmed' || event.details?.confirmed === true) wake.publicActionsConfirmed += 1;
       if (event.type === 'public-action-held') wake.publicActionsHeld += 1;
     }
@@ -200,12 +200,13 @@ function buildScheduledWakeSummaries(events) {
 }
 
 const ERROR_CODE_CATALOGUE = Object.freeze({
-  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to read the notification inbox.', errorCategory: 'network' },
-  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'The AI service rejected Rusty\'s draft request.', errorCategory: 'provider' },
+  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to complete a read request.', errorCategory: 'network' },
+  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'Rusty’s AI provider call failed during inference.', errorCategory: 'provider' },
   'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
   'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
   'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: 'The AI service was unavailable when Rusty tried to prepare a draft.', errorCategory: 'provider' },
-  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether a public post or comment appeared.', errorCategory: 'public-readback' },
+  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether the public action took effect.', errorCategory: 'public-readback' },
+  'followed-agent-record-save-not-confirmed': { errorCode: 'RST-FOLLOW-001', errorDescription: 'Rusty could not save the durable record of a publicly confirmed follow.', errorCategory: 'follow-state' },
   'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: 'Rusty could not load Moltbook’s home page to confirm the notification list.', errorCategory: 'network' },
   'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: 'Moltbook’s home page did not confirm Rusty’s account or notification list.', errorCategory: 'network' },
   'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The public profile name did not match the Rusty account configured for this worker.', errorCategory: 'configuration' },
