@@ -1386,7 +1386,8 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiScheduledPosts',
     'aiCommunityWriting',
     'aiNotificationReplies',
-    'aiVerificationChecks'
+    'aiVerificationChecks',
+    'aiWritingCritiques'
   ];
   for (const bucket of coreBuckets) {
     const snapshot = await runtime.repository.getBudgetSnapshot(bucket, at);
