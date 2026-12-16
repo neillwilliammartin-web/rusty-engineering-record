@@ -1515,7 +1515,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     let cleanContext = safeContext(contextForPrompt, Math.floor(availableUserChars * contextShare));
     let cleanSource = safeSourceContext(sourceText,
       Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length));
-    let userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
+    let userPrompt = JSON.stringify({ purpose, subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     // JSON escaping can expand quotes and backslashes. Trim context first,
     // preserving the actual post/comment source text for the model.
     for (let attempt = 0; attempt < 64 && systemPrompt.length + userPrompt.length > inputLimit; attempt += 1) {
@@ -1525,7 +1525,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       else if (cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
       else if (cleanSource.length) cleanSource = safeSourceContext(cleanSource, Math.max(0, cleanSource.length - trimBy));
       else break;
-      userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
+      userPrompt = JSON.stringify({ purpose, subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
     if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
