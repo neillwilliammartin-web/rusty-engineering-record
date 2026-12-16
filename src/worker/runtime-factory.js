@@ -392,8 +392,7 @@ export function createRustyWorkerRuntime(env, {
     sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
     sharedPublicCommentHistory ??= publicActionHistory
       .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
-      .filter(item => item?.publicReadback?.available === true &&
-        item?.publicReadback?.visible === true &&
+      .filter(item => item?.publicReadback?.visible === true &&
         ['verified', 'not-required'].includes(item?.publicReadback?.verificationStatus) &&
         typeof item?.publicReadback?.remoteId === 'string' &&
         /^[A-Za-z0-9_-]{1,128}$/u.test(item.publicReadback.remoteId))
