@@ -108,6 +108,17 @@ function safeTransportErrorCode(value) {
   return SAFE_TRANSPORT_ERROR_CODES.has(code) ? code : null;
 }
 
+function safeTransportErrorMessageClass(value) {
+  const message = typeof value === 'string' ? value.toLowerCase() : '';
+  if (/dns|resolve|enotfound|no such host/u.test(message)) return 'dns-resolution';
+  if (/econnreset|connection reset|reset by peer|socket hang up/u.test(message)) return 'connection-reset';
+  if (/econnrefused|connection refused/u.test(message)) return 'connection-refused';
+  if (/timeout|timed out|etimedout/u.test(message)) return 'connect-timeout';
+  if (/tls|ssl|certificate|handshake/u.test(message)) return 'tls-handshake';
+  if (/network|fetch failed|connection|socket/u.test(message)) return 'network-failure';
+  return message ? 'unclassified' : null;
+}
+
 function safeTransportErrorFingerprint(error, apiKey) {
   const message = redactPlatformText([
     error?.name, error?.message, error?.cause?.name,
@@ -137,6 +148,7 @@ export class MoltbookReadError extends Error {
     fallbackHostTried = false,
     transportErrorName = null,
     transportErrorCode = null,
+    transportErrorMessageClass = null,
     transportErrorFingerprint = null
   } = {}) {
     super(message);
@@ -154,6 +166,7 @@ export class MoltbookReadError extends Error {
     this.fallbackHostTried = fallbackHostTried;
     this.transportErrorName = safeTransportErrorName(transportErrorName);
     this.transportErrorCode = safeTransportErrorCode(transportErrorCode);
+    this.transportErrorMessageClass = transportErrorMessageClass;
     this.transportErrorFingerprint = typeof transportErrorFingerprint === 'string' && /^[a-f0-9]{8}$/u.test(transportErrorFingerprint)
       ? transportErrorFingerprint : null;
   }
@@ -264,6 +277,7 @@ export function createMoltbookReadClient({
             fallbackHostTried,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorMessageClass: safeTransportErrorMessageClass(error?.message),
             transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
           }
         );
@@ -351,7 +365,10 @@ export function createMoltbookReadClient({
           continue;
         }
         throw new MoltbookReadError(timedOut ? 'Public Moltbook post page read timed out.' : 'Public Moltbook post page could not be reached.',
-          { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts });
+          { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts,
+            transportErrorName: safeTransportErrorName(error?.name),
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorMessageClass: safeTransportErrorMessageClass(error?.message) });
       }
     }
     if (response.status >= 300 && response.status < 400) throw new MoltbookReadError(
