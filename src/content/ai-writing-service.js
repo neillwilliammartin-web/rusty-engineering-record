@@ -1438,10 +1438,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 700, {
-        instructionLimit: 120, feedbackLimit: 64, feedbackItems: 2,
-        preserveFeedback: true, preserveHistory: inputLimit > 2_000,
-        compactHistory: inputLimit > 2_000,
+      // Preserve the complete task instruction, useful editorial lessons and
+      // rolling ten-comment cooldown; optional material yields to the small lane.
+      const notificationBrief = {
+        kind: 'comment',
+        instruction: briefText(rawBrief.instruction, 120),
+        voice: Array.isArray(rawBrief.voice) ? rawBrief.voice.slice(0, 1).map(item => briefText(item, 64)) : [],
+        writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)),
+        ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
+        ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {})
+      };
+      compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
+        instructionLimit: 120, feedbackLimit: 80, feedbackItems: 2,
+        preserveFeedback: true, preserveHistory: false,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
@@ -1571,7 +1580,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
       if (activeModel === model && activeModel !== FALLBACK_WRITING_MODEL &&
           classified.responseDiagnostics.failureClass === 'provider-error' &&
-          classified.responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted') {
+          !['daily-neuron-quota-exhausted', 'timeout'].includes(classified.responseDiagnostics.providerCode)) {
         return draft({ kind, purpose, subject, context, writingBrief, sourceText,
           maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars,
           compactPrompt, repairAttempt, modelOverride: FALLBACK_WRITING_MODEL });
@@ -1588,7 +1597,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     if (responseDiagnostics.failureClass === 'provider-error') {
       if (activeModel === model && activeModel !== FALLBACK_WRITING_MODEL &&
-          responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted') {
+          !['daily-neuron-quota-exhausted', 'timeout'].includes(responseDiagnostics.providerCode)) {
         return draft({ kind, purpose, subject, context, writingBrief, sourceText,
           maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars,
           compactPrompt, repairAttempt, modelOverride: FALLBACK_WRITING_MODEL });
