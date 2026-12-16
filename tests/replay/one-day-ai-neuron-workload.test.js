@@ -10,8 +10,8 @@ const NOW = '2026-12-08T23:59:00.000Z';
 
 test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
   const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(gemma.workingLimit, 6_766);
-  assert.equal(gemma.safetyReserve, 3_234);
+  assert.equal(gemma.workingLimit, 7_141);
+  assert.equal(gemma.safetyReserve, 2_859);
 
   assert.throws(
     () => calculateAiDailyBudget('@cf/openai/gpt-oss-20b'),
@@ -193,7 +193,7 @@ const variedComments = [
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  assert.equal(calls.length, 83);
+  assert.equal(calls.length, 98, '15 high-value drafts receive one additional independently budgeted critique');
   assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
@@ -202,15 +202,15 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 7_802, 'the selected specialist mix funds every first-draft and repair lane plus a 2,198-Neuron protected reserve');
-  assert.equal(report.protectedReserve, 2_198, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 8_072, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 1_928, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
     'Rusty work must also be charged to the same shared parent budget');
   assert.ok(sharedParentBudget.used <= sharedParentBudget.workingLimit,
     'Rusty must leave the protected reserve untouched after other Workers use the same daily allowance');
-  const laneNames = ['aiScheduledPosts','aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments','aiNotificationReplies','aiVerificationChecks'];
+  const laneNames = ['aiScheduledPosts','aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments','aiNotificationReplies','aiVerificationChecks','aiWritingCritiques'];
   const laneUsage = {};
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
@@ -324,9 +324,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 7802);
+  assert.equal(report.workingLimit, 8072);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 2198);
+  assert.equal(report.protectedReserve, 1928);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -365,7 +365,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 7802 - nextDayUsage);
+  assert.equal(report.remaining, 8072 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
