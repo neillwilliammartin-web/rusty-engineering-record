@@ -738,7 +738,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Pass at 8/10 or better; every category must score at least one.',
+    'Pass at 7.5/10 or better; every category must score at least one.',
     'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
     'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.'
   ]);
