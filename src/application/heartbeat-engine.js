@@ -904,7 +904,7 @@ export async function runHeartbeat(input, ports) {
     heldReadbackRecoveryIds.clear();
     if (typeof ports.storage.getPublicActionIntent !== 'function') return;
     for (const candidate of input.jobs) {
-      if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
+      if (!['queued', 'deferred', 'held', 'completed'].includes(candidate.state) ||
           !PUBLIC_ACTION_KINDS.has(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
