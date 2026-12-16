@@ -1465,6 +1465,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
     kind: 'discussion-candidate',
     lane: 'moltbook',
     subjectId: 'old-editorial-rejection',
+    createdAt: '2026-12-16T14:17:00.000Z',
     title: 'A discussion about queue reliability',
     score: 18,
     status: 'ai-skipped',
