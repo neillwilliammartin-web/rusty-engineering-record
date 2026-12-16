@@ -901,7 +901,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 900, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 1_145, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
