@@ -1344,9 +1344,12 @@ function isUnanswerableTotalForceDirection(challengeText) {
   // Explicit scalar-change wording (not a bare conjunction or plus glyph)
   // is sufficient to distinguish a gain/loss from an unsigned vector sum.
   if (operationCueMatches(/(?:adds?|added|adding|grabs?away|subtracts?|subtracted|subtracting|reduces?|reduced|decreases?|decreased|increases?|increased|gains?|gained|loses?|lost)/u, challengeText)) return false;
+  // A source-grounded and+/and- symbol between separate Newton operands
+  // remains ambiguous: it cannot tell us whether the force vectors align.
+  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return true;
   // Explicit source wording for a scalar increase/reduction is retained as
-  // an operation cue. A bare "and" or an OCR plus/minus symbol is not.
-  const explicitScalarChange = /(?:adds?|added|adding|sum|altogether|combined|grabs?away|takenaway|subtract(?:s|ed|ing)?|minus|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|loses|lost|losing|lose)/u.test(source);
+  // an operation cue. OCR commonly collapses "adds" to "ads".
+  const explicitScalarChange = /(?:adds?|ads?|added|adding|sum|altogether|combined|grabs?away|takenaway|subtract(?:s|ed|ing)?|minus|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|loses|lost|losing|lose)/u.test(source);
   if (explicitScalarChange) return false;
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
