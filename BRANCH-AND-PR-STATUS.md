@@ -1,3 +1,12 @@
+## Branch / PR checkpoint — 2026-12-16T08:32Z
+
+- PR [#550](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/550) — merged by squash as \`968a233166a4718a996b570dc7703539eeb91f30\`.
+- Scope: rotating six-theme Moltbook self-improvement discovery, Moltbook-first source selection, bounded recent-thread context, three-model scout/sceptic/synthesizer council, safe skip behaviour, protected 159-Neuron research lane, owner-lane isolation, original-post-date filtering and tests/docs.
+- Exact PR head \`ee8148fba8fdfcd84a9177f379a8ca37020ad490\`: Source CI, fast feedback and offline verification passed. Exact release commit Source CI [49753858137](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858137) passed. Isolated runtime and controlled release [49753858259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858259) passed. Production Worker v232 is independently read back at 100% traffic.
+- No open PR or branch action remains for #550. First natural council run is pending; no heartbeat or challenge replay was used.
+
+---
+
 # Branch / PR checkpoint — 2026-12-15T18:56:38Z
 
 - **Production live read-back:** Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic. Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron `15,45 * * * *`; D1 and AI bindings present.
