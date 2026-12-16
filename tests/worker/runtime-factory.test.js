@@ -288,7 +288,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
     const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
-    return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "That stale note is doing laps, mate, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
+    return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "That inbox appointed itself judge, but check the latest reply before trusting it.", usage: { neurons: 18.5 } };
   } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
