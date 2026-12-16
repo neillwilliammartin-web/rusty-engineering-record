@@ -775,6 +775,25 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const f = fixture();
   const slot = { key: 'slot-1', localDate: '2026-12-07', scheduledAtUtc: '2026-12-07T13:00:00.000Z', theme: 'technology' };
   await f.repository.upsertPostSlot(slot);
+  const linkedSlot = {
+    key: 'scheduled-post:2026-12-07:provocative-opinion',
+    localDate: '2026-12-07',
+    scheduledAtUtc: '2026-12-07T12:00:00.000Z',
+    theme: 'provocative opinion',
+    state: 'queued'
+  };
+  await f.repository.upsertPostSlot(linkedSlot);
+  const postJobBase = job('scheduled-post:2026-12-07:provocative-opinion', 'post', 1);
+  const postJob = {
+    ...postJobBase,
+    payload: { ...postJobBase.payload, postSlotKey: linkedSlot.key }
+  };
+  await f.repository.saveJob(postJob);
+  const heldPostJob = { ...postJob, state: 'held', reason: 'ai-post-ai-provider-error' };
+  assert.equal(await f.repository.updateJob(heldPostJob), true);
+  assert.equal((await f.database.prepare(
+    "SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='scheduled-post:2026-12-07:provocative-opinion'"
+  ).get()).state, 'held');
   const heldSlot = { ...slot, state: 'held' };
   assert.equal(await f.repository.updatePostSlot(heldSlot), true);
   assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='slot-1'").get()).state, 'held');
@@ -801,7 +820,10 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
-  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [completedSlot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [
+    { ...linkedSlot, state: 'held' },
+    completedSlot
+  ]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-08'), [nextDaySlot]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-09'), []);
 });

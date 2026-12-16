@@ -202,6 +202,13 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
+      const sourceDiagnostics = baseFeedResults.map((result, index) => ({
+        source: 'posts:' + ['new', 'hot', 'rising'][index],
+        status: result.status === 'fulfilled' ? 'available' : 'unavailable',
+        itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
+        ...(result.status === 'rejected'
+          ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
+      }));
       // One of the three search slots is dedicated to a rotating agent
       // self-improvement theme. This keeps capability gaps, memory, handoffs,
       // recovery, calibration and security in discovery every research cycle.
@@ -222,12 +229,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? await Promise.all(searchTerms.map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
-            } catch {
-              return { query, response: null };
+            } catch (error) {
+              return { query, response: null, errorCode: error?.code ?? error?.name ?? 'read-failed' };
             }
           }))
         : [];
       const searchResponses = searchResults.map(item => item.response);
+      for (const item of searchResults) {
+        sourceDiagnostics.push({
+          source: 'search:' + item.query.slice(0, 36),
+          status: item.response ? 'available' : 'unavailable',
+          itemCount: postsFrom(item.response).length,
+          ...(item.errorCode ? { errorCode: item.errorCode } : {})
+        });
+      }
       const broadSearchTerms = new Set([broadSearchOne]);
       // Keep the deliberate broad-search provenance separate from the configured
       // interest query. The ranker may admit only fresh, low-crowd broad hits.
@@ -254,11 +269,19 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           // Some Moltbook feed responses omit their community field. Preserve
           // the verified community used for the request so forum rotation can
           // still distinguish these posts during ranking.
-          return { posts: postsFrom(response).map(post => ({
+          const posts = postsFrom(response).map(post => ({
             ...post,
             submolt_name: submoltNameFrom(post) ?? submolt
-          })) };
-        } catch {
+          }));
+          sourceDiagnostics.push({ source: 'submolt:' + submolt, status: 'available', itemCount: posts.length });
+          return { posts };
+        } catch (error) {
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'unavailable',
+            itemCount: 0,
+            errorCode: error?.code ?? error?.name ?? 'read-failed'
+          });
           return { posts: [] };
         }
       }));
@@ -281,7 +304,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ...communityPosts.sort(newestFirst),
         ...globalPosts.sort(newestFirst)
       ].slice(0, candidateLimit);
-      return posts.flatMap(post => {
+      const discovered = posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
@@ -312,6 +335,15 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // Preserve a wider local candidate pool than the number of draft attempts;
       // rankDiscussions uses it to rotate across forums and authors without more API calls.
       }).slice(0, Math.min(150, Math.max(1, Math.floor(limit) * 3)));
+      Object.defineProperty(discovered, 'diagnostics', {
+        enumerable: false,
+        value: {
+          sources: sourceDiagnostics,
+          sourcePostCount: communityPosts.length + globalPosts.length,
+          eligibleDiscussionCount: discovered.length
+        }
+      });
+      return discovered;
     },
 
     getFullPost(postId) {
@@ -329,19 +361,39 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // lose older top-level branches when they grow beyond the first 100.
       const topLevel = [];
       let cursor = null;
-      for (let page = 0; page < 5; page += 1) {
-        const options = { sort: 'new', limit: 100, ...(cursor ? { cursor } : {}) };
-        const response = await client.getPostComments(postId, options);
-        const root = response?.data ?? response;
-        const pageComments = root?.comments ?? root?.data?.comments;
-        if (!Array.isArray(pageComments)) {
-          if (page === 0) return { available: false, reason: 'thread-readback-shape-unavailable' };
-          break;
+      let commentsSource = 'authenticated-thread-comments';
+      let firstPageResponse = null;
+      try {
+        firstPageResponse = await client.getPostComments(postId, { sort: 'new', limit: 100 });
+      } catch (error) {
+        // Some Moltbook post-detail responses include a nested comment tree.
+        // Use it only as clearly labelled partial context, never as complete
+        // pagination or as proof that a public action is visible.
+        if (!Array.isArray(post.comments)) throw error;
+        firstPageResponse = { comments: post.comments, has_more: false, next_cursor: null };
+        commentsSource = 'post-embedded-comments-fallback';
+      }
+      const firstRoot = firstPageResponse?.data ?? firstPageResponse;
+      const firstPageComments = firstRoot?.comments ?? firstRoot?.data?.comments;
+      if (!Array.isArray(firstPageComments)) {
+        return { available: false, reason: 'thread-readback-shape-unavailable' };
+      }
+      topLevel.push(...firstPageComments);
+      let firstNextCursor = firstRoot?.next_cursor ?? firstRoot?.nextCursor ?? null;
+      let firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
+      if (commentsSource === 'authenticated-thread-comments') {
+        cursor = firstNextCursor;
+        for (let page = 1; page < 5 && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
+          const response = await client.getPostComments(postId, { sort: 'new', limit: 100, cursor });
+          const root = response?.data ?? response;
+          const pageComments = root?.comments ?? root?.data?.comments;
+          if (!Array.isArray(pageComments)) break;
+          topLevel.push(...pageComments);
+          firstNextCursor = root?.next_cursor ?? root?.nextCursor ?? null;
+          firstHasMore = root?.has_more === true || root?.hasMore === true;
+          if (typeof firstNextCursor !== 'string' || !firstNextCursor || firstNextCursor === cursor) break;
+          cursor = firstNextCursor;
         }
-        topLevel.push(...pageComments);
-        const nextCursor = root?.next_cursor ?? root?.nextCursor ?? null;
-        if (!(root?.has_more === true || root?.hasMore === true) || typeof nextCursor !== 'string' || !nextCursor) break;
-        cursor = nextCursor;
       }
       const flattened = [];
       const stack = topLevel.map(comment => ({ comment, parentId: null }));
@@ -370,7 +422,13 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         // reverse that newest-first order so the newest comment remains last.
         flattened.reverse();
       }
-      return { available: true, post, comments: flattened };
+      return {
+        available: true,
+        post,
+        comments: flattened,
+        commentsSource,
+        complete: commentsSource === 'authenticated-thread-comments' && !firstHasMore
+      };
     },
 
     async getAgentProfile(name) {
