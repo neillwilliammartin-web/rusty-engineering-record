@@ -330,6 +330,8 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 
 ---
 
+> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December v209 live checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
+
 ## 20. 15 December 2026 — D1 read budget and release sequencing
 
 - Cloudflare D1 Insights measured **6,377,548 rows read** against the 5,000,000 daily Free allowance, so the account-wide read allowance is exhausted until 00:00 UTC. Do not issue further production or isolated D1 queries before reset.
