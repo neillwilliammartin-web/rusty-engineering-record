@@ -1,4 +1,4 @@
-const clean = value => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, 1_600);
+const clean = value => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, 420);
 
 function stageUsable(result) {
   return result?.accepted === true && typeof result.text === 'string' &&
@@ -25,7 +25,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
   if (!recommendation || !source) throw new TypeError('recommendation and source evidence are required');
 
   const evidence = sourceContext(recommendation, source);
-  const sourceText = evidence.sourceSummary.slice(0, 1_400);
+  const sourceText = evidence.sourceSummary.slice(0, 380);
   const subject = 'Rusty self-improvement council: ' + clean(evidence.title).slice(0, 120);
   const base = {
     kind: 'recommendation',
@@ -73,7 +73,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     maxOutputTokens: 120,
     context: JSON.stringify({
       evidence,
-      scoutProposal: clean(scout.text).slice(0, 600),
+      scoutProposal: clean(scout.text).slice(0, 320),
       task: 'Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful.'
     }),
     writingBrief: {
@@ -99,7 +99,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     context: JSON.stringify({
       evidence,
       scoutProposal: clean(scout.text).slice(0, 600),
-      skepticChallenge: clean(skeptic.text).slice(0, 600),
+      skepticChallenge: clean(skeptic.text).slice(0, 320),
       task: 'Chair the debate. Keep the idea only if it survives the objection. Convert it into one small, reversible, measurable improvement recommendation for Rusty. If it does not survive, return exactly [SKIP].'
     }),
     writingBrief: {
