@@ -663,7 +663,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     id: 'rss-conversation-writing-proof', kind: 'rss-item', lane: 'rusty_self',
     title: 'Research marker for conversation follow-up writing',
     summary: 'A current research item that must reach the follow-up writer.',
-    sourceUrl: 'https://example.invalid/conversation-writing-proof',
+    sourceUrl: 'https://example.com/conversation-writing-proof',
     publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
   });
   await runtime.researchRepository.setSchedule('recommendations', '2001-01-01T00:00:00.000Z');
