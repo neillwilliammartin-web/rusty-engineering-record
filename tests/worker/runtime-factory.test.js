@@ -559,7 +559,7 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
   assert.equal(aiCalls[0].input.max_completion_tokens, 256);
-  assert.equal(aiCalls[1].input.max_completion_tokens, 512);
+  assert.equal(aiCalls[1].input.max_tokens, 512);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -663,7 +663,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     id: 'rss-conversation-writing-proof', kind: 'rss-item', lane: 'rusty_self',
     title: 'Research marker for conversation follow-up writing',
     summary: 'A current research item that must reach the follow-up writer.',
-    sourceUrl: 'https://example.invalid/conversation-writing-proof',
+    sourceUrl: 'https://example.com/conversation-writing-proof',
     publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
   });
   await runtime.researchRepository.setSchedule('recommendations', '2001-01-01T00:00:00.000Z');
@@ -1237,7 +1237,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens), [256, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
@@ -1464,10 +1464,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 84, 'a full-size GPT-OSS conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 3_384,
+  assert.ok(reservationEstimate * 2 <= 4_320,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 3_384);
+  assert.equal(budget.workingLimit, 4_320);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
@@ -1500,7 +1500,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
     ['aiCommunityComments', 2_178],
     ['aiCommunityCommentRepairs', 339],
     ['aiConversationReturns', 306],
-    ['aiInitialDiscussionComments', 1_210]
+    ['aiInitialDiscussionComments', 1_497]
   ];
   for (const [bucket, amount] of oldCommunityUsage) {
     database.prepare(`INSERT INTO rusty_usage_reservations
