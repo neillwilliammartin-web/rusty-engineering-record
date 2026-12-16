@@ -71,9 +71,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 7_107);
-  assert.equal(budget.safetyReserve, 2_893);
-  assert.equal(calculateAiDailyBudget().workingLimit, 7_802,
+  assert.equal(budget.workingLimit, 7_377);
+  assert.equal(budget.safetyReserve, 2_623);
+  assert.equal(calculateAiDailyBudget().workingLimit, 8_072,
     'the selected specialist mix prices every first-draft and repair lane independently');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -143,6 +143,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', '2026-12-07T23:00:00.000Z');
   const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', '2026-12-07T23:00:00.000Z');
+  const criticBudget = await runtime.repository.getBudgetSnapshot('aiWritingCritiques', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 31);
@@ -154,10 +155,12 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
   assert.equal(verificationBudget.dailyLimit, 1_890);
+  assert.equal(criticBudget.dailyLimit, 270);
+  assert.equal(criticBudget.workingLimit, 270);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 7802);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2198);
+  assert.equal(totalAiBudget.workingLimit, 8072);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1928);
   assert.equal(requests, 0);
 });
 
@@ -1383,7 +1386,8 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiScheduledPosts',
     'aiCommunityWriting',
     'aiNotificationReplies',
-    'aiVerificationChecks'
+    'aiVerificationChecks',
+    'aiWritingCritiques'
   ];
   for (const bucket of coreBuckets) {
     const snapshot = await runtime.repository.getBudgetSnapshot(bucket, at);
@@ -1394,7 +1398,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 7802);
+  assert.equal(total.committed, 8072);
   assert.equal(total.remaining, 0);
 });
 
