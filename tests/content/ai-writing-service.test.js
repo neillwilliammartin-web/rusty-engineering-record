@@ -1772,7 +1772,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 draft follows the 8/10 gate: ' + historical.name, async () => {
+  test('historical 13:16 draft follows the 7.5/10 gate: ' + historical.name, async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
@@ -1849,7 +1849,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('replays the actual 13:16 draft under the 8/10 gate: ' + historical.name, async () => {
+  test('replays the actual 13:16 draft under the 7.5/10 gate: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     assert.ok(historical.productionEvidence.inputTokens > 0);
     assert.ok(historical.productionEvidence.outputTokens > 0);
