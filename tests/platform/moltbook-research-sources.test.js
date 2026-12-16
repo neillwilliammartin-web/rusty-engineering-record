@@ -579,3 +579,25 @@ test('profile reads fall back to the public API only after transient authenticat
   assert.deepEqual(calls, [], 'HTTP and authentication errors must not trigger an unauthenticated fallback');
 });
 
+
+
+test('discussion discovery rotates a dedicated agent self-improvement search every research cycle', async () => {
+  const queries = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async search(query) { queries.push(query); return { posts: [] }; },
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:00:00.000Z' });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:15:00.000Z' });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:30:00.000Z' });
+  const specialistQueries = queries.filter(query =>
+    /self-improvement|memory continuity|multi-agent collaboration|recovery rollback|confidence calibration|prompt injection/iu.test(query));
+  assert.equal(specialistQueries.length, 3);
+  assert.notEqual(specialistQueries[0], specialistQueries[1]);
+  assert.notEqual(specialistQueries[1], specialistQueries[2]);
+  assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
+});
