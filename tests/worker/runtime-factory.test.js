@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules } from '../../src/worker/runtime-factory.js';
+import { DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -122,17 +123,17 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 37);
   assert.equal(researchBudget.workingLimit, 37);
-  assert.equal(communityWritingBudget.dailyLimit, 3_384);
-  assert.equal(communityWritingBudget.workingLimit, 3_384);
+  assert.equal(communityWritingBudget.dailyLimit, 4_320);
+  assert.equal(communityWritingBudget.workingLimit, 4_320);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
-  assert.equal(notificationBudget.dailyLimit, 1_305);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 900);
-  assert.equal(verificationBudget.dailyLimit, 1_140);
+  assert.equal(notificationBudget.dailyLimit, 1_680);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
+  assert.equal(verificationBudget.dailyLimit, 2_085);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 6766);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3234);
+  assert.equal(totalAiBudget.workingLimit, 9267);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 733);
   assert.equal(requests, 0);
 });
 
@@ -140,7 +141,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   const now = '2026-12-15T08:17:00.000Z';
   const runtime = createRustyWorkerRuntime(env(), { clock: { now: () => now } });
 
-  // Reproduce a Gemma-priced day where community work has used most of its
+  // Reproduce the weighted GPT-OSS/Gemma day where community work has used most of its
   // shared pool and a conversation return settles above its reservation.
   const initial = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 600, 'live-like-initial-usage', now
@@ -155,7 +156,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_384);
+  assert.equal(pooled.dailyLimit, 4_320);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
@@ -176,8 +177,8 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_305);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_140);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_680);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_085);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -390,16 +391,16 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T08:00:00.000Z' },
+    clock: { now: () => '2099-12-31T08:00:00.000Z' },
     enforceEditorialScore: true
   });
   await runtime.repository.saveJob({
     id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
-    priority: 1, createdAt: '2026-12-14T07:59:00.000Z'
+    priority: 1, createdAt: '2099-12-31T07:59:00.000Z'
   });
   await runtime.repository.savePublicActionIntent({
     id: 'history-action-1', idempotencyKey: 'history-action-1',
-    kind: 'ordinary-comment', createdAt: '2026-12-14T07:59:00.000Z',
+    kind: 'ordinary-comment', createdAt: '2099-12-31T07:59:00.000Z',
     payload: { text: 'The printer has joined the union; it still refuses to work weekends.' }
   }, 'history-job-1', 1);
   await runtime.repository.recordPublicOutcome('history-action-1', {
@@ -407,8 +408,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     publicReadback: {
       available: true, visible: true, remoteId: 'history-comment-1',
       threadPostId: 'history-thread-1', verificationStatus: 'verified',
-      readbackAt: '2026-12-14T07:59:10.000Z'
-    }
+      readbackAt: '2099-12-31T07:59:10.000Z'
+    },
+    resolution: { state: 'visible', reason: 'public-readback-confirmed' }
   });
   const savedPublicHistory = await runtime.repository.listPublicActionHistory(40);
   assert.equal(savedPublicHistory[0]?.publicText, 'The printer has joined the union; it still refuses to work weekends.');
@@ -563,10 +565,10 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the configured Gemma writer and settles the real D1 repository', async () => {
+test('full runtime factory uses the selected GPT-OSS writer and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, DEFAULT_WRITING_MODEL);
     assert.ok(Array.isArray(input.messages));
     return {
       response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
@@ -664,7 +666,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     sourceUrl: 'https://example.invalid/conversation-writing-proof',
     publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
   });
-  await runtime.researchRepository.setSchedule('recommendations', '2001-01-02T00:00:00.000Z');
+  await runtime.researchRepository.setSchedule('recommendations', '2001-01-01T00:00:00.000Z');
   const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
   const summary = await runtime.ports.research.runCycle({ now });
@@ -673,8 +675,6 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
   assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
-  assert.ok(aiCalls.every(call => call.model === '@cf/google/gemma-4-26b-a4b-it'),
-    'all live writing inference uses the model priced by the protected Gemma Neuron budget');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));
@@ -843,7 +843,9 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
     'a late :15 start must still target the next :45 wake, not :45:30 and the following hour');
   assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 2, 'a primary provider failure gets one bounded fallback');
+  assert.equal(aiCalls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(aiCalls[1].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
 });
 
@@ -876,7 +878,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 900, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 1_145, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1369,7 +1371,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 6766);
+  assert.equal(total.committed, 9267);
   assert.equal(total.remaining, 0);
 });
 
@@ -1461,7 +1463,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.equal(reservationEstimate, 46, 'a full-size Gemma conversation follow-up uses the model-priced reservation');
+  assert.equal(reservationEstimate, 84, 'a full-size GPT-OSS conversation follow-up uses the model-priced reservation');
   assert.ok(reservationEstimate * 2 <= 3_384,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
