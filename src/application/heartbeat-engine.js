@@ -479,9 +479,12 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
   const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
   if (draftAttempts !== 0 || technicalRetries !== 0 || recoveryAttempts !== 0 ||
       hasDraftArtifact || savedIntent) return false;
-  const recovered = transitionJob(candidate, 'queued', {
+  const queued = transitionJob(candidate, 'queued', {
     reason: 'scheduled-post-next-day-recovery-ready',
-    nextAttemptAt: null,
+    nextAttemptAt: null
+  });
+  const recovered = createJob({
+    ...queued,
     payload: {
       ...payload,
       postSlotRecoveryPending: true,
