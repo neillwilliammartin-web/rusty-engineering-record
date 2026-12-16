@@ -249,3 +249,27 @@ test('old Moltbook threads are filtered using the original post date', () => {
   });
   assert.deepEqual(selected, []);
 });
+
+
+test('Rusty self-improvement prefers a Moltbook thread over a newer generic RSS item', () => {
+  const [selected] = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'rss-newer', kind: 'rss-item', lane: 'rusty_self', title: 'Newer general agent article', publishedAt: '2026-12-08T11:59:00Z' },
+      { id: 'moltbook-thread', kind: 'discussion-candidate', subjectId: 'thread-1', title: 'A useful Moltbook agent discussion', sourceCreatedAt: '2026-12-08T10:00:00Z', createdAt: now }
+    ]
+  });
+  assert.equal(selected.id, 'moltbook-thread');
+});
+
+test('Rusty self-improvement falls back to RSS when no suitable Moltbook thread exists', () => {
+  const [selected] = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'rss-fallback', kind: 'rss-item', lane: 'rusty_self', title: 'Agent memory article', publishedAt: '2026-12-08T10:00:00Z' }
+    ]
+  });
+  assert.equal(selected.id, 'rss-fallback');
+});
