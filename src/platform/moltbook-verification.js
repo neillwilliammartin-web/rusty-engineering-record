@@ -1335,6 +1335,11 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  const rawChallenge = String(challengeText ?? '');
+  // A plus glyph between two separately named claws is vector addition, not
+  // proof that the forces share a direction, even when OCR mangles the units.
+  if (/and\\s*[+＋]/iu.test(rawChallenge) &&
+      (rawChallenge.match(/claw/giu) ?? []).length >= 2) return true;
   // A total made from two separately stated claw forces is vector addition or
   // subtraction. "Adds", "minus", and an OCR symbol do not establish whether
   // the forces share or oppose a direction. Hold until the challenge states it.
