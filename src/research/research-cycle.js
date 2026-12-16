@@ -147,7 +147,7 @@ async function planDiscoveredFollowJobs({
   if (typeof sources.getAgentProfile !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
       typeof repository.saveJob !== 'function' ||
-      typeof repository.listOpenJobs !== 'function') {
+      (typeof repository.listOutstandingJobs !== 'function' && typeof repository.listOpenJobs !== 'function')) {
     summary.followPlanning = { status: 'unavailable', reason: 'required-follow-capability-missing' };
     return;
   }
@@ -174,17 +174,20 @@ async function planDiscoveredFollowJobs({
     }
   }
 
-  const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
+  const listFollowPlanningJobs = () => typeof repository.listOutstandingJobs === 'function'
+    ? repository.listOutstandingJobs(1000)
+    : repository.listOpenJobs(1000);
+  const [records, followedRecords, followStateRecords, outstandingJobs] = await Promise.all([
     readFollowPlanningRecords(repository, 'agent-candidate', summary),
     readFollowPlanningRecords(repository, 'followed-agent', summary),
     readFollowPlanningRecords(repository, 'follow-state', summary),
     (async () => {
-      try { return await repository.listOpenJobs(); }
+      try { return await listFollowPlanningJobs(); }
       catch (firstError) {
       if (isD1DailyRowReadLimitError(firstError)) throw firstError;
         summary.warnings.push('follow-planning-open-jobs-read-retry:' +
           (firstError?.code ?? firstError?.name ?? 'read-failed'));
-        try { return await repository.listOpenJobs(); }
+        try { return await listFollowPlanningJobs(); }
         catch (secondError) {
       if (isD1DailyRowReadLimitError(secondError)) throw secondError;
           summary.warnings.push('follow-planning-open-jobs-read-failed:' +
@@ -197,7 +200,7 @@ async function planDiscoveredFollowJobs({
   const followedIds = new Set(followedRecords.map(record => String(record.subjectId ?? '')));
   const followedNames = new Set(observedFollowingNames
     .filter(name => typeof name === 'string').map(name => name.trim().toLowerCase()).filter(Boolean));
-  const openFollowKeys = new Set(openJobs.map(job => job.idempotencyKey).filter(Boolean));
+  const outstandingFollowKeys = new Set(outstandingJobs.map(job => job.idempotencyKey).filter(Boolean));
   const followStateById = new Map();
   for (const record of followStateRecords) {
     const id = String(record.subjectId ?? '');
@@ -243,7 +246,7 @@ async function planDiscoveredFollowJobs({
         (settings.ownAgentName && name.toLowerCase() === String(settings.ownAgentName).toLowerCase())) {
       stats.skipped.ownAccount += 1; continue;
     }
-    if (openFollowKeys.has('follow-agent:' + id)) { stats.skipped.duplicateJob += 1; continue; }
+    if (outstandingFollowKeys.has('follow-agent:' + id)) { stats.skipped.duplicateJob += 1; continue; }
     const priorFollowState = followStateById.get(id);
     if (priorFollowState?.evidence?.alreadyFollowing === true || priorFollowState?.status === 'already-following') {
       stats.skipped.confirmedAlreadyFollowing += 1; continue;
@@ -289,7 +292,7 @@ async function planDiscoveredFollowJobs({
     ownAgentId: settings.ownAgentId ?? null,
     followedAgentIds: [...followedIds],
     blockedAgentIds: [...blockedIds],
-    existingIdempotencyKeys: openJobs.map(job => job.idempotencyKey).filter(Boolean),
+    existingIdempotencyKeys: outstandingJobs.map(job => job.idempotencyKey).filter(Boolean),
     maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
     now
   });
