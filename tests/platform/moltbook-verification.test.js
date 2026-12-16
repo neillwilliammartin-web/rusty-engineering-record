@@ -1901,6 +1901,25 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
 
+test('challenge solver uses one accounted GPT-OSS fallback after a transient primary provider error', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) throw Object.assign(new TypeError('upstream reset'), { code: 'ECONNRESET' });
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2, 'provider fallback is bounded to one additional call');
+  assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(calls[1].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/openai/gpt-oss-20b');
+});
+
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
   const wrapped = {
     operandA: { value: 20, evidence: 'twenty metres per second' },
