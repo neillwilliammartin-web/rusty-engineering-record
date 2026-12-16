@@ -593,6 +593,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const scheduledAtMs = Date.parse(candidate.scheduledAt);
     if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs) continue;
     if (sameDayRecovery && nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
+    if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
     // One bounded recovery on the immediately following London day is safe
     // only while the original slot is less than 24 hours old. The existing
     // UTC daily post cap still applies before any public write.
