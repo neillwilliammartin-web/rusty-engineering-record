@@ -425,14 +425,20 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
-  } else if (outcomeSaved && submissionWasVerified && resolution.state !== 'visible') {
-    // Reconcile accepted, verified writes with read-only checks; never hold them for GET failures.
+  } else if (outcomeSaved && hasMoreChecks) {
+    // Readback is observation, never a gate on the next public contribution.
+    // Whether the original POST was accepted or timed out, keep its idempotency
+    // reservation and schedule GET-only reconciliation; never resubmit it here.
     updated = recreateJob(running, {
-      state: hasMoreChecks ? 'deferred' : 'completed',
-      reason: hasMoreChecks
+      state: 'deferred',
+      reason: submissionWasVerified
         ? 'submission-accepted-verification-passed-readback-pending'
-        : 'submission-accepted-public-visibility-unconfirmed',
-      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null,
+        : publicReadback === 'visible-unverified'
+          ? 'public-comment-visible-verification-pending'
+          : publicReadback === 'not-visible'
+            ? 'public-readback-not-confirmed'
+            : 'public-readback-unavailable',
+      nextAttemptAt,
       payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
     });
   } else {
@@ -561,6 +567,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   const todayLondon = getLondonDate(now);
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
+    'ai-post-ai-response-output-limited',
     'ai-post-writing-quality-rejected',
     'ai-post-draft-failed-validation'
   ]);
@@ -1477,10 +1484,10 @@ export async function runHeartbeat(input, ports) {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
-          // A single technical output-limit retry gets a larger completion
-          // budget; retrying with the same truncated 160-token ceiling cannot
-          // recover a draft that was cut off at finish_reason=length.
-          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
+          // The 09:45 production draft hit finish_reason=length at 320 tokens.
+          // Give the one technical retry enough room to finish without changing
+          // the editorial-repair allowance or creating another retry loop.
+          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 512 : 192,
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
           repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
@@ -2127,10 +2134,10 @@ export async function runHeartbeat(input, ports) {
       ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
     nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
   } else if (resolution.state === 'uncertain') {
-    // Do not retry the write. Schedule a later read-only verification pass.
+    // A readback outage or ambiguous transport must never hold up fresh comments.
+    // Defer this one idempotent action to GET-only reconciliation; never resend it.
+    state = 'deferred';
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
-    // Accepted plus verified is enough to finish submission; visibility stays unconfirmed.
-    if (acceptedAndVerified) state = 'deferred';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
     reason: captureDeferredJob ? captureDeferredJob.reason :
