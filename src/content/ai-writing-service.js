@@ -1607,6 +1607,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ...(resolvedModel === DEFAULT_WRITING_MODEL
           ? { max_completion_tokens: outputTokenLimit }
           : { max_tokens: outputTokenLimit }),
+        // GPT-OSS spends from the same max_tokens allowance on hidden reasoning.
+        // The default medium effort can consume the whole short-draft budget before
+        // returning any text. Keep Rusty's concise drafting lane on supported low effort.
+        ...(resolvedModel.startsWith('@cf/openai/gpt-oss-')
+          ? { reasoning_effort: 'low' }
+          : {}),
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
