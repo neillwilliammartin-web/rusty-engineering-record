@@ -1,7 +1,7 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
-import { buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -1185,7 +1185,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
       purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit), rejectedDraftText = '') => {
-      if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
+      if (kind !== 'comment' || repairAttempt >= EDITORIAL_SCORE_RULES.rewriteLimit || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
       const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
@@ -1211,7 +1211,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? typeof writingBrief?.instruction === 'string'
             ? briefText(writingBrief.instruction, 260)
             : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
-          : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
+          : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Write one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       let repairContext = cleanContext;
       try {
         const parsedContext = JSON.parse(cleanContext);
@@ -1232,7 +1232,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
-      if (kind !== 'post' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
+      if (kind !== 'post' || repairAttempt >= EDITORIAL_SCORE_RULES.rewriteLimit || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const instruction = 'This post is worth publishing, but it failed the independent completion and quality checks. Fix: ' +
         (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) +
@@ -1245,8 +1245,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           .replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, ' '))
         .slice(0, 4);
       const targetedRepairInstruction = failedEditorialCategories.length
-        ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') +
-          '; raise the overall score to at least 8/10 and preserve the approved premise.'
+        ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') + '. ' +
+          buildWritingLessonInstruction(reasons) +
+          ' Aim for at least 8/10 while preserving the approved premise and one-sentence format.'
         : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
