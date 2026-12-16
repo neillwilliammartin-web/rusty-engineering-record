@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
+  assert.equal(estimate, 289, 'the 12,000-character reservation uses the configured GPT-OSS 20B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -70,7 +70,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, '@cf/openai/gpt-oss-20b');
     assert.equal(input.max_completion_tokens, 256);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
@@ -931,7 +931,8 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence, max 25, with terminal punctuation/u);
+  assert.match(requests[0].messages[0].content, /silently check that it is complete.*does not repeat its opening word/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
