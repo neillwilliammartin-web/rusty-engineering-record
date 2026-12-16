@@ -1335,10 +1335,11 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (!source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
 
-  // Explicitly worded scalar operations are usable; a bare conjunction or
-  // OCR plus/minus symbol is not. OCR can collapse "adds" to "ads".
+  // Explicit scalar reductions and explicit scalar multipliers are usable.
+  // A bare "adds", conjunction, or OCR plus/minus symbol cannot establish
+  // whether two independently stated force vectors share a direction.
   const explicitScalarOperation =
-    /(?:adds?|ads?|added|adding|grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing|usestwoclaw|twoclaw|multipliesby|factorof)/u.test(source);
+    /(?:grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing|usestwoclaw|twoclaw|multipliesby|factorof)/u.test(source);
   if (explicitScalarOperation) return false;
 
   const clawMentions = (raw.match(/claw/giu) ?? []).length;
