@@ -2592,14 +2592,14 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
-test('fresh public comments run before a held thread-participation readback recovery', async () => {
+test('fresh public comments run before a held notification-reply readback recovery', async () => {
   const now = '2026-12-13T15:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
-  const recoveryId = 'old-readback-thread';
+  const recoveryId = 'old-readback-notification';
   const recoveryKey = 'thread-participation:old-readback-thread';
   const recoveryPayload = { threadId: 'old-readback-thread', commentText: 'The exact previously submitted comment.' };
   const recoveryIntent = createPublicActionIntent({
-    id: recoveryId, idempotencyKey: recoveryKey, kind: 'thread-participation',
+    id: recoveryId, idempotencyKey: recoveryKey, kind: 'notification-reply',
     sourceId: 'old-readback-thread', payload: recoveryPayload,
     createdAt: '2026-12-13T14:00:00.000Z'
   });
