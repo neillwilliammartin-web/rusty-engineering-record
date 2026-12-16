@@ -1464,10 +1464,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 84, 'a full-size GPT-OSS conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 3_384,
+  assert.ok(reservationEstimate * 2 <= 4_320,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 3_384);
+  assert.equal(budget.workingLimit, 4_320);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
@@ -1500,7 +1500,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
     ['aiCommunityComments', 2_178],
     ['aiCommunityCommentRepairs', 339],
     ['aiConversationReturns', 306],
-    ['aiInitialDiscussionComments', 1_210]
+    ['aiInitialDiscussionComments', 1_497]
   ];
   for (const [bucket, amount] of oldCommunityUsage) {
     database.prepare(`INSERT INTO rusty_usage_reservations
