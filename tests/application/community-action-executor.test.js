@@ -234,7 +234,7 @@ test('community executor propagates nested D1 exhaustion before any public actio
 });
 
 
-test('uncertain follow with unavailable readback is deferred to read-only recovery without blocking other work', async () => {
+test('uncertain follow with unavailable readback stays held without a false local-record failure', async () => {
   const now = '2026-12-16T01:16:49.928Z';
   const job = createJob({
     id: 'follow-job-uncertain-agent',
@@ -291,8 +291,8 @@ test('uncertain follow with unavailable readback is deferred to read-only recove
   });
 
   assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.status, 'deferred');
-  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.state, 'held');
   assert.equal(result.job.reason, 'public-readback-unavailable');
   assert.equal(result.followedRecordSaved, true, 'no success record is required before public confirmation');
   assert.equal(savedResearchRecords.length, 0, 'do not create a followed-agent record without authoritative visibility');
@@ -303,7 +303,7 @@ test('uncertain follow with unavailable readback is deferred to read-only recove
   assert.equal(result.outcomeSaved, true);
   assert.equal(result.publicWrites, 1);
   assert.equal(result.followsSent, 1);
-  assert.equal(updatedJobs.at(-1).state, 'deferred');
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
 
