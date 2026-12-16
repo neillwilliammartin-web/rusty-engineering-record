@@ -196,8 +196,8 @@ const variedComments = [
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
   const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
-  assert.ok(criticCalls.length > 0 && criticCalls.length <= 15, 'the critic runs only on eligible high-value drafts and stays inside its daily allocation');
-  assert.equal(calls.length, 83 + criticCalls.length, 'only eligible high-value drafts receive a second model call');
+  assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
+  assert.equal(calls.length, 83);
   assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
