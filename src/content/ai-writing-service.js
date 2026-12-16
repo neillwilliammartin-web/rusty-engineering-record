@@ -1705,16 +1705,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     };
     if (kind === 'recommendation') {
       // Scout and skeptic outputs are short labelled evidence notes, not final
-      // owner recommendations. The synthesizer and normal recommendation path
-      // retain the full six-section and minimum-length requirement.
+      // owner recommendations. Ordinary/final recommendations keep the
+      // original complete six-label, minimum-length check.
       const requiredLabels = stageOnly
         ? (purpose === 'research-scout'
           ? ['OPPORTUNITY', 'EVIDENCE', 'MEASURABLE TEST']
           : ['OBJECTION', 'RISK', 'FALSIFICATION TEST'])
         : ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
+      const upperText = text.toUpperCase();
       const labelledLines = text.split(/\r?\n/u).map(line => line.trim().toUpperCase());
-      const missingLabels = requiredLabels.filter(label =>
-        !labelledLines.some(line => line.startsWith(label + ':') && line.slice(label.length + 1).trim().length > 0));
+      const missingLabels = stageOnly
+        ? requiredLabels.filter(label =>
+            !labelledLines.some(line => line.startsWith(label + ':') && line.slice(label.length + 1).trim().length > 0))
+        : requiredLabels.filter(label => !upperText.includes(label));
       const minimumWords = stageOnly ? 12 : 45;
       if (wordCount < minimumWords || missingLabels.length) return {
         accepted: false,

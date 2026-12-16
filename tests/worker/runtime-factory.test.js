@@ -676,13 +676,21 @@ test('runtime wires due conversation returns through live thread reads and the N
     throw new Error(`unexpected fake read: ${value}`);
   };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    const callIndex = aiCalls.length;
     aiCalls.push({ model, input });
-    const prompt = input.messages.map(message => String(message.content ?? '')).join('\n');
-    const response = /opportunity scout/iu.test(prompt)
-      ? 'OPPORTUNITY: The retry records do not distinguish repeated causes.\nEVIDENCE: Independent read endpoints share the same safe transport fingerprint.\nMEASURABLE TEST: Compare labelled causes against offline nested-error fixtures.'
-      : /devil.?s advocate/iu.test(prompt)
-        ? 'OBJECTION: A shared fingerprint can still hide distinct upstream failures.\nRISK: Wrong labels could drive unnecessary retries.\nFALSIFICATION TEST: Compare every label with explicit source exception codes.'
-        : /independent chair and synthesizer/iu.test(prompt) ? '[SKIP]'
+    const scout = [
+      'OPPORTUNITY: The retry records do not distinguish repeated causes.',
+      'EVIDENCE: Independent read endpoints share the same safe transport fingerprint.',
+      'MEASURABLE TEST: Compare labelled causes against offline nested-error fixtures.'
+    ].join('\n');
+    const skeptic = [
+      'OBJECTION: A shared fingerprint can still hide distinct upstream failures.',
+      'RISK: Wrong labels could drive unnecessary retries.',
+      'FALSIFICATION TEST: Compare every label with explicit source exception codes.'
+    ].join('\n');
+    const response = callIndex === 1 ? scout
+      : callIndex === 2 ? skeptic
+        : callIndex === 3 ? '[SKIP]'
           : 'That is fair, but there is another side to it.';
     return { response, usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
