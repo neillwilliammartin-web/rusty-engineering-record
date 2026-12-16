@@ -1462,6 +1462,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? { inspiration: inspirationItems.slice(0, 1).map(item => ({
               kind: briefText(item?.kind, 20), guidance: briefText(item?.guidance, 24)
             })).filter(item => item.kind || item.guidance) } : {}),
+        ideaPromptPool: Array.isArray(compactBrief.ideaPromptPool)
+          ? compactBrief.ideaPromptPool.slice(0, 1).map(item => ({
+              category: briefText(item?.category, 24), guidance: briefText(item?.guidance, 24)
+            })).filter(item => item.category || item.guidance)
+          : [],
         ...(compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48).length
           ? { successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48) } : {}),
         ...(guard ? { recentStyleGuard: {
