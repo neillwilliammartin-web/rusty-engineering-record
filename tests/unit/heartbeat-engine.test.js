@@ -445,7 +445,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
   assert.equal(first.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(first.publicWrites, 1);
   assert.equal(submissions, 1);
-  assert.equal(h.ports.storage.outcomes[0].submissionEvidence.verified, true);
+  assert.equal(h.storage.outcomes.at(-1).submissionEvidence.verified, true, JSON.stringify(h.storage.outcomes.at(-1)));
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, false);
 
   h.clock.set('2026-12-07T12:30:00.000Z');
