@@ -12,7 +12,7 @@ const recommendation = {
 const source = {
   id: 'example',
   title: 'Agents need better recovery',
-  summary: 'A public discussion describes bounded retries, durable evidence and rollback after uncertain actions.',
+  summary: 'A'.repeat(500),
   url: recommendation.sourceUrl,
   publishedAt: recommendation.sourcePublishedAt,
   kind: 'discussion-candidate'
