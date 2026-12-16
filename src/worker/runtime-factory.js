@@ -259,7 +259,7 @@ export function createRustyWorkerRuntime(env, {
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
-  // the six-request remainder; they cannot consume discovery capacity.
+  // the five-request optional pool; they cannot consume discovery capacity.
   const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
     createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
