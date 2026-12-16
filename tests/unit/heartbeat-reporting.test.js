@@ -505,6 +505,14 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
   assert.equal(pipelineFailure.details.errorCode, 'RST-WRITE-001');
   assert.equal(pipelineFailure.details.errorCategory, 'writing-pipeline');
 
+  const workerStepPipelineFailure = createHeartbeatEvent({
+    id: 'worker-step-writing-pipeline-error', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:01.750Z', type: 'worker-step-finished',
+    description: 'Scheduled post drafting failed outside inference.',
+    details: { reason: 'ai-post-ai-writing-pipeline-error' }
+  });
+  assert.equal(workerStepPipelineFailure.details.errorCode, 'RST-WRITE-001');
+
   const safeHold = createHeartbeatEvent({
     id: 'safe-hold-not-error', heartbeatId: 'hb-error-catalogue',
     at: '2026-12-14T20:10:02.000Z', type: 'public-action-held',
