@@ -1342,7 +1342,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
-                text: briefText(item?.text, 52),
+                text: briefText(item?.text, 110),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
                 structureKey: briefText(item?.structureKey ?? item?.structure, 24),
