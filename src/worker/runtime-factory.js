@@ -16,6 +16,7 @@ import { createRssFeedReader } from '../research/rss-reader.js';
 import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -68,31 +69,56 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const AI_BUDGET_MODEL = DEFAULT_WRITING_MODEL;
+const AI_MODEL_ASSIGNMENT_KEYS = Object.freeze({
+  aiScheduledPosts: 'RUSTY_AI_MODEL_SCHEDULED_POSTS',
+  aiCommunityComments: 'RUSTY_AI_MODEL_COMMUNITY_COMMENTS',
+  aiCommunityCommentRepairs: 'RUSTY_AI_MODEL_COMMUNITY_REPAIRS',
+  aiConversationReturns: 'RUSTY_AI_MODEL_CONVERSATION_FOLLOWUPS',
+  aiInitialDiscussionComments: 'RUSTY_AI_MODEL_INITIAL_DISCUSSIONS',
+  aiNotificationReplies: 'RUSTY_AI_MODEL_NOTIFICATION_REPLIES',
+  aiVerificationChecks: 'RUSTY_AI_MODEL_VERIFICATION',
+  aiResearchRecommendations: 'RUSTY_AI_MODEL_RESEARCH'
+});
+
+export function resolveAiModelAssignments(env = {}) {
+  return Object.freeze(Object.fromEntries(Object.entries(AI_MODEL_ASSIGNMENT_KEYS).map(([bucket, key]) => {
+    const fallback = bucket === 'aiVerificationChecks' ? DEFAULT_CHALLENGE_SOLVER_MODEL : AI_BUDGET_MODEL;
+    const model = env[key] ?? fallback;
+    if (typeof model !== 'string' || !model.trim()) throw new TypeError(`AI model assignment ${key} is invalid`);
+    // Validate against the exact published-rate table before allowing the model into a live route.
+    estimateWritingReservation({ model, maxInputChars: 1, maxOutputTokens: 1 });
+    return [bucket, model];
+  })));
+}
 
 // These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
 // Each allocation is calculated from the actual model reservation formula,
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 15, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus two repair allowances each.
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 }, // Two bounded repairs for each of eighteen community comments.
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', calls: 15, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus two repair allowances each.
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 }, // Two bounded repairs for each of eighteen community comments.
   // Two follow-ups plus two bounded repairs each; keep the 384-token challenge solver protected.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 6, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_500, maxOutputTokens: 256 }, // Ten initial comments plus two bounded repairs each.
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 45, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus two bounded repairs each.
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', calls: 6, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', calls: 30, maxInputChars: 2_500, maxOutputTokens: 256 }, // Ten initial comments plus two bounded repairs each.
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', calls: 45, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus two bounded repairs each.
   // Each community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
   // Reserve one low-priority research recommendation separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: AI_BUDGET_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
-export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
-  if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI budget model is required');
+export function calculateAiDailyBudget(modelAssignments = resolveAiModelAssignments()) {
+  const assignments = typeof modelAssignments === 'string'
+    ? Object.fromEntries(AI_DAILY_WORKLOAD.map(item => [item.bucket, modelAssignments]))
+    : modelAssignments;
+  if (!assignments || typeof assignments !== 'object' || Array.isArray(assignments)) throw new TypeError('AI budget model assignments are required');
   const allocation = {};
   for (const item of AI_DAILY_WORKLOAD) {
+    const model = assignments[item.bucket] ?? AI_BUDGET_MODEL;
     allocation[item.bucket] = item.calls * estimateWritingReservation({
       model,
       maxInputChars: item.maxInputChars,
@@ -114,13 +140,11 @@ export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
   return Object.freeze({ ...allocation, aiCommunityWriting, workingLimit, safetyReserve });
 }
 
-const AI_DAILY_BUDGET = calculateAiDailyBudget();
-
-function createLimits() {
+function createLimits(aiDailyBudget) {
   return createLimitTable({
     aiNeurons: {
       dailyLimit: AI_FREE_DAILY_LIMIT,
-      workingLimit: AI_DAILY_BUDGET.workingLimit,
+      workingLimit: aiDailyBudget.workingLimit,
       emergencyReserve: AI_DAILY_BUDGET.safetyReserve
     },
     aiScheduledPosts: { dailyLimit: AI_DAILY_BUDGET.aiScheduledPosts, parent: 'aiNeurons' },
@@ -164,6 +188,8 @@ export function createRustyWorkerRuntime(env, {
       }
     : fetchImpl;
 
+  const modelAssignments = resolveAiModelAssignments(env);
+  const aiDailyBudget = calculateAiDailyBudget(modelAssignments);
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
   const agentId = requiredBinding(env.MOLTBOOK_AGENT_ID, 'MOLTBOOK_AGENT_ID is required');
@@ -225,7 +251,7 @@ export function createRustyWorkerRuntime(env, {
 
   const runtime = createD1HeartbeatRuntime({
     db: env.DB,
-    limits: createLimits(),
+    limits: createLimits(aiDailyBudget),
     clock,
     platform,
     communityActions,
@@ -238,9 +264,10 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
+    model: modelAssignments.aiVerificationChecks,
     maxInputChars: 2_200, maxOutputTokens: 384
   }) : null;
-  const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
+  const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, { model: modelAssignments.aiVerificationChecks });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: runtimeFetch,
@@ -271,7 +298,20 @@ export function createRustyWorkerRuntime(env, {
   });
 
   const aiWriting = env.AI && !draftNotificationReply
-    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL, maxOutputTokens: 512, enforceEditorialScore })
+    ? createAccountedAiWritingService({
+        ai: env.AI, repository: runtime.repository, clock,
+        model: modelAssignments.aiCommunityComments,
+        modelsByPurpose: {
+          'scheduled-post': modelAssignments.aiScheduledPosts,
+          'community-comment': modelAssignments.aiCommunityComments,
+          'community-comment-repair': modelAssignments.aiCommunityCommentRepairs,
+          'conversation-follow-up': modelAssignments.aiConversationReturns,
+          'initial-discussion-comment': modelAssignments.aiInitialDiscussionComments,
+          'notification-reply': modelAssignments.aiNotificationReplies,
+          'research-recommendation': modelAssignments.aiResearchRecommendations
+        },
+        maxOutputTokens: 512, enforceEditorialScore
+      })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
