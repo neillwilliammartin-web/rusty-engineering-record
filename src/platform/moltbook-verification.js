@@ -1366,7 +1366,8 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
   return !explicitForceChange && !explicitTorque &&
-    (source.match(/newtons?/gu) ?? []).length >= 2;
+    (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText) ||
+      (source.match(/newtons?/gu) ?? []).length >= 2);
 }
 
 function normalizeChallengeSolverOutput(value) {
