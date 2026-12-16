@@ -3046,7 +3046,8 @@ test('same-day scheduled-post recovery does not run after the bounded slot windo
     utcDateCount: 0
   }, { ...h.ports, writing });
   assert.equal(draftCalls, 0);
-  assert.equal(result.job.state, 'held');
+  assert.equal(held.state, 'held');
+  assert.equal(h.storage.jobs.length, 0);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 });
