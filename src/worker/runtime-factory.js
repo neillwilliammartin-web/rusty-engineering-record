@@ -275,19 +275,25 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
-  const originalSaveResearchRecord = runtime.researchRepository?.saveResearchRecord;
-  if (typeof originalSaveResearchRecord === 'function') {
-    runtime.researchRepository.saveResearchRecord = async (...args) => {
-      const saved = await originalSaveResearchRecord.apply(runtime.researchRepository, args);
-      const kind = args[0]?.kind;
-      if (['rss-item', 'research-observation', 'discussion-candidate'].includes(kind)) {
-        // A new research item saved in this isolate must be visible to the
-        // next draft; retain the per-isolate cache between writes, invalidate
-        // only when a new public-research source arrives.
-        sharedResearchRecordsPromise = null;
+  const baseResearchRepository = runtime.researchRepository;
+  if (baseResearchRepository && typeof baseResearchRepository.saveResearchRecord === 'function') {
+    // The D1 repository is immutable. Wrap it rather than mutating its methods;
+    // newly saved RSS/research must be visible to the next draft in this isolate.
+    runtime.researchRepository = new Proxy(baseResearchRepository, {
+      get(target, property, receiver) {
+        if (property === 'saveResearchRecord') {
+          return async (...args) => {
+            const saved = await target.saveResearchRecord(...args);
+            if (['rss-item', 'research-observation', 'discussion-candidate'].includes(args[0]?.kind)) {
+              sharedResearchRecordsPromise = null;
+            }
+            return saved;
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
       }
-      return saved;
-    };
+    });
   }
   let sharedWritingLessonsPromise;
   let sharedWritingPostExamplesPromise;
