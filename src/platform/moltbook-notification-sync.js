@@ -677,6 +677,7 @@ export function createMoltbookNotificationSynchronizer({
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
+        draftFailures: 0,
         expiredNotifications,
         expiredReplyJobs,
         draftLimitReached: false,
@@ -1425,6 +1426,7 @@ export function createMoltbookNotificationSynchronizer({
               failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
+            summary.draftFailures += 1;
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
             summary.pendingWork.push(held.resourceExhausted
               ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
