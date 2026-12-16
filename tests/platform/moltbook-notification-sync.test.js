@@ -486,7 +486,7 @@ test('notification inbox read failure preserves the bounded retry count', async 
   const failure = Object.assign(new Error('temporary network failure'), {
     code: 'CONNECTION_FAILED', failureCategory: 'network',
     endpoint: '/api/v1/notifications', retryAttempts: 2, fallbackHostTried: true,
-    transportErrorName: 'typeerror', transportErrorCode: 'ECONNRESET'
+    transportErrorName: 'typeerror', transportErrorCode: 'ECONNRESET', transportErrorFingerprint: 'deadbeef'
   });
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -504,7 +504,10 @@ test('notification inbox read failure preserves the bounded retry count', async 
   assert.equal(result.errorEndpoint, '/api/v1/notifications');
   assert.equal(result.notificationInboxTransportErrorName, 'typeerror');
   assert.equal(result.notificationInboxTransportErrorCode, 'ECONNRESET');
+  assert.equal(result.notificationInboxTransportErrorFingerprint, 'deadbeef');
   assert.equal(result.transportErrorName, 'typeerror');
+  assert.equal(result.transportErrorFingerprint, 'deadbeef');
+  assert.ok(result.warnings.some(warning => warning.includes('transportFingerprint=deadbeef')));
   assert.equal(result.transportErrorCode, 'ECONNRESET');
   assert.equal(repository.jobs.size, 0);
 });
@@ -2582,4 +2585,58 @@ test('notification reply drafting receives recent creative history and the deriv
   assert.ok(receivedBrief.recentStyleGuard.avoidFrames.includes('because-led explanation'));
   assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That bit about opening'));
+});
+
+
+test('provider rejection diagnostics are retained without storing raw provider messages', async () => {
+  const repository = makeRepository();
+  const now = '2026-12-16T02:30:00.000Z';
+  const diagnostics = {
+    failureClass: 'provider-failure',
+    failureStage: 'workers-ai-inference',
+    providerCode: 'upstream-error',
+    providerInvoked: true,
+    providerErrorName: 'TypeError',
+    providerHttpStatus: 503,
+    providerCauseCode: 'UND_ERR_SOCKET',
+    providerMessageClass: 'upstream-unavailable',
+    providerMessageFingerprint: 'deadbeef12345678',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it',
+    textReturned: false,
+    textCharacters: 0,
+    inputTokens: 42,
+    outputTokens: 0,
+    rawMessage: 'do not persist this raw provider message'
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-provider-diagnostics', comment_id: 'comment-provider-diagnostics' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-provider-diagnostics',
+          content: 'What is your take on this, mate?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-16T02:29:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return { accepted: false, reason: 'ai-provider-error', responseDiagnostics: diagnostics };
+    }
+  });
+
+  const result = await sync.sync();
+  const job = repository.jobs.get('notification-reply:comment-provider-diagnostics');
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(job.state, 'held');
+  assert.equal(job.payload.draftFailureReason, 'ai-provider-error');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerHttpStatus, 503);
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerCode, 'upstream-error');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerCauseCode, 'UND_ERR_SOCKET');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerMessageFingerprint, 'deadbeef12345678');
+  assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
 });

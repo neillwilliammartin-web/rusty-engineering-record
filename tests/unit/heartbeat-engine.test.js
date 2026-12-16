@@ -738,9 +738,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Pass at 7.5/10 or better; every category must score at least one.',
+    'Pass at 7/10 or better; every category must score at least one.',
     'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-    'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.'
+    'For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn in the final clause: a reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Make the punchline concrete and specific; do not substitute a bland observation or stock catchword. For a serious comment, use a clear grounded stance or useful challenge without forcing a joke.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -768,7 +768,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
     createdAt: now
   });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -840,7 +840,7 @@ test('post heartbeat holds safely when no fresh theme-matched idea exists', asyn
     scheduledAt: now, createdAt: now,
   });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -873,7 +873,7 @@ test('failed idea learning storage never repeats an already visible public post'
     scheduledAt: now, createdAt: now,
   });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -933,7 +933,7 @@ test('scheduled post is held rather than publishing a deterministic draft when t
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1528,7 +1528,7 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1580,7 +1580,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1641,7 +1641,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
     priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   }) });
@@ -1771,7 +1771,7 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1937,7 +1937,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
+test('scheduled post quality allows two bounded repair attempts across the AI writer and heartbeat retry', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -1952,7 +1952,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     'editorial-score-below-threshold'
   ];
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -2004,8 +2004,9 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   const first = await runPost(original, rejectedAfterInternalRepair);
   assert.equal(first.calls.length, 1);
   assert.equal(first.calls[0].repairAttempt, 0);
-  assert.equal(first.result.status, 'held', 'the writer has already used the single repair');
-  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(first.result.status, 'deferred', 'the final bounded repair is scheduled after the first repair');
+  assert.equal(first.result.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 2);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
@@ -2016,7 +2017,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     state: 'deferred',
     reason: 'ai-post-writing-quality-repair-retry',
     nextAttemptAt: now,
-    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
+    payload: { ...original.payload, postDraftAttemptCount: 2, postDraftQaFeedback: { errors } }
   });
   const rejectedWithoutInternalRepair = {
     ...rejectedAfterInternalRepair,
@@ -2024,10 +2025,10 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
   assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed repair must not start another internal repair');
+  assert.equal(second.calls[0].repairAttempt, 2, 'the resumed draft is the second and final bounded repair');
   assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 2);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 3);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
@@ -2153,7 +2154,7 @@ test('technical empty AI post response is persisted and deferred without editori
     scheduledAt: now, createdAt: now
   });
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -2878,7 +2879,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     });
     h.storage.listHeldJobs = async () => [held];
     const limits = createLimitTable({
-      aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+      aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
       aiCalls: { dailyLimit: null },
       ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
       notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -2922,16 +2923,16 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(draftCalls, 1, reason);
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
-    assert.equal(result.job.state, 'held', 'the one recovery attempt remains subject to the normal quality gate');
+    assert.equal(result.job.state, 'deferred', 'the final bounded repair remains within the original slot window');
+    assert.equal(result.job.reason, 'ai-post-writing-quality-repair-retry', reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, 1, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
+    assert.equal(result.job.nextAttemptAt, now, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
-      item.reason === (reason === 'ai-post-ai-provider-error'
-        ? 'scheduled-post-provider-recovery-ready'
-        : 'scheduled-post-quality-recovery-ready')), reason);
+      item.state === 'deferred' && item.reason === 'ai-post-writing-quality-repair-retry'), reason);
     assert.equal(h.storage.intents.length, 0, reason);
     assert.equal(h.platform.writes.length, 0, reason);
   }

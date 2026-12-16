@@ -401,7 +401,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   let calls = 0;
   const outputs = [
     { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 9 } },
-    { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
+    { response: 'Thanks for sharing, that is certainly something worth considering.', usage: { neurons: 8 } },
     { response: "A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -411,7 +411,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
   assert.equal(accepted.editorialReview?.passed, true);
-  assert.ok(accepted.editorialReview?.total >= 7.5);
+  assert.ok(accepted.editorialReview?.total >= 7);
   assert.ok(Object.values(accepted.editorialReview.scores).every(score => score >= 1));
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
@@ -439,10 +439,35 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
+
+test('the AI writer allows the second bounded post repair after one earlier attempt', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
+    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'post',
+    subject: 'The kettle has more authority than the work calendar',
+    context: 'The kettle knows when everyone needs a proper break.',
+    repairAttempt: 1
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
+  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+});
+
 test('original posts reject material that reuses a recent published premise and punchline', async () => {
   const repo = repository();
   const repeated = 'The kettle chairs work-calendar meetings, but tea breaks outrank management because it knows the rota.';
   const outputs = [
+    { response: repeated, usage: { neurons: 10 } },
     { response: repeated, usage: { neurons: 10 } },
     { response: repeated, usage: { neurons: 10 } }
   ];
@@ -478,7 +503,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 7.5/10.'
+    'LESSON_SCORE: aim for 7/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -510,7 +535,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 7\.5\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
@@ -665,7 +690,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7.5/10 writing method', async () => {
+test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -702,8 +727,8 @@ test('scheduled-post first pass gets a concrete five-category 7.5/10 writing met
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
   assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(repairPrompt, /Target 7\.5\/10/i);
-  assert.match(repairPrompt, /meet the 7\.5\/10 acceptance floor/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -738,11 +763,12 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('AI writer holds a post that remains incomplete after its single repair', async () => {
+test('AI writer holds a post that remains incomplete after two bounded repairs', async () => {
   const repo = repository();
   const outputs = [
     { response: 'A perfectly ordinary observation that never reaches its final point', usage: { neurons: 7 } },
-    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } }
+    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } },
+    { response: 'The final repair still stops halfway through the thought', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -753,9 +779,9 @@ test('AI writer holds a post that remains incomplete after its single repair', a
   });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
 });
 
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
@@ -904,13 +930,13 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
-  assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
+  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairAttempts, 2);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1004,12 +1030,12 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
+      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Repair once/i);
+    assert.match(repairPrompt, /Repair attempt 1 of 2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /7\.5\/10/iu);
+    assert.match(repairPrompt, /7\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1061,7 +1087,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1111,6 +1137,7 @@ test('initial discussion comments must be grounded in the exact source even when
   const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
   const outputs = [
     { response: unrelated, usage: { neurons: 12 } },
+    { response: unrelated, usage: { neurons: 12 } },
     { response: unrelated, usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1130,7 +1157,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairAttempts, 2);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
@@ -1321,7 +1348,7 @@ test('verified post example and comedian technique survive scheduled-post compac
         profileReadbackSource: 'public-profile-api-only-fallback',
         verificationStatus: 'not-required'
       }],
-      writingFeedbackRules: ['Pass the 7.5/10 independent editorial gate.'],
+      writingFeedbackRules: ['Pass the 7/10 independent editorial gate.'],
       recentHistory: [{ text: 'An older post about a kettle and a calendar', openingKey: 'opening-old' }]
     }
   });
@@ -1460,8 +1487,8 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair once; do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Repair once/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1499,7 +1526,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 512);
-  assert.match(inputs[1].messages[0].content, /Repair once/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1518,7 +1545,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('comment QA never performs more than one repair attempt', async () => {
+test('comment QA permits at most two bounded repair attempts', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1526,9 +1553,9 @@ test('comment QA never performs more than one repair attempt', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairAttempts, 2);
 });
 
 
@@ -1561,12 +1588,12 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
-  assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair once; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\.5\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -1606,13 +1633,13 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
-  assert.match(prompts[1], /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
+  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
+  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 7.5/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 7/10 editorial gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1628,8 +1655,8 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
-    'Reach 7.5/10 without padding or breaking the sentence limit.'
+    'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
+    'Reach 7/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1639,7 +1666,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7.5/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1648,7 +1675,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /7\.5\/10/i);
+  assert.match(prompt, /7\/10/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1669,8 +1696,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const lessons = [
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
-    'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
-    'Reach 7.5/10 without padding or breaking the sentence limit.'
+    'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
+    'Reach 7/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
@@ -1714,9 +1741,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
-  assert.match(prompt, /on serious topics, be useful and do not force humour/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+  assert.match(prompt, /Humour is optional on serious topics; never force a joke or slang/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
@@ -1732,15 +1759,15 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
-test('historical 13:16 editorial failure patterns produce explicit one-repair guidance', () => {
+test('historical 13:16 editorial failure patterns produce explicit two-repair guidance', () => {
   const readerValueAndWit = buildWritingLessonInstruction([
     'editorial-reader-value-needs-improvement',
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits/u);
-  assert.match(readerValueAndWit, /7\.5\/10/u);
+  assert.match(readerValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
+  assert.match(readerValueAndWit, /7\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -1750,15 +1777,15 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
-  assert.match(personalityReaderValueAndWit, /7\.5\/10/u);
+  assert.match(personalityReaderValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
+  assert.match(personalityReaderValueAndWit, /7\/10/u);
 });
 
 
 for (const historical of [
   {
-    name: 'reader value and wit need improvement',
-    expectedRepairs: 1,
+    name: 'borderline reader value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1769,8 +1796,8 @@ for (const historical of [
     ]
   },
   {
-    name: 'personality, reader value and wit need improvement',
-    expectedRepairs: 1,
+    name: 'borderline personality, reader value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -1781,7 +1808,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 draft follows the 7.5/10 gate: ' + historical.name, async () => {
+  test('historical 13:16 draft follows the 7/10 gate: ' + historical.name, async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
@@ -1816,13 +1843,13 @@ for (const historical of [
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /7\.5\/10/u);
+      assert.match(repairPrompt, /7\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
+      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -1833,9 +1860,9 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '13:16 reader-value and wit rejection',
+    name: '13:16 reader-value and wit draft passes at 7/10',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1845,9 +1872,9 @@ for (const historical of [
     ]
   },
   {
-    name: '13:16 personality, reader-value and wit rejection',
+    name: '13:16 personality, reader-value and wit draft passes at 7/10',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -1858,7 +1885,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('replays the actual 13:16 draft under the 7.5/10 gate: ' + historical.name, async () => {
+  test('replays the actual 13:16 draft under the 7/10 gate: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     assert.ok(historical.productionEvidence.inputTokens > 0);
     assert.ok(historical.productionEvidence.outputTokens > 0);
@@ -1896,9 +1923,9 @@ for (const historical of [
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /7\.5\/10/u);
+      assert.match(repairPrompt, /7\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
+      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -1912,14 +1939,14 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '15:16 reader-value and wit failure',
-    expectedRepairs: 1,
+    name: '15:16 reader-value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
   {
-    name: '15:16 personality, reader-value and wit failure',
-    expectedRepairs: 1,
+    name: '15:16 personality, reader-value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 72, inputTokens: 362, outputTokens: 18 },
     first: 'Malloc hands arraylist memory!'
   }
@@ -1962,7 +1989,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
+    assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);

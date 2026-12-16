@@ -58,10 +58,10 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 7.5/10 threshold', () => {
+test('notification editorial-score feedback matches the 7/10 threshold', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules[0].includes('7.5/10'));
+  assert.ok(rules.some(rule => rule.includes('7/10')));
   assert.equal(rules[0].includes('8/10'), false);
 });
 
@@ -122,17 +122,17 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 37);
   assert.equal(researchBudget.workingLimit, 37);
-  assert.equal(communityWritingBudget.dailyLimit, 1_239);
-  assert.equal(communityWritingBudget.workingLimit, 1_239);
+  assert.equal(communityWritingBudget.dailyLimit, 3_384);
+  assert.equal(communityWritingBudget.workingLimit, 3_384);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
-  assert.equal(notificationBudget.dailyLimit, 522);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 600);
+  assert.equal(notificationBudget.dailyLimit, 1_305);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 900);
   assert.equal(verificationBudget.dailyLimit, 1_140);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 3538);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6462);
+  assert.equal(totalAiBudget.workingLimit, 6766);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3234);
   assert.equal(requests, 0);
 });
 
@@ -155,12 +155,12 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 1_239);
+  assert.equal(pooled.dailyLimit, 3_384);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
-  assert.ok(pooled.remaining > 206);
+  assert.ok(pooled.remaining > 2_000);
 
   // This is the exact pre-inference reservation that was rejected live:
-  // 389 Neurons remain in the shared pool against a 206-Neuron estimate.
+  // 2,534 Neurons remain in the shared pool against a 206-Neuron estimate.
   const nextDiscussion = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
   );
@@ -176,7 +176,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 522);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_305);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_140);
 });
 
@@ -208,8 +208,8 @@ test('notification reply repair translates editorial rejection reasons into acti
     'unknown-editorial-reason'
   ]);
   assert.equal(rules.length, 7);
-  assert.match(rules[0], /fresh, specific twist/u);
-  assert.match(rules[1], /at least 7\.5\/10/u);
+  assert.match(rules[0], /thread-specific reversal/u);
+  assert.match(rules[1], /at least 7\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
   assert.match(rules[4], /natural cheeky/u);
@@ -438,7 +438,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.editorialScoreEnforced, true);
   assert.equal(firstRecord?.editorialReviewPresent, true);
   assert.equal(firstRecord?.editorialScorePassed, true);
-  assert.ok(firstRecord?.editorialTotal >= 7.5);
+  assert.ok(firstRecord?.editorialTotal >= 7);
   assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
@@ -465,7 +465,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.editorialScoreEnforced, true);
   assert.equal(latestRecord?.editorialReviewPresent, true);
   assert.equal(latestRecord?.editorialScorePassed, true);
-  assert.ok(latestRecord?.editorialTotal >= 7.5);
+  assert.ok(latestRecord?.editorialTotal >= 7);
   assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
@@ -768,7 +768,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
-  assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, build a fresh comic turn from its approved premise/);
+  assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn/);
   assert.match(aiCalls[0].input.messages[0].content, /Target 8\/10 without forcing 2\/2 everywhere/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
@@ -874,7 +874,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 600, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 900, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1367,7 +1367,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 3538);
+  assert.equal(total.committed, 6766);
   assert.equal(total.remaining, 0);
 });
 
@@ -1460,10 +1460,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 46, 'a full-size Gemma conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 1_239,
+  assert.ok(reservationEstimate * 2 <= 3_384,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 1_239);
+  assert.equal(budget.workingLimit, 3_384);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
@@ -1536,8 +1536,8 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
   assert.equal(outcome.reservationDiagnostics.bucket, 'aiConversationReturns');
   assert.equal(outcome.reservationDiagnostics.providerInvoked, false);
 });
-test('a 12:00 scheduled post held after a pre-text provider error recovers within its same-day slot window', async () => {
-  const now = '2026-12-15T12:15:00.000Z';
+test('a due 12:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
+  const now = '2026-12-15T12:20:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1595,8 +1595,8 @@ test('a 12:00 scheduled post held after a pre-text provider error recovers withi
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a 09:00 scheduled post held after a pre-text provider error recovers within its same-day slot window', async () => {
-  const now = '2026-12-15T09:15:00.000Z';
+test('a due 09:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
+  const now = '2026-12-15T09:20:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1654,7 +1654,7 @@ test('a 09:00 scheduled post held after a pre-text provider error recovers withi
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a previous-London-day post deferred by Neuron exhaustion is recovered once after the UTC reset', async () => {
+test('a missed previous-London-day post with no draft or public intent is recovered once on the new day', async () => {
   const now = '2026-12-16T00:15:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {

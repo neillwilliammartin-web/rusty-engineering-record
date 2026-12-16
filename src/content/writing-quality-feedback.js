@@ -21,7 +21,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-below-minimum': 'Use a distinctive, thread-specific observation, dry turn or fair challenge when it fits; never force a joke.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
-  'editorial-score-below-threshold': 'Meet the 7.5/10 acceptance floor and improve every failed category without padding or breaking the sentence limit.',
+  'editorial-score-below-threshold': 'Meet the 7/10 acceptance floor and improve every failed category without padding or breaking the sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
