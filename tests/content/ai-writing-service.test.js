@@ -1896,7 +1896,7 @@ for (const historical of [
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /8\/10/u);
+      assert.match(repairPrompt, /7\.5\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /distinctive dry observation|absurdly specific comparison|fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
