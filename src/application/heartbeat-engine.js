@@ -516,6 +516,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
     ...queued,
     payload: {
       ...payload,
+      postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
       postSlotRecoveryPending: true,
       postSlotRecoveryReadyAt: now,
       postSlotRecoveryAttemptCount: 1
