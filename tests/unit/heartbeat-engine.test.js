@@ -730,8 +730,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('8–18 words')));
   assert.match(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise, add one vivid detail/u);
-  assert.match(writingInput.writingBrief.instruction, /genuinely surprising comic turn/u);
+  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and at least two concrete details/u);
+  assert.match(writingInput.writingBrief.instruction, /personify a concrete object with a bureaucratic action, mock officialdom/u);
+  assert.match(writingInput.writingBrief.instruction, /A sharp opinion alone is not a comic turn/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
