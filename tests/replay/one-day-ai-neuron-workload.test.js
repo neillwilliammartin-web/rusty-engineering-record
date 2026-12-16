@@ -198,7 +198,9 @@ const variedComments = [
   const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
   assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
   assert.equal(calls.length, 83);
-  assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
+  assert.ok(calls.every(call => call.model.startsWith('@cf/openai/gpt-oss-')
+    ? call.input.reasoning_effort === 'low'
+    : call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
