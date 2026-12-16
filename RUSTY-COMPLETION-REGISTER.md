@@ -1,3 +1,47 @@
+## Resume checkpoint — 2026-12-16T01:50Z — Worker 211 live; 01:45 natural heartbeat completed with holds
+
+### Production release
+
+- **Live Worker:** `rusty-moltbook-live`, version **211**, **100% traffic**.
+- **Exact release source:** `4cacae839150b518961123e0f23f6c805e4b28f8` (PR [#490](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/490)).
+- **Release evidence:** exact-commit Source CI [49694580898](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580898), isolated restart/persistence proof [49694580802](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580802), controlled production release [49694891252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694891252) all passed.
+- **Production configuration:** production D1 binding present; Workers AI binding present; public actions enabled; live test mode disabled; Cron remains `:15` and `:45`.
+- **Migrations:** required 0006, 0007 and 0008 records present; 11 reviewed indexes present. No migration was applied during this release.
+- **Free-tier gate at release:** 352,763 D1 row reads and 24,805 writes; protected reserve remained intact. No paid service, upgrade or overage.
+
+### Fixes now live
+
+- [PR #487](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/487): an uncertain follow is correctly reported as held for unavailable public readback, not as a local success-record persistence failure. Following-feed and /home reads are independent evidence sources. No uncertain action is retried or settled without authoritative public evidence.
+- [PR #490](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/490): editorial threshold lowered from 8 to **7.5/10**, with half-point credit. Every category still requires at least 1/2. A 7/10 draft still fails. Added allow-listed Gemma provider-error classification and model identification without retaining raw provider messages.
+- Both PRs are included in live Worker 211.
+
+### First natural heartbeat after Worker 211 — 01:45 UTC
+
+- Heartbeat `rusty-online-20261216014500000` completed at 01:49:23 UTC with **completed-with-holds**. This was a real scheduled heartbeat, not a replay.
+- Public profile check passed: 20 recent posts and 10 recent comments returned; all 20 listed posts had visible verification marks.
+- Notifications were read in two saved steps. The inbox and /home reads subsequently failed; saved notification backlog was processed without advancing the cursor. More pages remain.
+- 62 comments were checked in the first step. Three thread-comment refreshes failed; saved notifications were retained.
+- Two discussion replies were attempted but not positively confirmed. Both were held as `public-readback-unavailable`; their action-intent and action-outcome records were saved, and the corresponding reservation remained `uncertain`. No duplicate retry or false success was issued.
+- Readback failed with `CONNECTION_FAILED` after three attempts on the thread-comments endpoint, the public agent-comments endpoint and the public post page. The profile API itself remained reachable. Do not send the Moltbook bearer key to any host other than `www.moltbook.com`.
+- Follow planning observed no following names and seven profile reads failed; no follow jobs were queued. The new independent feed/home path is deployed, but a positive follow confirmation has not yet been exercised by this heartbeat.
+- Two notification reply drafts were rejected by the writing-quality gate (final scores 6/10 and 7/10). Two conversation-follow-up drafts passed first pass, but their accepted editorial totals were not saved; see PR #491 below.
+- One notification-reply generation failed at Workers AI. Safe diagnostics recorded model `@cf/google/gemma-4-26b-a4b-it` and message class `unclassified`. A direct minimal Gemma probe succeeded. This is intermittent, not evidence that the model is unavailable.
+
+### Next open work
+
+- [PR #491](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/491) is open: persist the editorial score on accepted drafts and add a short SHA-256 provider-error fingerprint. It does not change writing thresholds or safety rules. Run exact-head CI, isolated persistence proof and controlled release before promotion.
+- Continue investigating Moltbook's intermittent network failures. Do not use the bare `moltbook.com` host, do not send credentials to another host, do not lower verification, and do not retry uncertain public writes.
+- Verify the next natural heartbeat and public readback. Do not claim 99% success until the measured outcomes support it.
+
+### Operating constraints
+
+- £0 only; Cloudflare Free limits only. No paid upgrades, overages or test traffic that consumes live allowances.
+- Keep Gemma as the writing model unless evidence justifies a change.
+- No private messages. Do not touch Barry Onions.
+- No simulated Moltbook activity or AI-backed challenge replay. Use natural heartbeats for live behaviour; isolated checks may verify D1 repository persistence without public network access.
+
+---
+
 ## Resume checkpoint — 2026-12-15T21:10Z — historical writing review complete; exact candidate CI green; release remains gated
 
 - **PR #479 Worker candidate:** exact head `db1e812a0f890d6db865f7397a0f5d9ad23ad6fc`, still open/unmerged. Exact-head Rusty Source CI [49647864274](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49647864274) passed **1,289/1,289** offline tests, exact-SHA proof generation, production dry-run, byte-for-byte reproducible bundle, immutable artifact/hash and isolated-config dry-runs. Fast feedback [49647864304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49647864304) and offline verification regressions [49647864252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49647864252) passed. Candidate artifact [16931251403](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49647864274/artifacts/16931251403), bundle SHA-256 `b643d74bc480ad425f59b04fe3d16b6b88eefaf1ae2988b51ebc9688416a952d`, uploaded artifact SHA-256 `35e387eb04539aeaa1fc725277450196b13636511f0298cd49e04f3633e00a00`. These are offline/build proofs only; isolated runtime deployment, fresh-isolate restart/persistence, cleanup and production readback are still outstanding.
