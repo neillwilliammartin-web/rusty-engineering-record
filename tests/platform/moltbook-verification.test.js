@@ -2382,7 +2382,7 @@ test('accepts uniquely wrapped unknown numeric leaves only when the captured spe
 });
 
 test('uniquely wrapped values do not bypass the ambiguous live force-direction hold', async () => {
-  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const structured = {
     operandA: { parsed_magnitude: '35', unit: 'newtons' },
     operandB: { computed_quantity: '12', unit: 'newtons' },
