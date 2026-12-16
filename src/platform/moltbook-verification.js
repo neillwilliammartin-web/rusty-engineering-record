@@ -2453,13 +2453,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       !(hasUsableOperands && hasUsableOperator && hasUsableConfidence && hasGroundedEvidence);
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
-    const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence);
+    const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
+      !hasUsableOperands || !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
     if (!usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
-      // Truncated JSON, missing confidence and provider error envelopes are
-      // retried once with the separately-accounted fallback. Missing source
-      // operands can still be recovered locally from exact quoted evidence;
-      // ambiguous but well-formed interpretations remain fail-closed.
+      // Truncated JSON, malformed operands, missing confidence or ungrounded
+      // evidence get one independent, separately-accounted fallback parse.
+      // Well-formed but semantically ambiguous challenges remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, {
         model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true
       });
