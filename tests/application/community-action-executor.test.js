@@ -307,7 +307,7 @@ test('uncertain follow with unavailable readback stays held without a false loca
 });
 
 
-test('accepted and explicitly verified comment defers only readback, not the comment queue', async () => {
+test('accepted and explicitly verified thread comment defers only readback, not the comment queue', async () => {
   const now = '2026-12-16T10:00:00.000Z';
   const job = createJob({
     id: 'notification-reply-accepted-readback-pending',
@@ -315,9 +315,9 @@ test('accepted and explicitly verified comment defers only readback, not the com
     priority: 3,
     state: 'queued',
     reason: 'reply to a notification',
-    kind: 'notification-reply',
+    kind: 'thread-participation',
     sourceId: 'thread-verified-1',
-    payload: { text: 'A useful, verified reply.' },
+    payload: { threadId: 'thread-verified-1', commentText: 'A useful, verified reply.' },
     scheduledAt: now,
     createdAt: now
   });
@@ -330,8 +330,12 @@ test('accepted and explicitly verified comment defers only readback, not the com
     async updateJob(updated) { updatedJobs.push(updated); return true; },
     async reserveCommunityAction({ idempotencyKey }) { return { ok: true, reservation: { idempotencyKey } }; },
     async markCommunityActionUncertain(key) { uncertainReservations.push(key); return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
     async settleCommunityAction() { throw new Error('readback-pending writes must not be marked publicly visible'); },
-    async releaseCommunityAction() { throw new Error('accepted writes must not be released for resubmission'); }
+    async releaseCommunityAction() { throw new Error('accepted writes must not be released for resubmission'); },
+    async saveResearchRecord() { return true; }
   };
   const communityActions = {
     async submit() {
