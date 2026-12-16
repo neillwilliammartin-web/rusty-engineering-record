@@ -73,9 +73,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 7_130);
-  assert.equal(budget.safetyReserve, 2_870);
-  assert.equal(calculateAiDailyBudget().workingLimit, 7_825,
+  assert.equal(budget.workingLimit, 7_220);
+  assert.equal(budget.safetyReserve, 2_780);
+  assert.equal(calculateAiDailyBudget().workingLimit, 7_915,
     'the selected specialist mix prices every first-draft and repair lane independently');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -155,14 +155,14 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_235);
   assert.equal(verificationBudget.dailyLimit, 1_515);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 7825);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2175);
+  assert.equal(totalAiBudget.workingLimit, 7915);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2085);
   assert.equal(requests, 0);
 });
 
@@ -910,7 +910,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 1_145, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 1_235, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1404,7 +1404,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 7825);
+  assert.equal(total.committed, 7915);
   assert.equal(total.remaining, 0);
 });
 
