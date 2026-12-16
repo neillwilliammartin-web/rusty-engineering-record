@@ -897,6 +897,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1 || aiTimeoutMs > 90_000) throw new TypeError('AI timeout must be between 1 and 90000 milliseconds');
   const reservationEstimate = estimateWritingReservation({ model, maxInputChars, maxOutputTokens });
 
+  async function settleReservedUsage(reservationId, actual, options) {
+    try {
+      return await repository.settleUsage(reservationId, actual, options);
+    } catch (cause) {
+      const error = new Error('AI usage settlement failed');
+      error.name = 'AiUsageSettlementError';
+      error.code = 'AI_USAGE_SETTLEMENT_FAILED';
+      error.stage = 'usage-settlement';
+      error.cause = cause;
+      throw error;
+    }
+  }
+
   async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
@@ -1525,7 +1538,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         await persistDailyAiQuotaLock(repository, clock.now(), model);
       }
       // The request may have consumed compute even if the response was lost.
-      await repository.settleUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
+      await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
       return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
@@ -1535,7 +1548,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
       await persistDailyAiQuotaLock(repository, clock.now(), model);
     }
-    await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
+    await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     if (responseDiagnostics.failureClass === 'provider-error') return {
       accepted: false,
       reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
