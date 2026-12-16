@@ -58,6 +58,13 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
 
+test('notification editorial-score feedback matches the 7.5/10 threshold', () => {
+  const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
+  assert.equal(rules.length, 1);
+  assert.ok(rules[0].includes('7.5/10'));
+  assert.equal(rules[0].includes('8/10'), false);
+});
+
 test('runtime builder requires the Moltbook key and account identity', () => {
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_API_KEY: '' })), /MOLTBOOK_API_KEY is required/);
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_NAME: '' })), /MOLTBOOK_AGENT_NAME is required/);
@@ -336,7 +343,8 @@ test('runtime persists a safe provider failure category without storing the raw 
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T19:47:00.000Z' }
+    clock: { now: () => '2026-12-14T19:47:00.000Z' },
+    enforceEditorialScore: true
   });
 
   const result = await runtime.writing.draftComment({
@@ -354,6 +362,10 @@ test('runtime persists a safe provider failure category without storing the raw 
   const outcome = records.find(record => record.purpose === 'community-comment');
   assert.ok(outcome, 'the failed attempt is recorded');
   assert.equal(outcome.responseDiagnostics.providerCode, 'upstream-unavailable');
+  assert.equal(outcome.editorialScoreEnforced, true);
+  assert.equal(outcome.editorialReviewPresent, false);
+  assert.equal(outcome.editorialScorePassed, false);
+  assert.equal(outcome.sloPass, false);
   assert.match(outcome.responseDiagnostics.providerMessageFingerprint, /^[a-f0-9]{16}$/u);
   assert.equal(JSON.stringify(outcome).includes('private provider trace'), false,
     'raw provider messages must not be persisted');
@@ -421,6 +433,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
+  assert.equal(firstRecord?.editorialScoreEnforced, true);
+  assert.equal(firstRecord?.editorialReviewPresent, true);
+  assert.equal(firstRecord?.editorialScorePassed, true);
   assert.ok(firstRecord?.editorialTotal >= 7.5);
   assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
   assert.equal(firstRecord?.firstPass, true);
@@ -445,6 +460,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
+  assert.equal(latestRecord?.editorialScoreEnforced, true);
+  assert.equal(latestRecord?.editorialReviewPresent, true);
+  assert.equal(latestRecord?.editorialScorePassed, true);
   assert.ok(latestRecord?.editorialTotal >= 7.5);
   assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');

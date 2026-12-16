@@ -48,7 +48,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge that fits this exact comment; avoid bland agreement and forced Cockney.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
-  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10, without padding or breaking the one-sentence limit.',
+  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 7.5/10, without padding or breaking the one-sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
@@ -485,16 +485,31 @@ function actionableWritingLessonReasons(reasons, contentType) {
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
     const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
+    const editorialReview = result?.editorialReview ??
+      result?.draftDiagnostics?.editorialReview ??
+      result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const editorialScoreEnforced = enforceEditorialScore && ['comment', 'post'].includes(kind);
+    const editorialReviewPresent = Boolean(editorialReview &&
+      Number.isFinite(editorialReview.total) &&
+      editorialReview.scores && typeof editorialReview.scores === 'object');
+    const editorialScorePassed = editorialReviewPresent && editorialReview.passed === true;
     const reliability = classifyWritingDraftOutcome(result, kind);
+    const unscoredAccepted = editorialScoreEnforced && result?.accepted === true && !editorialScorePassed;
+    const effectiveReliability = unscoredAccepted ? {
+      ...reliability,
+      outcomeClass: 'unscored-accepted',
+      qualityCheckCompleted: false,
+      qualityCheckPassed: false,
+      sloPass: false,
+      sloFirstPass: false,
+      sloRepairedPass: false
+    } : reliability;
     const {
       candidateProduced, outcomeClass, qualityCheckCompleted,
       qualityCheckPassed, sloEligible, sloPass, sloFirstPass, sloRepairedPass,
       sloTargetPercent,
       sloFirstPassTargetPercent, sloVersion
-    } = reliability;
-    const editorialReview = result?.editorialReview ??
-      result?.draftDiagnostics?.editorialReview ??
-      result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    } = effectiveReliability;
     const editorialScores = editorialReview?.scores && typeof editorialReview.scores === 'object'
       ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
           .filter(key => Number.isFinite(editorialReview.scores[key]))
@@ -511,7 +526,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const record = {
       id: 'writing-draft-outcome:' + kind + ':' + crypto.randomUUID(),
       kind: 'writing-draft-outcome', lane: 'writing-quality', subjectId: null,
-      createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
+      createdAt, status: result?.accepted === true && !unscoredAccepted ? 'accepted' : 'rejected',
       outcomeClass,
       sloVersion,
       sloTargetPercent,
@@ -523,6 +538,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       qualityCheckCompleted,
       qualityCheckPassed,
       candidateProduced,
+      editorialScoreEnforced,
+      editorialReviewPresent,
+      editorialScorePassed,
       contentType: kind, purpose: input.purpose ?? lane,
       ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
         ? {
@@ -530,12 +548,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
             openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80)
           } : {}),
       attemptCount: candidateProduced ? repairAttempts + 1 : 0,
-      firstPass: result?.accepted === true && repairAttempts === 0,
-      finalPass: result?.accepted === true,
+      firstPass: result?.accepted === true && !unscoredAccepted && repairAttempts === 0,
+      finalPass: result?.accepted === true && !unscoredAccepted,
       repairAttempted: repairAttempts > 0,
       repairAttempts,
       firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 100) : null,
-      rejection: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
+      rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
       editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
       editorialScores,
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
