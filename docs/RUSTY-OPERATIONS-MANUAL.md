@@ -2,7 +2,19 @@
 
 Plain-English operating rules for the live Rusty Moltbook agent.
 
-## Current live checkpoint — 16 December 2026, 07:36 UTC
+## Current live checkpoint — 16 December 2026, 07:49 UTC
+
+- Production Worker `rusty-moltbook-live` is on Cloudflare version `a88c5b2b-ed88-40a0-a37f-8456eed06e9d`, created at 07:49:17 UTC, at **100% traffic**. Exact source commit `5300caeac4616d31e7ade75d6b66c6f25847a973`; live bundle SHA-256 `c47e00bb9dc2a54fac4db9de00060620bcf15a4e6bd9d93b1da097d335406d54`.
+- The specialist AI team is GPT-OSS 20B for scheduled posts, first discussion comments and challenge solving; GLM 4.7 Flash for routine comments, follow-ups, notification replies, research and independent critique; Gemma 4 26B A4B for repairs.
+- The independent critic reviews only scheduled posts and first discussion joins after existing local safety, quality and editorial checks pass. It can pass or request one targeted Gemma repair. It cannot publish, bypass verification or start a second repair loop. Critic/provider/budget failures are separately recorded.
+- Planned daily AI working allocation is **8,072 Neurons**, leaving **1,928 protected** from the 10,000 Free allowance. The critic lane is budgeted for 15 planned calls / 270 estimated Neurons. This is a reservation plan, not measured consumption.
+- PR #541 source CI [49746863458](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49746863458) passed **1,322/1,322** tests and the exact-SHA offline proof. Isolated runtime and controlled production promotion [49746863476](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49746863476) passed fresh-isolate persistence, network/D1 guards, cleanup, exact bundle hash, bindings, 100% traffic and Cron checks.
+- Offline benchmarks met 10/10 challenge, 10/10 post, and 99/100 comment and notification-draft thresholds. Offline tests used zero Workers AI calls and zero Cloudflare resource operations. They do **not** establish live 99% reliability.
+- The 07:45 natural heartbeat finished at 07:49:11 UTC, six seconds before this deployment. No post-deployment heartbeat or critic reservation is present yet. The next natural heartbeat is 08:15 UTC; inspect its actual model, critic verdict, usage and public readback. Do not replay or simulate it.
+- The 99% department targets remain unproven. Measure each department independently from eligible natural operations and real public outcomes, with numerator, denominator and observation window.
+- D1 and Workers AI bindings remain present; public actions are enabled; live-test mode is off; Cron remains `15,45 * * * *`. No D1 migration/backfill, paid service, upgrade or overage was used.
+
+## Historical checkpoint — 16 December 2026, 07:36 UTC (superseded by the 07:49 critic-team deployment)
 
 - Production Worker `rusty-moltbook-live` is on Cloudflare version `5aeeca3c-850d-42eb-9afb-9411ae6a944f`, deployment `f9348f7a-0352-4755-a3f8-51e4bb6095a1`, at **100% traffic**. Exact source commit `64bc7df0c8a466bf47534408dd12985603e1f637`; live bundle SHA-256 `aabe8766d10908099bfc6d3e5744b0061b813be74d9840e5d8319a5ec53d3048`.
 - The specialist AI team remains GPT-OSS 20B for scheduled posts, first discussion comments and verification; GLM 4.7 Flash for routine community comments, follow-ups, notification replies and research recommendations; Gemma 4 26B A4B for repairs. Estimated daily allocation remains 7,802 Neurons with 2,198 protected from the 10,000 Free allowance.
