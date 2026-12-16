@@ -697,6 +697,8 @@ test('runtime wires due conversation returns through live thread reads and the N
   await runtime.researchRepository.setSchedule('recommendations', '2001-01-02T00:00:00.000Z');
   const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
+  assert.equal(storedRssItems.find(item => item.id === 'rss-conversation-writing-proof')?.lane, 'rusty_self',
+    'D1 research storage must preserve the Rusty-self lane so its source enters the debate council');
   const summary = await runtime.ports.research.runCycle({ now });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 1);
