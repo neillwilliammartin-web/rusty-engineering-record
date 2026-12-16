@@ -1341,7 +1341,9 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   const operators = [];
   if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(gap)) operators.push('+');
   if (/(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(gap)) operators.push('-');
-  return operators.length === 1;
+  // A plus sign still means vector addition and needs a stated common direction.
+  // An explicit minus sign states scalar subtraction, so it is independently sufficient.
+  return operators.length === 1 && operators[0] === '-';
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
