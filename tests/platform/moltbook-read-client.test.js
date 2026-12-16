@@ -651,6 +651,22 @@ test('public post page read retries transient connection failures without changi
   assert.ok(calls.every(call => call.options.headers.Authorization === undefined));
 });
 
+test('public post page transport failures expose only a safe error class', async () => {
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-key',
+    connectionRetries: 0,
+    retryDelayMs: 0,
+    fetchImpl: async () => { throw new TypeError('TLS handshake failed for https://www.moltbook.com'); }
+  });
+  await assert.rejects(client.getPublicPostPage('post_789'), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.transportErrorName, 'typeerror');
+    assert.equal(error.transportErrorMessageClass, 'tls-handshake');
+    assert.doesNotMatch(error.message, /secret-key|moltbook\.com/u);
+    return true;
+  });
+});
+
 test('public agent comments endpoint works without an agent token', async () => {
   const fake = fakeFetch([response({ success: true, comments: [] })]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
