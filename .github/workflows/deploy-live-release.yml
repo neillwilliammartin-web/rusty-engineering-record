@@ -110,15 +110,14 @@ jobs:
             isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
           fi
 
-          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch)"
+          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch,jobs)"
           if [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
             jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
-              .status == "in_progress" and
-              .conclusion == null and
               .event == "push" and
               .name == "Rusty isolated runtime deployment" and
               .headSha == $sha and
-              .headBranch == $branch
+              .headBranch == $branch and
+              (.jobs | any(.[]; .name == "deploy-isolated-runtime" and .conclusion == "success"))
             ' <<< "$isolated_run" >/dev/null
           else
             jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
