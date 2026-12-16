@@ -609,6 +609,19 @@ function actionableWritingLessonReasons(reasons, contentType) {
       rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
       editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
       editorialScores,
+      criticReview: result?.criticReview && typeof result.criticReview === 'object' ? {
+        status: ['completed', 'invalid-response', 'provider-error', 'budget-unavailable'].includes(result.criticReview.status)
+          ? result.criticReview.status : 'unknown',
+        verdict: ['pass', 'revise'].includes(result.criticReview.verdict) ? result.criticReview.verdict : null,
+        model: typeof result.criticReview.model === 'string' ? result.criticReview.model.slice(0, 120) : null,
+        neurons: Number.isFinite(result.criticReview.neurons) ? result.criticReview.neurons : null,
+        usageVerified: result.criticReview.usageVerified === true,
+        categories: Array.isArray(result.criticReview.categories)
+          ? [...new Set(result.criticReview.categories.filter(item =>
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 4)
+          : [],
+        failure: typeof result.criticReview.failure === 'string' ? result.criticReview.failure.slice(0, 80) : null
+      } : null,
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
       firstAttemptEditorialScores,
       diagnosticReasons,
