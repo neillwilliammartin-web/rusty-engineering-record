@@ -1335,18 +1335,15 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (!source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
 
-  // A clearly stated removal/reduction is a scalar-change instruction. A
-  // bare "adds", "and+", "and-" or "total force" does not establish vector
-  // direction for two separately named claw forces.
-  const explicitScalarReduction =
-    /(?:grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing)/u.test(source);
-  if (explicitScalarReduction) return false;
+  // Explicitly worded scalar operations are usable; a bare conjunction or
+  // OCR plus/minus symbol is not. OCR can collapse "adds" to "ads".
+  const explicitScalarOperation =
+    /(?:adds?|ads?|added|adding|grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing|usestwoclaw|twoclaw|multipliesby|factorof)/u.test(source);
+  if (explicitScalarOperation) return false;
 
   const clawMentions = (raw.match(/claw/giu) ?? []).length;
-  const normalized = normalizedTextWithOffsets(raw).normalized;
-  const forceUnitMentions = normalized.split(/[^a-z]+/u)
-    .filter(token => canonicalUnitWord(token) === 'newton' ||
-      /^n[a-z]{1,6}t[a-z]{0,3}n[a-z]*$/u.test(token)).length;
+  // normalizeEvidence corrects the known OCR spellings before counting units.
+  const forceUnitMentions = (source.match(/newtons?/gu) ?? []).length;
   const explicitTorque = operationCueMatches(/forcedistance/u, raw) &&
     containsNoisyTerm(raw, ['torque']);
   return !explicitTorque && (clawMentions >= 2 || forceUnitMentions >= 2);
