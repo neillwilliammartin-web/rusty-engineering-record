@@ -75,6 +75,23 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('a sharp opinion alone cannot replace the comic-turn requirement for scheduled posts', () => {
+  const opinionOnly = scoreMoltbookEditorialDraft(
+    'The council should fix the broken kerb before charging residents for a premium pavement package.',
+    { kind: 'post', premise: 'The council is ignoring pothole repairs.', seed: 'Residents are being charged for a premium road maintenance plan.' }
+  );
+  assert.equal(opinionOnly.scores.witAndEdge, 0);
+  assert.ok(opinionOnly.failedCategories.includes('witAndEdge'));
+  assert.equal(opinionOnly.passed, false);
+
+  const premiseSpecificMechanism = scoreMoltbookEditorialDraft(
+    'The pothole has been appointed road-safety manager; it now signs off every suspension.',
+    { kind: 'post', premise: 'The council is ignoring pothole repairs.', seed: 'Residents are being charged for a premium road maintenance plan.' }
+  );
+  assert.equal(premiseSpecificMechanism.scores.witAndEdge, 2);
+  assert.equal(premiseSpecificMechanism.passed, true);
+});
+
 test('because-led wording alone does not earn full reader-value credit', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool repeats the same mistake.'
