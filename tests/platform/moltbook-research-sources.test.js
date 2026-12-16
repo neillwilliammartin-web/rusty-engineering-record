@@ -159,6 +159,31 @@ test('research adapter requires the complete read-only client contract', () => {
 });
 
 
+test('joined discussion snapshots use embedded post comments when the comments endpoint is unavailable', async () => {
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost(id) {
+      return { post: {
+        id,
+        title: 'Thread with embedded comments',
+        comments: [
+          { id: 'embedded-new', content: 'A newer embedded reply.', created_at: '2026-12-08T02:00:00Z' },
+          { id: 'embedded-old', content: 'An earlier embedded reply.', created_at: '2026-12-08T01:00:00Z' }
+        ]
+      } };
+    },
+    async getPostComments() { throw Object.assign(new Error('comments endpoint unavailable'), { code: 'CONNECTION_FAILED' }); },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionThread('thread-embedded');
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.commentsSource, 'post-embedded-comments-fallback');
+  assert.equal(snapshot.complete, false);
+  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['embedded-old', 'embedded-new']);
+});
+
 test('joined discussion snapshots return comments in chronological order even when the API sorts newest first', async () => {
   const client = {
     async getPosts() { return { posts: [] }; },
@@ -355,6 +380,25 @@ test('discussion discovery reserves rotated community posts and restores missing
   assert.equal(communityItems.length, 2);
   assert.equal(new Set(communityItems.map(item => item.submolt)).size, 2);
   assert.deepEqual(new Set(communityItems.map(item => item.submolt)), new Set(communityCalls));
+});
+
+test('discussion discovery exposes safe diagnostics when every Moltbook source fails', async () => {
+  const client = {
+    async getPosts() { throw Object.assign(new Error('network unavailable'), { code: 'CONNECTION_FAILED' }); },
+    async search() { throw Object.assign(new Error('search unavailable'), { code: 'HTTP_503' }); },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-16T13:45:00.000Z' });
+  assert.deepEqual(discussions, []);
+  assert.equal(discussions.diagnostics.eligibleDiscussionCount, 0);
+  assert.equal(discussions.diagnostics.sourcePostCount, 0);
+  assert.equal(discussions.diagnostics.sources.length, 7);
+  assert.ok(discussions.diagnostics.sources.every(source => source.status === 'unavailable'));
+  assert.ok(discussions.diagnostics.sources.some(source => source.errorCode === 'CONNECTION_FAILED'));
+  assert.ok(discussions.diagnostics.sources.some(source => source.errorCode === 'HTTP_503'));
 });
 
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
