@@ -3173,6 +3173,42 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(submissions, 0);
 });
 
+test('grounds OCR-split newton units on a same-direction force challenge on the first pair', async () => {
+  const challengeText = 'A lobster claw exerts twenty five new-otons and the second claw pushes in the same direction with thirty two neu-tons. How much total force?';
+  const interpretation = {
+    operandA: 25, operandB: 32, operator: '+', confidence: 0.99,
+    aE: 'twenty five new-otons',
+    bE: 'thirty two neu-tons',
+    opE: 'same direction',
+    qE: 'How much total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-newton-ocr-same-direction',
+    clock: () => Date.parse('2026-12-16T03:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '57.00');
+      return response({ success: true, content_type: 'comment', content_id: 'newton-ocr-same-direction' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_newton_ocr_same_direction',
+      challenge_text: challengeText,
+      expires_at: '2026-12-16T04:00:00.000Z'
+    }
+  } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+  assert.equal(result.verificationAttempts[0].acceptedByLocalChecks, true);
+  assert.equal(submissions, 1);
+});
+
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
