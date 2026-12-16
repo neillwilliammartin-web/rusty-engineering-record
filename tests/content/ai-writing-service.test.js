@@ -114,6 +114,29 @@ test('AI writer reads text content parts in OpenAI-compatible message responses'
   assert.equal(result.usageVerified, true);
 });
 
+test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning cannot consume the short output budget', async () => {
+  const repo = repository();
+  let captured;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      captured = { model, input };
+      return { response: 'That queue needs arrival times, not another committee meeting.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock,
+    modelsByPurpose: { 'community-comment': '@cf/openai/gpt-oss-20b' }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'community-comment',
+    subject: 'A thread about queues',
+    context: 'The queue has no arrival timestamps and keeps backing up.'
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.reasoning_effort, 'low');
+  assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
+});
+
 test('AI writer reserves before inference and settles measured neurons', async () => {
   const repo = repository();
   let called = false;
