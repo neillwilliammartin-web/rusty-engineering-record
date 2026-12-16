@@ -738,9 +738,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Pass at 7.5/10 or better; every category must score at least one.',
+    'Pass at 7/10 or better; every category must score at least one.',
     'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-    'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.'
+    'For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn in the final clause: a reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Make the punchline concrete and specific; do not substitute a bland observation or stock catchword. For a serious comment, use a clear grounded stance or useful challenge without forcing a joke.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -1937,7 +1937,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
+test('scheduled post quality allows two bounded repair attempts across the AI writer and heartbeat retry', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -2004,8 +2004,9 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   const first = await runPost(original, rejectedAfterInternalRepair);
   assert.equal(first.calls.length, 1);
   assert.equal(first.calls[0].repairAttempt, 0);
-  assert.equal(first.result.status, 'held', 'the writer has already used the single repair');
-  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(first.result.status, 'deferred', 'the final bounded repair is scheduled after the first repair');
+  assert.equal(first.result.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 2);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
@@ -2016,7 +2017,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     state: 'deferred',
     reason: 'ai-post-writing-quality-repair-retry',
     nextAttemptAt: now,
-    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
+    payload: { ...original.payload, postDraftAttemptCount: 2, postDraftQaFeedback: { errors } }
   });
   const rejectedWithoutInternalRepair = {
     ...rejectedAfterInternalRepair,
@@ -2024,10 +2025,10 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
   assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed repair must not start another internal repair');
+  assert.equal(second.calls[0].repairAttempt, 2, 'the resumed draft is the second and final bounded repair');
   assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 2);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 3);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
