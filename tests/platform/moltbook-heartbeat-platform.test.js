@@ -550,7 +550,9 @@ test('rate limits return a definitely-not-sent result and do not claim success',
 });
 
 test('network failure is treated as unknown and the API key is not included in errors', async () => {
-  const fake = fakeFetch([new Error('socket failed with secret-key')]);
+  const networkError = new Error('fetch failed with secret-key');
+  networkError.cause = new Error('connection reset by peer');
+  const fake = fakeFetch([networkError]);
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
     readClient: readClient(), fetchImpl: fake.fetchImpl
@@ -561,7 +563,7 @@ test('network failure is treated as unknown and the API key is not included in e
   }), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.transportErrorName, 'error');
-    assert.equal(error.transportErrorMessageClass, 'network-failure');
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
     assert.match(error.transportErrorFingerprint, /^[0-9a-f]{8}$/u);
     assert.equal(error.message.includes('secret-key'), false);
     return true;
