@@ -202,6 +202,8 @@ function buildScheduledWakeSummaries(events) {
 const ERROR_CODE_CATALOGUE = Object.freeze({
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to read the notification inbox.', errorCategory: 'network' },
   'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'The AI service rejected Rusty\'s draft request.', errorCategory: 'provider' },
+  'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
+  'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
   'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: 'The AI service was unavailable when Rusty tried to prepare a draft.', errorCategory: 'provider' },
   'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether a public post or comment appeared.', errorCategory: 'public-readback' },
   'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: 'Rusty could not load Moltbook’s home page to confirm the notification list.', errorCategory: 'network' },
@@ -224,7 +226,7 @@ function isGenuineErrorEvent(type, details) {
   if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
   if (type === 'research-profile-execution' &&
       (details.status === 'failed' || details.completed === false || details.outcome === 'failed')) return true;
-  return type === 'worker-step-finished' && details.reason === 'ai-post-ai-provider-error';
+  return type === 'worker-step-finished' && ['ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error'].includes(details.reason);
 }
 
 function classifyErrorDetails(type, details) {

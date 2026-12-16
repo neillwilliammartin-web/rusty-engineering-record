@@ -1964,7 +1964,11 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
     const records = [];
     const calls = [];
-    const writing = { async draftPost(input) { calls.push(input); return generated; } };
+    const writing = { async draftPost(input) {
+      calls.push(input);
+      if (generated instanceof Error) throw generated;
+      return generated;
+    } };
     const researchRepository = {
       async listResearchRecords() { return records; },
       async saveResearchRecord(record) { records.push(record); return record; }
@@ -2053,6 +2057,19 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   assert.equal(technicalSecond.result.status, 'held');
   assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 1);
   assert.equal(technicalSecond.h.platform.writes.length, 0);
+
+  const pipelineError = Object.assign(new TypeError('private context failure'), { code: 'ERR_CONTEXT_BUILD' });
+  const pipelineFailure = await runPost(original, pipelineError);
+  assert.equal(pipelineFailure.result.status, 'deferred');
+  assert.equal(pipelineFailure.result.job.reason, 'ai-post-ai-writing-pipeline-error');
+  assert.equal(pipelineFailure.result.responseDiagnostics.failureClass, 'pipeline-error');
+  assert.equal(pipelineFailure.result.responseDiagnostics.failureStage, 'writing-pipeline');
+  assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorName, 'typeerror');
+  assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorCode, 'err_context_build');
+  assert.equal(pipelineFailure.result.responseDiagnostics.providerCode, null,
+    'an exception outside the inference boundary must not be blamed on Gemma');
+  assert.equal(pipelineFailure.h.platform.writes.length, 0);
+  assert.doesNotMatch(JSON.stringify(pipelineFailure.records), /private context failure/u);
 });
 
 test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
@@ -2713,7 +2730,9 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
         failureCategory: 'network',
         endpoint: '/api/v1/notifications',
         retryAttempts: 2,
-        fallbackHostTried: true
+        fallbackHostTried: true,
+        transportErrorName: 'typeerror',
+        transportErrorCode: 'ECONNRESET'
       });
     }
   };
@@ -2729,8 +2748,12 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
   const inboxEvent = h.storage.heartbeatEvents.find(item => item.type === 'notification-inbox-unavailable');
   assert.equal(inboxEvent.details.retryAttempts, 2);
   assert.equal(inboxEvent.details.fallbackHostTried, true);
+  assert.equal(inboxEvent.details.transportErrorName, 'typeerror');
+  assert.equal(inboxEvent.details.transportErrorCode, 'ECONNRESET');
   assert.equal(result.notificationSync.retryAttempts, 2);
   assert.equal(result.notificationSync.fallbackHostTried, true);
+  assert.equal(result.notificationSync.transportErrorName, 'typeerror');
+  assert.equal(result.notificationSync.transportErrorCode, 'ECONNRESET');
 });
 
 test('heartbeat persists typed Moltbook profile and notification access diagnostics without going offline', async () => {

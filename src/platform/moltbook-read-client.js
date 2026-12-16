@@ -89,6 +89,25 @@ function parsePlatformErrorBody(body, apiKey) {
   };
 }
 
+const SAFE_TRANSPORT_ERROR_NAMES = new Set([
+  'typeerror', 'error', 'aborterror', 'timeouterror', 'networkerror', 'rangeerror', 'referenceerror', 'syntaxerror'
+]);
+const SAFE_TRANSPORT_ERROR_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENOTFOUND', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_SOCKET',
+  'ERR_TLS_CERT_ALTNAME_INVALID', 'ERR_SSL_WRONG_VERSION_NUMBER'
+]);
+
+function safeTransportErrorName(value) {
+  const name = typeof value === 'string' ? value.toLowerCase() : '';
+  return SAFE_TRANSPORT_ERROR_NAMES.has(name) ? name : null;
+}
+
+function safeTransportErrorCode(value) {
+  const code = typeof value === 'string' ? value.toUpperCase() : '';
+  return SAFE_TRANSPORT_ERROR_CODES.has(code) ? code : null;
+}
+
 export class MoltbookReadError extends Error {
   constructor(message, {
     status = null,
@@ -101,7 +120,9 @@ export class MoltbookReadError extends Error {
     responseBodyKind = null,
     responsePreview = null,
     retryAttempts = 0,
-    fallbackHostTried = false
+    fallbackHostTried = false,
+    transportErrorName = null,
+    transportErrorCode = null
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -116,6 +137,8 @@ export class MoltbookReadError extends Error {
     this.responsePreview = responsePreview;
     this.retryAttempts = retryAttempts;
     this.fallbackHostTried = fallbackHostTried;
+    this.transportErrorName = safeTransportErrorName(transportErrorName);
+    this.transportErrorCode = safeTransportErrorCode(transportErrorCode);
   }
 }
 
@@ -206,7 +229,9 @@ export function createMoltbookReadClient({
             failureCategory: timedOut ? 'timeout' : 'network',
             endpoint: url.pathname,
             retryAttempts,
-            fallbackHostTried
+            fallbackHostTried,
+            transportErrorName: safeTransportErrorName(error?.name),
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code)
           }
         );
       }
