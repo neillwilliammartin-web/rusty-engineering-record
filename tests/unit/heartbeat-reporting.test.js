@@ -788,6 +788,7 @@ test('draft failures are reported as heartbeat failures while preserving their c
     events: [
       { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftFailures: 3 } } },
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
+      { id: 'notification-inbox', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:01.000Z', type: 'notification-inbox-checked', description: 'Notification inbox checked.', details: { draftAttempts: 2, draftFailures: 1, replyJobsCreated: 0 } }
     ]
   });
   assert.equal(report.outcome, 'FAIL');
