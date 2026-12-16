@@ -1566,7 +1566,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < EDITORIAL_SCORE_RULES.rewriteLimit) {
-          const nextAttemptAt = nextOfficialCronWake(nowMs);
+          const nextAttemptAt = now;
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
             payload: { ...job.payload, postDraftAttemptCount: repairsUsed + 1, postDraftQaFeedback: { errors: qualityErrors } }
@@ -1610,7 +1610,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = nextOfficialCronWake(nowMs);
+          const nextAttemptAt = now;
           const deferred = recreateJob(job, {
             state: 'deferred',
             reason: 'ai-post-draft-repair-retry',
