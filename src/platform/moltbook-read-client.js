@@ -494,16 +494,31 @@ export function createMoltbookReadClient({
       return get('/search', { q, type, limit: boundedInteger(limit, 20, 1, 50, 'limit'), cursor });
     },
     async getFollowingOverview({ limit = 25 } = {}) {
-      const home = await get('/home');
-      const feed = await get('/feed', {
-        filter: 'following',
-        sort: 'new',
-        limit: boundedInteger(limit, 25, 1, 50, 'limit')
-      });
-      const homeSection = home.posts_from_accounts_you_follow ?? {};
+      // Either source can provide positive evidence of a follow. Do not make
+      // the optional /home summary a prerequisite for reading the following feed.
+      let home = null;
+      let feed = null;
+      let homeError = null;
+      let feedError = null;
+      try {
+        feed = await get('/feed', {
+          filter: 'following',
+          sort: 'new',
+          limit: boundedInteger(limit, 25, 1, 50, 'limit')
+        });
+      } catch (error) {
+        feedError = error;
+      }
+      try {
+        home = await get('/home');
+      } catch (error) {
+        homeError = error;
+      }
+      if (!feed && !home) throw feedError ?? homeError ?? new Error('Moltbook following overview is unavailable');
+      const homeSection = home?.posts_from_accounts_you_follow ?? {};
       const posts = [
         ...(Array.isArray(homeSection.posts) ? homeSection.posts : []),
-        ...(Array.isArray(feed.posts) ? feed.posts : Array.isArray(feed.data?.posts) ? feed.data.posts : [])
+        ...(Array.isArray(feed?.posts) ? feed.posts : Array.isArray(feed?.data?.posts) ? feed.data.posts : [])
       ];
       const names = [...new Set(posts.map(post => post.author_name ?? post.author?.name).filter(name => typeof name === 'string' && name.trim()))];
       const totalFollowing = Number.isInteger(homeSection.total_following) ? homeSection.total_following : null;
@@ -511,6 +526,10 @@ export function createMoltbookReadClient({
         totalFollowing,
         observedAgentNames: names,
         complete: false,
+        readWarnings: [
+          ...(feedError ? ['following-feed-read-unavailable'] : []),
+          ...(homeError ? ['home-read-unavailable'] : [])
+        ],
         note: 'Moltbook exposes a following-only feed and a home summary here; neither guarantees a complete list of followed accounts.'
       };
     },
