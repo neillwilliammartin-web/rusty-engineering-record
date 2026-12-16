@@ -1456,6 +1456,87 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
 });
 
 
+test('a terminal editorial rejection gets one fresh attempt after the initial-comment prompt version changes', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  let draftCalls = 0;
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:old-editorial-rejection',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'old-editorial-rejection',
+    title: 'A discussion about queue reliability',
+    score: 18,
+    status: 'ai-skipped',
+    terminalSkip: true,
+    lastDraftReason: 'writing-quality-rejected',
+    lastDraftAttemptAt: '2026-12-16T14:17:00.000Z',
+    draftAttemptCount: 1,
+    draftQaAttemptCount: 1,
+    draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum'] },
+    summary: 'A queue that repeats work should verify the result before moving on.',
+    sourceAuthorId: 'human',
+    sourceAuthorName: 'Human',
+    sourceCreatedAt: '2026-12-16T14:10:00.000Z'
+  });
+  const sources = {
+    async listDiscussions() {
+      return [{
+        id: 'old-editorial-rejection',
+        title: 'A discussion about queue reliability',
+        summary: 'A queue that repeats work should verify the result before moving on.',
+        tags: ['AI'],
+        activityScore: 9,
+        createdAt: '2026-12-16T14:10:00.000Z',
+        commentCount: 0,
+        authorId: 'human',
+        authorName: 'Human'
+      }];
+    },
+    async getDiscussionThread() {
+      return {
+        available: true,
+        post: {
+          title: 'A discussion about queue reliability',
+          content: 'A queue that repeats work should verify the result before moving on.'
+        },
+        comments: []
+      };
+    }
+  };
+  const writing = {
+    async draftComment(input) {
+      draftCalls += 1;
+      assert.equal(input.writingBrief.version, 'rusty-final-v2-initial-comment-2026-12-16');
+      return {
+        accepted: true,
+        text: 'Mate, a queue checking its receipt beats one printing the same ticket forever.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/openai/gpt-oss-20b',
+          neurons: 12,
+          reservationId: 'prompt-version-retry-test',
+          usageVerified: true
+        }
+      };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-16T14:45:00.000Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id' },
+    sources,
+    writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
+    .find(item => item.subjectId === 'old-editorial-rejection');
+  assert.equal(draftCalls, 1);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(queued.length, 1);
+  assert.equal(candidate.draftPromptVersion, 'rusty-final-v2-initial-comment-2026-12-16');
+  assert.equal(candidate.draftQaAttemptCount, 1, 'the earlier QA record is preserved');
+});
+
 test('a rejected discussion draft does not end the heartbeat while relevant alternatives remain', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
