@@ -1453,6 +1453,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             })).filter(item => item.title || item.summary) } : {}),
         ...(compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48).length
           ? { successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48) } : {}),
+        ...(inspirationItems.length
+          ? { inspiration: inspirationItems.slice(0, 1).map(item => ({
+              kind: briefText(item?.kind, 28), technique: briefText(item?.technique, 32)
+            })).filter(item => item.kind || item.technique) } : {}),
         ...(guard ? { recentStyleGuard: {
           window: guard.window,
           avoidTerms: briefStrings(guard.avoidTerms, 4, 18),
@@ -1461,8 +1465,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 48)
         } } : {}),
         ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
-          ? { recentHistory: compactBrief.recentHistory.slice(0, 4).map(item => ({
-              text: briefText(item?.text, 48)
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 2).map(item => ({
+              text: briefText(item?.text, 72)
             })) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 48) } : {})
       };
