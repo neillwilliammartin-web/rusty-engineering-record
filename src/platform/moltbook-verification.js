@@ -1155,7 +1155,7 @@ function deriveExplicitSingleClawForceMultiplier(challengeText) {
     .map(([operator]) => operator);
   if (!multiplier || !Number.isFinite(multiplier.value) || multiplier.value <= 1 ||
       !operation || operations.length !== 1 || operations[0] !== '*' ||
-      !containsNoisyTerm(question, ['force'])) return null;
+      !containsNoisyTerm(question + ' ' + challengeText, ['force'])) return null;
 
   const aE = magnitude.display + ' newtons';
   const bE = multiplier.evidence;
