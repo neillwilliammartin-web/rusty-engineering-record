@@ -3344,3 +3344,34 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
 });
+
+test('deterministic source parser verifies the exact live force-multiplied-by-four challenge without model calls', async () => {
+  const challengeText = String.raw`A] lOoObSsTtEeR] cLlAaWw FfOoRrCcEe Is] tW/eNnTtYy fIiVVe] nEu-WwTtOoNs ^*^ fOoRrCe\\ mUlTiPlIiEeD] bY] fOoUr, wHaT] iIs] tHe] tOoTaLl? ~lOo.bSsTtEr hUh um`;
+  const solver = createWorkersAiChallengeSolver(null);
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-16T16:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'deterministic-force-proof' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_deterministic_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-16T17:00:00.000Z'
+    } }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_deterministic_force',
+    answer: '100.00'
+  }]);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.responseDiagnostics?.solverMethod === 'deterministic-source-parser'));
+});
