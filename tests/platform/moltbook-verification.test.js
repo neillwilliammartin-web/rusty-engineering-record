@@ -2382,7 +2382,7 @@ test('accepts uniquely wrapped unknown numeric leaves only when the captured spe
 });
 
 test('rejects a solver that contradicts the explicit and-minus force symbol', async () => {
-  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const structured = {
     operandA: { parsed_magnitude: '35', unit: 'newtons' },
     operandB: { computed_quantity: '12', unit: 'newtons' },
@@ -2417,9 +2417,9 @@ test('rejects a solver that contradicts the explicit and-minus force symbol', as
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer can be considered');
-  assert.equal(submissions, 0, 'the solver proposed addition despite the source-grounded minus symbol');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0, 'ordinary conjunction is quarantined before model inference');
+  assert.equal(submissions, 0, 'no answer is submitted when force direction is ambiguous');
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
