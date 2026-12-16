@@ -89,9 +89,9 @@ test('retries a transient stale Worker-content hash before accepting the exact d
 
 test('retries a transient post-deploy Worker content 404 before verifying the exact bundle', async () => {
   const boundary = 'rusty-post-deploy-404-boundary';
-  const approved = 'export default { fetch() { return new Response("approved"); } };\\n';
+  const approved = 'export default { fetch() { return new Response("approved"); } };\n';
   const body = Buffer.from(
-    `--${boundary}\\r\\nContent-Disposition: form-data; name="index.js"; filename="index.js"\\r\\nContent-Type: application/javascript+module\\r\\n\\r\\n${approved}\\r\\n--${boundary}--\\r\\n`,
+    `--${boundary}\r\nContent-Disposition: form-data; name="index.js"; filename="index.js"\r\nContent-Type: application/javascript+module\r\n\r\n${approved}\r\n--${boundary}--\r\n`,
     'utf8'
   );
   const expected = createHash('sha256').update(Buffer.from(approved)).digest('hex');
