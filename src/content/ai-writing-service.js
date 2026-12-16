@@ -1447,6 +1447,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         voice: Array.isArray(rawBrief.voice) ? rawBrief.voice.slice(0, 1).map(item => briefText(item, 64)) : [],
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)),
         ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
+        ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 1) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {})
       };
       compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
