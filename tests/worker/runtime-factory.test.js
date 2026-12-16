@@ -332,8 +332,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(postOutcome.editorialScorePassed, true);
   assert.ok(postOutcome.editorialTotal >= 8);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
-  assert.equal(usage.calls, 2);
-  assert.equal(usage.measured, 37);
+  assert.equal(usage.calls, 3, 'comment, post and independent editorial critic are all accounted');
+  assert.equal(usage.measured, 55.5);
 });
 
 
