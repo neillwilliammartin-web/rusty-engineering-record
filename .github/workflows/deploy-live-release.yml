@@ -13,6 +13,12 @@ on:
         description: "Type DEPLOY- followed by the exact release SHA"
         required: true
         type: string
+  workflow_call:
+    inputs:
+      release_sha:
+        description: "Exact 40-character release commit SHA validated by the isolated deployment job"
+        required: true
+        type: string
   workflow_run:
     workflows:
       - Rusty isolated runtime deployment
@@ -33,7 +39,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty isolated runtime deployment' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty isolated runtime deployment' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') || (inputs.release_sha != null && inputs.release_sha != '' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -41,31 +47,35 @@ jobs:
       - name: Check out the exact requested release commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
           fetch-depth: 0
 
       - name: Authorize the release event and verify the exact current release-branch head
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
           CONFIRMATION: ${{ inputs.confirmation }}
           UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
           UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
           UPSTREAM_ACTOR: ${{ github.event.workflow_run.actor.login }}
           RELEASE_BRANCH: rusty-production-release-20261211
+          RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || github.event_name == 'workflow_run' && 'workflow_run' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$RELEASE_TRIGGER_MODE" == "workflow_dispatch" ]]; then
             [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+          elif [[ "$RELEASE_TRIGGER_MODE" == "workflow_run" ]]; then
             [[ "$UPSTREAM_CONCLUSION" == "success" ]] || { echo "::error::The isolated runtime workflow did not succeed."; exit 1; }
             [[ "$UPSTREAM_NAME" == "Rusty isolated runtime deployment" ]] || { echo "::error::Unexpected upstream workflow."; exit 1; }
             [[ "$UPSTREAM_BRANCH" == "$RELEASE_BRANCH" ]] || { echo "::error::Upstream run was not on the production release branch."; exit 1; }
             [[ "$UPSTREAM_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Release was not initiated by the authorised repository owner."; exit 1; }
+          elif [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
+            [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Reusable release was not called by the authorised repository owner."; exit 1; }
+            [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Reusable release was not called from the production release branch."; exit 1; }
           else
-            echo "::error::Unsupported production release trigger: $GITHUB_EVENT_NAME"
+            echo "::error::Unsupported production release trigger: $RELEASE_TRIGGER_MODE"
             exit 1
           fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
@@ -82,8 +92,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-          ISOLATED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+          ISOLATED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || (github.event_name != 'workflow_dispatch' && inputs.release_sha != null && inputs.release_sha != '' && github.run_id) || '' }}
+          RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || github.event_name == 'workflow_run' && 'workflow_run' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
@@ -99,14 +110,25 @@ jobs:
           fi
 
           isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch)"
-          jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
-            .status == "completed" and
-            .conclusion == "success" and
-            .event == "push" and
-            .name == "Rusty isolated runtime deployment" and
-            .headSha == $sha and
-            .headBranch == $branch
-          ' <<< "$isolated_run" >/dev/null
+          if [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
+            jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
+              .status == "in_progress" and
+              .conclusion == null and
+              .event == "push" and
+              .name == "Rusty isolated runtime deployment" and
+              .headSha == $sha and
+              .headBranch == $branch
+            ' <<< "$isolated_run" >/dev/null
+          else
+            jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
+              .status == "completed" and
+              .conclusion == "success" and
+              .event == "push" and
+              .name == "Rusty isolated runtime deployment" and
+              .headSha == $sha and
+              .headBranch == $branch
+            ' <<< "$isolated_run" >/dev/null
+          fi
 
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
@@ -128,7 +150,7 @@ jobs:
       - name: Verify recovered v98 source and owner-authorized exact candidate
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
@@ -169,7 +191,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           run_id=""
@@ -206,7 +228,7 @@ jobs:
         id: candidate_bundle
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
@@ -232,7 +254,7 @@ jobs:
       - name: Verify exact-SHA offline proof embedded in the source-CI candidate artifact
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           proof="artifacts/rusty-production-candidate/offline-validation-proof.json"
@@ -428,7 +450,7 @@ jobs:
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           [[ "$CANDIDATE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
@@ -439,7 +461,7 @@ jobs:
       - name: Recheck current release head immediately before deployment
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
