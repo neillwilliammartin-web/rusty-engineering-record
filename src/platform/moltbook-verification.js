@@ -1330,33 +1330,26 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
-  const source = normalizeEvidence(challengeText);
-  // The final question is sometimes OCR-split or phrased as "how much total
-  // force?" rather than "what is the total force?". Ground intent in the full
-  // normalised source instead of depending on one question parser.
-  if (physicalDimension(challengeText) !== 'force' ||
+  const raw = String(challengeText ?? '');
+  const source = normalizeEvidence(raw);
+  if (physicalDimension(raw) !== 'force' ||
       !source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  const rawChallenge = String(challengeText ?? '');
-  if (/\badds?\b|\badded\b|\badding\b|\bgrabs?\s+away\b/iu.test(rawChallenge)) return false;
-  if (/and\s*[+＋]/iu.test(rawChallenge) &&
-      (rawChallenge.match(/claw/giu) ?? []).length >= 2) return true;
-  // Explicit scalar-change wording (not a bare conjunction or plus glyph)
-  // is sufficient to distinguish a gain/loss from an unsigned vector sum.
-  if (operationCueMatches(/(?:adds?|added|adding|grabs?away|subtracts?|subtracted|subtracting|reduces?|reduced|decreases?|decreased|increases?|increased|gains?|gained|loses?|lost)/u, challengeText)) return false;
-  // A source-grounded and+/and- symbol between separate Newton operands
-  // remains ambiguous: it cannot tell us whether the force vectors align.
-  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return true;
-  // Explicit source wording for a scalar increase/reduction is retained as
-  // an operation cue. OCR commonly collapses "adds" to "ads".
-  const explicitScalarChange = /(?:adds?|ads?|added|adding|sum|altogether|combined|grabs?away|takenaway|subtract(?:s|ed|ing)?|minus|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|loses|lost|losing|lose)/u.test(source);
-  if (explicitScalarChange) return false;
-  const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
-    containsNoisyTerm(challengeText, ['torque']);
-  const normalizedChallenge = normalizedTextWithOffsets(String(challengeText ?? '')).normalized;
-  // Count OCR variants such as newotons/neutoons as well as canonical Newtons.
-  const forceUnitMentions = [...normalizedChallenge.matchAll(/n[a-z]{1,5}t[a-z]{0,3}n[a-z]*/gu)].length;
-  return !explicitTorque && forceUnitMentions >= 2;
+
+  // Explicitly stated removal/reduction is a scalar-change instruction. A
+  // bare "adds", "and+", "and-" or "total force" does not establish vector
+  // direction for two separately named claw forces.
+  const explicitScalarReduction =
+    /(?:grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing)/u.test(source);
+  if (explicitScalarReduction) return false;
+
+  const clawMentions = (raw.match(/claw/giu) ?? []).length;
+  const normalized = normalizedTextWithOffsets(raw).normalized;
+  const forceUnitMentions = normalized.split(/[^a-z]+/u)
+    .filter(token => canonicalUnitWord(token) === 'newton').length;
+  const explicitTorque = operationCueMatches(/forcedistance/u, raw) &&
+    containsNoisyTerm(raw, ['torque']);
+  return !explicitTorque && (clawMentions >= 2 || forceUnitMentions >= 2);
 }
 
 function normalizeChallengeSolverOutput(value) {
