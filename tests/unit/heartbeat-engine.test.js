@@ -454,7 +454,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
     runId: 'accepted-verified-readback-outage-recheck', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.publicReadback, 'unavailable');
   assert.equal(second.job.state, 'completed', 'later readback outage must not re-park the accepted submission');
   assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.resolution.state, 'uncertain');
