@@ -1312,7 +1312,7 @@ function deriveQuestionEvidence(challengeText) {
 function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   const raw = String(value ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const units = [...normalized.matchAll(/(?:newtons?|newotons?|neutons?|neutoons?)/gu)];
+  const units = [...normalized.matchAll(/n[a-z]{1,5}t[a-z]{0,3}n[a-z]*/gu)];
   if (units.length !== 2) return false;
   const spans = units.map(match => {
     const start = offsets[match.index];
@@ -1357,12 +1357,9 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const explicitConjunctionOperator = hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText);
   if (explicitConjunctionOperator === '+') return true;
   if (explicitConjunctionOperator === '-') return false;
-  // Match the same explicit scalar-change exceptions used by checkedSolution.
-  // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = operationCueMatches(
-    /(?:gain|gains|gained|increasedby|increaseby|(?:add(?:s|ed|ing)?|ad(?:s|ed|ing)?)|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
-    challengeText
-  );
+  // A verb such as “adds” does not establish that two claw-force vectors
+  // share a direction. Separate force magnitudes remain ambiguous unless the
+  // source explicitly states their common/opposite direction.
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
   return !explicitForceChange && !explicitTorque &&
