@@ -1628,7 +1628,8 @@ function deriveGroundedEvidence(value, challengeText) {
   // challenge. It is accepted only with both grounded operands and a force
   // question; a bare request for a total still does not establish direction.
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
+    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) ||
+      (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '-')) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
@@ -1787,7 +1788,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
+    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) ||
+      symbolSupportsOperator) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
     (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
@@ -1925,7 +1927,7 @@ function cleanEvidenceText(value, maxLength = 140) {
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
-  if (symbol === '+') {
+  if (symbol === '+' || symbol === '-') {
     const rawLower = raw.toLocaleLowerCase('en-US');
     const rawA = String(operandAEvidence ?? '');
     const rawB = String(operandBEvidence ?? '');
@@ -1933,7 +1935,10 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
     const rawBStart = rawLower.indexOf(rawB.toLocaleLowerCase('en-US'), rawAStart + rawA.length);
     if (rawAStart >= 0 && rawBStart > rawAStart) {
       const exactBetween = raw.slice(rawAStart + rawA.length, rawBStart);
-      if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(exactBetween)) return true;
+      const explicitAndOperator = symbol === '+'
+        ? /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu
+        : /(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu;
+      if (explicitAndOperator.test(exactBetween)) return true;
     }
   }
   const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
@@ -1978,11 +1983,12 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
           : symbol === '-' ? /[-−–—]/u.test(between)
             : /[+＋]/u.test(between);
       // Moltbook OCR can attach a real arithmetic symbol to a conjunction
-      // ("and+") while inserting unrelated hyphens into nearby words
-      // ("other-"). Accept only the explicit conjunction-plus form here;
+      // ("and+" or "and-") while inserting unrelated hyphens into nearby words
+      // ("other-"). Accept only the explicit conjunction/operator form here;
       // other symbols still need the intervening text to be units only.
-      const conjunctionSymbolMatches = symbol === '+' &&
-        /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between);
+      const conjunctionSymbolMatches = symbol === '+'
+        ? /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between)
+        : symbol === '-' && /(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(between);
       if ((onlyUnits && symbolMatches) || conjunctionSymbolMatches) return true;
     }
   }
