@@ -314,6 +314,81 @@ jobs:
           fi
           echo "PR #340 historical backfill is unchanged, excluded from the Worker bundle, and unused by runtime source. It remains unapplied for separate migration review; production D1 is not modified by this release."
 
+      - name: Verify production D1 migrations and all eleven reviewed indexes before Worker promotion
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/7d3e71bd-77c5-4840-9e72-f38686a900b6/query"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          sql="SELECT name,sql FROM sqlite_master WHERE type='index' AND name IN (
+            'idx_rusty_research_created_id',
+            'idx_rusty_research_kind_created_id',
+            'idx_rusty_runtime_type_created_id',
+            'idx_rusty_runtime_jobs_priority_due',
+            'idx_rusty_runtime_heartbeat_parent_created',
+            'idx_rusty_runtime_action_parent_created',
+            'idx_rusty_runtime_jobs_state_created',
+            'idx_rusty_runtime_pending_notifications',
+            'idx_rusty_runtime_notification_retry_cursor',
+            'idx_rusty_usage_pending_created',
+            'idx_rusty_community_pending_created',
+            'idx_rusty_research_kind_created'
+          ) ORDER BY name;
+          SELECT name FROM d1_migrations WHERE name IN (
+            '0006_error_event_classifications.sql',
+            '0007_daily_read_efficiency.sql',
+            '0008_remaining_heartbeat_read_paths.sql'
+          ) ORDER BY name"
+          jq -n --arg sql "$sql" '{sql:$sql}' > "$RUNNER_TEMP/rusty-d1-release-gate-request.json"
+          curl --fail --silent --show-error -X POST -H "$auth" -H "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/rusty-d1-release-gate-request.json" "$root" \
+            > "$RUNNER_TEMP/rusty-d1-release-gate-response.json"
+          node --input-type=module - "$RUNNER_TEMP/rusty-d1-release-gate-response.json" <<'NODE'
+          import fs from 'node:fs';
+          const response = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (response.success !== true || !Array.isArray(response.result) || response.result.length !== 2 ||
+              response.result.some(item => item.success !== true || !item.meta ||
+                typeof item.meta.rows_read !== 'number' || typeof item.meta.rows_written !== 'number')) {
+            throw new Error('Production D1 release-gate query failed or omitted usage metadata.');
+          }
+          const normalize = value => String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+          const expected = new Map([
+            ['idx_rusty_research_created_id', 'CREATE INDEX idx_rusty_research_created_id ON rusty_research_records(created_at DESC, id DESC)'],
+            ['idx_rusty_research_kind_created_id', 'CREATE INDEX idx_rusty_research_kind_created_id ON rusty_research_records(kind, created_at DESC, id DESC)'],
+            ['idx_rusty_runtime_type_created_id', 'CREATE INDEX idx_rusty_runtime_type_created_id ON rusty_runtime_records(record_type, created_at DESC, record_id DESC)'],
+            ['idx_rusty_runtime_jobs_priority_due', "CREATE INDEX idx_rusty_runtime_jobs_priority_due ON rusty_runtime_records( record_type, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC ) WHERE record_type = 'job'"],
+            ['idx_rusty_runtime_heartbeat_parent_created', "CREATE INDEX idx_rusty_runtime_heartbeat_parent_created ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC) WHERE record_type = 'heartbeat_event'"],
+            ['idx_rusty_runtime_action_parent_created', "CREATE INDEX idx_rusty_runtime_action_parent_created ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC) WHERE record_type = 'action_intent'"],
+            ['idx_rusty_runtime_jobs_state_created', "CREATE INDEX idx_rusty_runtime_jobs_state_created ON rusty_runtime_records(record_type, state, created_at ASC, record_id ASC) WHERE record_type = 'job' AND state = 'running'"],
+            ['idx_rusty_runtime_pending_notifications', "CREATE INDEX idx_rusty_runtime_pending_notifications ON rusty_runtime_records(record_type, state, created_at ASC, record_id ASC) WHERE record_type = 'notification' AND state = 'pending'"],
+            ['idx_rusty_runtime_notification_retry_cursor', "CREATE INDEX idx_rusty_runtime_notification_retry_cursor ON rusty_runtime_records(record_type, updated_at ASC, record_id ASC) WHERE record_type = 'notification_comment_page_cursor' AND json_extract(payload_json, '$.retry') = 1"],
+            ['idx_rusty_usage_pending_created', "CREATE INDEX idx_rusty_usage_pending_created ON rusty_usage_reservations(created_at ASC, id ASC) WHERE status IN ('pending', 'unknown')"],
+            ['idx_rusty_community_pending_created', "CREATE INDEX idx_rusty_community_pending_created ON rusty_community_action_reservations(created_at ASC, idempotency_key ASC) WHERE status IN ('pending', 'uncertain')"]
+          ]);
+          const indexes = response.result[0].results ?? [];
+          const actual = new Map(indexes.map(row => [row.name, row.sql]));
+          if (actual.size !== expected.size) throw new Error(`Expected exactly ${expected.size} release indexes; found ${actual.size}.`);
+          for (const [name, sql] of expected) {
+            if (normalize(actual.get(name)) !== normalize(sql)) throw new Error(`Missing or mismatched production index: ${name}`);
+          }
+          if (actual.has('idx_rusty_research_kind_created')) throw new Error('Redundant research index remains in production.');
+          const migrations = new Set((response.result[1].results ?? []).map(row => row.name));
+          for (const name of ['0007_daily_read_efficiency.sql', '0008_remaining_heartbeat_read_paths.sql']) {
+            if (!migrations.has(name)) throw new Error(`Required production migration is not recorded: ${name}`);
+          }
+          if (migrations.has('0006_error_event_classifications.sql')) {
+            throw new Error('Historical migration 0006 must remain unapplied.');
+          }
+          const totals = response.result.reduce((sum, item) => ({
+            rows_read: sum.rows_read + item.meta.rows_read,
+            rows_written: sum.rows_written + item.meta.rows_written
+          }), {rows_read:0,rows_written:0});
+          console.log(JSON.stringify({verifiedIndexes:expected.size,verifiedMigrations:2,historical0006Absent:true,gateQueryUsage:totals}));
+          NODE
+
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
