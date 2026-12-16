@@ -486,7 +486,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
       ...payload,
       postSlotRecoveryPending: true,
       postSlotRecoveryReadyAt: now,
-      postSlotRecoveryAttemptCount: 0
+      postSlotRecoveryAttemptCount: 1
     }
   });
   await replaceAndSave(input, ports, candidate, recovered);
