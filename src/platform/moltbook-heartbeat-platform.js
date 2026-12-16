@@ -334,11 +334,12 @@ function responseCommentId(response) {
 }
 
 export class MoltbookHeartbeatPlatformError extends Error {
-  constructor(message, { status = null, code = 'PLATFORM_ERROR', transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null } = {}) {
+  constructor(message, { status = null, code = 'PLATFORM_ERROR', endpoint = null, transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null } = {}) {
     super(message);
     this.name = 'MoltbookHeartbeatPlatformError';
     this.status = status;
     this.code = code;
+    this.endpoint = endpoint;
     this.transportErrorName = transportErrorName;
     this.transportErrorCode = transportErrorCode;
     this.transportErrorMessageClass = transportErrorMessageClass;
@@ -408,6 +409,7 @@ export function createMoltbookHeartbeatPlatform({
         timedOut ? 'Moltbook write timed out; its result is unknown.' : 'Moltbook write connection failed; its result is unknown.',
         {
           code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
+          endpoint: url.pathname,
           transportErrorName: safeTransportErrorName(error?.name ?? error?.cause?.name),
           transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
           transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(Boolean).join('|')),
