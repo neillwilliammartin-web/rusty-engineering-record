@@ -1436,6 +1436,7 @@ export async function runHeartbeat(input, ports) {
           payload: {
             ...job.payload,
             postSlotRecoveryPending: false,
+            postSlotRecoveryAttemptCount: 1,
             postSlotRecoveryStartedAt: now
           }
         });
