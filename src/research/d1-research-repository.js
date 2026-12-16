@@ -16,13 +16,42 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   const recordCache = new Map();
   const invalidateRecordCache = () => recordCache.clear();
+  const updateRecordCache = (record) => {
+    const storageLane = record.lane ?? 'owner_other';
+    for (const [key, cached] of recordCache) {
+      const [kind, lane] = JSON.parse(key);
+      const previous = cached.records.find(item => item.id === record.id) ?? null;
+      const wasPresent = previous !== null;
+      const matches = (!kind || record.kind === kind) && (!lane || storageLane === lane);
+      const movedOlder = wasPresent &&
+        String(record.createdAt ?? '').localeCompare(String(previous.createdAt ?? '')) < 0;
+      const records = cached.records.filter(item => item.id !== record.id);
+      if (matches) records.push(structuredClone(record));
+      records.sort((a, b) =>
+        String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
+        String(b.id).localeCompare(String(a.id))
+      );
+      const bounded = records.slice(0, cached.limit);
+      // An incomplete top-N view cannot know which unseen older row should
+      // replace a cached row that leaves the filter or moves behind its cutoff.
+      if (!cached.complete && wasPresent && (!matches || movedOlder)) {
+        recordCache.delete(key);
+        continue;
+      }
+      recordCache.set(key, { ...cached, records: bounded });
+    }
+  };
   return Object.freeze({
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
-      await run('INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json', record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null, record.createdAt, updatedAt, JSON.stringify({ ...record, updatedAt }));
-      invalidateRecordCache();
-      return { ...record, updatedAt };
+      const saved = { ...record, updatedAt };
+      await run('INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json', record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null, record.createdAt, updatedAt, JSON.stringify(saved));
+      // Keep already-loaded bounded research views coherent in memory. Clearing
+      // every view after each save forces repeated D1 history reads inside one
+      // research cycle; the cache already has isolate-local freshness limits.
+      updateRecordCache(saved);
+      return saved;
     },
     async claimVoteDecision(record) {
       if (!record?.id || record.kind !== 'vote-decision' || !record.subjectId ||

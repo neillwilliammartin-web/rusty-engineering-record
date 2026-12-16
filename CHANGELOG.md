@@ -1,9 +1,59 @@
-## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
+## RUSTY-20261215-1852-001 — historical pass-book audit and safe learning repairs
 
-- Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
-- The Neuron budget planner intentionally uses the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate only. It does not send inference to GPT-OSS. This preserves the established 9,735-Neuron working allocation and 265-Neuron reserve while existing same-day D1 reservations from earlier model pricing remain charged.
-- Cloudflare Free daily ceiling remains 10,000 Neurons. No limit, quota, paid service or overage was increased. Gemma's actual calls continue to reserve and settle using Gemma's own model-specific rates.
-- This separation prevents a model switch from retroactively shrinking today's workload budget below already-recorded usage.
+- **Dropbox recovery:** the retired V3 guide identifies `live:rusty-success-library-v1` (approved writing examples) and `live:rusty-learning-memory-v1` (verification lessons). The storage-retention audit says the legacy `RustyBollocks Moltbook Memory` namespace contained 2,517 keys but was not exported. The raw historical pass-book contents were not recovered or imported; only the documented design and lessons were used.
+- **Creative material:** current Rusty already has 460 authored idea cards across 23 categories. The historical 24-card Stage 1 starter set and old source code were not copied.
+- **Writing learning fix:** D1 research records are newest-first, but the post prompt previously selected the last three approved examples from that newest-first list. It now selects the newest three. Added an exact regression test.
+- **Verification learning fix:** verified challenge interpretations were stored, but the live compact Gemma solver prompt used failure lessons only. It now receives one sanitised verified-method precedent when a prompt-budget slot remains; only the operation family is supplied, never prior operands or answers. Recent failure lessons retain priority, the five-rule cap remains, and the base evidence/safety rules are unchanged. Added an exact regression test.
+- **Validation:** Code-bearing commit `8310a466747b3b55c87ef7285d4ebef55e2fd297` passed Source CI [49620157293](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157293) with **1,264/1,264** tests; fast feedback [49620157538](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157538) and offline verification [49620157663](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157663) passed. A documentation-only handover refresh follows; exact-head CI on the final PR branch tip remains required before merge. Exact-SHA acceptance, reproducible build, artifact hashing, prebuilt upload dry-run and isolated build/runtime dry-runs passed.
+- **Production boundary:** candidate only. No production D1 query/migration, Worker deployment, heartbeat replay, AI challenge replay or Moltbook public write. The daily D1 row-read allowance remains exhausted until `2026-12-16T00:00:00Z`; PR #478's isolated D1 proof and PR #479's isolated runtime/restart proof remain outstanding.
+- **Recorded:** `2026-12-15T18:52:06Z`.
+
+---
+
+## RUSTY-20261215-1832-001 — exact-source audit passed; D1 exhaustion propagation hardened
+
+- **Candidate validation:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), exact head `39c1af1583321b58e47285f6b2b60d67c60c7a1f`, passed Source CI [49615268926](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268926) with **1,259/1,259 tests**, zero failures; exact-SHA offline acceptance proof; reproducible production build; artifact/archive hashing; exact prebuilt upload dry-run; isolated build and isolated D1/KV runtime dry-run. Fast feedback [49615268835](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268835) and offline verification regression checks [49615268751](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49615268751) passed.
+- **D1 fail-closed handling:** added a single version-checked operation-mode update path for confirmed D1 daily row-read exhaustion. It avoids the normal saver’s pre-read and post-write readback; if D1 refuses the write too, the current wake remains OFFLINE in memory and later Worker preflight continues to fail closed until reset.
+- **Error propagation:** centralised nested D1 row-read-limit detection and propagated confirmed exhaustion through heartbeat, research, notification cursor/backlog, community-action, budget, cached writing-context and runtime reporting catches. Ordinary transient errors still use their normal safe-hold paths. Added regression tests for nested causes and no-public-write behaviour.
+- **Notification read efficiency:** use the indexed pending-notification query's linked reply job instead of an extra per-notification D1 lookup, while retaining the deterministic fallback for stale/missing legacy links.
+- **Operating-contract wording:** aligned whole-Worker OFFLINE to confirmed D1 daily row-read exhaustion; Workers AI Neuron exhaustion remains an AI-lane hold while safe non-AI work continues ONLINE. Kept safe no-comment heartbeat PASS, exact public readback for every successful write, the shared 45/day comment/reply ceiling, 15/day notification lane cap, three per heartbeat, 21-second gap and 8/10 editorial gate.
+- **Migration-only PR #478:** the first full suite on head `7aad8fa4a78552b37aeb71ffbe73644fbcbb46b3` exposed an invalid community-reservation fixture action type. The fixture now uses schema-valid `thread-participation` and `follow-agent` values; fix commit `32894f908dc22d09609814b9ea92ff83d9f2eae4` has exact-head Source CI and fast feedback queued. The isolated D1 migration/query-plan proof remains pending after the UTC reset.
+- **Production boundary:** Cloudflare Worker v206 remains at 100% traffic. The Free daily D1 row-read allowance is exhausted; no production D1 query or migration before `2026-12-16T00:00:00Z`. No Worker deployment, heartbeat replay, AI challenge replay, Moltbook public write, paid service, quota increase or Barry Onions change.
+- **CPU decision:** honour the owner's decision to skip a full synthetic pre-release CPU test. Monitor CPU during natural scheduled heartbeats/live operation; do not claim compliance from failure-path samples, and stop/rollback on an actual CPU-limit termination or over-limit event.
+- **Recorded:** `2026-12-15T18:32:41Z`.
+
+---
+
+## RUSTY-20261215-1808-001 — clarify whole-worker D1 lock versus AI-lane exhaustion
+
+- **Decision:** Whole-Worker OFFLINE is reserved for positively confirmed account-wide D1 daily row-read exhaustion, because durable runtime state cannot then be safely read. Workers AI Neuron exhaustion is a lane-level lock: stop further AI inference until the UTC reset, but keep Rusty ONLINE and continue safe non-AI work.
+- **Implementation:** operation-mode validation requires the explicit D1 resource identity before allowing OFFLINE; legacy generic/AI allowance markers normalize ONLINE. The scheduler keeps AI allowance exhaustion in the affected work lane and preserves unrelated research/inbox work.
+- **Documentation:** aligned AGENTS.md, README.md, FROZEN-SPECIFICATION.md, OPERATOR-HANDBOOK.md, docs/RUSTY-OPERATIONS-MANUAL.md, and RELEASE-RUNBOOK.md. Historical dated decisions remain historical.
+- **Candidate only:** PR #479; no production mode row, D1 data, resource limit, or Worker deployment was changed.
+- **Recorded:** 2026-12-15T18:08:44.119Z.
+
+---
+
+## RUSTY-20261215-1743-001 — full consistency audit, live boundary refresh and candidate-only repairs
+
+- **Audit read-back:** Cloudflare API read at `2026-12-15T17:43:23.803Z` confirmed Worker `rusty-moltbook-live` v206, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, 100% traffic, D1/AI bindings and Cron `15,45 * * * *`. Controlled release run `49575043149` identifies exact release source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc` and deployed bundle SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
+- **Live/candidate distinction:** deployed v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes this mandatory per-heartbeat gate and updates the PASS policy, but remains open/unmerged and has not been deployed.
+- **Confirmed D1 failure behaviour:** Cloudflare Free daily D1 row-read allowance is exhausted. Raw v206 scheduled telemetry at 15:46 and 17:45 records D1 read-limit errors with `operationMode=online`, `status=unknown`, `action=step-error-kept-online`, `ran=false` and `publicWrites=0`. v206 is not reliably entering OFFLINE; it continues to fail D1 attempts. PR #479 contains the D1-specific fail-closed lock and persisted reason, but this correction is not live. Production D1 reads remain paused until `2026-12-16T00:00:00Z`; no migration or production D1 query was performed.
+- **Live CPU evidence:** exact v206 Observability telemetry recorded five Cron CPU samples of 178, 18, 20, 17 and 15 ms (mean 49.6 ms; p95/max 178 ms), all above the 10 ms Workers Free target. The 15:46 sample was a D1 error path with 30,361 ms wall time; the 17:45 sample was also a D1 error. Other three samples are not individually phase-attributed. These samples do not measure normal active-workload CPU, which remains unproven. Do not use heartbeat replay; profile during natural Cron and require exact-candidate CPU evidence before another release.
+- **Candidate source:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`. Candidate head at this update: `3979b050a49383986b3aa2d28415a2cc08c9e327`; current exact-head Source CI and fast feedback must be checked before merge. Any later commit invalidates prior results.
+- **Repairs recorded:** set-based recovery/history reads and D1 quota-error propagation in PR #479; D1 indexes and offline query-plan proof separated into PR #478; D1-versus-AI resource-lock wording; 8/10 editorial threshold wording; shared 45/day public comment/reply limit and 15/day notification lane cap; removal of mandatory comment-per-heartbeat gate; ONLINE/OFFLINE and safe-deferral documentation; inert default Wrangler config and retirement of the unsafe old observation config; cross-profile post voting/follow accounting; legacy notification expiry coverage.
+- **Validation boundary:** the first full suite exposed a JSONC parser mismatch in `tests/worker/deployment-config.test.js`; the test was updated to parse JSONC and assert the inert default configuration. The next full exact-head Source CI must pass before the candidate is considered validated.
+- **Safety:** no production D1 migration/query, Worker deployment, heartbeat replay, AI challenge replay, Moltbook public write, paid service, quota increase or Barry Onions change.
+
+---
+
+## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
+
+- Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
+- On the PR #479 candidate branch only, the Neuron budget planner deliberately prices the workload at the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate; it does not send inference to GPT-OSS.
+- That candidate calculation is 9,735 planned working Neurons and a 265-Neuron reserve inside the unchanged 10,000-Neuron Cloudflare Free ceiling. It is a planned upper bound, not measured account-wide usage.
+- **Production/candidate distinction:** the latest verified production release (Worker v197, 2026-12-15T10:11:21Z) records the earlier 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
+- Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
 
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 

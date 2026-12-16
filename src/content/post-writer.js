@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 const OPENINGS = Object.freeze([
   () => 'Right, can we have a word about this idea?',
@@ -289,7 +289,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   const validation = validatePostDraft(draft, { maximumCharacters });
   const editorialErrors = draft.editorialReview.passed ? [] : [
     ...draft.editorialReview.failedCategories.map(category => `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
-    ...(draft.editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
+    ...(draft.editorialReview.total < EDITORIAL_SCORE_RULES.minimumTotal ? ['editorial-score-below-threshold'] : [])
   ];
   const errors = [...validation.errors, ...editorialErrors];
   return validation.valid && draft.editorialReview.passed ? draft : {
@@ -334,7 +334,7 @@ export function selectPostDraft(card, { history = [], createdAt = null, maximumC
       const editorialErrors = [
         ...editorialReview.failedCategories.map(category =>
           `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
-        ...(editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
+        ...(editorialReview.total < EDITORIAL_SCORE_RULES.minimumTotal ? ['editorial-score-below-threshold'] : [])
       ];
       if (!validation.valid || !editorialReview.passed) {
         return Object.freeze({

@@ -24,3 +24,23 @@ test('shared daily count fails closed when either durable allowance cannot be re
   }, '2026-12-14T17:15:00.000Z');
   assert.equal(result.ok, false);
 });
+
+
+test('confirmed D1 daily row-read exhaustion propagates instead of becoming an ordinary held budget', async () => {
+  const error = Object.assign(
+    new Error('storage adapter failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  await assert.rejects(
+    getSharedCommentReplyBudget({
+      async getBudgetSnapshot() { throw error; },
+      async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; }
+    }, '2026-12-15T18:00:00.000Z'),
+    caught => caught === error
+  );
+});

@@ -15,7 +15,17 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     return checkPublicProfile();
   };
   platform.submit = async (action) => { events.push('submit'); return submit(action); };
-  platform.readPublic = async (id, intent, submission) => { events.push('readback'); return readPublic(id, intent, submission); };
+  platform.readPublic = async (id, intent, submission) => {
+    events.push('readback');
+    const result = await readPublic(id, intent, submission);
+    // A visible fake post models an author-filtered public Posts API list
+    // response. Tests may override this to exercise direct-link-only cases.
+    return intent?.kind === 'post' && result?.visible === true
+      ? { ...result, profileListed: true, renderedListed: null,
+          profileReadbackSource: 'public-profile-api-only-fallback',
+          readbackSource: 'test-public-profile-api-and-individual-readback' }
+      : result;
+  };
 
   const storage = createFakeStorage();
   const save = storage.saveIntent.bind(storage);

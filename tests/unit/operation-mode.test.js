@@ -27,9 +27,21 @@ test('legacy observation, normal and non-resource pause states migrate to online
     assert.equal(state.observationEndsAt, null);
     assert.equal(state.pauseReason, null);
   }
-  assert.equal(normalizeOperationModeState({ mode: 'offline', stopReason: 'allowance-exhausted' }).mode, 'offline');
+  // Legacy generic allowance locks cannot identify the exhausted account-wide resource.
+  assert.equal(normalizeOperationModeState({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-13T02:00:00.000Z'
+  }, '2026-12-13T02:30:00.000Z').mode, 'online');
+
+  // An explicitly identified D1 lock remains OFFLINE even when its reset
+  // timestamp is missing; its reset is bounded to the next UTC midnight.
   const missingTimestampLock = normalizeOperationModeState(
-    { mode: 'paused', stopReason: 'allowance-exhausted' },
+    {
+      mode: 'paused',
+      stopReason: 'allowance-exhausted',
+      resource: 'Cloudflare D1 daily row-read allowance'
+    },
     '2026-12-13T00:05:00.000Z'
   );
   assert.equal(missingTimestampLock.mode, 'offline');
@@ -50,10 +62,12 @@ test('observation and pause compatibility APIs cannot create a third mode or sto
 
 test('only explicit daily resource exhaustion changes operation mode to offline', () => {
   const offline = lockOperationModeUntilMidnight(
-    createOperationModeState(), '2026-12-13T02:20:00.000Z', 'allowance-exhausted'
+    createOperationModeState(), '2026-12-13T02:20:00.000Z', 'allowance-exhausted',
+    'Cloudflare D1 daily row-read allowance'
   );
   assert.equal(offline.mode, 'offline');
   assert.equal(offline.stopReason, 'allowance-exhausted');
+  assert.equal(offline.resource, 'Cloudflare D1 daily row-read allowance');
   assert.equal(offline.offUntil, '2026-12-14T00:00:00.000Z');
   assert.equal(decideWorkerSchedule(offline, '2026-12-13T23:45:00.000Z').action, 'stay-off');
   const restarted = decideWorkerSchedule(offline, '2026-12-14T00:00:00.000Z');
@@ -63,15 +77,66 @@ test('only explicit daily resource exhaustion changes operation mode to offline'
   assert.equal(decideWorkerSchedule(restarted.state, '2026-12-14T00:15:00.000Z').action, 'start-normal-heartbeat');
 });
 
+test('an offline lock preserves the exact exhausted resource through normalization', () => {
+  const offline = lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted',
+    'Cloudflare D1 daily row-read allowance'
+  );
+  const normalized = normalizeOperationModeState(offline, '2026-12-15T16:00:00.000Z');
+  assert.equal(normalized.mode, 'offline');
+  assert.equal(normalized.resource, 'Cloudflare D1 daily row-read allowance');
+  const online = normalizeOperationModeState(normalized, '2026-12-16T00:00:00.000Z');
+  assert.equal(online.mode, 'online');
+  assert.equal(online.resource, null);
+});
+
 test('a non-resource stop reason cannot take Rusty offline', () => {
   const state = stopObservationMode(createOperationModeState(), '2026-12-13T02:20:00.000Z', 'evidence-success');
   assert.equal(state.mode, 'online');
   assert.equal(state.offUntil, null);
 });
 
+test('legacy observation stop cannot take Rusty OFFLINE without explicit D1 read-limit evidence', () => {
+  const state = stopObservationMode(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted'
+  );
+  assert.equal(state.mode, 'online');
+  assert.equal(state.offUntil, null);
+  assert.throws(() => lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted'
+  ), /only an account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
+});
+
+test('legacy or Workers AI allowance locks cannot take the whole Worker offline', () => {
+  const legacyAiLock = normalizeOperationModeState({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    reason: 'ai-daily-neuron-quota-exhausted',
+    stoppedAt: '2026-12-15T15:50:00.000Z',
+    offUntil: '2026-12-16T00:00:00.000Z'
+  }, '2026-12-15T16:00:00.000Z');
+  assert.equal(legacyAiLock.mode, 'online');
+  assert.equal(legacyAiLock.resource, null);
+  assert.equal(legacyAiLock.offUntil, null);
+
+  assert.throws(() => lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-15T15:50:00.000Z',
+    'allowance-exhausted',
+    'Cloudflare Workers AI daily Neuron allowance'
+  ), /only an account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
+});
+
 test('resource exhaustion cannot be unlocked by a stale or malformed stored reset', () => {
   const currentDayLock = normalizeOperationModeState({
     mode: 'offline', stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
     stoppedAt: '2026-12-13T02:00:00.000Z',
     offUntil: '2026-12-13T00:00:00.000Z'
   }, '2026-12-13T02:30:00.000Z');
@@ -80,6 +145,7 @@ test('resource exhaustion cannot be unlocked by a stale or malformed stored rese
 
   const malformedReset = normalizeOperationModeState({
     mode: 'offline', stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
     offUntil: 'not-a-date'
   }, '2026-12-13T02:30:00.000Z');
   assert.equal(malformedReset.mode, 'offline');
@@ -87,6 +153,7 @@ test('resource exhaustion cannot be unlocked by a stale or malformed stored rese
 
   const expiredLock = normalizeOperationModeState({
     mode: 'offline', stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
     stoppedAt: '2026-12-12T16:29:42.912Z',
     offUntil: '2026-12-13T00:00:00.000Z'
   }, '2026-12-13T00:05:00.000Z');

@@ -2112,6 +2112,51 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
+test('expiry finds a legacy deterministic reply job when the saved notification job ID is stale', async () => {
+  const repository = makeRepository();
+  const commentId = 'legacy-expiry-comment';
+  const notificationId = 'moltbook-notification:' + commentId;
+  const actualJobId = 'notification-reply-short-v2:' + commentId;
+  const staleJobId = 'notification-reply:stale-' + commentId;
+  const job = createJob({
+    id: actualJobId, idempotencyKey: actualJobId, kind: 'notification-reply',
+    sourceId: 'legacy-expiry-post', priority: 3, reason: 'notification-draft-content-rejected',
+    state: 'queued', createdAt: '2026-12-01T12:04:00.000Z',
+    scheduledAt: '2026-12-01T12:04:00.000Z',
+    payload: { notificationId, postId: 'legacy-expiry-post', notificationReceivedAt: '2026-12-01T12:04:00.000Z' }
+  });
+  repository.jobs.set(actualJobId, job);
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-01T12:04:00.000Z',
+    source: 'moltbook-post-comment', postId: 'legacy-expiry-post',
+    commentId, authorName: 'OldAgent', content: 'A legacy comment that must expire.',
+    acknowledgedAt: null, replyJobId: staleJobId
+  });
+  repository.listPendingNotificationsWithJobs = async limit =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt && !item.expiredAt)
+      .slice(0, limit)
+      .map(item => ({ ...item, linkedReplyJob: null }));
+
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-12T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { draftCount += 1; return { text: 'This must never be drafted.' }; }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.expiredNotifications, 1);
+  assert.equal(result.expiredReplyJobs, 1);
+  assert.equal(repository.jobs.get(actualJobId).state, 'failed');
+  assert.equal(repository.jobs.get(actualJobId).reason, 'notification-reply-expired');
+  assert.equal(draftCount, 0);
+});
+
 test('interleaves the oldest durable comment-read retry after one normal post in a two-post budget', async () => {
   const repository = makeRepository();
   await repository.setNotificationCommentPageState('failed-post', {
@@ -2187,6 +2232,36 @@ test('an unavailable durable retry queue preserves the scan cursor and blocks co
   assert.match(result.pendingWork.join(' '), /retry this inbox scan on the next wake/u);
 });
 
+
+test('nested D1 daily read exhaustion escapes inbox fallback handling immediately', async () => {
+  const repository = makeRepository();
+  const error = Object.assign(
+    new Error('notification repository wrapper failed', {
+      cause: new Error('D1 adapter failed', {
+        cause: Object.assign(
+          new Error("Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        )
+      })
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  repository.listPendingNotificationCommentPageStates = async () => { throw error; };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-15T18:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() { return { notifications: [], has_more: false }; },
+      async getHome() { return { activity_on_your_posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { throw new Error('no AI draft should follow D1 exhaustion'); }
+  });
+
+  await assert.rejects(sync.sync(), caught => caught === error);
+});
 
 test('notification HTTP failures retain typed status, endpoint, platform error and hint', async () => {
   const repository = makeRepository();
@@ -2364,6 +2439,20 @@ test('revisits a pending notification linked to a held replacement job even when
       notificationReceivedAt: receivedAt, text: 'A previous overlong reply.'
     }
   }));
+  let linkedJobLookups = 0;
+  const originalGetJob = repository.getJob.bind(repository);
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
+  repository.getJob = async id => {
+    if (id === oldJobId) linkedJobLookups += 1;
+    return originalGetJob(id);
+  };
   let drafts = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -2395,6 +2484,7 @@ test('revisits a pending notification linked to a held replacement job even when
   assert.equal(repository.jobs.get(oldJobId).state, 'held');
   assert.equal(repository.jobs.get(replacementId).state, 'queued');
   assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(linkedJobLookups, 0, 'the pending notification query supplies its linked job without an N+1 D1 lookup');
 });
 
 

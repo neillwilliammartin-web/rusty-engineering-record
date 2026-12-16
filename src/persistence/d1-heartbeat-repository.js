@@ -289,21 +289,20 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(Date.parse(expiresAt)>Date.parse(timestamp)) {
         return {status:'running',runId:state.activeRun.runId,leaseExpiresAt:expiresAt,inspectedAt:timestamp};
       }
+      // Recover running jobs in bounded batches. If the result reaches the
+      // cap, safeToReleaseLease remains false and the next recovery pass picks
+      // up the next oldest batch after these jobs are reconciled.
       const runningRows=await all(
         `SELECT record_id,payload_json FROM rusty_runtime_records
-         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC`
+         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000`
       );
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
       // An interrupted action can be left with its job queued after an earlier
-      // recovery/retry path. Inspect intents owned by open jobs and by any job
-      // that still has a pending resource/community reservation, not only jobs
-      // whose state happens to be "running".
-      const openJobRows=await all(
-        `SELECT record_id FROM rusty_runtime_records
-         WHERE record_type='job' AND state IN ('queued','deferred','running')
-         ORDER BY created_at ASC,record_id ASC LIMIT 2000`
-      );
+      // recovery/retry path. Include open jobs and jobs with unresolved resource
+      // reservations, but build the owner set inside D1 and join outcomes/owners
+      // in one bounded round trip rather than materialising IDs and issuing N+1
+      // reads for every intent.
       const reservations=await all(
         `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
          FROM rusty_usage_reservations WHERE status IN ('pending','unknown')
@@ -315,40 +314,55 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          FROM rusty_community_action_reservations r
          LEFT JOIN rusty_runtime_records j
            ON j.record_type='job'
-          AND substr(r.idempotency_key,1,
-                length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
-              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:' 
+          AND instr(r.idempotency_key, ':community:') > 0
+          AND j.idempotency_key = substr(
+            r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
+          )
          WHERE r.status IN ('pending','uncertain')
          ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
-      const actionOwnerIds=[...new Set([
-        ...runningIds,
-        ...openJobRows.map((row)=>row.record_id),
-        ...reservations.map((reservation)=>reservation.job_id).filter(Boolean),
-        ...communityReservations.map((reservation)=>reservation.owner_job_id).filter(Boolean)
-      ])];
-      const intentRows=[];
-      for(let offset=0;offset<actionOwnerIds.length;offset+=90) {
-        const chunk=actionOwnerIds.slice(offset,offset+90);
-        intentRows.push(...await all(
-          `SELECT record_id,parent_id,payload_json FROM rusty_runtime_records
-           WHERE record_type='action_intent' AND parent_id IN (${chunk.map(()=>'?').join(',')})
-           ORDER BY created_at ASC,record_id ASC`,...chunk
-        ));
-      }
-      const actions=[];
-      for(const row of intentRows) {
-        const record=parse(row);
-        const outcome=await get('action_outcome',row.record_id);
-        const owner=await get('job',row.parent_id);
-        actions.push({
-          actionId:row.record_id,jobId:row.parent_id,jobState:owner?.state??null,
+      // Reuse the running-job and reservation rows already read above.
+      // Re-reading those tables inside the owner CTE doubled their daily D1
+      // row-read cost on every stale-run inspection.
+      const reservationJobIds=reservations.map((item)=>item.job_id).filter(Boolean);
+      const communityOwnerJobIds=communityReservations.map((item)=>item.owner_job_id).filter(Boolean);
+      const intentRows=await all(
+        `WITH action_owners(record_id) AS (
+           SELECT value FROM json_each(?)
+           UNION
+           SELECT record_id FROM (
+             SELECT record_id FROM rusty_runtime_records
+              WHERE record_type='job' AND state IN ('queued','deferred')
+              ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 2000
+           )
+           UNION
+           SELECT value FROM json_each(?)
+           UNION
+           SELECT value FROM json_each(?)
+         )
+         SELECT intent.record_id,intent.parent_id,intent.payload_json,
+                owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+         FROM rusty_runtime_records AS intent
+         JOIN action_owners ON action_owners.record_id=intent.parent_id
+         LEFT JOIN rusty_runtime_records AS owner
+           ON owner.record_type='job' AND owner.record_id=intent.parent_id
+         LEFT JOIN rusty_runtime_records AS outcome
+           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+         WHERE intent.record_type='action_intent'
+         ORDER BY intent.created_at ASC,intent.record_id ASC`,
+        JSON.stringify(runningIds),JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds)
+      );
+      const actions=intentRows.map((row)=>{
+        const record=parse({payload_json:row.payload_json});
+        const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
+        return {
+          actionId:row.record_id,jobId:row.parent_id,jobState:row.owner_state??null,
           intent:clone(record.intent),
           intentCreatedAt:record.savedAt,
           resolution:outcome?.resolution??null,
           outcomeRecorded:!!outcome
-        });
-      }
+        };
+      });
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
@@ -499,19 +513,29 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     getPublicOutcomeHistory,
     async listPublicActionHistory(limit = 50) {
       const bounded = positive(limit, 'limit', 200);
-      const allowedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent', 'comment', 'follow']);
-      const records = await rows('action_intent', 'created_at DESC,record_id DESC', 2000);
-      const history = [];
-      for (const record of records) {
+      // Filter and bound in D1, then join outcomes in the same query. The
+      // previous implementation scanned up to 2,000 intents and issued one
+      // additional D1 lookup per matching action on every history request.
+      const result = await all(`SELECT intent.payload_json AS intent_payload_json,
+          outcome.payload_json AS outcome_payload_json
+        FROM rusty_runtime_records AS intent
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND json_extract(intent.payload_json,'$.intent.kind') IN
+            ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
+        ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT ?`, bounded);
+      return result.map((row) => {
+        const record = parse({ payload_json: row.intent_payload_json });
         const intent = record?.intent;
-        if (!intent || !allowedKinds.has(intent.kind)) continue;
-        const outcome = await get('action_outcome', text(intent.id, 'actionId'));
+        const outcome = row.outcome_payload_json ? parse({ payload_json: row.outcome_payload_json }) : null;
+        if (!intent) throw new Error('public-action-history-intent-missing');
         const payload = intent.payload && typeof intent.payload === 'object' ? intent.payload : {};
         const readback = outcome?.publicReadbackEvidence ??
           (outcome?.publicReadback && typeof outcome.publicReadback === 'object' ? outcome.publicReadback : null);
         const submission = outcome?.submissionEvidence && typeof outcome.submissionEvidence === 'object'
           ? outcome.submissionEvidence : null;
-        history.push({
+        return {
           actionId: intent.id,
           jobId: record.jobId ?? null,
           attemptNumber: record.attemptNumber ?? 1,
@@ -550,10 +574,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           } : null,
           resolutionState: outcome?.resolution?.state ?? 'unresolved',
           resolutionReason: outcome?.resolution?.reason ?? null
-        });
-        if (history.length >= bounded) break;
-      }
-      return history;
+        };
+      });
     },
     async listRecentPublicComments(limit = 10) {
       const bounded = positive(limit, 'limit', 50);
@@ -767,6 +789,25 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result=await all(`SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification'
         AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse).filter((item)=>!item.acknowledgedAt);
+    },
+    async listPendingNotificationsWithJobs(limit=100) {
+      const bounded=positive(limit,'limit',500);
+      const result=await all(`SELECT notification.payload_json AS notification_payload_json,
+          reply_job.payload_json AS linked_reply_job_payload_json
+        FROM rusty_runtime_records AS notification
+        LEFT JOIN rusty_runtime_records AS reply_job
+          ON reply_job.record_type='job'
+         AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
+        WHERE notification.record_type='notification' AND notification.state='pending'
+        ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`,bounded);
+      return result.map((row)=>{
+        const notification=parse({payload_json:row.notification_payload_json});
+        return notification.acknowledgedAt ? null : {
+          ...notification,
+          linkedReplyJob: row.linked_reply_job_payload_json
+            ? parse({payload_json:row.linked_reply_job_payload_json}) : null
+        };
+      }).filter(Boolean);
     },
     async expireNotification(notificationId, at, reason = 'notification-reply-expired') {
       const id = text(notificationId, 'notificationId');
@@ -1287,6 +1328,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         activeLogicalHeartbeat: null,
         lastLogicalHeartbeat: null
       };
+    },
+    async saveOperationModeStateAfterReadLimit(state, expectedVersion = 0) {
+      if (!state || typeof state !== 'object' || state.mode !== 'offline' ||
+          state.stopReason !== 'allowance-exhausted' ||
+          state.resource !== 'Cloudflare D1 daily row-read allowance') {
+        throw new TypeError('a confirmed D1 OFFLINE state is required');
+      }
+      if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
+        throw new TypeError('expectedVersion must be a non-negative integer');
+      }
+      // The normal saver reads before and after its CAS update. That is unsafe
+      // after D1 has confirmed its daily row-read limit. Use one indexed,
+      // version-checked UPDATE and trust only its affected-row count.
+      const updated = { ...clone(state), version: expectedVersion + 1 };
+      const at = now();
+      const result = await run(`UPDATE rusty_runtime_records
+        SET payload_json=?,updated_at=?
+        WHERE record_type='operation_mode' AND record_id='singleton'
+          AND json_extract(payload_json,'$.version')=?`,
+      JSON.stringify(updated), at, expectedVersion);
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return { saved: true, state: clone(updated), readbackPerformed: false };
+      // The row may not exist yet when version zero is the default state. An
+      // idempotent INSERT handles that case without a SELECT; conflicts remain
+      // a safe no-save result rather than overwriting a newer version.
+      if (expectedVersion === 0) {
+        const inserted = await insert('operation_mode', 'singleton', updated, {
+          createdAt: at, updatedAt: at
+        });
+        if (inserted === 1) return { saved: true, state: clone(updated), readbackPerformed: false };
+      }
+      return { saved: false, reason: 'operation-mode-version-conflict', readbackPerformed: false };
     },
     async saveOperationModeState(state, expectedVersion = 0) {
       if (!state || typeof state !== 'object' || typeof state.mode !== 'string') {

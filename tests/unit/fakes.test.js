@@ -24,7 +24,7 @@ test('fake platform records writes and local public readback without network acc
     });
     assert.deepEqual(await platform.readPublic('post-1'), { available: true, visible: false, verified: false, verificationStatus: 'unknown', actionId: 'post-1' });
     platform.readbacks.push('post-1');
-    assert.deepEqual(await platform.readPublic('post-1'), { available: true, visible: true, verified: true, verificationStatus: 'not-required', actionId: 'post-1' });
+    assert.deepEqual(await platform.readPublic('post-1'), { available: true, visible: true, verified: true, verificationStatus: 'not-required', actionId: 'post-1', remoteId: 'post-1' });
     assert.deepEqual(platform.writes, [action]);
   } finally {
     globalThis.fetch = originalFetch;

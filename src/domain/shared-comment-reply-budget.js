@@ -1,4 +1,5 @@
 import { COMMENT_POLICY } from './comment-policy.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 
 /**
  * The ordinary/notification ledger and joined-discussion reservation store are
@@ -32,7 +33,8 @@ export async function getSharedCommentReplyBudget(storage, now) {
       limit: COMMENT_POLICY.PER_DAY,
       remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed)
     };
-  } catch {
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     return { ok: false, reason: 'shared-comment-reply-budget-read-failed' };
   }
 }

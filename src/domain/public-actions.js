@@ -1,3 +1,5 @@
+export const PUBLIC_ACTION_MIN_GAP_MS = 21_000;
+
 const transports = new Set(['accepted', 'rejected', 'timeout', 'unknown-before-recovery', 'not-sent', 'disabled']);
 const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
 
@@ -38,14 +40,28 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // A post is not complete until Moltbook confirms its one-use challenge.
-    // Keep it in readback-only recovery; never submit the post a second time.
+    // Public posts stay in readback-only recovery until their challenge is
+    // confirmed. An independently visible comment is complete for the owner,
+    // but remains ineligible for positive-example capture until verification.
     if (intent.kind === 'post') {
-      return { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' };
+      return {
+        state: 'uncertain',
+        retryable: false,
+        reason: 'post-visible-verification-pending'
+      };
     }
-    // For comments, preserve the existing owner-visible behaviour while
-    // recording platform verification separately.
-    return { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' };
+    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind)) {
+      return {
+        state: 'visible',
+        retryable: false,
+        reason: 'public-readback-confirmed-verification-pending'
+      };
+    }
+    return {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'public-action-visible-verification-pending'
+    };
   }
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };

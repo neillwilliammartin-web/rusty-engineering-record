@@ -1,3 +1,7 @@
+> **Historical preflight — 10 December 2026.** This was a pre-release decision snapshot and is superseded by the current [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) and [CURRENT-STATUS.md](CURRENT-STATUS.md). Its owner-approved CPU decision remains relevant: skip the full pre-release CPU test and monitor CPU during real natural scheduled heartbeats/live operation; do not claim compliance, and treat termination/over-limit as a stop/rollback condition. Do not execute its old candidate, migration or approval steps.
+
+---
+
 # Rusty go-live preflight update — 2026-12-10 21:40 UTC
 
 ## Current decision

@@ -1,6 +1,8 @@
 import { buildHeartbeatReport } from './heartbeat-reporting.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import {
   decideWorkerSchedule,
+  D1_DAILY_ROW_READ_RESOURCE,
   lockOperationModeUntilMidnight,
   normalizeOperationModeState
 } from './operation-mode.js';
@@ -43,7 +45,9 @@ async function refreshHeartbeatReportFromEvents(repository, heartbeatId, updated
     profileCheck: existing.profileCheck ?? null,
     evidence: existing.evidence ?? {}
   });
-  await repository.saveHeartbeatReport({ ...existing, ...refreshed, updatedAt });
+  const saved = { ...existing, ...refreshed, updatedAt };
+  await repository.saveHeartbeatReport(saved);
+  return saved;
 }
 
 const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
@@ -51,12 +55,6 @@ const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
 function logicalHeartbeatAgeLimit() { return MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS; }
 function logicalHeartbeatDeadlineReason() { return 'logical-heartbeat-slot-window-ended'; }
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
-
-function isD1DailyReadLimitError(error) {
-  const code = Number(error?.code ?? error?.cause?.code);
-  const message = String(error?.message ?? error ?? '');
-  return code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message);
-}
 
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
@@ -94,7 +92,10 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
             .filter(value => typeof value === 'string' && value.trim()).join(' ')
         });
       }
-    } catch { /* A report problem must not block the normal timetable. */ }
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* A report problem must not block the normal timetable. */
+    }
   }
   if (typeof repository.recordHeartbeatEvent === 'function') {
     try {
@@ -111,7 +112,10 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
           unfinishedWorkPreserved: true
         }
       });
-    } catch { /* Event history must not block the normal timetable. */ }
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Event history must not block the normal timetable. */
+    }
   }
   return saved;
 }
@@ -133,11 +137,11 @@ export async function runScheduledHeartbeatStep({
   try {
     original = normalizeOperationModeState(await repository.getOperationModeState(), now);
   } catch (error) {
-    if (!isD1DailyReadLimitError(error)) throw error;
+    if (!isD1DailyRowReadLimitError(error)) throw error;
     // The durable state cannot be read once D1's daily row-read quota is
     // exhausted. Fail closed in memory; every later wake repeats this gate
     // until midnight restores D1 access.
-    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now);
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
     return {
       action: 'stay-off',
       ran: false,
@@ -283,8 +287,6 @@ export async function runScheduledHeartbeatStep({
       isContinuation: decision.action === 'continue-logical-heartbeat',
       wakeSlot,
       workProfile,
-      requireCommentPerHeartbeat: ['a', 'b'].includes(workProfile),
-      commentConfirmedThisWake: (heartbeat.commentConfirmedWakeSlots ?? []).includes(wakeSlot),
       researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
       researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
         .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
@@ -297,7 +299,7 @@ export async function runScheduledHeartbeatStep({
   } catch (error) {
     const reason = String(error?.message ?? 'unknown error').slice(0, 240);
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
-    if (isD1DailyReadLimitError(error)) {
+    if (isD1DailyRowReadLimitError(error)) {
       // Use the state already loaded before the failed work step. Do not issue
       // another D1 read after the platform has confirmed daily exhaustion.
       const locked = lockOperationModeUntilMidnight({
@@ -309,11 +311,20 @@ export async function runScheduledHeartbeatStep({
           finishedAt: now,
           reason: 'd1-daily-row-read-limit'
         }
-      }, now);
+      }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
       let saved = locked;
-      // A best-effort CAS write may succeed even when reads are exhausted;
-      // failure leaves this wake fail-closed and the next wake hits the read gate.
-      try { saved = await persist(repository, persisted, locked); } catch { /* D1 may reject all further requests today. */ }
+      // Never call the normal saver here: it reads before and after its CAS.
+      // Use the repository's single version-checked write when available. If
+      // D1 refuses that write too, this wake still stays OFFLINE in memory and
+      // the Worker preflight will fail closed on every later wake until reset.
+      try {
+        if (typeof repository.saveOperationModeStateAfterReadLimit === 'function') {
+          const result = await repository.saveOperationModeStateAfterReadLimit(locked, persisted.version ?? 0);
+          if (result?.saved === true) saved = result.state ?? locked;
+        }
+      } catch {
+        /* D1 may reject writes as well; never attempt a follow-up read. */
+      }
       return {
         action: 'stay-off',
         ran: false,
@@ -341,7 +352,10 @@ export async function runScheduledHeartbeatStep({
             errorName, reason, operationMode: heartbeat.mode
           }
         });
-      } catch { /* Error telemetry must not hide the original failure. */ }
+      } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Error telemetry must not hide the original failure. */
+    }
     }
     return {
       action: 'step-error-kept-online',
@@ -386,24 +400,6 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
-  // A readback can discover a comment submitted in an earlier heartbeat.
-  // That proves visibility, but it must not satisfy this wake's fresh-comment
-  // requirement. Only a confirmed visible action that performed a public write
-  // during this worker step can mark the current wake as commented.
-  const commentConfirmedNow = Boolean(result?.job &&
-    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
-    result.resolution?.state === 'visible' &&
-    Number(result.publicWrites) > 0 &&
-    result.readbackOnlyRecovery !== true &&
-    result.reconciledExistingReservation !== true);
-  if (commentConfirmedNow && latest.activeLogicalHeartbeat?.id === heartbeat.id) {
-    const confirmedSlots = new Set(latest.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? []);
-    confirmedSlots.add(wakeSlot);
-    latest = { ...latest, activeLogicalHeartbeat: {
-      ...latest.activeLogicalHeartbeat,
-      commentConfirmedWakeSlots: [...confirmedSlots].slice(-48)
-    } };
-  }
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
   // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
@@ -504,15 +500,18 @@ export async function runScheduledHeartbeatStep({
       }
     };
   } else if (status === 'allowance-exhausted') {
+    // An AI/lane allowance must not stop the whole Worker. Account-wide D1
+    // row-read exhaustion is handled only by the explicit D1 error paths above.
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat), status, finishedAt: completedAt,
-        reason: 'daily allowance exhausted'
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status: 'completed-with-holds',
+        finishedAt: completedAt,
+        reason: result?.reason ?? 'resource-lane-allowance-exhausted'
       }
     };
-    finalState = lockOperationModeUntilMidnight(finalState, completedAt);
   } else if (status === 'completed') {
     finalState = {
       ...latest,
@@ -544,6 +543,7 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  let finalHeartbeatReport = null;
   if (['a', 'b'].includes(researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
     const profile = researchProfileAttempted;
     const completed = result.researchProfileCompleted === profile;
@@ -562,15 +562,26 @@ export async function runScheduledHeartbeatStep({
               ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
         }
       });
-      await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
-    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+      finalHeartbeatReport = await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Research telemetry must not stop the scheduled timetable. */
+    }
   }
+  const heartbeatReport = finalHeartbeatReport ?? result?.heartbeatReport ?? null;
   return {
     action: decision.action,
     ran: true,
     logicalHeartbeatId: heartbeat.id,
     workerRunId,
     heartbeatStatus: status,
+    ...(heartbeatReport ? {
+      heartbeatReport: {
+        status: heartbeatReport.status,
+        outcome: heartbeatReport.outcome,
+        text: heartbeatReport.plainEnglish ?? heartbeatReport.text ?? heartbeatReport.statusText ?? null
+      }
+    } : {}),
     operationMode: savedState.mode,
     firstOfficialHeartbeatAt: savedState.firstOfficialHeartbeatAt ?? null,
     logicalHeartbeatClosed,

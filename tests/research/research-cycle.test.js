@@ -263,8 +263,8 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
-  assert.equal(writerInput.maxInputChars, 5_200);
-  assert.equal(writerInput.maxOutputTokens, 320);
+  assert.equal(writerInput.maxInputChars, 2_500);
+  assert.equal(writerInput.maxOutputTokens, 256);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
@@ -1122,6 +1122,10 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   const claimed = new Set();
   const repository = {
     ...baseRepository,
+    async getSchedule(key) {
+      if (key === 'discussions') return null;
+      return baseRepository.getSchedule(key);
+    },
     async claimVoteDecision(record) {
       if (claimed.has(record.id)) return false;
       claimed.add(record.id);
@@ -1179,14 +1183,32 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     maxInitialCommentsPerCycle: 2,
     maxVotesPerDay: 3
   };
+  const publicActionState = { lastPublicWriteAt: '2026-12-09T20:59:50.000Z' };
+  const held = await runAutonomousResearchCycle({
+    now: '2026-12-09T21:00:00Z',
+    settings,
+    sources,
+    repository,
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
+  });
+  assert.equal(held.votesAttempted, 0);
+  assert.equal(held.voteDeferredByPublicActionGap, true);
+  assert.equal(voteCalls.length, 0);
+
+  publicActionState.lastPublicWriteAt = '2026-12-09T20:59:39.000Z';
   const first = await runAutonomousResearchCycle({
     now: '2026-12-09T21:00:00Z',
     settings,
     sources,
     repository,
-    ownAgentName: 'rustybollocks'
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
   });
   assert.equal(first.votesAttempted, 1);
+  assert.equal(publicActionState.lastPublicWriteAt, '2026-12-09T21:00:00.000Z');
   assert.equal(first.votesAccepted, 1);
   assert.deepEqual(voteCalls, [{ targetType: 'post', targetId: 'high-quality-agent-post', direction: 'up' }]);
   const positiveDecision = (await baseRepository.listResearchRecords({ kind: 'vote-decision' }))
@@ -1198,7 +1220,9 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     settings,
     sources,
     repository,
-    ownAgentName: 'rustybollocks'
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'b'
   });
   assert.equal(second.votesAttempted, 1);
   assert.equal(second.votesAccepted, 1);
@@ -1588,4 +1612,41 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
   assert.equal(result.initialThreadsChecked, 3);
   assert.equal(result.initialCommentsSkipped, 3);
   assert.equal(result.initialCommentsQueued, 0);
+});
+
+test('research follow-planning propagates nested D1 daily read exhaustion to the scheduler', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const error = Object.assign(
+    new Error('follow planning storage failed', {
+      cause: new Error('repository wrapper failed', {
+        cause: Object.assign(
+          new Error("Your account has exceeded D1's free tier daily row read limit."),
+          { code: 7500 }
+        )
+      })
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  const repository = {
+    ...baseRepository,
+    async listResearchRecords() { throw error; }
+  };
+  repository.getCommunityActionBudgetSnapshot = async () => ({
+    dayUtc: '2026-12-15',
+    buckets: { ordinary_comment: { committed: 0 } }
+  });
+  repository.saveJob = async () => {};
+  repository.listOpenJobs = async () => [];
+  const sources = { async getAgentProfile() { return null; } };
+
+  await assert.rejects(
+    runAutonomousResearchCycle({
+      now: '2026-12-15T18:15:00.000Z',
+      workProfile: 'b',
+      settings: {},
+      sources,
+      repository
+    }),
+    caught => caught === error
+  );
 });

@@ -5,7 +5,7 @@ const STATUS_TEXT = Object.freeze({
   paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
-  'allowance-exhausted': 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.'
+  'allowance-exhausted': 'Rusty has run out of a Cloudflare Free daily resource allowance. It resets at 00:00 UTC.'
 });
 
 function validTime(value, name) {
@@ -68,7 +68,7 @@ function dailyActivityLines(report) {
     ['Ordinary community comments', activity.communityComments],
     ['Joined-discussion comments', activity.joinedDiscussionComments],
     ['Notification replies', activity.notificationReplies],
-    ['Ordinary comments and notification replies', activity.combinedCommentReplies]
+    ['Shared comment/reply allowance', activity.combinedCommentReplies]
   ].filter(([, item]) => item);
   if (!entries.length) return [];
   const postsFull = activity.originalPosts?.remaining === 0;
@@ -81,11 +81,8 @@ function dailyActivityLines(report) {
     if (postsFull) lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots for today.`);
     if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} ordinary community-comment slots for today.`);
   }
-  if (activity.joinedDiscussionComments?.remaining === 0) {
-    lines.push(`Rusty has also used all ${activity.joinedDiscussionComments.limit} joined-discussion comment slots for today.`);
-  }
   if (activity.combinedCommentReplies?.remaining === 0) {
-    lines.push(`The daily limit of ${activity.combinedCommentReplies.limit} ordinary comments and notification replies has been reached.`);
+    lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
     const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
@@ -281,7 +278,7 @@ export function createHeartbeatEvent({ id, heartbeatId, at, type, description, d
 export function buildHeartbeatReport({
   heartbeatId, startedAt, updatedAt, finishedAt = null, stoppedAt = null,
   status = 'in-progress', scheduledSlot = null, events = [],
-  pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, profileCheck = null, evidence = {}
+  pendingWork = [], problems = [], resourceUsage = {}, resourceLock: resourceLockInput = null, dailyActivity = null, profileCheck = null, evidence = {}
 }) {
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeatId required');
   const validStatuses = Object.keys(STATUS_TEXT);
@@ -299,10 +296,25 @@ export function buildHeartbeatReport({
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
   const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
     event.details?.jobKind === kind;
+  const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
+    .includes(event.details?.actionKind ?? event.details?.jobKind);
+  const resolutionState = (event) => typeof event.details?.resolution === 'string'
+    ? event.details.resolution
+    : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
+  const definitivelyNotVisible = (event) => attempted(event) && !confirmed(event) &&
+    resolutionState(event) === 'not-visible';
+  const notVerified = (event) => attempted(event) && !confirmed(event) &&
+    !definitivelyNotVisible(event);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
+    commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
+    commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
+    commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
+    commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
+    verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
+      event.details?.verificationRequired === true && event.details?.verificationStatus !== 'verified'),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
@@ -349,12 +361,20 @@ export function buildHeartbeatReport({
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
-    resource: resourceSnapshot.aiNeurons && typeof resourceSnapshot.aiNeurons === 'object'
-      ? 'Cloudflare Workers AI free daily allowance'
-      : 'Cloudflare free daily allowance',
-    resetAt: nextUtcMidnight(updated)
+    resource: cleanLine(resourceLockInput?.resource) ?? 'Cloudflare Free daily resource allowance',
+    resetAt: resourceLockInput?.resetAt
+      ? validTime(resourceLockInput.resetAt, 'allowance reset time')
+      : nextUtcMidnight(updated),
+    ...(cleanLine(resourceLockInput?.reason) ? { reason: cleanLine(resourceLockInput.reason) } : {})
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
+  const confirmedCommentCount = counts.commentsConfirmed + counts.notificationRepliesConfirmed;
+  const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
+    .includes(status);
+  const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
+    counts.errors > 0 || counts.commentActionsNotVisible > 0 ||
+    (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
+  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -445,6 +465,7 @@ export function buildHeartbeatReport({
     scheduledSlot: scheduledSlot === null ? null : validTime(scheduledSlot, 'scheduled slot'),
     status,
     statusText: STATUS_TEXT[status],
+    outcome,
     ...(resourceLock ? { resourceLock } : {}),
     counts,
     whatHappened: descriptions,
@@ -480,10 +501,10 @@ export function formatHeartbeatReport(report) {
     const resetAt = report.resourceLock?.resetAt
       ? validTime(report.resourceLock.resetAt, 'allowance reset time')
       : nextUtcMidnight(report.updatedAt);
-    const resource = cleanLine(report.resourceLock?.resource) ??
-      (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI free daily allowance' : 'Cloudflare free daily allowance');
+    const resource = cleanLine(report.resourceLock?.resource) ?? 'Cloudflare Free daily resource allowance';
     return [
       "RUSTY'S HEARTBEAT REPORT",
+      'Result: FAIL',
       `Rusty has run out of his ${resource}.`,
       `It resets at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`,
       'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.',
@@ -492,7 +513,7 @@ export function formatHeartbeatReport(report) {
   }
   const lines = [
     "RUSTY'S HEARTBEAT REPORT",
-    `Result: ${report.statusText ?? STATUS_TEXT[report.status]}`,
+    report.outcome ? `Result: ${report.outcome}` : `Status: ${report.statusText ?? STATUS_TEXT[report.status]}`,
     `Started: ${report.startedAt}`,
     `Last updated: ${report.updatedAt}`,
     `Finished: ${report.finishedAt ?? 'Not finished yet'}`,

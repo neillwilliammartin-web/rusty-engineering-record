@@ -1,5 +1,7 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
-import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
+import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource-ledger.js';
@@ -9,13 +11,12 @@ import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { WRITING_LESSON_GUIDANCE } from '../content/writing-quality-spec.js';
+import { WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
-const WRITE_GAP_MS = 21_000;
 const POST_COOLDOWN_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
@@ -63,13 +64,68 @@ function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
 }
 
 async function persistPostDraftRecord(ports, record) {
-  if (typeof ports.researchRepository?.saveResearchRecord !== 'function') return false;
-  try {
-    await ports.researchRepository.saveResearchRecord(record);
-    return true;
-  } catch {
-    return false;
-  }
+  return saveResearchRecordWithTransientRetry(ports.researchRepository, record);
+}
+
+async function persistVerifiedWritingExample(ports, job, intent, publicReadback, evidence, resolution, now) {
+  const isPost = job?.kind === 'post';
+  const isComment = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind);
+  const contentType = isPost ? 'post' : isComment ? 'comment' : null;
+  const review = isPost
+    ? job?.payload?.postDraftEditorialReview
+    : job?.payload?.commentDraftEditorialReview;
+  const text = isPost
+    ? job?.payload?.text
+    : job?.payload?.text ?? job?.payload?.commentText;
+  const stableDraftId = isPost ? job?.payload?.postDraftId : job?.id;
+  const remoteId = evidence?.remoteId;
+  const listingConfirmed = isPost
+    ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
+      ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+    : evidence?.threadListed === true &&
+      ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
+  const exactPublicProof = Boolean(contentType) &&
+    resolution?.state === 'visible' &&
+    publicReadback === 'visible' &&
+    evidence?.available === true &&
+    evidence?.visible === true &&
+    listingConfirmed &&
+    ['verified', 'not-required'].includes(evidence.verificationStatus) &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
+  if (!exactPublicProof || review?.passed !== true ||
+      !['gold', 'silver'].includes(review.tier) ||
+      typeof stableDraftId !== 'string' || !stableDraftId ||
+      typeof text !== 'string' || !text.trim()) return null;
+
+  const lane = contentType === 'post' ? 'writing-quality-post' : 'writing-quality-reply';
+  return persistPostDraftRecord(ports, {
+    id: 'writing-quality-example:' + contentType + ':' + stableDraftId,
+    kind: 'writing-quality-example',
+    lane,
+    subjectId: job.id,
+    createdAt: now,
+    status: 'approved',
+    contentType,
+    tier: review.tier,
+    scores: review.scores ?? null,
+    text: text.trim().slice(0, 220),
+    publicEvidence: {
+      available: true,
+      visible: true,
+      actionId: intent.id,
+      remoteId,
+      verificationStatus: evidence.verificationStatus,
+      profileListed: evidence.profileListed === true,
+      renderedListed: typeof evidence.renderedListed === 'boolean' ? evidence.renderedListed : null,
+      profileReadbackSource: typeof evidence.profileReadbackSource === 'string' ? evidence.profileReadbackSource : null,
+      threadListed: evidence.threadListed === true,
+      readbackSource: typeof evidence.readbackSource === 'string' ? evidence.readbackSource : null,
+      readbackAt: evidence.readbackAt ?? now,
+      evidence: typeof evidence.evidence === 'string'
+        ? evidence.evidence.slice(0, 240) : 'exact-public-readback-confirmed'
+    },
+    instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+  });
 }
 
 async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason, responseDiagnostics, editorialReview }) {
@@ -221,13 +277,38 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
 
 function isVerifiedPostOutcome(job, outcome) {
   if (job?.kind !== 'post') return true;
-  const evidence = outcome?.submissionEvidence ?? {};
-  const status = evidence.verificationStatus ?? outcome?.publicReadbackEvidence?.verificationStatus;
-  if (evidence.verified === true || status === 'verified' || status === 'not-required') return true;
-  if (evidence.verificationRequired === true ||
-      status === 'pending' || status === 'quarantined' ||
-      outcome?.publicReadback === 'visible-unverified') return false;
-  return true;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  return outcome?.publicReadback === 'visible' &&
+    evidence.available === true &&
+    evidence.visible === true &&
+    evidence.profileListed === true &&
+    evidence.renderedListed !== false &&
+    ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
+      .includes(evidence.profileReadbackSource) &&
+    ['verified', 'not-required'].includes(evidence.verificationStatus);
+}
+
+function isVerifiedCommentOutcome(job, outcome) {
+  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  return outcome?.publicReadback === 'visible' &&
+    evidence.available === true &&
+    evidence.visible === true &&
+    evidence.threadListed === true &&
+    ['authenticated-thread-comments', 'public-thread-comments-fallback']
+      .includes(evidence.readbackSource) &&
+    ['verified', 'not-required'].includes(evidence.verificationStatus);
+}
+
+function deferWritingExampleCapture(job, nowMs) {
+  const attempts = Math.max(0, Number(job.payload?.writingExampleCaptureAttempts ?? 0)) + 1;
+  const exhausted = attempts >= 6;
+  return recreateJob(job, {
+    state: exhausted ? 'held' : 'deferred',
+    reason: exhausted ? 'writing-example-capture-exhausted' : 'writing-example-capture-pending',
+    nextAttemptAt: exhausted ? null : new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString(),
+    payload: { ...(job.payload ?? {}), writingExampleCaptureAttempts: attempts }
+  });
 }
 
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
@@ -262,12 +343,15 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
         }
       : savedSubmission;
     readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
-  } catch { readback = null; }
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    readback = null;
+  }
   readbackAt = timestamp(ports.clock.now());
 
   const verified = readback?.visible === true &&
-    (readback?.verified === true || readback?.verificationStatus === 'verified' ||
-      readback?.verificationStatus === 'not-required');
+    readback?.verified === true &&
+    ['verified', 'not-required'].includes(readback?.verificationStatus);
   const publicReadback = verified ? 'visible'
     : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
       : readback?.available === false ? 'unavailable' : 'not-visible');
@@ -280,6 +364,18 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     remoteId,
     verificationStatus: typeof readback?.verificationStatus === 'string'
       ? readback.verificationStatus : 'unknown',
+    ...(typeof readback?.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
+    ...(typeof readback?.renderedListed === 'boolean' ? { renderedListed: readback.renderedListed } : {}),
+    ...(readback?.threadListed === true ? { threadListed: true } : {}),
+    ...(typeof readback?.profileVerificationStatus === 'string'
+      ? { profileVerificationStatus: readback.profileVerificationStatus } : {}),
+    ...(typeof readback?.apiVerificationStatus === 'string'
+      ? { apiVerificationStatus: readback.apiVerificationStatus } : {}),
+    ...(typeof readback?.renderedVerificationStatus === 'string'
+      ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
+    ...(typeof readback?.profileReadbackSource === 'string'
+      ? { profileReadbackSource: readback.profileReadbackSource } : {}),
+    ...(typeof readback?.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
     evidence: typeof readback?.evidence === 'string'
       ? readback.evidence.slice(0, 240) : 'readback-evidence-not-provided',
     readbackAt
@@ -297,7 +393,16 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       submissionEvidence: previousOutcome.submissionEvidence ?? null,
       resolution
     }) === true;
-  } catch { outcomeSaved = false; }
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    outcomeSaved = false;
+  }
+
+  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible'
+    ? await persistVerifiedWritingExample(
+        ports, job, intent, publicReadback, publicReadbackEvidence, resolution, readbackAt
+      )
+    : null;
 
   const attemptCount = Math.max(0, Number(job.payload?.publicReadbackAttemptCount ?? 0)) + 1;
   const hasMoreChecks = attemptCount < MAX_PUBLIC_READBACK_RECOVERY_CHECKS;
@@ -306,7 +411,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     : null;
 
   let updated;
-  if (outcomeSaved && resolution.state === 'visible') {
+  if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
+    updated = deferWritingExampleCapture(running, nowMs);
+  } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
   } else {
     const reason = hasMoreChecks
@@ -325,6 +432,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   await replaceAndSave(input, ports, running, updated);
 
   return {
+    // A readback-only recovery pass is completed work even when the underlying
+    // public action remains safely held pending authoritative evidence.
     status: 'processed',
     job: updated,
     resolution: outcomeSaved ? resolution : {
@@ -335,7 +444,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
-    ...(nextAttemptAt ? { nextAttemptAt } : {})
+    ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved }),
+    ...(updated.nextAttemptAt ? { nextAttemptAt: updated.nextAttemptAt } : {})
   };
 }
 
@@ -349,21 +459,95 @@ function replaceAndSave(input, ports, oldJob, newJob) {
   });
 }
 
+function previousLondonDate(value) {
+  const date = new Date(Date.parse(value + 'T12:00:00.000Z'));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+  const payload = candidate.payload ?? {};
+  let scheduledLondonDate;
+  try {
+    scheduledLondonDate = getLondonDate(candidate.scheduledAt);
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    return false;
+  }
+  if (scheduledLondonDate !== previousLondonDate(todayLondon) ||
+      !payload.postSlotKey ||
+      Number(payload.postDraftAttemptCount ?? 0) > 0 ||
+      typeof payload.text === 'string' || typeof payload.content === 'string' ||
+      typeof payload.postDraftId === 'string') return false;
+
+  const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+  const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
+  // The caller only supplies queued/deferred slot jobs. Their internal hold
+  // reason is deliberately not used as a proxy for whether a post was sent:
+  // absence of draft text/ID and the authoritative no-intent read are the
+  // safety boundary. Any such missed slot gets at most one carry-over.
+  if (!alreadyPending && recoveryCount !== 0) return false;
+
+  const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
+  if (candidate.nextAttemptAt && !Number.isFinite(nextAttemptMs)) return false;
+  const due = !Number.isFinite(nextAttemptMs) || nextAttemptMs <= nowMs;
+  if (!due && getLondonDate(candidate.nextAttemptAt) !== todayLondon) return false;
+
+  if (!alreadyPending) {
+    if (typeof ports.storage.getPublicActionIntent !== 'function') return false;
+    try {
+      const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+      if (savedIntent) return false;
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      // An unreadable intent is not evidence that a public action was never sent.
+      return false;
+    }
+  }
+
+  const recoveredPayload = {
+    ...payload,
+    postSlotRecoveryAttemptCount: 1,
+    postSlotRecoveryPending: true,
+    postSlotRecoveryAttemptedAt: payload.postSlotRecoveryAttemptedAt ?? now
+  };
+  let recovered;
+  if (due && candidate.state === 'deferred') {
+    const queued = transitionJob(candidate, 'queued', {
+      reason: 'scheduled-post-next-day-recovery-ready',
+      nextAttemptAt: null
+    });
+    recovered = createJob({ ...queued, payload: recoveredPayload });
+  } else {
+    recovered = createJob({ ...candidate, payload: recoveredPayload });
+  }
+  await replaceAndSave(input, ports, candidate, recovered);
+  return true;
+}
+
 async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
+  const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         !['queued', 'deferred'].includes(candidate.state)) continue;
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
-      catch { scheduledLondonDate = null; }
+      catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        scheduledLondonDate = null;
+      }
     }
     if (!scheduledLondonDate) {
       const keyDate = /^(\\d{4}-\\d{2}-\\d{2}):/.exec(candidate.payload.postSlotKey)?.[1];
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
+    // A UTC allowance reset can land exactly on the London date boundary.
+    // Preserve one no-draft/no-intent recovery on the new day; the post still
+    // consumes that day's five-post allowance and keeps its original key.
+    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
       nextAttemptAt: null
@@ -381,7 +565,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   let heldJobs;
   try {
     heldJobs = await ports.storage.listHeldJobs(200);
-  } catch {
+  } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
     // If the durable held-job list cannot be read, fail closed.
     return;
   }
@@ -399,15 +584,18 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     let scheduledLondonDate;
     try {
       scheduledLondonDate = getLondonDate(candidate.scheduledAt);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
-    if (scheduledLondonDate !== todayLondon) continue;
+    const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
+    if (scheduledLondonDate !== todayLondon && !previousDateRecovery) continue;
 
     let savedIntent;
     try {
       savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       // An unreadable intent is not proof that no public action was started.
       continue;
     }
@@ -423,6 +611,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       payload: {
         ...payload,
         postSlotRecoveryAttemptCount: 1,
+        postSlotRecoveryPending: previousDateRecovery,
         postSlotRecoveryAttemptedAt: now
       }
     });
@@ -471,12 +660,13 @@ async function runResearchCycleOnce(input, ports, now) {
   input.researchCycleAttemptedThisStep = true;
   input.researchProfileAttempted = workProfile;
   try {
-    const summary = await ports.research.runCycle({ now, workProfile });
+    const summary = await ports.research.runCycle({ now, workProfile, publicActionState: input.heartbeatState });
     if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
     input.researchSummary = summary;
     input.researchProfileStatus = summary.failed === true ? 'failed' :
       Array.isArray(summary.warnings) && summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed';
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
     input.researchProfileStatus = 'failed';
   }
@@ -492,7 +682,10 @@ async function finish(input, ports, now, status, details = {}) {
   try {
     const observedAt = timestamp(ports.clock.now());
     if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
-  } catch { /* A clock refresh must not prevent safe heartbeat completion. */ }
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    /* A clock refresh must not prevent safe heartbeat completion. */
+  }
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
   const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
   const skipResearch = details.skipResearch === true || deadlineReached;
@@ -611,6 +804,7 @@ export async function runHeartbeat(input, ports) {
     try {
       profileCheck = await ports.platform.checkPublicProfile();
     } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
       profileCheck = {
         available: false,
         reason: 'public-profile-check-failed',
@@ -710,7 +904,7 @@ export async function runHeartbeat(input, ports) {
   const publicWriteGapActive = (candidate) => {
     if (!PUBLIC_ACTION_KINDS.has(candidate.kind) || !input.heartbeatState.lastPublicWriteAt) return false;
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
-    return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
+    return !Number.isFinite(previous) || nowMs < previous + PUBLIC_ACTION_MIN_GAP_MS;
   };
   // A saved-intent action with an uncertain or missing outcome is a
   // readback-only reservation. Rebuild this set from the final durable job
@@ -733,7 +927,8 @@ export async function runHeartbeat(input, ports) {
           (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
             !['visible', 'not-visible'].includes(outcome.resolution?.state));
         if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         // An unreadable intent/outcome remains held; never guess and never submit.
       }
     }
@@ -787,6 +982,7 @@ export async function runHeartbeat(input, ports) {
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
       const errorCode = error?.code ?? error?.name ?? 'unknown';
       const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]').slice(0, 180);
       notificationSync = {
@@ -1004,8 +1200,8 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
-    if (nowMs < last + WRITE_GAP_MS) {
-      const nextAttemptAt = new Date(last + WRITE_GAP_MS).toISOString();
+    if (nowMs < last + PUBLIC_ACTION_MIN_GAP_MS) {
+      const nextAttemptAt = new Date(last + PUBLIC_ACTION_MIN_GAP_MS).toISOString();
       const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
       const deferred = transitionJob(base, 'deferred', { reason: 'minimum-public-write-gap', nextAttemptAt });
       await replaceAndSave(input, ports, job, deferred);
@@ -1022,7 +1218,17 @@ export async function runHeartbeat(input, ports) {
         (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
       recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
     }
-    return finish(input, ports, now, communityResult.status, communityResult);
+    let writingExampleSaved = null;
+    if (job.kind === 'thread-participation' && communityResult.resolution?.state === 'visible') {
+      writingExampleSaved = await persistVerifiedWritingExample(
+        ports, job, { id: job.id }, communityResult.publicReadback,
+        communityResult.publicReadbackEvidence, communityResult.resolution, now
+      );
+    }
+    return finish(input, ports, now, communityResult.status, {
+      ...communityResult,
+      ...(job.kind === 'thread-participation' ? { writingExampleSaved: writingExampleSaved === true } : {})
+    });
   }
 
   let savedIntent = null;
@@ -1036,7 +1242,8 @@ export async function runHeartbeat(input, ports) {
       try {
         savedIntent = await ports.storage.getPublicActionIntent(job.id);
         savedIntentRead = true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1045,7 +1252,8 @@ export async function runHeartbeat(input, ports) {
     if (typeof ports.storage.getPublicOutcome === 'function') {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(job.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1059,6 +1267,7 @@ export async function runHeartbeat(input, ports) {
         typeof ports.ideaRepository.saveIdeaUse !== 'function' ||
         typeof ports.ideaRepository.recordIdeaPerformance !== 'function' ||
         typeof ports.ideaRepository.listPostDraftHistory !== 'function' ||
+        typeof ports.ideaRepository.getPostDraftBySlot !== 'function' ||
         typeof ports.ideaRepository.savePostDraft !== 'function') {
       const held = transitionJob(job, 'held', { reason: 'idea-repository-not-available' });
       await replaceAndSave(input, ports, job, held);
@@ -1079,7 +1288,8 @@ export async function runHeartbeat(input, ports) {
         postSlotKey,
         selectedAt: now
       });
-    } catch {
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
       const held = transitionJob(job, 'held', { reason: 'idea-reservation-failed' });
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1090,8 +1300,19 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason });
     }
-    const draftHistory = (await ports.ideaRepository.listPostDraftHistory(5000))
-      .sort((a, b) => (Date.parse(a?.createdAt ?? '') || 0) - (Date.parse(b?.createdAt ?? '') || 0));
+    const [recentDraftHistory, savedSlotDraft] = await Promise.all([
+      ports.ideaRepository.listPostDraftHistory(40),
+      ports.ideaRepository.getPostDraftBySlot(postSlotKey)
+    ]);
+    const draftHistory = [...recentDraftHistory];
+    if (savedSlotDraft && !draftHistory.some(item => item?.draftId === savedSlotDraft.draftId)) {
+      // Preserve idempotency for a missed slot even when its saved draft is
+      // older than the bounded recent-history window.
+      draftHistory.push(savedSlotDraft);
+    }
+    draftHistory.sort((a, b) =>
+      (Date.parse(a?.createdAt ?? '') || 0) - (Date.parse(b?.createdAt ?? '') || 0)
+    );
     let draft = selectPostDraft(selected.card, {
       history: draftHistory,
       createdAt: now,
@@ -1128,7 +1349,44 @@ export async function runHeartbeat(input, ports) {
         if (typeof ports.researchRepository?.listResearchRecords === 'function') {
           researchRecords = await ports.researchRepository.listResearchRecords({ limit: 100 });
         }
-      } catch { researchRecords = []; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        researchRecords = [];
+      }
+      // When the mixed research window is full, load the small writing-example
+      // shelf by kind so newer RSS/community rows cannot hide proven examples.
+      let writingExampleRecords = researchRecords;
+      if (researchRecords.length >= 100 &&
+          typeof ports.researchRepository?.listResearchRecords === 'function') {
+        try {
+          const approved = await ports.researchRepository.listResearchRecords({
+            kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24
+          });
+          if (Array.isArray(approved)) writingExampleRecords = approved;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          writingExampleRecords = researchRecords;
+        }
+      }
+      // The mixed research window is intentionally bounded. When it is full,
+      // load durable writing lessons by kind so newer RSS/community rows cannot
+      // hide a rejected-draft lesson from the next scheduled post prompt.
+      let writingLessonRecords = researchRecords.filter(item =>
+        item?.kind === 'writing-draft-learning' && item.status === 'rejected'
+      ).slice(0, 12);
+      if (researchRecords.length >= 100 &&
+          typeof ports.researchRepository?.listResearchRecords === 'function') {
+        try {
+          const lessons = await ports.researchRepository.listResearchRecords({
+            kind: 'writing-draft-learning', limit: 12
+          });
+          if (Array.isArray(lessons)) writingLessonRecords = lessons;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          // Keep any lessons present in the mixed window if the indexed read
+          // has a transient failure; never turn this into a public-write retry.
+        }
+      }
       const usedCreativeHistory = [
         ...draftHistory,
         ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')
@@ -1166,14 +1424,10 @@ export async function runHeartbeat(input, ports) {
           text: String(item.text ?? '').slice(0, 160)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
-        successfulExamples: researchRecords
-          .filter(item => item.kind === 'writing-quality-example' && item.status === 'approved')
-          .slice(-3).map(item => ({
-            tier: item.tier === 'gold' ? 'gold' : 'silver',
-            text: String(item.text ?? '').slice(0, 220)
-          })).filter(item => item.text),
+        successfulExamples: selectReusableWritingExamples(writingExampleRecords, 'post', now, 3),
         writingFeedbackRules: buildWritingQualityFeedbackRules(
-          researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12)
+          writingLessonRecords.filter(item => item?.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12),
+          'post'
         )
       };
       const writingBrief = {
@@ -1191,6 +1445,18 @@ export async function runHeartbeat(input, ports) {
         instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
+      if (job.payload?.postSlotRecoveryPending === true) {
+        const recoveryStarted = createJob({
+          ...job,
+          payload: {
+            ...job.payload,
+            postSlotRecoveryPending: false,
+            postSlotRecoveryStartedAt: now
+          }
+        });
+        await replaceAndSave(input, ports, job, recoveryStarted);
+        job = recoveryStarted;
+      }
       let generated;
       try {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -1218,6 +1484,7 @@ export async function runHeartbeat(input, ports) {
           writingBrief
         });
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const providerCode = /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
           ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown';
         generated = {
@@ -1273,7 +1540,7 @@ export async function runHeartbeat(input, ports) {
             }
           });
           const retry = technicalRetries < 1 && reason !== 'ai-response-refused';
-          const nextAttemptAt = retry ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          const nextAttemptAt = retry ? nextOfficialCronWake(nowMs) : null;
           const updated = retry ? recreateJob(job, {
             state: 'deferred', reason: 'ai-post-' + reason, nextAttemptAt,
             payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1, postDraftAttemptCount: repairsUsed }
@@ -1290,7 +1557,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
             payload: { ...job.payload, postDraftAttemptCount: repairsUsed + 1, postDraftQaFeedback: { errors: qualityErrors } }
@@ -1302,7 +1569,7 @@ export async function runHeartbeat(input, ports) {
         }
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-          : reason === 'ai-request-failed' ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          : reason === 'ai-request-failed' ? nextOfficialCronWake(nowMs) : null;
         const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
         const updated = nextAttemptAt
           ? transitionJob(base, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
@@ -1334,7 +1601,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
             reason: 'ai-post-draft-repair-retry',
@@ -1366,16 +1633,6 @@ export async function runHeartbeat(input, ports) {
       }
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
-    if (draft.editorialReview?.passed === true && ['gold', 'silver'].includes(draft.editorialReview.tier)) {
-      await persistPostDraftRecord(ports, {
-        id: 'writing-quality-example:post:' + savedDraft.draftId,
-        kind: 'writing-quality-example', lane: 'writing-quality', subjectId: job.id,
-        createdAt: now, status: 'approved', contentType: 'post',
-        tier: draft.editorialReview.tier, scores: draft.editorialReview.scores,
-        text: String(savedDraft.text ?? '').slice(0, 220),
-        instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
-      });
-    }
     const {
       postDraftAttemptCount: _postDraftAttemptCount,
       postDraftQaFeedback: _postDraftQaFeedback,
@@ -1392,6 +1649,15 @@ export async function runHeartbeat(input, ports) {
       ideaTheme: postSlotName,
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
+      postDraftEditorialReview: draft.editorialReview && typeof draft.editorialReview === 'object' ? {
+        passed: draft.editorialReview.passed === true,
+        tier: ['gold', 'silver'].includes(draft.editorialReview.tier) ? draft.editorialReview.tier : null,
+        scores: draft.editorialReview.scores && typeof draft.editorialReview.scores === 'object'
+          ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+            .filter(key => Number.isFinite(draft.editorialReview.scores[key]))
+            .map(key => [key, draft.editorialReview.scores[key]]))
+          : null
+      } : null,
       postDraftOpening: savedDraft.openingKey,
       postDraftStructure: savedDraft.structureKey,
       postDraftMechanism: savedDraft.mechanismKey,
@@ -1431,7 +1697,8 @@ export async function runHeartbeat(input, ports) {
       try {
         savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
         savedIntentRead = true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1441,7 +1708,8 @@ export async function runHeartbeat(input, ports) {
     if (typeof ports.storage.getPublicOutcome === 'function') {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1462,7 +1730,8 @@ export async function runHeartbeat(input, ports) {
     }
     try {
       intent = createPublicActionIntent(savedIntent);
-    } catch {
+    } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
       const held = holdCurrentJob('saved-public-action-intent-invalid');
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1499,22 +1768,40 @@ export async function runHeartbeat(input, ports) {
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' &&
-      job.kind === 'post' && !isVerifiedPostOutcome(job, previousOutcome)) {
-    // Older releases treated a visible-but-pending post as complete. Reclassify
-    // it as uncertain so the next step is readback-only, never a second POST.
+  const supportedPublicKind = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind);
+  const previousOutcomeIsVerified = job.kind === 'post'
+    ? isVerifiedPostOutcome(job, previousOutcome)
+    : isVerifiedCommentOutcome(job, previousOutcome);
+
+  if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
+      !previousOutcomeIsVerified) {
+    // Older releases could treat a retrievable-but-unlisted or challenge-pending
+    // item as complete. Re-read it only; never submit it a second time.
     previousOutcome = {
       ...previousOutcome,
       publicReadback: 'visible-unverified',
-      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-proof-incomplete' }
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' && isVerifiedPostOutcome(job, previousOutcome)) {
+  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsVerified) {
+    const writingQualityExampleSaved = await persistVerifiedWritingExample(
+      ports, job, intent, previousOutcome.publicReadback,
+      previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
+    );
+    if (writingQualityExampleSaved === false) {
+      const deferred = deferWritingExampleCapture(job, nowMs);
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, deferred.state, {
+        job: deferred, reason: deferred.reason, publicWrites: 0,
+        writingQualityExampleSaved: false, nextAttemptAt: deferred.nextAttemptAt ?? null
+      });
+    }
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
     return finish(input, ports, now, 'processed', {
-      job: completed, resolution: previousOutcome.resolution, publicWrites: 0
+      job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
+      ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
     });
   }
 
@@ -1541,7 +1828,12 @@ export async function runHeartbeat(input, ports) {
   }
 
   let saved = false;
-  try { saved = await ports.storage.saveIntent(intent) === true; } catch { saved = false; }
+  try {
+    saved = await ports.storage.saveIntent(intent) === true;
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    saved = false;
+  }
   if (!saved) {
     if (reservation) {
       if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
@@ -1598,6 +1890,7 @@ export async function runHeartbeat(input, ports) {
     transportOutcome = submissionResult?.accepted === true ? 'accepted'
       : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
       transportOutcome = 'disabled';
       submissionResult = { notSent: true, reason: 'public-actions-disabled' };
@@ -1631,7 +1924,8 @@ export async function runHeartbeat(input, ports) {
       const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
       refreshClock();
       const verifiedPublicResult = result?.visible === true &&
-        (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
+        result?.verified === true &&
+        ['verified', 'not-required'].includes(result?.verificationStatus);
       publicReadback = verifiedPublicResult ? 'visible'
         : (result?.available === true && result?.visible === true ? 'visible-unverified'
           : result?.available === false ? 'unavailable' : 'not-visible');
@@ -1659,10 +1953,23 @@ export async function runHeartbeat(input, ports) {
         publicUrl,
         verificationStatus: typeof result?.verificationStatus === 'string'
           ? result.verificationStatus : 'unknown',
+        ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
+        ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
+        ...(result?.threadListed === true ? { threadListed: true } : {}),
+        ...(typeof result?.profileVerificationStatus === 'string'
+          ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
+        ...(typeof result?.apiVerificationStatus === 'string'
+          ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
+        ...(typeof result?.renderedVerificationStatus === 'string'
+          ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
+        ...(typeof result?.profileReadbackSource === 'string'
+          ? { profileReadbackSource: result.profileReadbackSource } : {}),
+        ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
         evidence: typeof result?.evidence === 'string' ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
         readbackAt: now
       };
     } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
       refreshClock();
       publicReadback = 'unavailable';
       publicReadbackEvidence = {
@@ -1698,8 +2005,7 @@ export async function runHeartbeat(input, ports) {
         ? submissionResult.verificationReason.slice(0, 160) : null,
       verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
         ? submissionResult.verificationAttemptCount : 0,
-      verificationAnswerSubmitted: typeof submissionResult?.verificationAnswerSubmitted === 'string'
-        ? submissionResult.verificationAnswerSubmitted.slice(0, 32) : null,
+      verificationAnswerWasSubmitted: submissionResult?.answerSubmissionAttempted === true,
       verificationFeedback: submissionResult?.verificationFeedback &&
         typeof submissionResult.verificationFeedback === 'object'
         ? submissionResult.verificationFeedback : null,
@@ -1707,6 +2013,10 @@ export async function runHeartbeat(input, ports) {
     },
     resolution
   });
+
+  const writingQualityExampleSaved = await persistVerifiedWritingExample(
+    ports, job, intent, publicReadback, publicReadbackEvidence, resolution, now
+  );
 
   let creativeUseRecordSaved = null;
   if (job.kind === 'post' && resolution.state === 'visible' && typeof ports.storage.saveResearchRecord === 'function' &&
@@ -1729,7 +2039,10 @@ export async function runHeartbeat(input, ports) {
       });
       await ports.storage.saveResearchRecord(creativeUse);
       creativeUseRecordSaved = true;
-    } catch { creativeUseRecordSaved = false; }
+    } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    creativeUseRecordSaved = false;
+  }
   }
 
   let ideaLearningRecordSaved = null;
@@ -1743,7 +2056,10 @@ export async function runHeartbeat(input, ports) {
         metrics: publicMetrics
       });
       ideaLearningRecordSaved = true;
-    } catch { ideaLearningRecordSaved = false; }
+    } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    ideaLearningRecordSaved = false;
+  }
   }
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
@@ -1762,21 +2078,32 @@ export async function runHeartbeat(input, ports) {
 
   let state = 'held';
   let nextAttemptAt = null;
-  if (resolution.state === 'visible') state = 'completed';
+  let captureDeferredJob = null;
+  if (resolution.state === 'visible' && writingQualityExampleSaved === false) {
+    captureDeferredJob = deferWritingExampleCapture(running, nowMs);
+    state = captureDeferredJob.state;
+    nextAttemptAt = captureDeferredJob.nextAttemptAt;
+  } else if (resolution.state === 'visible') state = 'completed';
   else if (resolution.state === 'not-visible' && resolution.retryable) {
     state = 'deferred';
     const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1000;
-    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > WRITE_GAP_MS
-      ? platformRetryMs : WRITE_GAP_MS;
+    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > PUBLIC_ACTION_MIN_GAP_MS
+      ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
     nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
   } else if (resolution.state === 'uncertain') {
     // Do not retry the write. Schedule a later read-only verification pass.
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
   }
-  const updated = transitionJob(running, state, { reason: resolution.reason, nextAttemptAt });
+  const updated = captureDeferredJob ?? transitionJob(running, state, {
+    reason: captureDeferredJob ? captureDeferredJob.reason : resolution.reason,
+    nextAttemptAt
+  });
   await replaceAndSave(input, ports, running, updated);
 
-  return finish(input, ports, now, 'processed', {
+  const stepStatus = state === 'completed' ||
+    (state === 'held' && resolution.state === 'uncertain')
+    ? 'processed' : state;
+  return finish(input, ports, now, stepStatus, {
     job: updated,
     resolution,
     transportOutcome,
@@ -1787,8 +2114,14 @@ export async function runHeartbeat(input, ports) {
       platformRejectionReason: safePlatformRejectionReason(submissionResult?.reason)
     } : {}),
     publicWrites: attempted ? 1 : 0,
+    verificationRequired: submissionResult?.verificationRequired === true,
+    ...(typeof submissionResult?.verificationStatus === 'string'
+      ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    ...(typeof submissionResult?.verificationReason === 'string'
+      ? { verificationReason: submissionResult.verificationReason } : {}),
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
     ...(ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved }),
-    ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved })
+    ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved }),
+    ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
   });
 }

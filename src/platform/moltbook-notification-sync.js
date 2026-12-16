@@ -1,7 +1,9 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
+import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 
 const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
 
@@ -161,11 +163,12 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
 
 async function expireNotificationReplyWork(repository, notification, checkedAt) {
   if (!notification || notification.acknowledgedAt || notification.expiredAt) {
-    return { expired: false, replyJobExpired: false };
+    return { expired: false, replyJobExpired: false, replyJobId: null };
   }
-  let replyJob = null;
-  const candidateJobIds = [
-    notification.replyJobId,
+  let replyJob = notification.linkedReplyJob ?? null;
+  const linkedJobLookupCompleted = Object.hasOwn(notification, 'linkedReplyJob');
+  const candidateJobIds = replyJob ? [] : [
+    !linkedJobLookupCompleted ? notification.replyJobId : null,
     notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
     notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
     notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
@@ -201,7 +204,7 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
     checkedAt,
     'notification-older-than-72-hours'
   );
-  return { expired: Boolean(saved?.expiredAt), replyJobExpired };
+  return { expired: Boolean(saved?.expiredAt), replyJobExpired, replyJobId: replyJobExpired ? replyJob.id : null };
 }
 
 function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null) {
@@ -297,11 +300,14 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       continue;
     }
     if (typeof repository.getJob !== 'function') continue;
-    let linkedJob = null;
-    try {
-      linkedJob = await repository.getJob(notification.replyJobId);
-    } catch {
-      continue;
+    let linkedJob = notification.linkedReplyJob ?? null;
+    if (!Object.hasOwn(notification, 'linkedReplyJob')) {
+      try {
+        linkedJob = await repository.getJob(notification.replyJobId);
+      } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+        continue;
+      }
     }
     if (linkedJob?.state !== 'held') continue;
     if (recoverableReplacementReasons.has(linkedJob.reason)) {
@@ -464,7 +470,8 @@ export function createMoltbookNotificationSynchronizer({
         try {
           homeActivityRows = publicHomeActivity(await readClient.getHome());
           homeReadStatus = 'available';
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           homeReadStatus = 'failed';
         }
       }
@@ -474,7 +481,10 @@ export function createMoltbookNotificationSynchronizer({
       let pageCursor = null;
       if (typeof repository.getNotificationPageCursor === 'function') {
         try { pageCursor = await repository.getNotificationPageCursor(); }
-        catch { /* A missing cursor safely restarts at the first page. */ }
+        catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          /* A missing cursor safely restarts at the first page. */
+        }
       }
       const pageCursorAtStart = pageCursor;
       let nextPageCursor = null;
@@ -492,6 +502,7 @@ export function createMoltbookNotificationSynchronizer({
         try {
           pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
         } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
           notificationInboxRecoveryRetries = 1;
           await new Promise(resolve => setTimeout(resolve, 250));
@@ -519,6 +530,7 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
         // Do not abandon durable notification work when the live inbox endpoint
         // is unavailable. The saved records below remain safe to process; the
         // inbox cursor is retained so this page is retried on the next wake.
@@ -542,15 +554,23 @@ export function createMoltbookNotificationSynchronizer({
       // Inbox coverage must not be coupled to the AI reply-draft allowance.
       let pendingNotificationRecords = [];
       let pendingNotificationReadFailed = false;
-      if (typeof repository.listPendingNotifications === 'function') {
+      const listPendingNotifications = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (listPendingNotifications) {
         try {
-          pendingNotificationRecords = await repository.listPendingNotifications(500);
+          pendingNotificationRecords = await listPendingNotifications(500);
           if (!Array.isArray(pendingNotificationRecords)) throw new Error('invalid-pending-notification-list');
-        } catch { pendingNotificationReadFailed = true; }
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          pendingNotificationReadFailed = true;
+        }
       }
 
       let expiredNotifications = 0;
       let expiredReplyJobs = 0;
+      const expiredReplyJobIds = new Set();
       const expiryWarnings = [];
       const expiredPendingNotificationIds = new Set();
       for (const pendingNotification of pendingNotificationRecords) {
@@ -558,15 +578,25 @@ export function createMoltbookNotificationSynchronizer({
         try {
           const expiry = await expireNotificationReplyWork(repository, pendingNotification, checkedAt);
           if (expiry.expired) expiredNotifications += 1;
-          if (expiry.replyJobExpired) expiredReplyJobs += 1;
+          if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+            expiredReplyJobIds.add(expiry.replyJobId);
+            expiredReplyJobs += 1;
+          }
           expiredPendingNotificationIds.add(pendingNotification.id);
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           expiryWarnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
           expiredPendingNotificationIds.add(pendingNotification.id);
         }
       }
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
+      );
+      // Keep the linked-job result from the joined pending-notification read.
+      // The comment scan later in this wake can reuse it instead of issuing
+      // one getJob D1 lookup for each notification already in the batch.
+      const pendingNotificationsById = new Map(
+        pendingNotificationRecords.map(item => [item.id, item])
       );
 
       const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
@@ -707,7 +737,8 @@ export function createMoltbookNotificationSynchronizer({
             recentHistory: [...context.recentHistory].reverse().slice(0, 10),
             recentStyleGuard: context.recentStyleGuard
           };
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           summary.warnings.push('Recent writing-style history was unavailable for notification replies; the saved notification backlog remains processable.');
         }
         return notificationWritingContext;
@@ -719,7 +750,8 @@ export function createMoltbookNotificationSynchronizer({
         try {
           persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
           if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
           summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
           summary.postScanBlocked = true;
@@ -763,7 +795,8 @@ export function createMoltbookNotificationSynchronizer({
         // condition allowed to deny an AI draft.
         summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
-      } catch {
+      } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
         summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
         summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
@@ -798,7 +831,8 @@ export function createMoltbookNotificationSynchronizer({
         try {
           const savedCursor = await repository.getNotificationScanCursor();
           lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId ?? null;
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
         }
       }
@@ -817,7 +851,8 @@ export function createMoltbookNotificationSynchronizer({
                 (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0))) {
               pendingCommentPagePostIds.add(id);
             }
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             cursorReadFailures.add(id);
             pendingCommentPagePostIds.add(id);
             summary.warnings.push('The comment-page cursor for post ' + id + ' could not be read; it will be retried safely.');
@@ -890,7 +925,8 @@ export function createMoltbookNotificationSynchronizer({
             } else {
               pendingCommentPagePostIds.delete(currentPostId);
             }
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
             summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read.`);
             summary.postScanBlocked = true;
@@ -908,6 +944,7 @@ export function createMoltbookNotificationSynchronizer({
         try {
           commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
         } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           let readError = error;
           // Comment threads are public. If the authenticated GET fails only at
           // the connection layer, retry the same page through the official
@@ -921,6 +958,7 @@ export function createMoltbookNotificationSynchronizer({
               summary.publicCommentFallbacks += 1;
               summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
             } catch (publicError) {
+          if (isD1DailyRowReadLimitError(publicError)) throw publicError;
               readError = publicError;
             }
           }
@@ -967,7 +1005,8 @@ export function createMoltbookNotificationSynchronizer({
                   commentPageStates.set(currentPostId, retryState);
                   pendingCommentPagePostIds.add(currentPostId);
                   retryMarkerSaved = true;
-                } catch {
+                } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
                   summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
                 }
               }
@@ -975,7 +1014,8 @@ export function createMoltbookNotificationSynchronizer({
                 try {
                   await repository.setNotificationScanCursor(currentPostId);
                   lastCompletedPostId = currentPostId;
-                } catch {
+                } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
                   summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
                   summary.postScanBlocked = true;
                   break;
@@ -993,7 +1033,10 @@ export function createMoltbookNotificationSynchronizer({
           summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the round-robin cursor will continue on a later wake.`);
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
-            catch { summary.warnings.push('The post cursor could not be saved after an invalid comment response.'); }
+            catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The post cursor could not be saved after an invalid comment response.');
+        }
           }
           summary.postScanBlocked = true;
           break;
@@ -1069,7 +1112,8 @@ export function createMoltbookNotificationSynchronizer({
               commentsToProcess.map(({ id }) => deterministicId('moltbook-notification', id))
             );
             existingNotificationsById = new Map((existingNotifications ?? []).map((item) => [item.id, item]));
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push('Existing notification records could not be batch-read; individual readback was used.');
           }
         }
@@ -1095,13 +1139,24 @@ export function createMoltbookNotificationSynchronizer({
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
 
+          // A pending notification may also appear in the current inbox page.
+          // It was already expired (or safely held) above; do not count or expire it twice.
+          if (expiredPendingNotificationIds.has(notificationId)) {
+            summary.alreadyHandled += 1;
+            continue;
+          }
+
           if (notification.expiredAt || isNotificationReplyExpired(notification.receivedAt ?? receivedAt, checkedAt)) {
             if (!notification.expiredAt) {
               try {
                 const expiry = await expireNotificationReplyWork(repository, notification, checkedAt);
                 if (expiry.expired) summary.expiredNotifications += 1;
-                if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
-              } catch {
+                if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+                  expiredReplyJobIds.add(expiry.replyJobId);
+                  summary.expiredReplyJobs += 1;
+                }
+              } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
                 summary.warnings.push('An old notification could not be durably expired; no reply was drafted.');
               }
             }
@@ -1117,9 +1172,21 @@ export function createMoltbookNotificationSynchronizer({
           const standardJobId = deterministicId('notification-reply', id);
           const shortV1JobId = deterministicId('notification-reply-short-v1', id);
           const shortV2JobId = deterministicId('notification-reply-short-v2', id);
-          let existingJob = notification.replyJobId && typeof repository.getJob === 'function'
-            ? await repository.getJob(notification.replyJobId) : null;
-          if (!existingJob && typeof repository.getJob === 'function') {
+          const pendingRecord = pendingNotificationsById.get(notificationId);
+          const joinedJobProvided = pendingRecord &&
+            pendingRecord.replyJobId === notification.replyJobId &&
+            Object.hasOwn(pendingRecord, 'linkedReplyJob');
+          const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
+          let existingJob = joinedJobProvided
+            ? pendingRecord.linkedReplyJob ?? null
+            : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
+          if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
+            existingJob = await repository.getJob(notification.replyJobId);
+          }
+          if (!existingJob && standardJobId !== notification.replyJobId &&
+              typeof repository.getJob === 'function') {
+            // A stale linked id may coexist with the original deterministic job.
+            // Keep that fallback without re-reading valid joined jobs.
             existingJob = await repository.getJob(standardJobId);
           }
           let jobId = standardJobId;
@@ -1134,8 +1201,12 @@ export function createMoltbookNotificationSynchronizer({
                   try {
                     const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
                     if (expiry.expired) summary.expiredNotifications += 1;
-                    if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
-                  } catch {
+                    if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+                      expiredReplyJobIds.add(expiry.replyJobId);
+                      summary.expiredReplyJobs += 1;
+                    }
+                  } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
                     summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
                   }
                   summary.alreadyHandled += 1;
@@ -1271,11 +1342,15 @@ export function createMoltbookNotificationSynchronizer({
               failureKind: 'transient', failureReason: 'draft-generation-in-progress'
             });
           } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             // A failed pre-AI marker write must not consume a pacing slot:
             // no paid AI request has been made. Release only our own marker.
             try {
               await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
-            } catch { /* Preserve the original error and never call AI. */ }
+            } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          /* Preserve the original error and never call AI. */
+        }
             throw error;
           }
           rejectedDraftRetry = attemptMarker.job;
@@ -1292,6 +1367,7 @@ export function createMoltbookNotificationSynchronizer({
               writingBrief: await getNotificationWritingContext()
             });
           } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
@@ -1361,6 +1437,7 @@ export function createMoltbookNotificationSynchronizer({
             payload: {
               text: replyText.trim(),
               aiWriting,
+              commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
               creativeContext: draft && typeof draft === 'object' && draft.creativeContext
                 ? draft.creativeContext : null,
               postId: currentPostId,
@@ -1419,7 +1496,8 @@ export function createMoltbookNotificationSynchronizer({
             summary.commentPagesRemaining = true;
             summary.postScanIncomplete = true;
             if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The saved-notification retry marker for post ${currentPostId} could not be confirmed.`);
             summary.postScanBlocked = true;
           }
@@ -1455,7 +1533,10 @@ export function createMoltbookNotificationSynchronizer({
                 summary.commentPagesRemaining = true;
                 lastCompletedPostId = currentPostId;
                 continue;
-              } catch { summary.postScanBlocked = true; }
+              } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
             } else {
               summary.postScanBlocked = true;
             }
@@ -1475,7 +1556,8 @@ export function createMoltbookNotificationSynchronizer({
             if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
               await repository.setNotificationScanCursor(currentPostId);
             }
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be saved; the same page will be retried safely.`);
             summary.postScanBlocked = true;
             break;
@@ -1506,13 +1588,19 @@ export function createMoltbookNotificationSynchronizer({
               await repository.setNotificationCommentPageState(currentPostId, retryState);
               commentPageStates.set(currentPostId, retryState);
               pendingCommentPagePostIds.add(currentPostId);
-            } catch { summary.postScanBlocked = true; }
+            } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
           } else {
             summary.postScanBlocked = true;
           }
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
-            catch { summary.postScanBlocked = true; }
+            catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.postScanBlocked = true;
+        }
           }
           if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           if (summary.postScanBlocked) break;
@@ -1525,7 +1613,8 @@ export function createMoltbookNotificationSynchronizer({
             await repository.setNotificationCommentPageState(currentPostId, null);
             commentPageStates.delete(currentPostId);
             pendingCommentPagePostIds.delete(currentPostId);
-          } catch {
+          } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; a later wake may safely repeat this page.`);
             summary.postScanBlocked = true;
             break;
@@ -1533,7 +1622,8 @@ export function createMoltbookNotificationSynchronizer({
         }
         if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(currentPostId); }
-          catch {
+          catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
             summary.postScanBlocked = true;
             break;
@@ -1553,11 +1643,17 @@ export function createMoltbookNotificationSynchronizer({
       } else {
         if (typeof repository.setNotificationPageCursor === 'function') {
           try { await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null); }
-          catch { summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.'); }
+          catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+        }
         }
         if (typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(null); }
-          catch { summary.warnings.push('The notification post cursor could not be reset after completing its page.'); }
+          catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+        }
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered

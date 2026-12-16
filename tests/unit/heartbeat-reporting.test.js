@@ -367,6 +367,7 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
     startedAt: '2026-12-12T18:39:00.000Z',
     updatedAt: '2026-12-12T18:40:00.000Z',
     status: 'allowance-exhausted',
+    resourceLock: { resource: 'Cloudflare Workers AI free daily allowance' },
     resourceUsage: { aiNeurons: { used: 10_000, remaining: 0, pending: 0, uncertain: 0 } }
   });
 
@@ -374,9 +375,10 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
     resource: 'Cloudflare Workers AI free daily allowance',
     resetAt: '2026-12-13T00:00:00.000Z'
   });
-  assert.equal(report.statusText, 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.');
+  assert.equal(report.statusText, 'Rusty has run out of a Cloudflare Free daily resource allowance. It resets at 00:00 UTC.');
   assert.equal(report.plainEnglish, [
     "RUSTY'S HEARTBEAT REPORT",
+    'Result: FAIL',
     'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
     'It resets at 00:00 UTC (in 5 hours 20 minutes).',
     'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
@@ -392,25 +394,28 @@ test('heartbeat report clearly counts exhausted daily post and community-comment
     status: 'completed-with-holds',
     dailyActivity: {
       originalPosts: { used: 5, limit: 5 },
-      communityComments: { used: 30, limit: 30 },
-      joinedDiscussionComments: { used: 12, limit: 30 },
-      notificationReplies: { used: 15, limit: 15 },
+      communityComments: { used: 30, limit: 45 },
+      joinedDiscussionComments: { used: 12, limit: 45 },
+      notificationReplies: { used: 3, limit: 15 },
       combinedCommentReplies: { used: 45, limit: 45 }
     }
   });
 
   assert.deepEqual(report.dailyActivity, {
     originalPosts: { used: 5, limit: 5, remaining: 0 },
-    communityComments: { used: 30, limit: 30, remaining: 0 },
-    joinedDiscussionComments: { used: 12, limit: 30, remaining: 18 },
-    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    communityComments: { used: 30, limit: 45, remaining: 15 },
+    joinedDiscussionComments: { used: 12, limit: 45, remaining: 33 },
+    notificationReplies: { used: 3, limit: 15, remaining: 12 },
     combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
     resetAt: '2026-12-13T00:00:00.000Z'
   });
-  assert.match(report.plainEnglish, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
+  assert.match(report.plainEnglish, /used all 5 original post slots for today/i);
   assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 30\/30 used/);
-  assert.match(report.plainEnglish, /Ordinary comments and notification replies: 45\/45 used/);
+  assert.match(report.plainEnglish, /Ordinary community comments: 30\/45 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/45 used/);
+  assert.match(report.plainEnglish, /Notification replies: 3\/15 used/);
+  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 45\/45 used/);
+  assert.match(report.plainEnglish, /shared daily ceiling of 45 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
   assert.match(report.plainEnglish, /not a Cloudflare outage/i);
 });
@@ -644,4 +649,113 @@ test('logical heartbeat does not double-count unread inbox snapshots or repeated
   assert.equal(report.counts.notificationPostsSelected, 10);
   assert.equal(report.counts.notificationPostsChecked, 10);
   assert.equal(report.counts.notificationCommentsChecked, 188);
+});
+
+test('safe no-comment completion or deferral reports PASS', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-safe-no-comment',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'safe-held-work', heartbeatId: 'hb-safe-no-comment',
+      at: '2026-12-15T15:16:00.000Z', type: 'work-item-held',
+      description: 'A reply was safely deferred.',
+      details: { reason: 'draft-retry-cooldown-active' }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.match(formatHeartbeatReport(report), /Result: PASS/u);
+});
+
+test('failed verification with no visible comment reports FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-verification-failed',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'challenge-failed', heartbeatId: 'hb-verification-failed',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-held',
+      description: 'A comment was held after challenge verification failed.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: false, confirmed: false,
+        verificationRequired: true, verificationStatus: 'quarantined'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+});
+
+test('an attempted comment without public visibility confirmation reports FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-unconfirmed',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'comment-not-visible', heartbeatId: 'hb-comment-unconfirmed',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-attempted',
+      description: 'A comment attempt could not be confirmed publicly.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: true, confirmed: false,
+        resolution: 'not-visible'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('an attempted comment with unavailable readback stays NOT VERIFIED without a false FAIL', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-readback-unavailable',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'comment-readback-unavailable', heartbeatId: 'hb-comment-readback-unavailable',
+      at: '2026-12-15T15:16:00.000Z', type: 'public-action-held',
+      description: 'The comment is held because Moltbook readback was unavailable.',
+      details: {
+        actionKind: 'ordinary-comment', attempted: true, confirmed: false,
+        resolution: 'uncertain', resolutionReason: 'public-readback-unavailable'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.commentActionsUnconfirmed, 1);
+  assert.equal(report.counts.commentActionsNotVisible, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
+
+test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-challenge-and-comment',
+    startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'challenge-failed-with-comment', heartbeatId: 'hb-challenge-and-comment',
+        at: '2026-12-15T15:15:20.000Z', type: 'public-action-held',
+        description: 'One challenge was safely held.',
+        details: {
+          actionKind: 'notification-reply', attempted: false, confirmed: false,
+          verificationRequired: true, verificationStatus: 'quarantined'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'comment-visible-after-hold', heartbeatId: 'hb-challenge-and-comment',
+        at: '2026-12-15T15:15:50.000Z', type: 'public-action-confirmed',
+        description: 'A separate community comment was confirmed visible.',
+        details: {
+          actionKind: 'ordinary-comment', attempted: true, confirmed: true,
+          resolution: 'visible'
+        }
+      })
+    ]
+  });
+  assert.equal(report.outcome, 'PASS');
 });

@@ -1,3 +1,18 @@
+## 2026-12-15T17:43:23.803Z — live v206 read-back; PR #479 remains candidate-only
+
+**Production is on Cloudflare Worker `rusty-moltbook-live` v206**, version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`, deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, **100% traffic**. Exact released source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron remains `15,45 * * * *`; production D1 and AI bindings are present; workers.dev is disabled.
+
+- Controlled production release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) verified the exact release head and deployed bundle hash.
+- **Live setting to remember:** v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`. PR #479 removes that mandatory-comment gate and reconciles the safe-deferral PASS rule, but is not merged or deployed.
+- Cloudflare has confirmed the Free daily D1 row-read allowance is exhausted. Do not query production D1 or apply migrations before `2026-12-16T00:00:00Z`. The persisted operation-mode row was not re-read during the last live check; preserve fail-closed OFFLINE handling until reset.
+- **CPU monitoring:** the documented Free Cron target is 10 ms per invocation; v206 telemetry recorded five Cron CPU samples of 178, 18, 20, 17 and 15 ms (mean 49.6 ms, p95/max 178 ms); the 15:46 and 17:45 events were D1-error paths, while the other three samples are not individually phase-attributed. These are not proof of normal active-workload CPU. Per the owner's decision, skip the full synthetic pre-release CPU test and monitor CPU during real natural scheduled heartbeats/live operation. Do not claim compliance; actual CPU-limit termination or an over-limit event is a stop/rollback condition. Do not reduce required work or use a paid fallback.
+- PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479) remains open/unmerged. The code-bearing commit `8310a466747b3b55c87ef7285d4ebef55e2fd297` passed Source CI [49620157293](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157293) with **1,264/1,264 tests**, exact-SHA acceptance proof, reproducible production build, artifact/archive hashing, exact prebuilt upload dry-run, isolated build and isolated D1/KV runtime dry-run. Fast feedback [49620157538](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157538) and offline verification [49620157663](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49620157663) passed. A documentation-only handover refresh is also included in this PR; exact-head checks must pass on the final branch tip before merge. No isolated runtime deployment/restart proof or production release has occurred.
+- PR #479 contains no D1 migration files. Migrations 0007/0008 and their query-plan proof are in separate PR #478 and are not applied. PR #478's earlier full suite failed on an invalid fixture action_type; that fixture is corrected on current head `32894f908dc22d09609814b9ea92ff83d9f2eae4`, with exact-head Source CI and fast feedback queued. Isolated D1 proof remains outstanding. No production D1 query/migration, Worker deployment, heartbeat replay, AI challenge replay or Moltbook public write has been performed for PR #479.
+
+**Next release gate:** the final documentation-only handover refresh must pass exact-head Source CI, fast feedback and offline verification regression checks. After the UTC reset, first complete PR #478's isolated D1 migration/query-plan proof; then complete PR #479's isolated runtime/restart/cleanup proof before any controlled production release.
+
+---
+
 ## 2026-12-14T19:40:48.0918858Z — PR #337 deployed as v180; canonical Moltbook host enforced
 
 **Production is ONLINE** on Worker `rusty-moltbook-live`, version `e0719087-159a-4d1a-a376-895e0454c694` (v180), deployment `8897b480-f1ca-438d-b330-f837e229de03`, at 100% traffic. Exact release source commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
@@ -278,7 +293,7 @@
 ## Two-mode release rules
 
 1. Persist only `online` or `offline`. Legacy `normal`, `observation` and non-resource `paused` values normalize to `online`.
-2. `offline` is reserved for a confirmed daily Workers AI resource-exhaustion lock. The lock must carry a UTC reset; missing or stale reset evidence must not create an indefinite offline state.
+2. Whole-Worker `offline` is reserved for positively confirmed account-wide D1 daily row-read exhaustion, because durable runtime state cannot then be safely read. The lock must carry the exact D1 resource and UTC reset; missing or stale reset evidence must not create an indefinite offline state. Workers AI Neuron exhaustion is an AI-lane hold only; keep the Worker ONLINE and continue safe non-AI work.
 3. Do not expose manual pause/resume controls. Rusty comes online automatically after the resource reset.
 4. A held or uncertain public action remains held. It must not terminate the scheduled batch or starve the other profile, research, inbox or safe jobs.
 5. A public action with an uncertain outcome is never blindly resubmitted. Resolve by authoritative readback only.

@@ -1,3 +1,7 @@
+> **Historical rollout document — superseded.** This prepared-for-review plan describes an earlier production cutover and its old candidate/database migration state. It is not the current release authority and its “no production change is authorised” banner does not describe the present live Worker. Use [CURRENT-STATUS.md](CURRENT-STATUS.md), [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current state and release gates. Preserve this document as historical evidence; do not execute its old PR, database or deployment steps.
+
+---
+
 # Rusty production rollout and rollback runbook
 
 **Status: prepared for review only. No production change is authorised or performed by this document.**

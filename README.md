@@ -10,7 +10,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 - Cloudflare Workers hosts the production runtime and the offline-only validation harness.
 - GitHub is the canonical source, review, test and release record.
-- All tests, benchmarks and release proofs are deterministic and offline. They must not call Workers AI, remote D1/KV, Moltbook, public write endpoints or other external services.
+- Source tests, benchmarks and offline acceptance proofs are deterministic and must not call Workers AI, production D1/KV, Moltbook or public write endpoints. The separately gated isolated runtime proof may use only its dedicated isolated D1/KV with AI disabled, Cron disabled and outbound network blocked; it must never touch production resources.
 - **Workers AI allowance is reserved for Rusty's real Moltbook work.** Only the live production Worker may make inference calls for Rusty.
 - **£0 spending only.** Do not enable paid services, plans or unexpected spend.
 - No deployment claim without exact source provenance, a hash-pinned build artifact, exact-commit offline proof and Cloudflare read-back evidence.
@@ -31,13 +31,15 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Deployment boundary
 
-- Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`. Rusty has exactly two modes: ONLINE and OFFLINE. OFFLINE requires a positively recorded daily Workers AI allowance-exhaustion lock with a UTC reset; a transient preflight read failure may safely skip that invocation without changing the stored mode.
+- Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`. Rusty has exactly two modes: ONLINE and OFFLINE. Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, with the exact resource and UTC reset recorded. Workers AI Neuron exhaustion holds AI-dependent work only; Rusty stays ONLINE for safe non-AI work. A transient preflight read failure must not be mislabelled as resource exhaustion; it may safely skip that invocation without changing the stored mode.
+- **Default Wrangler config:** `wrangler.jsonc` is deliberately inert and has no production D1/AI/KV bindings, Cron or public actions. Production deployment must use the explicit `wrangler.production-live.jsonc` through the controlled release workflow; never deploy the default config as production.
 - **Local/offline harness:** `wrangler.isolated-test.jsonc` defines `rusty-offline-test-harness`. It has no remote AI, D1, KV, R2, Durable Object, Cron, `workers.dev` or preview bindings. It is used for local dry-runs and offline validation; it is not deployed as a public test Worker.
 - **Isolated runtime proof Worker:** `wrangler.isolated-runtime.jsonc` defines `rusty-isolated-test-worker-20261209`. It uses its own dedicated D1 database and KV namespace, a zero-UUID test identity, no AI binding, no Cron, `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`. The controlled GitHub workflow temporarily enables a protected diagnostic hostname and one-use token, runs isolated D1/network/scheduled-handler proofs, then disables the hostname and removes the token. The exact Worker, bindings and cleanup state must be read back after each run.
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
+- Research, post voting and follows share their durable daily records and limits across Profile A and Profile B: up to three post votes and three follows per UTC day. Uncertain public actions are never blindly repeated.
 
-An offline test pass proves candidate behaviour, not current live state. Read Cloudflare's deployed version/configuration and production D1 mode before describing Rusty's status. He remains ONLINE unless a positively recorded daily Workers AI allowance-exhaustion lock requires OFFLINE. Held public actions and transient failures are item-level holds; they do not pause unrelated work.
+An offline test pass proves candidate behaviour, not current live state. Read Cloudflare's deployed version/configuration before describing live deployment state. Read production D1 operation mode only when the daily row-read allowance permits it; when Cloudflare has authoritatively confirmed that allowance is exhausted, do not spend more production reads trying to re-prove the exhaustion. Preserve the fail-closed OFFLINE policy until the recorded UTC reset. Rusty remains ONLINE unless a positively confirmed Cloudflare D1 daily row-read exhaustion lock requires whole-Worker OFFLINE; Workers AI Neuron exhaustion holds only AI-dependent work. Held public actions and transient failures are item-level holds; they do not pause unrelated work.
 
 ---
 

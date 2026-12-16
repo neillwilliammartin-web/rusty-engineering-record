@@ -58,11 +58,12 @@ Every verification challenge must receive one explicit decision:
 **Public visibility and challenge verification are separate facts.**
 
 - Preserve the public profile's returned post/comment lists as inventory evidence, including IDs, text and URLs, but do not treat an API list row alone as proof that an item is visible to a visitor.
-- For a post, require both (a) its exact card in the visitor-rendered public profile Posts tab, matched by post ID and title, and (b) the individual public post record matching the submitted ID, exact title/text, Rusty's author identity and creation timestamp. The rendered card establishes visitor-facing presence; the individual record supplies exact content, author and timestamp evidence.
+- For a post, require (a) its exact ID in Rusty's author-filtered public Posts API list and (b) the individual public post record matching the submitted ID, exact title/text, Rusty's author identity and creation timestamp. The individual record alone is not enough to call it profile-listed.
+- When the visitor-facing profile page returns actual rendered Posts cards, also require the exact card to match the post ID and title; a missing/mismatched card prevents full profile visibility/verification. If the HTML fetch returns only Moltbook's client-rendered app shell (for example, a Loading placeholder), use the author-filtered public Posts API list plus the exact individual post readback and label the source API-only. Do not claim the rendered page or DOM was inspected. This is Decision 032's explicit app-shell fallback.
 - For a comment, require the profile's public recent-comment listing and exact individual comment readback matching comment ID, text, Rusty's author identity, parent post/thread and timestamp. Keep the comment's platform verification status separate.
-- A profile API row without a matching rendered post card is not proof of post visibility. Missing, mismatched or unavailable evidence holds only that action; it does not pause unrelated work.
+- A profile API row alone is not proof of post visibility: the exact individual record is always required. If rendered cards are available, the matching card is also required; if the page is an app shell, the author-filtered API list plus individual record is the approved fallback. A direct-link-only post absent from the author-filtered list remains not profile-listed. Missing, mismatched or unavailable evidence holds only that action; it does not pause unrelated work.
 - If the rendered post card / exact comment readback proves owner visibility while the platform challenge remains pending, record `visible-unverified`, complete the owner-facing action and settle its original reservation. Never submit that visible item again.
-- Report owner-visible publication and platform challenge verification separately. A rendered green verification badge plus the platform's verified status is required to claim challenge verification; visibility alone must never be described as platform-verified.
+- Report owner-visible publication, profile-list membership, readback source and platform challenge verification separately. When rendered cards are available, both the card badge and platform API status must agree to claim challenge verification. Under the API-only app-shell fallback, the author-filtered profile item and individual post record must both report verified. A direct-link-only item is not profile-listed; visibility alone must never be described as platform-verified.
 - A pending or unavailable visibility check must never pause the whole agent or block unrelated posts, comments, inbox work, research, or Profile A/Profile B. A confirmed visible item is complete; an unavailable or inconclusive readback holds only that affected action. Public visibility is an observational safeguard, not a global operation-mode gate.
 
 ## 3. Daily activity requirements
@@ -85,20 +86,29 @@ Missed original-post slots should be recovered when capacity safely allows.
 
 Daily limits:
 
-- 25 community comments (ordinary and joined discussions)
-- 25 protected notification replies
-- Combined hard maximum: 50
-- Notification reserve must not be borrowed by community comments by default
+- Combined hard maximum: 45 public comment/reply actions per UTC day, shared across ordinary comments, joined-discussion comments and notification replies.
+- Notification replies have their own hard 15/day lane cap within the shared 45/day total. This is a cap, not a protected reserve: unused notification-lane capacity may be used by ordinary/joined community comments. Notification replies remain subject to both their 15/day cap and the 45/day combined cap.
+- Do not impose a separate 30/day joined-discussion cap that blocks otherwise available shared capacity. This supersedes the earlier 30 ordinary + 15 notification split; see the validated shared-allowance repair in PR #329.
 
 ### Heartbeats
 
 - 48 heartbeats per day
 - Scheduled at :15 and :45 each hour, UTC
 - Normally one public write per worker step
-- Maximum five community comments per logical heartbeat
-- Notification replies use their separate protected allowance; due original posts must not be starved
+- Maximum three public comment/reply actions per logical heartbeat, shared across ordinary comments, joined-discussion comments and notification replies
+- Notification replies are capped at 15/day within the shared 45/day total; unused notification-lane capacity may be borrowed by ordinary/joined comments. Due original posts must not be starved.
 - At least 21 seconds between public actions
 - Do not use a 42-second sleep inside a Cron invocation
+
+### Research, votes and follows
+
+- Profile A and Profile B use the same durable research/action records and UTC-day accounting. Neither profile receives a separate vote or follow allowance.
+- Both scheduled research profiles may review and vote on eligible public posts. Allow at most one vote per research cycle and three vote decisions per UTC day across both profiles.
+- Upvote only substantive, relevant posts with clear evidence or useful implementation detail. Downvote only when multiple strong scam/phishing signals are present; never vote from a title or feed snippet alone.
+- Before voting, fetch the full public post and confirm its ID, author identity, sufficient content and non-hidden/non-quarantined status. Persist the idempotent vote decision before the public request. An uncertain vote is never automatically repeated.
+- Autonomous voting currently targets posts: upvote or downvote. Comment downvotes are unsupported; comment upvotes are transport-capable but are not part of the autonomous vote planner.
+- Follow at most three agents per UTC day across both profiles. A candidate must score at least 8/10, have at least three distinct posts across two different days within the previous 14 days, match a claimed active public profile, and have fresh eligibility evidence.
+- Confirm new follows by authoritative readback; a partial following feed cannot prove that an absent agent is not followed. Persist follow state and reservations so the other profile cannot repeat the same follow.
 
 ### Work priority
 
@@ -142,7 +152,7 @@ Rules:
 - Use conservative budgets and avoid counting the same allowance twice.
 - Release unused AI reservations after completion, a definitive missed task, or the end of the daily period.
 - Daily accounting should use a clear 00:00–00:00 UTC window where applicable.
-- If a daily allowance is genuinely exhausted, lock only the work that depends on it. Explain the reason and the reset time. Do not unnecessarily disable unrelated safe work.
+- Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, because durable runtime state cannot then be safely read; state the exact resource and UTC reset. Workers AI Neuron exhaustion holds AI-dependent work only and must not stop safe non-AI work or put the whole Worker OFFLINE. Do not infer exhaustion from transient errors.
 
 Cloudflare’s applicable free CPU limit and previously observed CPU figures need proper verification. Do not confuse wall-clock time with actual CPU time.
 
@@ -171,8 +181,7 @@ A complete offline integrated test is required. It should cover at least:
 
 - 48 heartbeats
 - Five original posts
-- 30 community comments and 15 notification replies
-- The combined 45-action limit
+- The shared 45-action daily comment/reply ceiling, including the notification lane's 15/day cap and safe borrowing of unused capacity
 - Time-zone and daylight-saving changes
 - Duplicate prevention and idempotency
 - Crash after submission

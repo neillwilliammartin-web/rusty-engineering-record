@@ -30,6 +30,17 @@ const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
 export function buildEditorialLessonReasons(review) {
   if (!review || typeof review !== 'object' || !review.scores || typeof review.scores !== 'object') return [];
   const reasons = [];
+  // Specific hard editorial defects must reach the next prompt before broad
+  // score nudges. Compact comment prompts may retain only one lesson.
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
+    reasons.push('editorial-plain-language-below-minimum');
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
+    reasons.push('editorial-premise-alignment-below-minimum');
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
+    reasons.push('editorial-post-format-below-minimum');
+  }
   for (const category of EDITORIAL_SCORE_CATEGORIES) {
     const score = review.scores[category];
     if (!Number.isFinite(score)) continue;
@@ -39,15 +50,6 @@ export function buildEditorialLessonReasons(review) {
     } else if (score < 2 && Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
       reasons.push('editorial-' + slug + '-needs-improvement');
     }
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
-    reasons.push('editorial-premise-alignment-below-minimum');
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
-    reasons.push('editorial-post-format-below-minimum');
-  }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
-    reasons.push('editorial-plain-language-below-minimum');
   }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
@@ -88,7 +90,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-wit-and-edge-below-minimum': 'When the subject suits it, use a fresh, thread-specific dry aside, pointed understatement, absurdly precise comparison or fair cheeky challenge; never force a joke or stock contrast.',
+  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, find a fresh, premise-specific comic turn or hold the seed; for serious comments, a clear grounded stance or useful challenge can satisfy wit/edge without humour. Never force stock contrasts or catchwords.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
@@ -97,7 +99,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and natural British phrasing. Cockney language is optional and occasional; never force slang or rely on stock catchwords such as daft, rubbish or cheeky as a substitute for personality.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-needs-improvement': 'When the thread suits it, use a distinctive dry observation, absurdly specific comparison or fair cheeky challenge. Land a thread-specific comic mechanism such as reversal, mock-authority, personification or dry understatement. Make the thought funny rather than inserting catchwords such as daft, rubbish, nonsense or cheeky. Never force a joke or stock contrast.',
+  'editorial-wit-and-edge-needs-improvement': 'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -251,4 +253,95 @@ export function buildWritingLessonInstruction(reasons = []) {
   const unique = [...new Set((Array.isArray(reasons) ? reasons : [])
     .filter(reason => Object.hasOwn(WRITING_LESSON_GUIDANCE, reason)))];
   return unique.map(reason => WRITING_LESSON_GUIDANCE[reason]).join(' ');
+}
+
+
+/**
+ * Extract only a complete, independent editorial pass suitable for a public
+ * success library. The model's own self-assessment is never sufficient.
+ */
+export function sanitiseWritingExampleReview(result) {
+  const review = result?.editorialReview ??
+    result?.draftDiagnostics?.editorialReview ??
+    result?.firstAttemptDiagnostics?.editorialReview ??
+    (result && typeof result === 'object' && result.passed === true ? result : null);
+  if (!review || review.passed !== true || !['gold', 'silver'].includes(review.tier) ||
+      !review.scores || typeof review.scores !== 'object') return null;
+  const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
+    .filter(category => Number.isInteger(review.scores[category]) &&
+      review.scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory &&
+      review.scores[category] <= 2)
+    .map(category => [category, review.scores[category]]));
+  if (Object.keys(scores).length !== EDITORIAL_SCORE_CATEGORIES.length) return null;
+  const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+  if (total < EDITORIAL_SCORE_RULES.minimumTotal ||
+      total > EDITORIAL_SCORE_RULES.maximumTotal ||
+      (Number.isFinite(review.total) && review.total !== total) ||
+      (review.tier === 'gold' && total !== EDITORIAL_SCORE_RULES.goldMinimum) ||
+      (review.tier === 'silver' && (total < EDITORIAL_SCORE_RULES.silverMinimum ||
+        total >= EDITORIAL_SCORE_RULES.goldMinimum))) return null;
+  return Object.freeze({ passed: true, tier: review.tier, total, scores: Object.freeze(scores) });
+}
+
+/**
+ * Return recent examples only when exact public readback and verification
+ * evidence were saved with the example. Legacy entries without that receipt
+ * are intentionally excluded. Active examples expire after 90 days.
+ */
+export function selectReusableWritingExamples(records = [], contentType, now = new Date().toISOString(), limit = 3) {
+  if (!['post', 'comment'].includes(contentType) || !Array.isArray(records)) return [];
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) return [];
+  const cutoff = nowMs - 90 * 24 * 60 * 60 * 1000;
+  const normalise = value => String(value ?? '').toLocaleLowerCase('en-GB')
+    .replace(/[^a-z0-9]+/gu, ' ').trim();
+  const seen = new Set();
+  const eligible = records.filter(item => {
+    if (item?.kind !== 'writing-quality-example' || item.status !== 'approved' ||
+        item.contentType !== contentType || !['gold', 'silver'].includes(item.tier) ||
+        typeof item.text !== 'string' || !item.text.trim()) return false;
+    const createdAt = Date.parse(item.createdAt ?? '');
+    const evidence = item.publicEvidence;
+    const readbackAt = Date.parse(evidence?.readbackAt ?? '');
+    const listingConfirmed = contentType === 'post'
+      ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
+        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+      : evidence?.threadListed === true &&
+        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.threadReadbackSource ?? evidence?.readbackSource);
+    if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
+        !evidence || evidence.available !== true || evidence.visible !== true || !listingConfirmed ||
+        typeof evidence.actionId !== 'string' || !evidence.actionId ||
+        typeof evidence.remoteId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) ||
+        !['verified', 'not-required'].includes(evidence.verificationStatus) ||
+        !Number.isFinite(readbackAt) || readbackAt < cutoff || readbackAt > nowMs + 5 * 60_000 ||
+        typeof evidence.evidence !== 'string' || !evidence.evidence.trim()) return false;
+    const scoreKeys = EDITORIAL_SCORE_CATEGORIES;
+    const scores = item.scores;
+    if (!scores || !scoreKeys.every(category => Number.isInteger(scores[category]) &&
+        scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory && scores[category] <= 2)) return false;
+    const total = scoreKeys.reduce((sum, category) => sum + scores[category], 0);
+    if (total < EDITORIAL_SCORE_RULES.minimumTotal || total > EDITORIAL_SCORE_RULES.maximumTotal ||
+        (item.tier === 'gold' && total !== EDITORIAL_SCORE_RULES.goldMinimum) ||
+        (item.tier === 'silver' && total >= EDITORIAL_SCORE_RULES.goldMinimum)) return false;
+    const fingerprint = normalise(item.text);
+    if (!fingerprint || seen.has(fingerprint)) return false;
+    seen.add(fingerprint);
+    return true;
+  }).sort((left, right) =>
+    (Date.parse(right.createdAt ?? '') || 0) - (Date.parse(left.createdAt ?? '') || 0) ||
+    String(right.id ?? '').localeCompare(String(left.id ?? ''))
+  );
+  return eligible.slice(0, Math.max(0, Math.min(24, Math.floor(limit)))).map(item => ({
+    contentType: item.contentType,
+    tier: item.tier,
+    text: String(item.text).trim().slice(0, 220),
+    publicationConfirmed: true,
+    profileListed: item.publicEvidence.profileListed === true,
+    renderedListed: typeof item.publicEvidence.renderedListed === 'boolean' ? item.publicEvidence.renderedListed : null,
+    profileReadbackSource: item.publicEvidence.profileReadbackSource ?? null,
+    threadListed: item.publicEvidence.threadListed === true,
+    readbackSource: item.publicEvidence.readbackSource ?? null,
+    verificationStatus: item.publicEvidence.verificationStatus,
+    instruction: 'Publicly read back and verified example. Study craft only; never copy wording, jokes or distinctive phrasing.'
+  }));
 }

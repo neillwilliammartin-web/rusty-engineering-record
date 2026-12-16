@@ -1,9 +1,23 @@
-## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
+## 2026-12-15 — Whole-Worker OFFLINE is D1-only; AI exhaustion is lane-level
 
-- Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
-- The Neuron budget planner intentionally uses the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate only. It does not send inference to GPT-OSS. This preserves the established 9,735-Neuron working allocation and 265-Neuron reserve while existing same-day D1 reservations from earlier model pricing remain charged.
-- Cloudflare Free daily ceiling remains 10,000 Neurons. No limit, quota, paid service or overage was increased. Gemma's actual calls continue to reserve and settle using Gemma's own model-specific rates.
-- This separation prevents a model switch from retroactively shrinking today's workload budget below already-recorded usage.
+**Recorded:** 2026-12-15T18:08:44.119Z  
+**Scope:** PR #479 candidate policy; not deployed.
+
+- Whole-Worker OFFLINE is allowed only for positively confirmed account-wide Cloudflare D1 daily row-read exhaustion, because durable runtime state and safe recovery reads cannot then be performed.
+- Workers AI daily Neuron exhaustion must persist its AI-lane lock and prevent further AI inference until the UTC reset, but must not stop the whole Worker. Rusty remains ONLINE and continues safe non-AI research, inbox reads, discovery and other work that does not require the exhausted lane.
+- A transient D1, Moltbook or provider error is not evidence of daily resource exhaustion. Hold only affected work; do not manufacture a global lock.
+- Legacy generic/AI allowance markers must not be misidentified as D1 exhaustion. Only the exact D1 resource identity can create or preserve the whole-worker OFFLINE mode.
+- Preserve £0, all existing safety limits, queued work, uncertain-action safeguards and the daily resource budget. No production D1 row, mode, binding, secret, Cron or Worker was changed by this decision.
+
+---
+
+## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
+
+- Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
+- On the PR #479 candidate branch only, the Neuron budget planner deliberately prices the workload at the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate; it does not send inference to GPT-OSS.
+- That candidate calculation is 9,735 planned working Neurons and a 265-Neuron reserve inside the unchanged 10,000-Neuron Cloudflare Free ceiling. It is a planned upper bound, not measured account-wide usage.
+- **Production/candidate distinction:** Cloudflare read-back at `2026-12-15T17:43:23.803Z` confirms production Worker v206, source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`, with the earlier 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
+- Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
 
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 

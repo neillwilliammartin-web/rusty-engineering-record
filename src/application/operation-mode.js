@@ -1,6 +1,5 @@
 export const MIN_WORKER_WAKE_MS = 60_000;
 export const DEFAULT_ONLINE_INTERVAL_MS = 30 * 60_000;
-export const DEFAULT_OBSERVATION_INTERVAL_MS = DEFAULT_ONLINE_INTERVAL_MS;
 
 function validTime(value, name = 'time') {
   const ms = Date.parse(value);
@@ -13,6 +12,13 @@ function validInterval(value) {
     throw new TypeError('interval must be at least 60 seconds');
   }
   return value;
+}
+
+export const D1_DAILY_ROW_READ_RESOURCE = 'Cloudflare D1 daily row-read allowance';
+
+export function isAccountWideD1ReadLock(resource) {
+  return typeof resource === 'string' &&
+    resource.trim() === D1_DAILY_ROW_READ_RESOURCE;
 }
 
 function nextUtcMidnight(at) {
@@ -62,8 +68,11 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
     : Number.isFinite(storedResetMs)
       ? new Date(storedResetMs).toISOString()
       : new Date(nextUtcMidnight(at)).toISOString();
+  // Historical Workers AI exhaustion also used the generic allowance-exhausted
+  // mode flag. Only an explicit account-wide D1 row-read identity may now stop
+  // the whole Worker; Neuron exhaustion remains protected by the AI-lane lock.
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
-    Date.parse(resetAt) > nowMs;
+    isAccountWideD1ReadLock(state.resource) && Date.parse(resetAt) > nowMs;
   if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {
     throw new TypeError(`unsupported operation mode: ${String(state.mode)}`);
   }
@@ -83,6 +92,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   if (mode === 'online') {
     next.offUntil = null;
     next.stopReason = null;
+    next.resource = null;
     next.stoppedAt = null;
   } else {
     next.offUntil = resetAt;
@@ -104,6 +114,7 @@ export function createOperationModeState() {
     firstOfficialHeartbeatAt: null,
     offUntil: null,
     stopReason: null,
+    resource: null,
     stoppedAt: null,
     activeLogicalHeartbeat: null,
     lastLogicalHeartbeat: null
@@ -116,7 +127,7 @@ export function startOnlineMode(state, at, intervalMs = DEFAULT_ONLINE_INTERVAL_
   const interval = validInterval(intervalMs);
   const current = normalizeOperationModeState(state);
   if (current.mode === 'offline' && current.stopReason === 'allowance-exhausted') {
-    throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+    throw new Error('Cloudflare free daily resource allowance remains locked until the next UTC reset');
   }
   if (current.activeLogicalHeartbeat) throw new Error('cannot start online mode while a logical heartbeat is active');
   return {
@@ -154,7 +165,7 @@ export function resumeOperationMode(state, at) {
     const resumedAt = Date.parse(validTime(at, 'resume time'));
     if (Number.isFinite(stoppedAt) &&
         new Date(stoppedAt).toISOString().slice(0, 10) === new Date(resumedAt).toISOString().slice(0, 10)) {
-      throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+      throw new Error('Cloudflare free daily resource allowance remains locked until the next UTC reset');
     }
   }
   return next;
@@ -181,14 +192,17 @@ export function isObservationEvidenceSuccess(evidence) {
     evidence.noUnfinishedHeartbeat === true);
 }
 
-export function stopObservationMode(state, at, reason) {
-  if (reason !== 'allowance-exhausted') return normalizeOperationModeState(state);
-  return lockOperationModeUntilMidnight(state, at, reason);
+export function stopObservationMode(state, at, reason, resource = null) {
+  if (reason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(resource)) {
+    return normalizeOperationModeState(state);
+  }
+  return lockOperationModeUntilMidnight(state, at, reason, resource);
 }
 
-export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted') {
+export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   if (reason !== 'allowance-exhausted') throw new TypeError('allowance-exhausted is the only automatic offline reason');
+  if (!isAccountWideD1ReadLock(resource)) throw new TypeError('only an account-wide D1 daily row-read allowance may put Rusty OFFLINE');
   const lockedAt = validTime(at, 'lock time');
   const offUntil = new Date(nextUtcMidnight(lockedAt)).toISOString();
   const normalized = normalizeOperationModeState({ ...state, mode: 'online', stopReason: null });
@@ -197,6 +211,7 @@ export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-ex
     mode: 'offline',
     stoppedAt: lockedAt,
     stopReason: 'allowance-exhausted',
+    resource: resource.trim(),
     offUntil,
     firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 15 * 60_000).toISOString(),
     lastStartedSlot: null,

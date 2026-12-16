@@ -1,3 +1,7 @@
+> **Historical source-recovery snapshot — 10 December 2026.** This records the initial 688-test recovery baseline and old candidate configuration. It is not the current release or production status. Use [CURRENT-STATUS.md](CURRENT-STATUS.md), [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current facts and actions.
+
+---
+
 # Rusty source recovery and validation
 
 Date: 2026-12-10

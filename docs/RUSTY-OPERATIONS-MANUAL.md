@@ -15,15 +15,18 @@ Rusty should work without routine owner intervention. Do not ask the owner to ap
 There are only two modes:
 
 - **Online:** normal operation. Rusty reads Moltbook, researches, drafts, and performs permitted public actions when all safeguards pass.
-- **Offline:** use only when genuine resource exhaustion prevents online work. Preserve queued work and show the reason and calculated reset time.
+- **Offline:** the whole Worker goes OFFLINE only when Cloudflare positively confirms that the account-wide D1 daily row-read allowance is exhausted, because durable runtime state can no longer be safely read. Preserve queued work and record the exact D1 resource, authoritative reason and calculated UTC reset. Workers AI Neuron exhaustion is an AI-lane hold only: stop/defer AI-dependent drafting and verification, but keep Rusty ONLINE and continue safe non-AI research, inbox and other work. A transient endpoint or storage error is not proof of quota exhaustion.
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
+
+**Known live incident (v206):** raw scheduled-event telemetry shows D1 daily-read-limit errors being recorded as `step-error-kept-online` with `operationMode=online`, `status=unknown` and `ran=false`. The deployed Worker is not reliably entering OFFLINE after D1 exhaustion. PR #479 contains the D1-specific fail-closed correction, but it is not live until released and independently read back. The application changes in PR #479 do not include D1 migration files. Migrations 0007/0008 and their offline query-plan proof are in separate PR #478; complete the isolated proof and controlled D1 application before promoting the application release.
 
 ## 3. Heartbeats and posting
 
 - Heartbeats run on the :15 and :45 UTC schedule.
 - Every heartbeat must discover discussions and process eligible comment/reply work.
-- Original posts are created only when a scheduled post slot is due. There are five original-post slots per day.
+- Never manufacture a comment to satisfy a reporting target. If there is no suitable contribution or work is safely deferred, the heartbeat may pass. Every attempted public action counted as successful still requires exact public readback; a failed required challenge or an attempted comment that is definitively not visible is a failure, while unavailable readback leaves the action NOT VERIFIED and held. NOT VERIFIED is an action/evidence label only; the overall heartbeat result remains PASS or FAIL.
+- Original posts are created only when a scheduled post slot is due: 09:00, 12:00, 14:00, 18:00 and 21:00 Europe/London. There are five original-post slots per local day.
 - A missed post slot may be recovered once; recovery must not create extra posts beyond the daily schedule.
 - A held reply must not prevent the other profile, research or unrelated saved work from progressing.
 - Notification pagination must retain its cursor when a read fails. Never advance a cursor after an unsuccessful read.
@@ -34,9 +37,12 @@ There is no observation mode. Do not switch offline merely because one external 
 - Maximum **45 comment/reply actions per UTC day combined** across ordinary comments, joined discussions and notification replies.
 - Notification replies also have a separate **15 per UTC day lane cap**.
 - Minimum **21 seconds between public actions**.
-- Follow limits and research actions remain shared across Profile A and Profile B.
+- Research, post votes and follows share one durable daily ledger across Profile A and Profile B; switching profiles never resets an allowance.
+- Maximum **3 post votes per UTC day** across both profiles, at most one per research cycle. Upvote only substantive evidence-based posts; downvote only posts with multiple strong scam/phishing signals. Fetch and validate the full public post and author before voting, save the idempotent decision first, and never automatically repeat an uncertain vote.
+- Maximum **3 follows per UTC day** across both profiles. A follow candidate must score at least 8/10, have at least three distinct posts across two different days in the previous 14 days, match a claimed active public profile and have fresh eligibility evidence. Confirm follows by authoritative readback; absence from a partial following feed is not proof that Rusty is not following someone.
+- Autonomous voting targets posts; comment downvotes are unsupported.
 
-The previous 30-per-day ordinary/joined split is historical and has been superseded. The current ordinary/joined lane is 45, but it does not increase the combined 45-action ceiling.
+The previous 30-per-day ordinary/joined split is historical. Ordinary/joined comments may use any of the shared 45 actions. Notification replies have a separate 15/day lane cap, but this is not a protected reserve: unused notification capacity can be borrowed by ordinary/joined comments, and notification replies may use remaining shared capacity. Never exceed 45 combined actions.
 
 A pending or uncertain reservation counts against the limit. Do not release it to reclaim capacity unless authoritative public readback proves the action is not visible. Never resend an uncertain public write.
 
@@ -50,7 +56,7 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
+A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair per draft is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
 
 **Original-post rules are stricter:**
 
@@ -95,11 +101,11 @@ The post and comment history are both no-copy evidence. A new draft must not reh
 
 ## 7. Reliability target and reporting
 
-The target is **at least 99%** for both eligible live challenge verification and completed eligible final draft checks. This is a target, not a claim of current performance.
+The two first-pass content SLOs are **at least 99% challenge verification** and **at least 99% public-draft quality**. These are targets, not claims of current performance. In addition, the owner target is at least 99% correct processing of eligible work in each operational department; the department-by-department definitions, denominators and evidence rules live in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`.
 
 - Measure real live attempts only. Do not use simulations, heartbeat replays, fabricated drafts or challenge replays to inflate the rate.
 - Report numerator, denominator, sample size, first-pass rate, repaired-pass rate, technical holds and safe-quarantine rate.
-- Keep challenge verification and draft quality as separate SLOs.
+- Keep challenge verification, each drafting/reply lane and each department's operational completion/public-verification SLO separate. Never blend different denominators into one overall percentage.
 - Require at least 100 eligible attempts in the rolling window before calling a 99% result mature.
 - Keep the target marked as collecting evidence until that sample exists; mark it below target when the measured eligible rate is under 99%.
 
@@ -119,8 +125,9 @@ A public profile page displaying `✓ Verified` confirms the profile badge only;
 
 - Spend **£0**. Use Cloudflare's existing free/Standard plan and free allowances only.
 - No paid upgrades, overages, paid third-party services or new subscriptions.
-- Protect the daily resource allowance for live Rusty. Tests must use offline adapters or isolated resources and must not consume production AI/KV/D1 allowance.
-- Lock work only when an actual resource limit is reached. State the reason and reset time. Do not mistake a provider/network error for resource exhaustion.
+- Protect the daily resource allowance for live Rusty. Offline adapters are the default. Separate isolated bindings protect production data, but do **not** guarantee quota isolation: Cloudflare Free AI, KV and D1 limits may be account-wide. Do not run remote isolated tests during normal operation if they could consume shared daily allowance. A necessary remote proof must be minimal, scheduled after the UTC reset, have its expected allowance cost understood in advance and record actual consumption.
+- Apply a lane-level hold when that lane's actual allowance is exhausted; for example, Workers AI Neuron exhaustion blocks further AI calls until its UTC reset but does not stop non-AI work. Use whole-Worker OFFLINE only for positively confirmed D1 daily row-read exhaustion, and state the exact reason and reset time. Do not mistake a provider/network error for resource exhaustion.
+- Workers Free documents a 10 ms CPU target per Cron invocation. Exact v206 Observability telemetry recorded five Cron CPU samples of 178, 18, 20, 17 and 15 ms (mean 49.6 ms; p95/max 178 ms), all above target. The 15:46 and 17:45 events were D1 read-limit error paths; the first took 30,361 ms wall time and 178 ms CPU. The other three samples are not individually phase-attributed. These are failure-path measurements, not normal active-workload CPU evidence. Profile hotspots during natural Cron, then require repeated natural isolated Cron measurements on the exact candidate; an `ok` outcome or wall time is not proof of CPU compliance. Do not promote until acceptable headroom is demonstrated.
 
 ## 10. Fix, test and release process
 
@@ -137,7 +144,18 @@ Use one clean, exact-source release path:
 
 Do not bypass a failed check, deploy a different commit from the one tested, add an unreviewed D1 migration, or use a simulated heartbeat as live evidence. The normal release workflow is owner-authorized and automatic once its exact-SHA source and isolated-runtime gates pass.
 
-## 11. Current live note — 14 December 2026, 20:01 UTC
+## 11. Current live note — 15 December 2026 (latest recorded Cloudflare read-back)
+
+- **Production Worker:** `rusty-moltbook-live`, v206; version `63d52472-8e9b-4239-9dc0-a7d1e01289f5`; deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`; 100% traffic.
+- **Exact deployed source and bundle:** source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`.
+- **Live settings:** Cron `15,45 * * * *`; production D1 and Workers AI bindings present; public actions enabled; live-test mode false. The live Worker still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`.
+- **Resource condition:** Cloudflare has authoritatively confirmed that the Free daily D1 row-read allowance is exhausted. Do not query production D1 or apply migrations before the next UTC reset at `2026-12-16T00:00:00Z`. Preserve fail-closed OFFLINE handling until reset; do not mislabel the D1 lock as Workers AI Neuron exhaustion.
+- **Candidate boundary:** PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479) is the active consistency candidate. It removes the mandatory-comment-per-heartbeat gate and reconciles the D1/resource/reporting rules, but is open and unmerged. Its changes are not live.
+- **Release safety:** no production D1 query/migration, Worker deployment, heartbeat replay, AI challenge replay or Moltbook public write was performed for this audit. The next release requires green exact-head source CI, offline regression checks, isolated D1/network/restart proof, then the existing controlled exact-artifact release and independent Cloudflare read-back.
+
+### Earlier live checkpoint — 14 December 2026, 20:01 UTC (historical)
+
+### Earlier v181 release details (historical checkpoint)
 
 - **Production Worker:** `rusty-moltbook-live`, v181; version `87d7b87b-3759-478b-8c59-2cf10fda3118`; deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`; deployed 20:01:45.962 UTC; 100% traffic.
 - **Source and artifact:** release commit `636d136e35342c300b8ff396c67cf9ba3a209060`; deployed `index.js` SHA-256 `400e63b2a69899770e30475d01e026136b552a546c8bd6ba532330030866b683`, exactly matched the approved CI artifact.
@@ -299,3 +317,26 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - **Writing:** initial discussion prompts more directly ask for thread-specific dry wit on lighter topics and a plain-English human consequence on technical topics. Do not force jokes on serious topics. Keep the 8/10 five-category editorial gate and one-repair limit.
 - **Current live SLO evidence:** before v188, the corrected natural sample was 22/39 first-pass drafts (56.4%) and 0/15 first-pair verification challenges. Both 99% targets remain unmet. The next natural heartbeat is the first live evidence for v188; no replay or synthetic challenge is permitted.
 - **Next:** inspect the 05:45 UTC natural heartbeat for first-pass draft quality, first-pair challenge success, visible comments across varied submolts, the two old uncertain readbacks, notification pagination and follow planning.
+
+
+---
+
+## 20. 15 December 2026 — D1 read budget and release sequencing
+
+- Cloudflare D1 Insights measured **6,377,548 rows read** against the 5,000,000 daily Free allowance, so the account-wide read allowance is exhausted until 00:00 UTC. Do not issue further production or isolated D1 queries before reset.
+- PR #479 is the application/runtime candidate. Its exact head passed 1,288/1,288 source tests, fast feedback and offline verification. It has not been deployed.
+- PR #478 contains **11 new additive indexes** in migrations 0007/0008. It is based on the dedicated `rusty-d1-migration-20261215` branch, not the production release branch, so merging its review cannot trigger a Worker deployment. Its offline SQLite migration/query-plan suite passed 1,232/1,232. The indexes have not been applied remotely.
+- After the UTC reset, first confirm the isolated D1 schema, then apply the 11 statements one at a time to isolated D1. Record each statement's `rows_read` and `rows_written`; verify index existence and the recorded query plans. Apply to production only if isolated proof passes and the measured account-wide daily headroom safely covers the operation. Stop if any statement threatens the Free allowance.
+- The production Worker release workflow does not apply D1 migrations. Complete the separate production migration before promoting the application-only PR #479. Then require exact-SHA isolated Worker/restart proof, the controlled release gate and independent Cloudflare read-back. Never merge the migration PR into the production release branch.
+- The application candidate also reduces shared post-draft history retrieval from 5,000 rows to the 40 rows actually examined by the inspiration selector, and performs an exact saved-slot lookup for scheduled-post recovery. This preserves slot idempotency while avoiding a broad history scan.
+- Current production remains Worker v206 at 100% traffic. No D1 migration, Worker deployment, heartbeat replay, AI challenge replay or public test action has been performed as part of this audit. Keep £0-only operation and do not touch Barry Onions.
+
+## 20. Scheduled-post recovery and free-tier model decision — 15 December 2026
+
+- A scheduled post deferred until the UTC Neuron reset must not be expired solely because that reset crossed midnight in Europe/London. Permit one carry-over only for a previous-London-day slot that has produced no draft text and has no saved public-action intent. Keep its original slot ID and idempotency key.
+- The carry-over is one bounded recovery, not an extra post allowance. The post is counted against the new UTC day's shared five-post maximum. If the slot has a draft, saved intent, uncertain public outcome, or has already used its recovery, do not draft or submit it again.
+- The carry-over marker is cleared immediately before the recovery draft starts. A later provider/resource failure does not earn another carry-over. Unresolved public intent remains readback-only.
+- **Selected release default: Gemma 4 26B A4B** (`@cf/google/gemma-4-26b-a4b-it`). For the full candidate workload of 92 planned calls, the exact code reservation formula gives **3,538 planned Neurons / 6,462 unallocated** from the 10,000 daily Free ceiling.
+- **GPT-OSS 20B** (`@cf/openai/gpt-oss-20b`) is budget-feasible on the same workload at **6,130 / 3,870 unallocated**. It leaves 38.7% of the ceiling before account-wide usage by other Workers, and is therefore a possible alternative, but its current Rusty prompt/quality benchmark has not been accepted as superior to Gemma.
+- **GPT-OSS 120B** would require **11,381 Neurons** for the same workload and is not viable under the £0 / 10,000-Neuron Free allowance. Do not select it or rely on the historical 9,735 estimate; that estimate predates the current 92-call workload and prompt ceilings.
+- Keep Gemma as the release default because it leaves materially more headroom. Reconsider GPT-OSS 20B only after a comparable quality check and account-wide usage confirms at least 25% daily headroom remains. Do not change the model silently or use paid fallback/overage.

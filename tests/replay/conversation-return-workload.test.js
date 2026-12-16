@@ -5,8 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
+import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
+
+
 
 const dayAt = (index, hour = 10, minute = 0) => new Date(Date.parse('2026-11-01T00:00:00.000Z') + index * 86_400_000 + hour * 3_600_000 + minute * 60_000).toISOString();
+
+test('conversation follow-up cap is sourced from the shared comment policy', () => {
+  assert.equal(MAX_CONVERSATION_FOLLOW_UPS, 3);
+});
 
 test('30-day conversation replay returns to a live thread, retries safely, and stops after three verified follow-ups', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'rusty-conversation-replay-'));

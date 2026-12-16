@@ -19,6 +19,11 @@ function repository(initial = createOperationModeState(), initialReports = []) {
       state = { ...structuredClone(next), version: expectedVersion + 1 };
       return { saved: true, state: structuredClone(state) };
     },
+    async saveOperationModeStateAfterReadLimit(next, expectedVersion) {
+      if (state.version !== expectedVersion) return { saved: false, reason: 'operation mode version conflict' };
+      state = { ...structuredClone(next), version: expectedVersion + 1 };
+      return { saved: true, state: structuredClone(state), readbackPerformed: false };
+    },
     async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
     async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
     async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
@@ -36,12 +41,14 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
     at: '2026-12-07T15:15:00.000Z',
     runId: 'worker-15',
     runStep: async (input) => ({
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:15:10.000Z' },
+      heartbeatReport: { status: 'completed', outcome: 'PASS', text: 'Result: PASS', finishedAt: '2026-12-07T15:15:10.000Z' },
       received: input
     })
   });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatReport.outcome, 'PASS');
+  assert.match(result.heartbeatReport.text, /Result: PASS/);
   assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
   const next = await runScheduledHeartbeatStep({
     repository: store,
@@ -71,8 +78,8 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
-  assert.equal(received.requireCommentPerHeartbeat, true);
-  assert.equal(received.commentConfirmedThisWake, false);
+  assert.equal(received.requireCommentPerHeartbeat, undefined);
+  assert.equal(received.commentConfirmedThisWake, undefined);
 
   const staleStore = repository();
   const stale = await runScheduledHeartbeatStep({
@@ -147,8 +154,8 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
-  assert.equal(seen.requireCommentPerHeartbeat, true);
-  assert.equal(seen.commentConfirmedThisWake, false);
+  assert.equal(seen.requireCommentPerHeartbeat, undefined);
+  assert.equal(seen.commentConfirmedThisWake, undefined);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
@@ -187,11 +194,13 @@ test('an uncertain public action is held while Rusty remains online for the next
     runStep: async () => ({
       transportOutcome: 'timeout',
       resolution: { state: 'uncertain', retryable: false, reason: 'public-result-not-confirmed' },
-      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
+      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
     })
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
+  assert.equal(first.heartbeatReport.outcome, 'PASS');
+  assert.equal(first.heartbeatReport.status, 'held');
   assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(store.state.lastLogicalHeartbeat, null);
 
@@ -211,11 +220,13 @@ test('a definitive Moltbook rejection holds that action but leaves Rusty online'
       transportOutcome: 'rejected',
       resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' },
       profileCheck: { available: true },
-      heartbeatReport: { status: 'held', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
+      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
     })
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
+  assert.equal(first.heartbeatReport.outcome, 'FAIL');
+  assert.equal(first.heartbeatReport.status, 'held');
   assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(store.state.lastLogicalHeartbeat, null);
 });
@@ -236,21 +247,16 @@ test('live evidence never takes Rusty offline; only resource exhaustion can', as
   assert.equal(store.state.mode, 'online');
 });
 
-test('daily resource exhaustion is the only event that takes Rusty offline until midnight', async () => {
+test('a generic AI/lane allowance hold does not take the whole Worker offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T18:15:00.000Z',
     runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:15:20.000Z' } })
   });
-  assert.equal(result.operationMode, 'offline');
-  assert.equal(result.firstOfficialHeartbeatAt, '2026-12-08T00:15:00.000Z');
-  assert.equal(store.state.mode, 'offline');
-  const reset = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-08T00:00:00.000Z',
-    runStep: async () => { throw new Error('first official slot is 00:15'); }
-  });
-  assert.equal(reset.action, 'wait-for-normal-slot');
-  assert.equal(reset.state.mode, 'online');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'resource-lane-allowance-exhausted');
 });
 
 test('confirmed D1 daily row-read exhaustion takes Rusty offline without another D1 read', async () => {
@@ -281,6 +287,27 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   assert.equal(store.state.stopReason, 'allowance-exhausted');
   assert.equal(store.state.activeLogicalHeartbeat, null);
   assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
+});
+
+test('nested D1 daily row-read errors are recognised through multiple causes', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const root = new Error('heartbeat-step-failed', {
+    cause: new Error('repository-read-failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    })
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { throw root; }
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.retryAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(store.state.mode, 'offline');
 });
 
 test('D1 daily row-read exhaustion on the initial state read prevents the heartbeat from starting', async () => {
@@ -756,7 +783,7 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.notificationPagesRemaining, true);
 });
 
-test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
+test('confirmed comment is evidence but not a mandatory per-wake target', async () => {
   const store = repository();
   const slot = '2026-12-11T03:15:00.000Z';
   let firstInput;
@@ -776,10 +803,10 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
     }
   });
   assert.equal(firstInput.workProfile, 'a');
-  assert.equal(firstInput.requireCommentPerHeartbeat, true);
-  assert.equal(firstInput.commentConfirmedThisWake, false);
+  assert.equal(firstInput.requireCommentPerHeartbeat, undefined);
+  assert.equal(firstInput.commentConfirmedThisWake, undefined);
   assert.equal(first.operationMode, 'online');
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
+  assert.equal(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, undefined);
 
   let secondInput;
   await runScheduledHeartbeatStep({
@@ -793,11 +820,11 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
     }
   });
   assert.equal(secondInput.isContinuation, true);
-  assert.equal(secondInput.requireCommentPerHeartbeat, true);
-  assert.equal(secondInput.commentConfirmedThisWake, true);
+  assert.equal(secondInput.requireCommentPerHeartbeat, undefined);
+  assert.equal(secondInput.commentConfirmedThisWake, undefined);
 });
 
-test('readback of an older visible comment does not satisfy the current wake comment requirement', async () => {
+test('readback of an older visible comment does not create a new public-write event', async () => {
   const store = repository();
   const slot = '2026-12-11T03:45:00.000Z';
   let continuation;
@@ -817,11 +844,11 @@ test('readback of an older visible comment does not satisfy the current wake com
       };
     }
   });
-  assert.equal(continuation.commentConfirmedThisWake, false);
-  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? [], []);
+  assert.equal(continuation.commentConfirmedThisWake, undefined);
+  assert.equal(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, undefined);
 });
 
-test('both official research slots require a publicly confirmed comment before passing', async () => {
+test('both official research slots run without a mandatory-comment gate', async () => {
   for (const [slot, profile] of [
     ['2026-12-11T03:15:00.000Z', 'a'],
     ['2026-12-11T03:45:00.000Z', 'b']
@@ -839,7 +866,7 @@ test('both official research slots require a publicly confirmed comment before p
       }
     });
     assert.equal(seen.workProfile, profile);
-    assert.equal(seen.requireCommentPerHeartbeat, true);
-    assert.equal(seen.commentConfirmedThisWake, false);
+    assert.equal(seen.requireCommentPerHeartbeat, undefined);
+    assert.equal(seen.commentConfirmedThisWake, undefined);
   }
 });

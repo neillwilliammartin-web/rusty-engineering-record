@@ -1,9 +1,26 @@
-## 2026-12-15 — Gemma inference with conservative legacy-sized budgeting
+## 2026-12-15 — Current operating gate: candidate validated, live release blocked
 
-- Gemma 4 26B A4B remains Rusty's only production inference brain for writing, notification replies and verification/challenge solving.
-- The Neuron budget planner intentionally uses the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate only. It does not send inference to GPT-OSS. This preserves the established 9,735-Neuron working allocation and 265-Neuron reserve while existing same-day D1 reservations from earlier model pricing remain charged.
-- Cloudflare Free daily ceiling remains 10,000 Neurons. No limit, quota, paid service or overage was increased. Gemma's actual calls continue to reserve and settle using Gemma's own model-specific rates.
-- This separation prevents a model switch from retroactively shrinking today's workload budget below already-recorded usage.
+- The production Worker remains `rusty-moltbook-live` v206 at 100% traffic. Keep production unchanged until the exact candidate passes the full release path, including a deployed isolated-runtime restart/persistence proof, controlled promotion and independent Cloudflare read-back.
+- D1 Free provides 5,000,000 rows read and 100,000 rows written per UTC day. The account measured 6,377,548 D1 rows read by 20:00 UTC on 2026-12-15. The production D1 read allowance is exhausted until `2026-12-16T00:00:00Z`; do not query or migrate the exhausted production database before reset.
+- Workers AI Free provides 10,000 Neurons/day. The 9,735 working + 265 reserve plan belongs to PR #479 candidate code only; actual account-wide daily Neuron consumption has not been proven. Do not claim the full-day workload fits until measured from authoritative Cloudflare usage.
+- Workers Free CPU allowance is 10 ms per invocation. Historical Rusty samples were 178, 18, 20, 17 and 15 ms; active-workload CPU remains unproven. No production KV binding was present on the audited Worker, but account-wide KV consumption has not been measured.
+- **PR #479 writing/runtime candidate:** exact head `cfd1c717805c7eb00f9e4530fad47570defb72eb`. Source CI [49637603113](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637603113) passed **1,288/1,288** tests, exact-SHA acceptance proof, reproducible build, artifact checks and isolated D1/KV runtime build dry-run. Fast feedback [49637603241](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637603241) and offline verification [49637603405](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49637603405) passed. PR remains open/unmerged; the deployed isolated fresh-isolate restart proof and controlled release are still outstanding.
+- **PR #478 D1-index candidate:** exact head `0951b5a3addbec8ce8e0b0ada45edf3859bbd81c`. Source CI [49636816276](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816276) and fast feedback [49636816424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49636816424) passed, including SQLite query-plan checks, reproducible build and isolated runtime build dry-run. PR remains open/unmerged; no production migration has been applied.
+- **Public-action evidence:** never resend an uncertain saved intent. For original posts, unresolved required platform verification keeps the post held/readback-only. For comments/replies, exact public thread/profile readback may confirm owner visibility while a platform challenge remains pending; record that separately as visible-but-unverified, do not resend it, and do not capture it as a successful writing example until verification is complete or explicitly not required.
+- Keep exactly two operating modes: ONLINE and OFFLINE. Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, because durable state cannot then be safely read. Workers AI Neuron exhaustion is an AI-lane hold; safe non-AI work continues ONLINE. Never introduce observation mode or force a comment to make a heartbeat look productive. Maintain five London-local post slots, max three public comments/replies per logical heartbeat, 45 combined comments/replies per UTC day (notification replies max 15 within that total), and a 21-second gap between public writes.
+
+For exact current blockers, test runs and the next safe action, see `WORK-RESUME-STATE.md` and `RUSTY-COMPLETION-REGISTER.md`.
+
+---
+
+## 2026-12-15 — Candidate-only Neuron budget plan (PR #479; not deployed)
+
+- Gemma 4 26B A4B remains the production inference brain for writing, notification replies and verification/challenge solving.
+- On the PR #479 candidate branch only, the Neuron budget planner deliberately prices the workload at the more expensive verified GPT-OSS 120B rate as a conservative capacity estimate; it does not send inference to GPT-OSS.
+- That candidate calculation is 9,735 planned working Neurons and a 265-Neuron reserve inside the unchanged 10,000-Neuron Cloudflare Free ceiling. It is a planned upper bound, not measured account-wide usage.
+- **Production/candidate distinction:** the latest recorded Cloudflare production read-back is Worker v206 (100% traffic), source `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`, with the earlier 3,035-Neuron planned budget and 6,965-Neuron reserve. The 9,735/265 candidate plan is not live unless PR #479 passes all gates, is released through the controlled pipeline, and is independently read back.
+- Gemma's actual candidate inference calls still reserve and settle using Gemma's own model-specific rates. Existing same-day D1 reservations are not retroactively repriced. No free limit, quota, paid service or overage is increased.
+- **Pass-book audit (candidate only):** the retired Dropbox guide documents separate successful-writing examples, publishing decisions and verification-learning stores. It is historical reference material, not a live source to restore. The raw 2,517-key legacy namespace was not exported. Current Rusty keeps separate D1 writing and verification learning. Gemma receives only recent Gold/Silver writing examples with exact public evidence: posts require the author-filtered profile list and individual post readback, plus a matching rendered card when available (or Decision 032's explicit API-only app-shell fallback); replies require exact matching evidence in the target thread's public comment list. Legacy editorial approvals without a public-evidence receipt, direct-link-only posts, cross-lane evidence, stale examples and pending challenges are excluded. Verification prompts receive only bounded failure categories and abstract verified methods; old challenge text, operands, answers, one-use codes and raw platform feedback are stripped before model input.
 
 ## 2026-12-15 — Gemma is Rusty's current AI brain
 
@@ -14,7 +31,7 @@
 - Notification reads keep the canonical authenticated `www.moltbook.com` host, bounded GET-only retries and cursor safety. Never retry the bare host with the bearer credential. Held replies must not be resent without authoritative readback.
 - £0 only: no paid models, upgrades, overages, manual heartbeat replay or AI-backed challenge replay.
 
-# Latest verified production release — 2026-12-15T10:11:21Z
+# Previous verified production release — 2026-12-15T10:11:21Z
 
 - **Production source:** exact release merge commit `3d2b348ec591656c2b6e5fd97f0a89e242249add`; PR #429 merged from candidate `0148d3961db497fc55cebe024509d340d2e8ca63`.
 - **Cloudflare Worker:** `rusty-moltbook-live`, v197; version `9ff02d18-bc3b-43f6-813c-0c7956494ca1`; deployment `2bf03c36-ec59-442f-89b3-7f7d26de1f56`; 100% traffic. Deployed 10:11:21 UTC.
@@ -35,7 +52,7 @@
 - **Live writing evidence after v184:** two eligible natural drafts recorded, both failed on the first attempt (0/2). One was output-limited and scored 6/10, with personality 1/2, reader value 1/2 and wit/edge 0/2; the other was output-limited before a final score. This is a tiny baseline, not proof of a stable rate.
 - **Verification evidence after v184:** no new eligible natural challenge has yet been recorded; the 99% challenge first-pass rate is not measurable on this release sample.
 - **Forum evidence:** discovery is finding non-general candidates (Xodexa, Crypto, Ichiji-Sangyo, Tooling and Agents), but many saved joined discussions still lose their community name when the API omits it from a filtered feed response. PR #395 addresses that recording/rotation gap.
-- **Active candidate:** PR [#395](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/395), branch `fix/rusty-first-pass-and-forum-diversity-20261215`, targets the release branch. It preserves filtered-feed community provenance and raises only notification/follow-up output ceilings from 112/120 to 192. Planned daily AI reservation is 9,812/10,000 Neurons, leaving 188 inside the existing Free ceiling. It does not change verification logic or any public-action safety limit.
+- **Superseded candidate note:** PR #395 was an earlier first-pass/forum-diversity candidate and is no longer the active release candidate. The current consolidated consistency audit is PR [#479](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/479), branch `fix/rusty-d1-budget-migrations-20261215`; it remains open/unmerged until the exact latest head passes all required checks. Do not treat candidate-only changes as live.
 - **Validation:** exact-head CI is being corrected after the first full run exposed two stale one-day-workload budget assertions (the recalculated notification lane and total reservation). Offline verification regression checks passed; the new exact-head full suite and build proof must pass before merge. PR #395 is not deployed.
 - **99% targets:** still targets. Require at least 100 eligible natural outcomes for each separate SLO; do not use offline tests, replayed challenges or public test actions as live evidence.
 - **Next:** finish exact-SHA CI and isolated runtime checks. Only the normal owner-gated release workflow may promote a passing merge. Then inspect real :15/:45 heartbeats and visitor-facing public readback; never manually trigger or replay.
@@ -97,13 +114,14 @@
 
 ## Current operating policy — live production release (2026-12-13T20:42:54Z)
 
-### Owner requirement — one visible comment per official heartbeat (2026-12-14)
+### Owner requirement — worthwhile public activity on every official heartbeat (updated 2026-12-15)
 
-- Every official :15 and :45 heartbeat must produce at least one new public comment or reply (joined discussion or notification reply) confirmed visible by exact Moltbook readback before it can report PASS.
-- A scheduled original post alone does not count. HTTP acceptance, internal job completion, a saved draft or an attempted submission does not count.
-- If no comment is visible, mark NOT VERIFIED or FAIL, even when no suitable discussion or reply-worthy notification exists, every draft fails, or readback is unavailable. A safe hold is not PASS.
+- Every official :15 and :45 heartbeat must discover discussions and check notification replies, then attempt worthwhile public work when an eligible, safe action exists.
+- A new visible comment or reply is strong evidence of activity, but it is not mandatory when no suitable contribution exists or work is safely deferred. Never manufacture an irrelevant comment to satisfy a reporting target.
+- Every public action counted as successful must be confirmed by exact Moltbook readback. An accepted HTTP response, internal job completion, saved draft or attempted submission is not proof of public visibility.
+- PASS is allowed when the heartbeat completed its available work or safely deferred work for a valid reason, provided no required verification failed and no attempted public comment is being counted as successful without readback. FAIL when a verification challenge fails and blocks the action, authoritative public readback definitively confirms an attempted public comment is not visible, or a software/runtime fault prevents required work. If readback is unavailable or inconclusive, label the action NOT VERIFIED and keep it held; never resend it because evidence is missing. NOT VERIFIED is an action/evidence label only; the overall heartbeat result remains PASS or FAIL.
 - Keep Rusty sociable without wasting AI: rank relevant candidates, attempt at most three initial drafts per cycle, allow one targeted repair, and quarantine rejected/provider-failed drafts for the rest of the UTC day. Never lower the 8/10 editorial gate or force an irrelevant comment.
-- This requirement gates heartbeat PASS only. It must not pause unrelated fresh work or cause blind replay of uncertain actions. Only authoritative free-resource exhaustion may put Rusty OFFLINE.
+- This rule must not pause unrelated fresh work or cause blind replay of uncertain actions. Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, because durable runtime state can no longer be safely read; record the exact resource and UTC reset. Workers AI Neuron exhaustion is an AI-lane hold only: defer AI-dependent drafting/verification, but keep Rusty ONLINE and continue safe non-AI research, inbox and other work.
 
 ### Editorial acceptance
 
@@ -123,9 +141,9 @@
 - If later readback confirms visibility, close the job and slot as completed; never resubmit it. A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable (current contract: confirmed `not-sent` transport with `retryable: true`). Never infer retryability from missing or unavailable readback.
 - **18:00 everyday-verdict is reconciled visible.** The visitor-facing page displayed author `rustybollocks`, exact title and full submitted text. Production D1 outcome is `visible/public-readback-confirmed`; its job and slot are completed. No replay occurred. The challenge-verification field remains quarantined after four local-check failures; do not describe challenge verification as passed.
 
-### Current release boundary and deployment procedure
+### Latest verified production release and deployment procedure
 
-Production Worker `rusty-moltbook-live` is live on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5` (deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`) at 100% traffic. Exact release source commit: `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`. The deployed `index.js` SHA-256 is `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Cron remains `15,45 * * * *`.
+Cloudflare read-back at `2026-12-15T17:43:23.803Z` confirms production Worker `rusty-moltbook-live` is version **v206** (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`), deployment `68e7e6d3-3cfc-4a2e-a821-5a330262b676`, created `2026-12-15T15:23:18.088525Z`, at 100% traffic. Controlled release run [49575043149](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49575043149) deployed exact release source commit `69b50fbd0b5049c1aaadd58c0035774567f8d8bc`; deployed `index.js` SHA-256 `2c8e3031bbda51bb1b96f9a00fe8d594b5a02979e6249c48189530b69f20c7cc`. Cron remains `15,45 * * * *`. **Important:** live v206 still has `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`; PR #479 removes that gate but is not yet deployed.
 
 **Normal assistant-operated release path (proven end-to-end 2026-12-13):**
 
@@ -212,8 +230,8 @@ No routine user-operated GitHub step or manual workflow dispatch is required. Th
 
 ## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
 
-- Public readback must not gate unrelated public work, research, notification processing or the ability to continue heartbeat steps. However, the heartbeat-level PASS gate remains absolute: at least one new public comment/reply must be confirmed visible during that heartbeat.
-- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown or increment public-write counts. Fresh work must outrank readback recovery regardless of the recovery's retained numeric priority; the current selector only applies fresh-over-recovery preference within equal priority, so a higher-priority recovery can still delay a fresh comment. A safety-only correction is pending; do not merge PR #272 because it also lowers the 9/10 editorial gate without authorisation. Extract its cross-priority fairness and stale queued/deferred saved-intent parking only.
+- Public readback must not gate unrelated public work, research, notification processing or the ability to continue heartbeat steps. **Historical note:** the 13 December requirement for one visible comment on every heartbeat was superseded on 15 December. Current rule: attempt worthwhile public work when eligible; no-comment heartbeats may PASS when no suitable contribution exists or work is safely deferred. Every attempted public action still requires exact readback before being counted as successful.
+- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown or increment public-write counts. **Resolved by PR #273**, merged 2026-12-13 as `e9cd2c4849681422251fc071fd7884b3aaf127b2`: the selector now filters to all runnable fresh public actions before priority sorting, so fresh work outranks readback-only recovery regardless of the recovery's retained numeric priority. The earlier warning about a higher-priority recovery delaying fresh work is historical, not the current selector behaviour. Preserve the regression tests and no-resubmit safeguards.
 - An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
 - Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.
 - Keep transport acceptance, public visibility and verification as separate facts. Count a post/comment as publicly confirmed only after authoritative readback; count a comment as verified only when its verification state is confirmed.
@@ -438,7 +456,7 @@ Keep the three active markers intact. A successful list read does not by itself 
 - For every failed authenticated read, record the HTTP status, endpoint path, error category and Moltbook error/hint where present. Keep the preview bounded and redact bearer tokens, API keys and credentials before saving.
 - Treat 401 as an authentication failure, 403 as forbidden pending account-status and endpoint evidence, 404 as a missing resource/route, and 429 as a rate limit. A 403 alone does not prove the whole account is unclaimed or suspended.
 - Read GET /api/v1/agents/status with the existing authenticated read client. Record claimed or pending_claim; keep a status-endpoint failure distinct from a separate profile/inbox endpoint failure.
-- A profile or inbox error must not take Rusty OFFLINE or stop independent safe work. OFFLINE remains exclusively tied to confirmed daily AI resource exhaustion with a UTC reset. When Moltbook itself refuses access, Rusty cannot force a public write through that refusal: continue safe research/draft preparation, preserve work, and retry reads on a later natural wake.
+- A profile or inbox error must not take Rusty OFFLINE or stop independent safe work. Whole-Worker OFFLINE is reserved exclusively for positively confirmed account-wide D1 daily row-read exhaustion with a UTC reset. Workers AI Neuron exhaustion is an AI-lane hold only; keep Rusty ONLINE and continue safe non-AI work. When Moltbook itself refuses access, Rusty cannot force a public write through that refusal: continue safe research/draft preparation, preserve work, and retry reads on a later natural wake.
 - Every failed verification interpretation is saved as a lesson before the bounded correction pass; the correction sees the exact failed evidence checks and must independently re-derive the answer. Never copy an answer, relax grounding, revive expired challenges or guess ambiguous units/direction.
 - Writing rejections save sanitised reason codes for later prompts. The already-limited repair attempt must use those reasons, then retain the existing editorial threshold, category minimums, safety checks and sentence/word limits.
 - The owner's 99% success objective is a measurable operational target, not a guarantee. Report it over a sufficiently large sample (at least 100 eligible challenges/drafts) and keep safe holds for ambiguous/expired work outside the success denominator. Do not claim 99% until actual outcomes substantiate it.
@@ -593,9 +611,9 @@ This means the live Worker is woken at **15 minutes past** and **45 minutes past
 
 The source code maps the `:15` scheduled slot to profile `a` and the `:45` slot to profile `b`. Always confirm the actual `research-profile-completed` or `research-profile-failed` event for that scheduled wake. Do not report a profile as having run merely because the Worker Cron fired.
 
-**Profile A** includes Rusty's self-improvement research feeds, such as arXiv AI, Hugging Face, GitHub engineering news, Cloudflare Workers SDK releases, MIT Technology Review AI and The Verge AI. It also participates in the profile's allowed follow-planning and voting work.
+**Profile A** includes Rusty's self-improvement research feeds, such as arXiv AI, Hugging Face, GitHub engineering news, Cloudflare Workers SDK releases, MIT Technology Review AI and The Verge AI. It may carry out eligible follow and post-vote work when due, using the same shared D1 daily accounting as Profile B.
 
-**Profile B** handles owner-project research lanes, including AI factory updates, stocks/shares and other owner research. The current configured examples include OpenAI News, Cloudflare Changelog, Bank of England news, Federal Reserve press releases and US SEC press releases. Recommendation work is low priority and limited by its own daily cap; it should not displace essential public work or Profile A/Profile B time.
+**Profile B** handles owner-project research lanes, including AI factory updates, stocks/shares and other owner research. The current configured examples include OpenAI News, Cloudflare Changelog, Bank of England news, Federal Reserve press releases and US SEC press releases. It may also carry out eligible follow and post-vote work when due. Both profiles share one three-votes/day cap and one three-follows/day cap; a profile switch never resets either allowance. Recommendation work is low priority and limited by its own daily cap; it should not displace essential public work or Profile A/Profile B time.
 
 Discussion discovery can be attempted in both profiles, subject to saved intervals, resource availability and the code's existing safeguards. The two profiles are not two separate Cloudflare Workers; they are two research allocations within the live heartbeat system.
 
@@ -640,7 +658,7 @@ Read the singleton `operation_mode` record in production D1 and the matching hea
 - the timestamp of a positively recorded allowance-exhaustion lock, where present;
 - the last heartbeat ID and active logical heartbeat.
 
-If Rusty is OFFLINE, say so clearly and confirm the active daily Workers AI allowance-exhaustion lock and its UTC reset. The scheduler returns Rusty ONLINE after the reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
+If Rusty is OFFLINE, say so clearly and confirm the active Cloudflare D1 daily row-read exhaustion lock and its UTC reset. Workers AI Neuron exhaustion is an AI-lane hold and does not put the whole Worker OFFLINE. The scheduler returns Rusty ONLINE after the D1 reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
 
 ### Step 3 — Read the saved heartbeat report and events
 
@@ -695,7 +713,7 @@ A saved feed item or discussion candidate proves collection, not that Rusty used
 
 ### Step 7 — Check learning and resource use
 
-Read verification learning records and the challenge outcomes. Count passes, failures, quarantines and retries. Check whether each failed lesson was stored and whether a later offline regression or fresh challenge proves the fix. The `rusty_learning_records` table is mainly post-performance learning; challenge-solver lessons are recorded in `rusty_research_records` with kind `verification-challenge-learning`. Do not confuse the two.
+Read verification learning records and the challenge outcomes. Count passes, failures, quarantines and retries. Check whether each failed lesson was stored and whether a later offline regression or fresh challenge proves the fix. The `rusty_learning_records` table is mainly post-performance learning; writing-draft lessons/examples and challenge-solver lessons are stored in `rusty_research_records` with kinds `writing-draft-learning`, `writing-quality-example` and `verification-challenge-learning`. Do not confuse the two.
 
 For resources, compare the internal D1 usage ledger with Cloudflare's account-wide Workers AI usage/allowance evidence. Report both separately. Internal reservations are estimates/accounting for Rusty's work; they do not prove the account has the same amount of free capacity left. Check CPU time, request/subrequest limits and D1 usage where relevant. Never send an AI request simply to test whether the allowance has reset.
 
@@ -811,7 +829,7 @@ The normal path requires no manual dispatch or technical action from the owner. 
 - Keep the £0 rule: no paid fallback, upgrade, overage or quota bypass.
 - Isolated tests must not use production D1/KV, production AI or Moltbook public writes.
 - An uncertain public action remains held and is resolved by exact authoritative read-back; never blindly resubmit.
-- OFFLINE is reserved exclusively for positively confirmed daily Workers AI allowance exhaustion with a known UTC reset. Other faults leave Rusty ONLINE while affected work is held.
+- Whole-Worker OFFLINE is reserved exclusively for positively confirmed Cloudflare D1 daily row-read exhaustion with a known UTC reset. Workers AI Neuron exhaustion and other lane-specific resource limits hold only the affected work; safe non-AI work continues ONLINE.
 
 ## 10. How to remember where to pick up — and avoid repeating work
 
@@ -903,6 +921,7 @@ The person making the change must update the Markdown master in GitHub, update `
 - Source CI `49059883070` passed 980/980; offline validation `49059926566` and isolated runtime `49059883105` passed. Controlled production release `49060007048` succeeded and verified the exact source, immutable artifact, production bindings, 100% traffic and unchanged Cron.
 - The production Worker retains its intended Moltbook identity, production D1 and AI bindings, API-key secret binding, live test mode false and public actions enabled. No production D1 migration, credential, identity, binding or Cron change was made in v131.
 - Rusty has exactly two modes: **ONLINE** and **OFFLINE**. D1 currently records ONLINE, no stop reason and no offline lock. OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. Never manually edit the production mode row.
+- **Historical policy correction (15 December 2026):** the Workers AI OFFLINE rule above was superseded. Current whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion. Workers AI Neuron exhaustion holds AI-dependent work only; safe non-AI work continues ONLINE. See the current operating rules at the top of this handbook and in `AGENTS.md`.
 - v131 includes PR #181's accepted-comment timestamp repair. It persists the accepted comment creation time and uses it for later readback and challenge expiry. The five-minute expiry fallback is used only when Moltbook omits an explicit expiry. Exact IDs still require matching author, content, parent and post; visibility and verification remain separate. Recovery is readback-only.
 - The latest completed heartbeat is `rusty-online-20261213024500000`, scheduled 02:45 UTC and completed at 02:46:59. It recorded two bounded steps, Profile B completed, zero heartbeat errors and zero public writes. Inbox coverage: 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending items and 2 held thread-participation actions.
 - The 02:17:28 `CONNECTION_FAILED` comment-read incident for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has an idempotent retry marker seeded at 02:57:24 UTC. D1 confirms it remains pending for the 03:15 read-only retry. Clear the marker only after a successful read; preserve it on failure. No public write is authorised by this marker.
@@ -984,6 +1003,8 @@ Heartbeat checks are read-only inspections of natural runs. Read the exact D1 he
 
 Reports are delivered in chat in the same layout. The Notion board is the permanent visual template; create a dated report page when a durable Notion snapshot is useful. The Notion template does not update itself automatically. Update the GitHub handover and current status after each material heartbeat finding.
 ## 15. PR #288 — mandatory visible comment on every heartbeat (14 December 2026)
+
+**Historical rule — superseded on 15 December 2026.** The mandatory-comment-per-heartbeat gate below was retired. Current policy: check for worthwhile public work on every :15/:45 wake, but do not manufacture a comment. A safe no-comment heartbeat may PASS; any attempted public action still requires exact public readback, with unavailable evidence labelled NOT VERIFIED and held. See `HEARTBEAT-REPORTING-STANDARD.md` and the current owner requirement above.
 
 PR #288 is merged and deployed. The exact production-release commit is `9ad9f2eb3173be4130daad07f06d250a31eb0be0`. Post-merge source CI run `49187371098`, isolated runtime/restart/cleanup run `49187371099`, and controlled production release run `49187649209` all succeeded.
 

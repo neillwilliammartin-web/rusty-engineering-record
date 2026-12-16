@@ -56,7 +56,16 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('ordinary community comment guidance preserves the retired one-sentence 8–18-word target and 25-word ceiling', async () => {
+test('scheduled posts require a natural premise-specific comic payoff while serious comments may stay plain', async () => {
+  const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
+  const posts = getMoltbookWritingGuidance('post').join(' ');
+  const comments = getMoltbookWritingGuidance('comment').join(' ');
+  assert.match(posts, /Every scheduled original post must still have a natural, premise-specific comic payoff/u);
+  assert.match(posts, /if the seed cannot support one, hold it and choose a different idea/u);
+  assert.match(comments, /humour is optional on serious topics/u);
+});
+
+test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const rules = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(rules, /one complete, punchy sentence/u);

@@ -828,8 +828,11 @@ export function createMoltbookHeartbeatPlatform({
       };
     }
 
-    // A profile-list check is useful corroboration, never a prerequisite for
-    // confirming the exact public object returned by GET /posts/:id.
+    // Decision 032: an exact individual post can be reachable by direct URL while
+    // still absent from Rusty's author-filtered Posts list. Preserve that distinction:
+    // it is individually visible, but it is not profile-listed or a verified success.
+    // If Moltbook returns rendered Posts cards, the exact card must also match. When
+    // the page is only an app shell, the author-filtered API list is the explicit fallback.
     let profile = null;
     try { profile = await readProfileRecentPosts(); } catch { profile = null; }
     const listed = profile?.available && Array.isArray(profile.posts)
@@ -842,6 +845,7 @@ export function createMoltbookHeartbeatPlatform({
       const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
       if (renderedMatches.length === 1) renderedCard = renderedMatches[0];
     }
+    const renderedListed = profile?.rendered ? Boolean(renderedCard) : null;
 
     const apiVerificationStatus = verificationStatusOf(post);
     const renderedVerificationStatus = renderedCard?.verificationStatus ?? 'unknown';
@@ -855,12 +859,18 @@ export function createMoltbookHeartbeatPlatform({
       corroboratingStatuses.find(status => status !== 'verified');
     const challengeNotRequired = submission?.verificationRequired === false &&
       submission?.verificationStatus === 'not-required';
-    // A green individual endpoint must not override a pending/negative status
-    // from the public profile card or profile listing.
-    const verified = challengeNotRequired ||
-      (apiVerificationStatus === 'verified' && !conflictingStatus);
-    const verificationStatus = challengeNotRequired ? 'not-required'
-      : explicitNegativeStatus ?? pendingStatus ?? conflictingStatus ?? apiVerificationStatus;
+    // A direct item URL proves retrievability, not public-profile listing. Even
+    // where no challenge is required, public success needs the author's Posts list;
+    // if a rendered profile is available, its exact card must also be present.
+    const listingConfirmed = profileListed && (!profile?.rendered || renderedListed === true);
+    const allVerificationSourcesGreen = listingConfirmed &&
+      profileVerificationStatus === 'verified' &&
+      apiVerificationStatus === 'verified' &&
+      (!profile?.rendered || renderedVerificationStatus === 'verified') &&
+      !conflictingStatus;
+    const verified = listingConfirmed && (challengeNotRequired || allVerificationSourcesGreen);
+    const verificationStatus = challengeNotRequired && listingConfirmed ? 'not-required'
+      : explicitNegativeStatus ?? pendingStatus ?? (allVerificationSourcesGreen ? 'verified' : 'unknown');
     return {
       available: true,
       visible: true,
@@ -871,16 +881,20 @@ export function createMoltbookHeartbeatPlatform({
       apiVerificationStatus,
       renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
       profileListed,
+      renderedListed,
+      profileReadbackSource: profile?.source ?? 'public-profile-unavailable',
       readbackSource: result.readbackSource,
       evidence: verified
-        ? (profileListed
-          ? 'individual-post-and-public-profile-list-confirmed'
-          : 'individual-post-confirmed-profile-list-lagging')
+        ? (profile?.rendered
+          ? 'individual-post-public-profile-list-and-rendered-card-confirmed'
+          : 'individual-post-and-public-profile-api-list-confirmed')
         : (verificationStatus === 'pending'
           ? 'individual-post-visible-but-verification-pending'
-          : (profileListed
-            ? 'individual-post-visible-but-verification-not-confirmed'
-            : 'individual-post-visible-profile-list-lagging-and-verification-not-confirmed'))
+          : (!profileListed
+            ? 'individual-post-visible-but-not-profile-listed'
+            : (renderedListed === false
+              ? 'individual-post-visible-but-missing-from-rendered-profile'
+              : 'individual-post-visible-but-verification-not-confirmed')))
     };
   }
 
@@ -1056,6 +1070,7 @@ export function createMoltbookHeartbeatPlatform({
       verified,
       remoteId: String(remoteId),
       verificationStatus,
+      threadListed: true,
       readbackSource,
       evidence: challengeNotRequired ? 'public-post-comment-and-no-challenge-required-confirmed'
         : (verified ? 'public-post-comment-and-verification-confirmed'

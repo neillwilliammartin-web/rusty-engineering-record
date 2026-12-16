@@ -1,3 +1,7 @@
+> **Historical automation note — 10 December 2026.** This describes an earlier isolated deployment workflow and candidate branch. The current assistant-operated exact-SHA/isolated/automatic controlled release process is documented in [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md). Do not use the old branch or workflow instructions as the current release procedure.
+
+---
+
 # Rusty isolated deployment automation and verification — 2026-12-10
 
 ## User-facing issue and correction

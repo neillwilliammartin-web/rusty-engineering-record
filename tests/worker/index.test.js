@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
+import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 
 function d1Row(payload) {
   const calls = [];
@@ -37,7 +38,7 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
     },
     logger: { info() {} }
   });
-  const result = await app.scheduled({ cron: '* * * * *', scheduledTime: 1_797_000_000_000 }, environment);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:15:00.000Z') }, environment);
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
@@ -54,17 +55,34 @@ test('legacy live-test flag cannot create an observation mode', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('confirmed daily allowance exhaustion is the only OFFLINE preflight', async () => {
+test('legacy Workers AI allowance locks do not skip the whole Worker preflight', async () => {
   const env = d1Row({
     mode: 'offline',
     stopReason: 'allowance-exhausted',
-    stoppedAt: '2026-12-13T02:00:00.000Z'
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    reason: 'ai-daily-neuron-quota-exhausted',
+    stoppedAt: '2026-12-15T15:50:00.000Z',
+    offUntil: '2026-12-16T00:00:00.000Z'
   });
-  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') });
-  assert.equal(result.skip, true);
-  assert.equal(result.result.action, 'stay-off');
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T16:00:00.000Z')
+  });
+  assert.equal(result, null);
+});
+
+test('preflight reports the actual resource stored in a daily OFFLINE lock', async () => {
+  const env = d1Row({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    stoppedAt: '2026-12-15T15:50:00.000Z'
+  });
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T16:00:00.000Z')
+  });
   assert.equal(result.result.operationMode, 'offline');
-  assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
+  assert.equal(result.result.reason, 'Cloudflare D1 daily row-read allowance exhausted');
 });
 
 test('unreadable or missing operation-mode state holds the invocation without declaring OFFLINE', async () => {
@@ -106,6 +124,31 @@ test('an explicit Cloudflare D1 daily row-read limit puts Rusty OFFLINE until UT
   assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-read allowance');
 });
 
+test('preflight recognises a D1 daily read limit nested inside multiple error causes', async () => {
+  const root = new Error('worker-preflight-failed', {
+    cause: new Error('storage-adapter-failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    })
+  });
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() { return { async first() { throw root; } }; } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env,
+    now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.offUntil, '2026-12-16T00:00:00.000Z');
+});
+
 test('a transient D1 read error still holds preflight without declaring OFFLINE', async () => {
   const env = {
     DB: {
@@ -137,7 +180,7 @@ test('legacy observation and non-resource paused states are not OFFLINE', async 
 });
 
 test('an expired daily resource lock no longer prevents ONLINE operation', async () => {
-  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', stoppedAt: '2026-12-12T16:29:42.912Z' });
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', resource: 'Cloudflare D1 daily row-read allowance', stoppedAt: '2026-12-12T16:29:42.912Z' });
   const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T00:05:00.000Z') });
   assert.equal(result, null);
 });
@@ -146,6 +189,7 @@ test('preflight does not unlock a current resource lock from a stale reset times
   const env = d1Row({
     mode: 'offline',
     stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
     stoppedAt: '2026-12-13T02:00:00.000Z',
     offUntil: '2026-12-13T00:00:00.000Z'
   });
@@ -154,8 +198,8 @@ test('preflight does not unlock a current resource lock from a stale reset times
   assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
 });
 
-test('missing resource-lock timestamps reach the scheduler for bounded normalization', async () => {
-  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted' });
+test('identified D1 locks with missing timestamps reach the scheduler for bounded normalization', async () => {
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', resource: 'Cloudflare D1 daily row-read allowance' });
   assert.equal(await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') }), null);
 });
 

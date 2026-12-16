@@ -75,6 +75,38 @@ test('scheduled runtime fails closed offline when D1 daily reads are exhausted b
   assert.equal(result.heartbeatStatus, 'allowance-exhausted');
   assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
   assert.equal(result.reason, 'daily-resource-allowance-exhausted');
+  assert.equal(result.state.resource, 'Cloudflare D1 daily row-read allowance');
+});
+
+test('scheduled runtime recognises nested D1 daily read exhaustion before heartbeat start', async () => {
+  const cause = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const exhausted = new Error('database operation failed', { cause });
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { throw exhausted; },
+        async all() { throw exhausted; },
+        async run() { throw exhausted; }
+      };
+    }
+  };
+  const clock = createFakeClock('2026-12-15T17:15:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.runScheduledStep({
+    runId: 'nested-d1-daily-read-exhausted',
+    scheduledTime: Date.parse('2026-12-15T17:15:00.000Z')
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.ran, false);
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.state.resource, 'Cloudflare D1 daily row-read allowance');
 });
 
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
@@ -158,7 +190,6 @@ test('scheduled heartbeat slots select the correct alternating research profile 
       limits: limits(),
       clock,
       platform: createFakePlatform(),
-      commentRequirementEnabled: true,
       research: {
         async runCycle({ now, workProfile }) {
           profiles.push({ now, workProfile });
@@ -173,11 +204,11 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
-    assert.equal(result.result.heartbeatReport.status, 'completed-with-holds');
-    assert.match(result.result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
+    assert.equal(result.result.heartbeatReport.status, 'completed');
     assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 10_000).toISOString(), workProfile: expectedProfile }]);
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
     assert.equal(report.report.scheduledSlot, slot);
+    assert.ok(!report.report.problems.includes('comment-required-not-publicly-confirmed'));
   }
 });
 
@@ -270,7 +301,7 @@ test('D1 requeues uncertain standard public actions for delayed readback without
   await runtime.repository.saveJob(job);
 
   const first = await runtime.run({ runId: 'delayed-readback-first', leaseMs: 60000 });
-  assert.equal(first.status, 'processed');
+  assert.equal(first.status, 'processed', JSON.stringify(first)); // Safe readback-only hold; the heartbeat report remains PASS.
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal((await runtime.repository.getJob(job.id)).nextAttemptAt, '2026-12-12T12:30:00.000Z');
@@ -601,9 +632,13 @@ test('community follow actions use the persistent budget and verified readback p
 test('uncertain community write is durably held and never blindly sent again', async () => {
   const clock = createFakeClock('2026-12-07T13:00:00.000Z');
   let submissions = 0;
+  let readbacks = 0;
   const communityActions = {
     async submit() { submissions += 1; return { accepted: true }; },
-    async readback() { return { available: false, authoritative: false, visible: null }; }
+    async readback() {
+      readbacks += 1;
+      return { available: false, authoritative: false, visible: null };
+    }
   };
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock,
@@ -616,17 +651,25 @@ test('uncertain community write is durably held and never blindly sent again', a
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(job);
+  assert.equal((await runtime.repository.getJob(job.id))?.state, 'queued');
+  assert.deepEqual((await runtime.repository.listOpenJobs(500)).map(item => item.id), [job.id]);
 
-  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000 });
-  assert.equal(first.status, 'processed');
+  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000, scheduledTime: Date.parse('2026-12-15T19:45:00.000Z') });
+  assert.equal(first.status, 'held', JSON.stringify(first)); // The public action is held; the heartbeat report still records a safe PASS.
+  assert.equal(first.heartbeatReport.outcome, 'PASS');
+  const firstReport = await runtime.getHeartbeatReport(first.logicalHeartbeatId);
+  assert.equal(firstReport.report.status, 'completed-with-holds');
+  assert.equal(firstReport.report.outcome, 'PASS');
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal(submissions, 1);
+  assert.equal(readbacks, 1);
 
   clock.advanceBy(30000);
   const second = await runtime.run({ runId: 'uncertain-run-2', leaseMs: 60000 });
-  assert.notEqual(second.status, 'processed');
+  assert.equal(second.status, 'idle'); // The durable hold remains saved, but no recovery work is due yet.
   assert.equal(submissions, 1);
+  assert.equal(readbacks, 1, 'do not spend D1/network work retrying readback before its recovery time');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
   assert.equal(outcome.resolution.state, 'uncertain');
   const budget = await runtime.repository.getCommunityActionBudgetSnapshot(clock.now());
@@ -2540,7 +2583,7 @@ test('expired notifications are durably removed from the pending inbox', async (
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 });
 
-test('an official heartbeat without a publicly confirmed comment cannot be reported as completed', async () => {
+test('an official heartbeat may complete when no suitable comment exists', async () => {
   const clock = createFakeClock('2026-12-11T03:15:10.000Z');
   const runtime = createD1HeartbeatRuntime({
     db: createD1(),
@@ -2548,7 +2591,6 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
     clock,
     platform: createFakePlatform(),
     communityActions: {},
-    commentRequirementEnabled: true,
     research: { async runCycle() { return { discussionsFound: 0, warnings: [] }; } }
   });
   const result = await runtime.run({
@@ -2557,35 +2599,33 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
     scheduledSlot: '2026-12-11T03:15:00.000Z',
     wakeSlot: '2026-12-11T03:15:00.000Z',
     workProfile: 'a',
-    requireCommentPerHeartbeat: true
   });
-  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
+  assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.getHeartbeatReport('rusty-online-20261211031500000');
-  assert.ok(report.report.problems.includes('comment-required-not-publicly-confirmed'));
+  assert.ok(!report.report.problems.includes('comment-required-not-publicly-confirmed'));
 });
 
-test('a heartbeat cannot report PASS without a publicly visible comment', async () => {
+test('an idle heartbeat can PASS without manufacturing a public comment', async () => {
   const clock = createFakeClock('2026-12-11T04:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), commentRequirementEnabled: true
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform()
   });
   const result = await runtime.run({
     runId: 'comment-required-no-comment',
     leaseMs: 60000,
     wakeSlot: '2026-12-11T04:15:00.000Z',
-    requireCommentPerHeartbeat: true
   });
   assert.equal(result.status, 'idle');
-  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
-  assert.match(result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
+  assert.equal(result.heartbeatReport.status, 'completed');
+  assert.doesNotMatch(result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
 });
 
-test('a heartbeat satisfies its comment requirement only after exact public readback', async () => {
+test('a public comment is counted only after exact public readback', async () => {
   const clock = createFakeClock('2026-12-11T04:45:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('visible-comment');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform, commentRequirementEnabled: true
+    db: createD1(), limits: limits(), clock, platform
   });
   await runtime.repository.saveJob(createJob({
     id: 'visible-comment', idempotencyKey: 'visible-comment-key', priority: 1,
@@ -2597,7 +2637,6 @@ test('a heartbeat satisfies its comment requirement only after exact public read
     runId: 'comment-required-visible',
     leaseMs: 60000,
     wakeSlot: '2026-12-11T04:45:00.000Z',
-    requireCommentPerHeartbeat: true
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.resolution.state, 'visible');

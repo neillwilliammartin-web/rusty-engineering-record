@@ -1,4 +1,6 @@
 import { createLimitTable } from '../domain/limits.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { ideaCards } from '../content/idea-cards.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
@@ -15,6 +17,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
 
 function requiredBinding(value, name) {
@@ -63,23 +66,22 @@ export function buildNotificationQualityFeedbackRules(reasons) {
 
 const AI_FREE_DAILY_LIMIT = 10_000;
 
-// Budget planning deliberately keeps the established, more expensive GPT-OSS 120B rate.
-// Rusty still runs Gemma for every inference; this conservative ceiling preserves the
-// same-day workload allowance when legacy GPT-OSS reservations already exist in D1.
-const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-120b';
+// Budget reservations follow Rusty's selected live inference model.
+// Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
+const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
 // These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
 // Each allocation is calculated from the actual model reservation formula,
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus one repair allowance each.
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
-  // Two follow-ups and eleven notification replies retain full one-sentence output while protecting the 384-token challenge solver.
+  // Two follow-ups and all fifteen permitted notification replies retain full one-sentence output while protecting the 384-token challenge solver.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 11, maxInputChars: 1_800, maxOutputTokens: 256 },
-  // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus three repair allowances.
+  // Three controlled community-comment repairs each have their own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
   // Reserve one low-priority research recommendation separately so they cannot
@@ -87,11 +89,12 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: AI_BUDGET_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
-function calculateAiDailyBudget() {
+export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
+  if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI budget model is required');
   const allocation = {};
   for (const item of AI_DAILY_WORKLOAD) {
     allocation[item.bucket] = item.calls * estimateWritingReservation({
-      model: item.model,
+      model,
       maxInputChars: item.maxInputChars,
       maxOutputTokens: item.maxOutputTokens
     });
@@ -136,7 +139,7 @@ function createLimits() {
     aiResearchRecommendations: { dailyLimit: AI_DAILY_BUDGET.aiResearchRecommendations, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_RESERVED_PER_DAY, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: COMMENT_POLICY.PER_DAY }
   });
 }
@@ -146,7 +149,8 @@ export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
-  enforceEditorialScore = false
+  enforceEditorialScore = false,
+  researchCycle = runAutonomousResearchCycle
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -165,6 +169,7 @@ export function createRustyWorkerRuntime(env, {
   const agentId = requiredBinding(env.MOLTBOOK_AGENT_ID, 'MOLTBOOK_AGENT_ID is required');
   const defaultSubmolt = requiredBinding(env.MOLTBOOK_DEFAULT_SUBMOLT, 'MOLTBOOK_DEFAULT_SUBMOLT is required');
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
+  if (typeof researchCycle !== 'function') throw new TypeError('research cycle must be a function');
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
   const readClient = createMoltbookReadClient({
@@ -229,7 +234,6 @@ export function createRustyWorkerRuntime(env, {
     researchSources,
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
-    commentRequirementEnabled: publicWritesEnabled && env.RUSTY_ISOLATED_NO_NETWORK !== 'true'
   });
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
@@ -252,7 +256,7 @@ export function createRustyWorkerRuntime(env, {
       if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
       if (typeof recordKey !== 'string' || !recordKey) return false;
-      await runtime.researchRepository.saveResearchRecord({
+      const saved = await saveResearchRecordWithTransientRetry(runtime.researchRepository, {
         ...record,
         id: 'verification-learning:' + recordKey + ':' +
           String(record.learningEventId ?? 'final').replace(/[^0-9A-Za-z]/gu, '-') + ':' +
@@ -262,7 +266,7 @@ export function createRustyWorkerRuntime(env, {
         subjectId: record.contentId ?? record.actionId,
         createdAt: record.recordedAt
       });
-      return true;
+      return saved;
     }
   });
 
@@ -271,6 +275,9 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  let sharedWritingLessonsPromise;
+  let sharedWritingPostExamplesPromise;
+  let sharedWritingReplyExamplesPromise;
   let sharedCommentHistoryPromise;
   let sharedPublicActionHistoryPromise;
   let sharedCommentHistory;
@@ -278,47 +285,107 @@ export function createRustyWorkerRuntime(env, {
   let sharedRecentAcceptedComments = [];
   let sharedCreativeHistory;
   let sharedWritingLessons;
-  const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
+  const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}, contentType = null) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
     sharedDraftHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPostDraftHistory === 'function'
-          ? await runtime.repository.listPostDraftHistory(5000) : [];
-      } catch { return []; }
+          // Inspiration selection only examines the newest 40 history rows.
+          // Fetching 5,000 here multiplies D1 row reads without changing any
+          // recent-history, repetition or used-card decision. This 40-row bound
+          // is a resource contract; keep it aligned with getRecentHistory().
+          ? await runtime.repository.listPostDraftHistory(40) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
-      } catch { return []; }
+          ? await runtime.researchRepository.listResearchRecords({ limit: 28 }) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
+    // Learning records have their own bounded indexed read. Do not rely on
+    // the mixed 28-record inspiration window, which can be crowded out by
+    // newer RSS/community records before the next isolate starts.
+    sharedWritingLessonsPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
+    })();
+
     sharedCommentHistoryPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
-      } catch { return []; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
     sharedPublicActionHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPublicActionHistory === 'function'
           ? await runtime.repository.listPublicActionHistory(40) : [];
-      } catch { return []; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return [];
+      }
     })();
-    const [history, researchRecords, commentHistory, publicActionHistory] = await Promise.all([
+    const [history, researchRecords, writingLessons, commentHistory, publicActionHistory] = await Promise.all([
       sharedDraftHistoryPromise,
       sharedResearchRecordsPromise,
+      sharedWritingLessonsPromise,
       sharedCommentHistoryPromise,
       sharedPublicActionHistoryPromise
     ]);
+    let writingPostExamples = [];
+    if (contentType === 'post') {
+      sharedWritingPostExamplesPromise ??= (async () => {
+        try {
+          return typeof runtime.researchRepository?.listResearchRecords === 'function'
+            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          return [];
+        }
+      })();
+      writingPostExamples = await sharedWritingPostExamplesPromise;
+    }
+    let writingReplyExamples = [];
+    if (contentType === 'comment') {
+      sharedWritingReplyExamplesPromise ??= (async () => {
+        try {
+          return typeof runtime.researchRepository?.listResearchRecords === 'function'
+            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          return [];
+        }
+      })();
+      writingReplyExamples = await sharedWritingReplyExamplesPromise;
+    }
     sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
     sharedPublicCommentHistory ??= publicActionHistory
       .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
-      .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
+      .filter(item => item?.publicReadback?.available === true &&
+        item?.publicReadback?.visible === true &&
+        ['verified', 'not-required'].includes(item?.publicReadback?.verificationStatus) &&
+        typeof item?.publicReadback?.remoteId === 'string' &&
+        /^[A-Za-z0-9_-]{1,128}$/u.test(item.publicReadback.remoteId))
       .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
       .slice(0, 40)
       .map(item => ({ createdAt: item.createdAt ?? item.recordedAt ?? null, text: item.publicText.slice(0, 500) }));
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
-    sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
+    sharedWritingLessons ??= writingLessons.filter(item => item?.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
       now,
       history: sharedCreativeHistory,
@@ -336,6 +403,8 @@ export function createRustyWorkerRuntime(env, {
       inspiration: creative.inspiration.slice(0, limits.maxInspiration ?? 4).map(item => ({ id: item.id, kind: item.kind, guidance: String(item.guidance ?? '').slice(0, 85), tags: (item.tags ?? []).slice(0, 1) })),
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
+      successfulExamples: selectReusableWritingExamples(writingPostExamples, 'post', now, 3),
+      successfulReplyExamples: selectReusableWritingExamples(writingReplyExamples, 'comment', now, 3),
       recentHistory: lane.includes('comment') || lane.includes('reply')
         ? [
             ...sharedRecentAcceptedComments,
@@ -353,7 +422,7 @@ export function createRustyWorkerRuntime(env, {
             structureKey: item.structureKey, openingKey: item.openingKey,
             topics: item.topics, vocabularyTags: item.vocabularyTags
           })),
-      writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
+      writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons, contentType)
     };
   };
 
@@ -369,25 +438,43 @@ export function createRustyWorkerRuntime(env, {
     };
     sharedRecentAcceptedComments = [record, ...sharedRecentAcceptedComments]
       .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
-    sharedPublicCommentHistory = [record, ...(sharedPublicCommentHistory ?? [])]
-      .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
+    // Accepted drafts remain useful repetition history, but are not public history.
     sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
       .filter((item, index, all) => all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
   };
 
+function actionableWritingLessonReasons(reasons, contentType) {
+  return [...new Set((Array.isArray(reasons) ? reasons : [])
+    .filter(reason => typeof reason === 'string' &&
+      buildWritingQualityFeedbackRules([{
+        contentType,
+        diagnosticReasons: [reason]
+      }], contentType).length > 0))]
+    .slice(0, 8);
+}
+
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
-    const reasons = result?.draftDiagnostics?.reasons ?? [];
-    const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
-    const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
+    const reasons = [
+      ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : []),
+      ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
+    ];
+    const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
     if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
     const createdAt = clock.now();
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
       lane: 'writing-quality', subjectId: null, createdAt, status: 'rejected',
-      contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons
+      contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons,
+      firstPassFailure: true,
+      finalOutcome: result?.accepted === true ? 'repaired-pass' : 'rejected'
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
-    try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Learning storage must not turn a safe draft rejection into a public action. */ }
+    try {
+      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Learning storage must not turn a safe draft rejection into a public action. */
+    }
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
@@ -396,8 +483,7 @@ export function createRustyWorkerRuntime(env, {
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
     ];
-    const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
-    const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
+    const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
     const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
     const reliability = classifyWritingDraftOutcome(result, kind);
     const {
@@ -455,6 +541,9 @@ export function createRustyWorkerRuntime(env, {
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
       firstAttemptEditorialScores,
       diagnosticReasons,
+      appliedFeedbackRules: (Array.isArray(input.appliedWritingFeedbackRules)
+        ? input.appliedWritingFeedbackRules : []).slice(0, 6)
+        .filter(rule => typeof rule === 'string').map(rule => rule.slice(0, 240)),
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
         // The writer exposes only a short allow-listed provider category here;
@@ -484,7 +573,12 @@ export function createRustyWorkerRuntime(env, {
       sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
-    try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
+    try {
+      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      /* Metrics must never block a safe draft or public-action checks. */
+    }
   };
 
   const purposeInputLimits = Object.freeze({
@@ -517,10 +611,10 @@ export function createRustyWorkerRuntime(env, {
       ? precomputedContext
       : await buildSharedWritingMaterials(input, lane, includeSharedBrief
         ? { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 }
-        : {});
+        : {}, kind);
     const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
-      : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
+      : buildWritingQualityFeedbackRules(sharedWritingLessons, kind)).slice(0, 6);
     const recentCommentHistoryForPrompt = kind === 'comment'
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
       : sharedCreativeContext.recentHistory;
@@ -546,6 +640,9 @@ export function createRustyWorkerRuntime(env, {
         cockneyVocabulary: sharedCreativeContext.cockneyVocabulary,
         ideaPromptPool: sharedCreativeContext.ideaPromptPool,
         writingFeedbackRules,
+        successfulExamples: kind === 'comment'
+          ? sharedCreativeContext.successfulReplyExamples
+          : sharedCreativeContext.successfulExamples,
         // Keep learned editorial feedback explicit for every compact writing lane.
         recentHistory: recentCommentHistoryForQuality,
         rules: [
@@ -564,14 +661,19 @@ export function createRustyWorkerRuntime(env, {
     });
     if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
-    if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
-    await recordWritingDraftOutcome(input, drafted, kind, lane);
+    const outcomeInput = { ...input, appliedWritingFeedbackRules: writingFeedbackRules };
+    if (drafted?.accepted !== true ||
+        (Array.isArray(drafted?.firstAttemptDiagnostics?.reasons) && drafted.firstAttemptDiagnostics.reasons.length > 0)) {
+      await recordWritingDraftFeedback(outcomeInput, drafted, kind, lane);
+    }
+    await recordWritingDraftOutcome(outcomeInput, drafted, kind, lane);
     return drafted;
   };
   runtime.ports.research = {
-    runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
+    runCycle: ({ now, workProfile = 'all', publicActionState = null }) => researchCycle({
       workProfile,
       now,
+      publicActionState,
       settings: researchSettings,
       sources: researchSources,
       repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
@@ -589,7 +691,7 @@ export function createRustyWorkerRuntime(env, {
       maxResearch: 1,
       maxVocabulary: 3,
       maxIdeaPromptPool: 1
-    });
+    }, 'comment');
     const creativeContextForWriting = {
       ...creativeContext,
       recentHistory: (creativeContext.recentHistory ?? []).slice(0, 4),
@@ -624,6 +726,7 @@ export function createRustyWorkerRuntime(env, {
         cockneyVocabulary: creativeContext.cockneyVocabulary,
         ideaPromptPool: creativeContext.ideaPromptPool,
         writingFeedbackRules: creativeContext.writingFeedbackRules,
+        successfulExamples: creativeContext.successfulReplyExamples,
         recentHistory: (creativeContext.recentHistory ?? []).slice(0, 40),
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
@@ -634,12 +737,17 @@ export function createRustyWorkerRuntime(env, {
     });
     if (drafted?.accepted === true) rememberRecentComment(drafted);
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
-    if (!drafted || drafted.accepted !== true) {
-      await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
-      await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
+    const outcomeInput = {
+      ...input,
+      appliedWritingFeedbackRules: creativeContext.writingFeedbackRules ?? []
+    };
+    if (!drafted || drafted.accepted !== true ||
+        (Array.isArray(drafted?.firstAttemptDiagnostics?.reasons) && drafted.firstAttemptDiagnostics.reasons.length > 0)) {
+      await recordWritingDraftFeedback(outcomeInput, drafted, 'comment', 'notification-reply');
+      await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
       return drafted;
     }
-    await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
+    await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
     return {
       ...drafted,
       creativeContext: {

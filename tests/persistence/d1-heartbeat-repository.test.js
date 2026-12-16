@@ -40,7 +40,7 @@ function fixture() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -794,6 +794,10 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const linked = await f.repository.linkNotificationReplyJob('notification-1', reply.id);
   assert.equal(linked.replyJobId, reply.id);
   assert.equal(linked.acknowledgedAt, null);
+  const pendingWithJobs = await f.repository.listPendingNotificationsWithJobs(10);
+  assert.equal(pendingWithJobs.length, 1);
+  assert.equal(pendingWithJobs[0].linkedReplyJob.id, reply.id);
+  assert.equal(pendingWithJobs[0].linkedReplyJob.state, 'completed');
   await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
@@ -1203,6 +1207,43 @@ test('stale recovery batches action-intent lookups for more than 100 running job
   assert.equal(inspection.unresolvedActions.length, count);
   assert.equal(inspection.safeToReleaseLease, false,
     'unresolved public intents must remain protected after batched lookup');
+});
+
+test('D1 OFFLINE lock can be persisted with one version-checked write and no readback', async () => {
+  const f = fixture();
+  const initial = await f.repository.getOperationModeState();
+  const created = await f.repository.saveOperationModeState(initial, 0);
+  assert.equal(created.saved, true);
+
+  const statements = [];
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+  const locked = {
+    ...created.state,
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    stoppedAt: '2026-12-15T18:00:00.000Z',
+    offUntil: '2026-12-16T00:00:00.000Z'
+  };
+  const result = await f.repository.saveOperationModeStateAfterReadLimit(locked, created.state.version);
+
+  assert.equal(result.saved, true);
+  assert.equal(result.readbackPerformed, false);
+  assert.equal(result.state.mode, 'offline');
+  assert.equal(result.state.version, created.state.version + 1);
+  assert.equal(statements.length, 1, 'the exhausted path performs exactly one SQL statement');
+  assert.match(statements[0], /^UPDATE rusty_runtime_records/iu);
+
+  const persisted = JSON.parse(f.database.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+  ).get().payload_json);
+  assert.equal(persisted.mode, 'offline');
+  assert.equal(persisted.resource, 'Cloudflare D1 daily row-read allowance');
+  assert.equal(persisted.offUntil, '2026-12-16T00:00:00.000Z');
 });
 
 test('daily AI quota lock persists across repository recreation and is immutable for that UTC day', async () => {

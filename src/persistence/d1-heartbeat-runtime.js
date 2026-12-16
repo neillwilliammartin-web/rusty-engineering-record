@@ -10,7 +10,8 @@ import { createD1CommunityActionBudgetRepository } from '../research/d1-communit
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
-import { lockOperationModeUntilMidnight } from '../application/operation-mode.js';
+import { D1_DAILY_ROW_READ_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
+import { isD1DailyRowReadLimitError } from './d1-resource-errors.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -66,14 +67,9 @@ function publicActionDescription({ confirmed, actionName, publicWrites, job, res
     : 'Rusty recorded no confirmed public action; the outcome remains under review.';
 }
 
-function isD1DailyReadLimitError(error) {
-  const code = Number(error?.code ?? error?.cause?.code);
-  const message = String(error?.message ?? error ?? '');
-  return code === 7500 || /exceeded D1['’]s free tier daily row read limit/iu.test(message);
-}
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
-  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at);
+  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
   return {
     action: 'stay-off',
     ran: false,
@@ -110,6 +106,7 @@ async function ensureLiveStartedAt(repository, at, configuredLiveStartedAt = nul
     if (saved?.saved === true && saved.state?.liveStartedAt === target) return target;
     throw new Error('live start time save was not confirmed');
   } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
     // Two first heartbeats can arrive together. The one that saves first owns
     // the launch time; the other must reuse it rather than resetting the clock.
     const latest = await repository.getOperationModeState();
@@ -124,7 +121,6 @@ export function createD1HeartbeatRuntime({
   db, limits, clock, platform, communityActions = null, notifications = null,
   ideaCards = null, research = null, researchSettings = null,
   researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
-  commentRequirementEnabled = false
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
@@ -143,8 +139,9 @@ export function createD1HeartbeatRuntime({
   });
   const researchAdapter = research ?? (
     researchSettings && researchSources
-      ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
-          now, workProfile, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
+      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null }) => runAutonomousResearchCycle({
+          now, workProfile, publicActionState,
+          settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
         }) }
       : null
   );
@@ -153,7 +150,6 @@ export function createD1HeartbeatRuntime({
     platform,
     storage: repository,
     ideaRepository: repository,
-    commentRequirementEnabled: commentRequirementEnabled === true,
     ...(communityActions ? { communityActions } : {}),
     ...(notifications ? { notifications } : {}),
     ...(Array.isArray(ideaCards) ? { ideaCards } : {}),
@@ -198,7 +194,8 @@ export function createD1HeartbeatRuntime({
               readback = await platform.readPublic(action.actionId, action.intent);
               verifiedVisible = readback?.visible === true;
             }
-          } catch {
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
             verifiedVisible = false;
           }
           publicReadback = readback;
@@ -367,7 +364,11 @@ export function createD1HeartbeatRuntime({
         const result = {};
         let batched = null;
         if (typeof repository.getBudgetSnapshots === 'function') {
-          try { batched = await repository.getBudgetSnapshots(at); } catch { batched = null; }
+          try { batched = await repository.getBudgetSnapshots(at); }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            batched = null;
+          }
         }
         for (const bucket of Object.keys(limits)) {
           if (batched?.[bucket]) {
@@ -375,11 +376,17 @@ export function createD1HeartbeatRuntime({
             continue;
           }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
-          catch { result[bucket] = { status: 'unknown', used: null, remaining: null }; }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            result[bucket] = { status: 'unknown', used: null, remaining: null };
+          }
         }
         if (typeof repository.getAiUsageReport === 'function') {
           try { result.aiUsage = await repository.getAiUsageReport(at); }
-          catch { result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) }; }
+          catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
+          }
         }
         return result;
       };
@@ -413,6 +420,7 @@ export function createD1HeartbeatRuntime({
           heartbeatState
         }, ports);
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const failedAt = clock.now();
         const failureEvent = {
           id: `${runId}:error`,
@@ -605,7 +613,10 @@ export function createD1HeartbeatRuntime({
             ...(Number.isInteger(result.platformRejectionStatus)
               ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
             ...(typeof result.platformRejectionReason === 'string' && result.platformRejectionReason
-              ? { platformRejectionReason: result.platformRejectionReason } : {})
+              ? { platformRejectionReason: result.platformRejectionReason } : {}),
+            ...(result.verificationRequired === true ? { verificationRequired: true } : {}),
+            ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
+            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {})
           }
         };
         await repository.recordHeartbeatEvent(actionEvent);
@@ -616,7 +627,10 @@ export function createD1HeartbeatRuntime({
       let communityBudgetSnapshot = null;
       try {
         communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
-      } catch { communityBudgetSnapshot = null; }
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        communityBudgetSnapshot = null;
+      }
       const activityCounter = (snapshot, fallbackLimit) => {
         if (!snapshot || typeof snapshot !== 'object') return null;
         const used = Number(snapshot.committed ?? snapshot.used);
@@ -644,11 +658,6 @@ export function createD1HeartbeatRuntime({
       let reportStatus = 'in-progress';
       // The live production runtime has communityActions only when public writes are enabled.
       // Isolated/offline tests cannot publish and must not be treated as production heartbeats.
-      const commentRequired = input.requireCommentPerHeartbeat === true && ports.commentRequirementEnabled === true;
-      const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
-        result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
-        result.resolution?.state === 'visible'
-      );
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
@@ -656,17 +665,11 @@ export function createD1HeartbeatRuntime({
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
-        reportStatus = commentRequired && !commentConfirmedThisWake
-          ? 'completed-with-holds' : 'completed';
+        reportStatus = 'completed';
       } else if (input.logicalHeartbeatComplete === true && remainingJobs.length === 0) {
-        reportStatus = commentRequired && !commentConfirmedThisWake
-          ? 'completed-with-holds' : 'completed';
+        reportStatus = 'completed';
       }
       const problems = [...(notificationSync?.warnings ?? [])];
-      if (commentRequired && !commentConfirmedThisWake &&
-          !['failed', 'allowance-exhausted'].includes(result.status)) {
-        problems.push('comment-required-not-publicly-confirmed');
-      }
       if (exhaustedBuckets.length) {
         problems.push(
           `Daily working limit reached for ${exhaustedBuckets.join(', ')}; only work requiring those resources is held until the UTC reset. Other work remains eligible.`
@@ -706,6 +709,7 @@ export function createD1HeartbeatRuntime({
         heartbeatReport: {
           id: logicalHeartbeatId,
           status: reportStatus,
+          outcome: saved.report.outcome,
           finishedAt: reportStatus === 'completed' || reportStatus === 'completed-with-holds'
             ? finishedAt : null,
           statusText: saved.report.statusText,
@@ -720,7 +724,7 @@ export function createD1HeartbeatRuntime({
       try {
         staleRunRecovery = await this.recoverStaleRun(clock.now());
       } catch (error) {
-        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now());
+        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now());
         staleRunRecovery = {
           released: false,
           reason: 'stale-run-recovery-failed',
@@ -733,7 +737,7 @@ export function createD1HeartbeatRuntime({
       try {
         liveStartedAt = await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
       } catch (error) {
-        if (isD1DailyReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
+        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
         throw error;
       }
       const result = await runScheduledHeartbeatStep({

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
-import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
@@ -13,6 +13,21 @@ function job(id, kind, priority, now, scheduledAt = null) {
     payload: { text: `text for ${id}` }, scheduledAt, createdAt: now
   });
 }
+
+test('visible comments complete for the owner while visible posts await challenge verification', () => {
+  for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
+    const intent = createPublicActionIntent({
+      id: 'action-' + kind, idempotencyKey: 'key-' + kind,
+      kind, sourceId: 'source-' + kind, payload: { text: 'Exact public text.' },
+      createdAt: '2026-12-15T19:00:00.000Z'
+    });
+    const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
+    assert.equal(result.state, kind === 'post' ? 'uncertain' : 'visible', kind);
+    assert.equal(result.retryable, false, kind);
+    assert.match(result.reason, /verification-pending/u, kind);
+  }
+});
+
 
 test('prioritises a due original post and saves intent before submit and public readback', async () => {
   assert.equal(typeof engine.runHeartbeat, 'function');
@@ -51,6 +66,13 @@ test('closes a queued action with an already-confirmed public outcome without re
     actionId: queued.id,
     transportOutcome: 'accepted',
     publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
+      readbackAt: now, evidence: 'independent-thread-readback-confirmed'
+    },
+    submissionEvidence: { status: 201, remoteId: 'moltbook-comment-queued-reply', submittedAt: now },
     resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
   });
 
@@ -61,12 +83,106 @@ test('closes a queued action with an already-confirmed public outcome without re
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.reason, 'public-readback-already-confirmed');
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.events.includes('readback'), false);
+});
+
+test('failed verified-example storage resumes as a local learning task without another public write', async () => {
+  const now = '2026-12-15T19:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'verified-post-learning-retry';
+  const payload = {
+    text: 'The kettle has promoted the calendar because tea breaks have better attendance.',
+    title: 'A practical promotion',
+    postDraftId: 'AI-verified-post-learning-retry',
+    postDraftEditorialReview: {
+      passed: true, tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+    }
+  };
+  const queued = createJob({
+    id, idempotencyKey: 'moltbook:' + id, priority: 1, kind: 'post',
+    sourceId: 'slot-2026-12-15-18', reason: 'verified post example capture retry',
+    payload, scheduledAt: now, createdAt: now
+  });
+  const intent = createPublicActionIntent({
+    id, idempotencyKey: queued.idempotencyKey, kind: 'post',
+    sourceId: queued.sourceId, payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey: queued.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'remote-post-verified-retry',
+      verificationStatus: 'verified', profileListed: true, renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      readbackAt: now, evidence: 'exact author, post and green challenge confirmed in the public profile'
+    },
+    submissionEvidence: {
+      remoteId: 'remote-post-verified-retry', verificationRequired: true,
+      verificationStatus: 'verified', verified: true
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  let saveAttempts = 0;
+  const savedRecords = [];
+  const researchRepository = {
+    async listResearchRecords() { return savedRecords; },
+    async saveResearchRecord(record) {
+      if (record.kind === 'writing-quality-example') {
+        saveAttempts += 1;
+        if (saveAttempts <= 2) {
+          throw Object.assign(new Error('temporary storage network timeout'), { code: 'ETIMEDOUT' });
+        }
+      }
+      savedRecords.push(record);
+      return record;
+    }
+  };
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('a saved verified action must never be submitted again');
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    throw new Error('the saved verified receipt should be sufficient for local learning retry');
+  };
+
+  const first = await engine.runHeartbeat({
+    runId: 'verified-example-capture-first', leaseMs: 60_000,
+    jobs: [queued], heartbeatState: h.heartbeatState
+  }, { ...h.ports, researchRepository });
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.reason, 'writing-example-capture-pending');
+  assert.equal(first.job.payload.writingExampleCaptureAttempts, 1);
+  assert.equal(first.publicWrites, 0);
+  assert.equal(saveAttempts, 2);
+
+  h.clock.advanceBy(60 * 60_000);
+  const second = await engine.runHeartbeat({
+    runId: 'verified-example-capture-retry', leaseMs: 60_000,
+    jobs: [first.job], heartbeatState: h.heartbeatState
+  }, { ...h.ports, researchRepository });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(second.job.reason, 'public-readback-already-confirmed');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(saveAttempts, 3);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 0);
+  const examples = savedRecords.filter(record => record.kind === 'writing-quality-example');
+  assert.equal(examples.length, 1);
+  assert.equal(examples[0].publicEvidence.remoteId, 'remote-post-verified-retry');
 });
 
 test('rechecks deferred jobs after inbox work so a retry becoming due mid-invocation is not missed', async () => {
@@ -556,8 +672,20 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const draftHistoryLimits = [];
+  const draftSlotLookups = [];
+  const listDraftHistory = ideaRepository.listPostDraftHistory.bind(ideaRepository);
+  const getDraftBySlot = ideaRepository.getPostDraftBySlot.bind(ideaRepository);
+  ideaRepository.listPostDraftHistory = async (limit) => {
+    draftHistoryLimits.push(limit);
+    return listDraftHistory(limit);
+  };
+  ideaRepository.getPostDraftBySlot = async (slotKey) => {
+    draftSlotLookups.push(slotKey);
+    return getDraftBySlot(slotKey);
+  };
   const learnedDrafts = [{
-    kind: 'writing-draft-learning',
+    kind: 'writing-draft-learning', lane: 'writing-quality', contentType: 'post',
     status: 'rejected',
     diagnosticReasons: [
       'editorial-reader-value-needs-improvement',
@@ -565,6 +693,13 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
       'editorial-score-below-threshold'
     ]
   }];
+  // The newest mixed-history window is full of unrelated records; the
+  // indexed writing-lesson read must still recover this older post lesson.
+  const mixedResearchHistory = Array.from({ length: 100 }, (_, index) => ({
+    id: 'newer-mixed-research-' + index,
+    kind: 'rss-item', status: 'new', createdAt: '2026-12-07T08:59:00.000Z'
+  }));
+  const researchQueries = [];
   let writingInput;
   let expectedText;
   const writing = { async draftPost(input) {
@@ -573,10 +708,20 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     return { accepted: true, text: expectedText };
   } };
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
-    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return learnedDrafts; } } });
-  assert.equal(result.status, 'processed');
+    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: {
+      async listResearchRecords(options = {}) {
+        researchQueries.push(options);
+        if (options.kind === 'writing-draft-learning') return learnedDrafts;
+        if (options.kind === 'writing-quality-example') return [];
+        return mixedResearchHistory;
+      },
+      async saveResearchRecord(record) { return record; }
+    } });
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
+  assert.deepEqual(draftHistoryLimits, [40], 'post drafting reads only the recent 40-draft window');
+  assert.deepEqual(draftSlotLookups, [slot.key], 'the exact slot lookup preserves old saved-draft recovery');
   const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
   assert.equal(savedDraft.status, 'ready');
   assert.equal(savedDraft.aiGenerated, true);
@@ -590,10 +735,12 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
+  assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
+    'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better; every category must score at least one.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.'
+    'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
+    'For a scheduled original post, build a fresh comic turn from its approved premise; for a serious comment, a clear grounded stance or useful challenge is enough without a forced joke. Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits. Never rely on stock catchwords or contrast templates.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -739,9 +886,12 @@ test('failed idea learning storage never repeats an already visible public post'
   const savedDraft = await ideaRepository.savePostDraft(draft);
   ideaRepository.recordIdeaPerformance = async () => { throw new Error('offline learning store'); };
   const input = { runId: 'run-learning-fail-1', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 };
-  const ports = { ...h.ports, ideaRepository, ideaCards };
+  const ports = {
+    ...h.ports, ideaRepository, ideaCards,
+    researchRepository: { async saveResearchRecord(record) { return record; } }
+  };
   const first = await engine.runHeartbeat(input, ports);
-  assert.equal(first.status, 'processed');
+  assert.equal(first.status, 'processed', JSON.stringify(first));
   assert.equal(first.job.state, 'completed');
   assert.equal(first.ideaLearningRecordSaved, false);
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
@@ -1162,6 +1312,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
     verificationRequired: true,
     verificationStatus: 'verified',
     verified: true,
+    answerSubmissionAttempted: true,
     actionId: intent.id
     };
   };
@@ -1170,7 +1321,11 @@ test('heartbeat timestamps public readback after the exact platform submission',
     return {
     available: true,
     visible: true,
+    verified: true,
     remoteId: submission.remoteId,
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     verificationStatus: 'verified',
     evidence: 'public-post-id-content-author-time-and-verification-confirmed'
     };
@@ -1185,7 +1340,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
     logicalHeartbeatId: 'heartbeat-public-proof'
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(h.ports.storage.outcomes.length, 1);
   const outcome = h.ports.storage.outcomes[0];
   assert.equal(outcome.transportOutcome, 'accepted');
@@ -1199,6 +1354,8 @@ test('heartbeat timestamps public readback after the exact platform submission',
   assert.equal(outcome.submissionEvidence.verificationRequired, true);
   assert.equal(outcome.submissionEvidence.verificationStatus, 'verified');
   assert.equal(outcome.submissionEvidence.verified, true);
+  assert.equal(outcome.submissionEvidence.verificationAnswerWasSubmitted, true);
+  assert.equal(Object.hasOwn(outcome.submissionEvidence, 'verificationAnswerSubmitted'), false);
   assert.equal(outcome.publicReadbackEvidence.available, true);
   assert.equal(outcome.publicReadbackEvidence.visible, true);
   assert.equal(outcome.publicReadbackEvidence.remoteId, 'moltbook-post-proof-1');
@@ -1345,7 +1502,7 @@ test('environment-disabled public action performs no readback and is not counted
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'held', JSON.stringify(result)); // Confirmed no-send is safely held without consuming an attempt.
   assert.equal(result.transportOutcome, 'disabled');
   assert.equal(result.resolution.state, 'not-visible');
   assert.equal(result.resolution.reason, 'public-actions-disabled');
@@ -1472,7 +1629,137 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.equal(records.some(record => record.kind === 'writing-draft-learning'), false);
 });
 
-test('heartbeat performs exactly one controlled editorial rewrite and stores an approved example', async () => {
+test('scheduled post prompt selects the three newest approved writing examples', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-15T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-newest-writing-examples'] });
+  const slot = createDailyPostSlots('2026-12-15')[0];
+  const post = createJob({ id: 'post-newest-writing-examples', idempotencyKey: 'moltbook:newest-writing-examples',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  }) });
+  const publicEvidence = (id, verificationStatus = 'verified') => ({
+    available: true,
+    visible: true,
+    actionId: 'post-action-' + id,
+    remoteId: 'moltbook-' + id,
+    verificationStatus,
+    profileListed: true,
+    renderedListed: null,
+    profileReadbackSource: 'public-profile-api-only-fallback',
+    readbackSource: 'authenticated-individual-post-api',
+    readbackAt: '2026-12-15T08:30:00.000Z',
+    evidence: 'exact public post readback confirmed'
+  });
+  const records = [
+    // Newer legacy editorial approvals have no publication evidence and must not be
+    // presented to Gemma as successful public examples.
+    { id: 'legacy-unconfirmed', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'LEGACY UNCONFIRMED EXAMPLE', createdAt: '2026-12-15T09:00:00.000Z' },
+    { id: 'direct-link-only', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
+      text: 'DIRECT LINK ONLY EXAMPLE', createdAt: '2026-12-15T08:45:00.000Z',
+      publicEvidence: { ...publicEvidence('direct-link'), profileListed: false } },
+    { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
+      publicEvidence: publicEvidence('pending', 'pending') },
+    { id: 'example-newest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
+    { id: 'example-second', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'silver', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, text: 'SECOND NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T07:00:00.000Z', publicEvidence: publicEvidence('second') },
+    { id: 'example-third', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'silver', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, text: 'THIRD NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T06:00:00.000Z', publicEvidence: publicEvidence('third') },
+    { id: 'example-oldest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'OLDEST APPROVED EXAMPLE', createdAt: '2026-12-14T06:00:00.000Z', publicEvidence: publicEvidence('oldest') }
+  ];
+  let capturedExamples = [];
+  const writing = { async draftPost(input) {
+    capturedExamples = input.writingBrief.successfulExamples;
+    return { accepted: true, text: makePremiseAlignedPost(input) };
+  } };
+  const researchRepository = {
+    async listResearchRecords() { return records; },
+    async saveResearchRecord(record) { records.push(record); return record; }
+  };
+  await engine.runHeartbeat({
+    runId: 'run-newest-writing-examples', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
+  assert.deepEqual(capturedExamples.map(item => item.text), [
+    'NEWEST APPROVED EXAMPLE',
+    'SECOND NEWEST APPROVED EXAMPLE',
+    'THIRD NEWEST APPROVED EXAMPLE'
+  ]);
+  assert.ok(capturedExamples.every(item =>
+    item.publicationConfirmed === true && item.verificationStatus === 'verified'
+  ), 'only publicly confirmed and verified examples may be called successful');
+  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY/u.test(item.text)), false);
+});
+
+
+test('verified reply examples require exact public thread readback and completed verification', async () => {
+  const now = '2026-12-15T12:00:00.000Z';
+  const scores = { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 };
+  for (const scenario of [
+    { name: 'verified', verified: true, verificationStatus: 'verified', expectSaved: true },
+    { name: 'pending', verified: false, verificationStatus: 'pending', expectSaved: false }
+  ]) {
+    const h = createHarness({ now });
+    const records = [];
+    const reply = createJob({
+      id: 'reply-example-' + scenario.name,
+      idempotencyKey: 'reply-example:' + scenario.name,
+      priority: 3,
+      reason: 'reply to a new Moltbook notification',
+      kind: 'notification-reply',
+      sourceId: 'parent-post-1',
+      payload: {
+        text: 'The evidence is useful; check the public record before trusting the headline.',
+        commentDraftEditorialReview: { passed: true, tier: 'silver', total: 8, scores }
+      },
+      scheduledAt: now,
+      createdAt: now
+    });
+    h.ports.platform.readPublic = async () => ({
+      available: true,
+      visible: true,
+      verified: scenario.verified,
+      remoteId: 'public-comment-' + scenario.name,
+      verificationStatus: scenario.verificationStatus,
+      threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      evidence: 'exact comment id, parent thread, author, text, timestamp and verification matched'
+    });
+    h.ports.researchRepository = {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    };
+    const result = await engine.runHeartbeat({
+      runId: 'reply-example-run-' + scenario.name,
+      leaseMs: 60_000,
+      jobs: [reply],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+    const examples = records.filter(record => record.kind === 'writing-quality-example');
+    assert.equal(examples.length, scenario.expectSaved ? 1 : 0,
+      'only a fully verified thread-listed reply may become a reusable writing example');
+    if (scenario.expectSaved) {
+      assert.equal(result.job.state, 'completed');
+      assert.equal(examples[0].contentType, 'comment');
+      assert.equal(examples[0].lane, 'writing-quality-reply');
+      assert.equal(examples[0].tier, 'silver');
+      assert.equal(examples[0].text, reply.payload.text);
+      assert.equal(examples[0].publicEvidence.threadListed, true);
+      assert.equal(examples[0].publicEvidence.readbackSource, 'authenticated-thread-comments');
+      assert.equal(examples[0].publicEvidence.remoteId, 'public-comment-verified');
+      assert.equal(Object.hasOwn(examples[0].publicEvidence, 'profileListed'), true);
+      assert.equal(examples[0].publicEvidence.profileListed, false);
+    }
+  }
+});
+
+test('heartbeat performs one controlled editorial rewrite and stores a successful example only after verified public readback', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -1500,9 +1787,25 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
     if (calls.length > 1) approvedText = text;
     return { accepted: true, text };
   } };
+  let exampleSaveAttempts = 0;
   const researchRepository = {
     async listResearchRecords() { return records; },
-    async saveResearchRecord(record) { records.push(record); return record; }
+    async saveResearchRecord(record) {
+      if (record.kind === 'writing-quality-example') {
+        exampleSaveAttempts += 1;
+        if (exampleSaveAttempts === 1) {
+          throw Object.assign(new Error('temporary storage network timeout'), { code: 'ETIMEDOUT' });
+        }
+      }
+      records.push(record);
+      return record;
+    }
+  };
+  const originalReadPublic = h.ports.platform.readPublic.bind(h.ports.platform);
+  h.ports.platform.readPublic = async (...args) => {
+    assert.equal(records.some(record => record.kind === 'writing-quality-example'), false,
+      'an editorial pass must not enter the successful-writing library before public readback');
+    return originalReadPublic(...args);
   };
   const first = await engine.runHeartbeat({
     runId: 'run-editorial-rewrite-1', leaseMs: 60_000, jobs: [post],
@@ -1530,10 +1833,108 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(h.platform.writes.length, 1);
   const examples = records.filter(record => record.kind === 'writing-quality-example');
   assert.equal(examples.length, 1);
+  assert.equal(exampleSaveAttempts, 2, 'a transient example-save failure gets one safe idempotent retry');
   assert.equal(examples[0].status, 'approved');
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText.slice(0, 220));
+  assert.equal(examples[0].publicEvidence.actionId, post.id);
+  assert.equal(examples[0].publicEvidence.verificationStatus, 'not-required');
+  assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
+});
+
+test('readback-only recovery promotes a scheduled post example only after later verification', async () => {
+  const now = '2026-12-14T09:30:00.000Z';
+  const createdAt = '2026-12-14T09:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'post-learn-after-recovery';
+  const idempotencyKey = 'moltbook:' + id;
+  const payload = {
+    text: 'The council gave the kettle a deciding vote after another meeting ran over.',
+    submolt: 'general',
+    postDraftId: 'AI-post-learn-after-recovery',
+    postDraftEditorialReview: {
+      passed: true,
+      tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+    }
+  };
+  const intent = createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: '2026-12-14:participation',
+    payload, createdAt
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: {
+      status: 201,
+      remoteId: 'remote-post-recovered',
+      submittedAt: createdAt,
+      verificationRequired: true,
+      verificationStatus: 'pending',
+      verified: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recoveryJob = createJob({
+    id, idempotencyKey, priority: 1, state: 'held',
+    reason: 'public-readback-unavailable', nextAttemptAt: null,
+    kind: 'post', sourceId: '2026-12-14:participation',
+    payload, scheduledAt: createdAt, createdAt
+  });
+  const records = [];
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback recovery must never resubmit a scheduled post');
+  };
+  h.ports.platform.readPublic = async (_actionId, savedIntent) => {
+    readbackCalls += 1;
+    assert.equal(savedIntent.payload.postDraftId, payload.postDraftId);
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      remoteId: 'remote-post-recovered',
+      verificationStatus: 'verified',
+      profileListed: true,
+      renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      profileVerificationStatus: 'verified',
+      apiVerificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      evidence: 'author-profile-listing-matched-exact-post-and-challenge'
+    };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'post-learn-after-recovery-run',
+    leaseMs: 60_000,
+    jobs: [recoveryJob],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 1
+  }, {
+    ...h.ports,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].kind, 'writing-quality-example');
+  assert.equal(records[0].status, 'approved');
+  assert.equal(records[0].publicEvidence.remoteId, 'remote-post-recovered');
+  assert.equal(records[0].publicEvidence.verificationStatus, 'verified');
+  assert.equal(result.writingQualityExampleSaved, true);
 });
 
 test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
@@ -1949,8 +2350,11 @@ test('a continuing scheduled wake runs its own research profile after the previo
   const h = createHarness({ now });
   const profiles = [];
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-  h.ports.research = { async runCycle({ workProfile }) {
+  h.ports.research = { async runCycle({ workProfile, publicActionState }) {
     profiles.push(workProfile);
+    assert.equal(publicActionState, h.heartbeatState,
+      'research receives the same durable public-action throttle state as the heartbeat engine');
+    publicActionState.lastPublicWriteAt = now;
     return { feedItemsFound: 2, warnings: [] };
   } };
   const result = await engine.runHeartbeat({
@@ -1971,6 +2375,8 @@ test('a continuing scheduled wake runs its own research profile after the previo
   assert.equal(result.researchProfileAttempted, 'a');
   assert.equal(result.researchProfileCompleted, 'a');
   assert.equal(result.researchProfileStatus, 'completed');
+  assert.equal(h.heartbeatState.lastPublicWriteAt, now,
+    'research public actions update the state later public writes consult');
 });
 
 test('same-wake continuation resumes notification pagination when saved page work remains', async () => {
@@ -2381,4 +2787,33 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
   assert.notEqual(h.heartbeatState.operationMode, 'offline');
   assert.equal(result.profileCheck.errorStatus, 403);
   assert.equal(result.notificationSync.errorStatus, 403);
+});
+
+
+test('D1 daily read exhaustion from inbox storage aborts the heartbeat before public actions', async () => {
+  const now = '2026-12-15T18:15:00.000Z';
+  const h = createHarness({ now });
+  const error = Object.assign(
+    new Error('notification storage failed', {
+      cause: Object.assign(
+        new Error("Your account has exceeded D1's free tier daily row read limit."),
+        { code: 7500 }
+      )
+    }),
+    { code: 'STORAGE_READ_FAILED' }
+  );
+  h.ports.notifications = { async sync() { throw error; } };
+  const queued = job('d1-exhausted-before-comment', 'ordinary-comment', 2, now);
+
+  await assert.rejects(
+    engine.runHeartbeat({
+      runId: 'd1-exhausted-before-comment-run',
+      leaseMs: 60_000,
+      jobs: [queued],
+      heartbeatState: h.heartbeatState
+    }, h.ports),
+    caught => caught === error
+  );
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('submit'), false);
 });

@@ -1,22 +1,10 @@
-export const MINUTE_CRON = '* * * * *';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+
 export const OFFICIAL_CRON = '15,45 * * * *';
-export const FIFTEEN_MINUTE_CRON = '*/15 * * * *';
 
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
-function isD1DailyRowReadLimitError(error) {
-  const seen = new Set();
-  let current = error;
-  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
-    seen.add(current);
-    if (Number(current.code ?? current.cause?.code) === 7500) return true;
-    const message = String(current.message ?? '');
-    if (/exceeded D1['’]s free tier daily row read limit/iu.test(message)) return true;
-    current = current.cause;
-  }
-  return /exceeded D1['’]s free tier daily row read limit/iu.test(String(error ?? ''));
-}
 
 function d1DailyRowReadLimitResult(scheduledTime) {
   const current = new Date(scheduledTime);
@@ -42,7 +30,7 @@ function validateController(controller) {
   if (!controller || typeof controller !== 'object') {
     throw new TypeError('scheduled controller is required');
   }
-  if (![MINUTE_CRON, OFFICIAL_CRON, FIFTEEN_MINUTE_CRON].includes(controller.cron)) {
+  if (controller.cron !== OFFICIAL_CRON) {
     throw new Error(`unexpected Cron expression: ${String(controller.cron)}`);
   }
   if (!Number.isSafeInteger(controller.scheduledTime) || controller.scheduledTime <= 0) {

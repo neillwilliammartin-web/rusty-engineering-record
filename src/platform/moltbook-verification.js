@@ -1,4 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
+import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
@@ -188,7 +189,7 @@ function strictModelConfidence(record) {
   const primaryLeaves = hasPrimary
     ? uniqueStrictNumericLeaves(primary, { percentage: true }) : [];
 
-  // GPT-OSS sometimes emits a descriptive confidence object alongside a
+  // Some model responses emit a descriptive confidence object alongside a
   // separate numeric_confidence field. Accept that explicit numeric field
   // only when it is itself unambiguous and does not conflict with any numeric
   // value carried by confidence. Never choose between competing scores.
@@ -2094,9 +2095,9 @@ export function buildVerificationLearningGuidance(records = []) {
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
     typeof record.challengeText === 'string').slice(0, 1);
   const positive = verified.map(record => {
-    const example = record.verifiedInterpretation;
-    return 'Verified precedent: operands=' + JSON.stringify([example.operandA, example.operandB]) +
-      '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently; never copy an answer.';
+    const operation = record.verifiedInterpretation.operator;
+    return 'Verified method precedent: operation=' + JSON.stringify(operation) +
+      '. This is method guidance only; extract every operand and unit from the current challenge. Never reuse old values or answers.';
   });
   // Keep the generic reason and several distinct evidence failures, rather
   // than repeating records from the same solver attempt.
@@ -2131,7 +2132,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'answer-out-of-range': 'Recalculate; check range.'
 });
 
-function buildCompactVerificationLearningGuidance(records = []) {
+function buildCompactVerificationLearningGuidance(records = [], maximumCharacters = 850) {
   const compactRules = {
     'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
     'numeric-operand-evidence-mismatch': 'Keep compound numbers whole.',
@@ -2148,26 +2149,93 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'solver-output-not-object': 'JSON only.',
     'answer-out-of-range': 'Check answer range.'
   };
+  const compactReasonRules = Object.freeze({
+    'moltbook-rejected-verification': 'Platform rejected a previous answer: re-read the complete current challenge and re-check operands, units, operation and direction; never reuse the prior answer.',
+    'operation-not-recognised': 'Use only an operation explicitly supported by the current wording or symbol; never infer it from the total.',
+    'challenge-solutions-do-not-agree': 'Independent parses disagreed: keep the challenge held and submit nothing until two fresh parses agree exactly.',
+    'challenge-solver-failed': 'Re-read the complete number phrases and return every required JSON field; never fill missing evidence from the other pass.',
+    'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
+    'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
+    'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
+    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
+    'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
+    'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
+    'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
+    'platform-rejected-reason': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
+    'successful-method': 'A verified method is a precedent only; independently re-derive the current operands and never copy an answer.',
+    'unknown': 'Unknown prior hold: use only current source evidence and quarantine any unclear operand, unit, operation or direction.'
+  });
   const knownChecks = new Set([
     ...Object.keys(VERIFICATION_LESSON_GUIDANCE),
-    ...Object.keys(compactRules)
+    ...Object.keys(VERIFICATION_REASON_LESSON_GUIDANCE),
+    ...Object.keys(compactRules),
+    ...Object.keys(compactReasonRules)
   ]);
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
   const failedChecks = new Set(source
     .filter(record => record && record.status !== 'verified')
-    .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
-      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
+    .flatMap(record => [
+      ...(typeof record.reason === 'string' ? [record.reason] : []),
+      ...(Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+        .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
+    ])
     .filter(check => knownChecks.has(check)));
-  // The core prompt carries every safety invariant; add only the five most recent distinct failure lessons to stay within the fixed prompt budget.
+  // Keep the five-rule cap. Recent failures take priority; a verified method
+  // may use one remaining place, but its operands and answer are never copied.
   const lessons = failedChecks.size
-    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' +
+        (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
         'Rule: Force direction explicit; counts need matching nouns.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
-  return lessons.join('\n');
+  const verifiedRecord = source.find(record =>
+    record?.status === 'verified' &&
+    record.verifiedInterpretation &&
+    ['+', '-', '*', '/'].includes(record.verifiedInterpretation.operator)
+  );
+  if (verifiedRecord && lessons.length < 5) {
+    const operation = {
+      '+': 'addition', '-': 'subtraction', '*': 'multiplication', '/': 'division'
+    }[verifiedRecord.verifiedInterpretation.operator];
+    lessons.push('Rule: A previous verified method used ' + operation +
+      '; treat it only as a precedent. Re-derive current operands, units, operation and direction from this challenge; never copy old values or answer.');
+  }
+  // Keep whole lessons only: never truncate an instruction. The base
+  // solver prompt retains every non-negotiable evidence and safety invariant.
+  const bounded = [];
+  let used = 0;
+  for (const lesson of lessons) {
+    const cost = lesson.length + (bounded.length ? 1 : 0);
+    if (used + cost > Math.max(0, maximumCharacters)) break;
+    bounded.push(lesson);
+    used += cost;
+  }
+  return bounded.join('\n');
+}
+
+function sanitisePreviousVerificationLearning(records = []) {
+  if (!Array.isArray(records)) return [];
+  return records.filter(record => record && typeof record === 'object').slice(0, 32).map(record => {
+    const solverAttempts = (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+      .slice(0, 8)
+      .map(attempt => ({
+        ...(Number.isInteger(attempt?.pass) ? { pass: attempt.pass } : {}),
+        acceptedByLocalChecks: attempt?.acceptedByLocalChecks === true,
+        localCheckFailures: [...new Set((Array.isArray(attempt?.localCheckFailures) ? attempt.localCheckFailures : [])
+          .filter(key => typeof key === 'string' && Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))].slice(0, 16)
+      }));
+    const operator = record.status === 'verified' ? record.verifiedInterpretation?.operator : null;
+    return {
+      status: record.status === 'verified' ? 'verified' : 'failed',
+      reason: safeText(record.reason, 100) ?? 'unknown',
+      solverAttempts,
+      ...( ['+', '-', '*', '/'].includes(operator)
+        ? { verifiedInterpretation: { operator } } : {})
+    };
+  });
 }
 
 function sanitiseLearningAttempt(item) {
@@ -2270,8 +2338,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const correction = repairAttempt === 1
       ? 'One controlled correction pass: Correct once from source; return fresh JSON.'
       : null;
-    const lessons = buildCompactVerificationLearningGuidance(previousFailures);
-    const hasLearning = lessons.length > 0;
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
     const ocrNoiseInstruction = /[A-Z][a-z][A-Z]|([A-Za-z])\1{2,}|[A-Za-z][^\p{L}\p{N}\s][A-Za-z]/u.test(puzzle)
@@ -2294,6 +2360,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_200) return null;
     const lessonBudget = Math.max(0, 2_200 - basePrompt.length - 1);
+    const lessons = buildCompactVerificationLearningGuidance(previousFailures, lessonBudget);
+    const hasLearning = lessons.length > 0;
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
@@ -2474,7 +2542,7 @@ export function createMoltbookVerificationHandler({
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
-          ...(result.status === 'failed' && answerSubmitted ? { answerSubmitted } : {}),
+          answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
           ...(result.status === 'verified' && verifiedInterpretation ? { verifiedInterpretation } : {}),
@@ -2489,7 +2557,8 @@ export function createMoltbookVerificationHandler({
         };
         try {
           learningRecordSaved = await saveAttempt(record) !== false;
-        } catch {
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
           learningRecordSaved = false;
         }
       }
@@ -2499,6 +2568,7 @@ export function createMoltbookVerificationHandler({
           result.status === 'verified' ? 'solvable-from-evidence' : 'must-remain-held'),
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
+        answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
         verificationAttempts,
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
         learningRecordSaved,
@@ -2530,7 +2600,8 @@ export function createMoltbookVerificationHandler({
         }
         failureLearningRecordsSaved += 1;
         return true;
-      } catch {
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         failureLearningSaveFailures += 1;
         return false;
       }
@@ -2588,9 +2659,12 @@ export function createMoltbookVerificationHandler({
         const records = await loadLearning();
         // Both verified successes and failures are useful learning evidence.
         // The solver prompt receives only sanitised interpretations/diagnostics.
-        previousFailures = Array.isArray(records)
-          ? records.filter(record => record && typeof record === 'object').slice(0, 32) : [];
-      } catch {
+        // Only outcome labels and bounded local-check categories may reach the
+        // solver. Never expose historical challenge text, operands, answers,
+        // one-use codes, content IDs or raw platform feedback to a new solve.
+        previousFailures = sanitisePreviousVerificationLearning(records);
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         previousFailures = [];
       }
     }
@@ -2616,6 +2690,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -2660,6 +2735,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -2759,6 +2835,7 @@ export function createMoltbookVerificationHandler({
           repairAttempt: 1
         });
       } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
         solverFailed = true;
         repairOutput = {
           _error: 'solver-call-failed',

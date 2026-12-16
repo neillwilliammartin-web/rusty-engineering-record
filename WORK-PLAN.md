@@ -1,3 +1,7 @@
+> **Historical planning document — superseded.** This initial work plan predates the current Cloudflare Worker/D1 production architecture and current release pipeline. Do not treat its “no further repository changes”, KV-first migration sequence, old testing counts or owner-approval steps as current instructions. Follow [README.md](README.md), [AGENTS.md](AGENTS.md), [OPERATOR-HANDBOOK.md](OPERATOR-HANDBOOK.md), [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md), [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md), [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) instead. Historical content is retained for audit only.
+
+---
+
 # Work Plan
 
 This plan is ordered and deliberately cautious. No production changes occur without explicit owner approval.

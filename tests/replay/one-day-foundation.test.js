@@ -4,7 +4,7 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { getBudgetDecision } from '../../src/domain/resource-ledger.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
-import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { createScheduledHandler, OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 import { createHarness } from '../helpers/heartbeat.js';
 
 const COMMENT_KINDS = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
@@ -115,7 +115,7 @@ test('48-Cron-wake day replay completes five posts, thirty community comments an
     });
 
     const result = await handler({
-      cron: '*/15 * * * *',
+      cron: OFFICIAL_CRON,
       scheduledTime: triggerMs
     }, { offlineOnly: true });
 

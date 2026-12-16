@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 
 function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
-  return { cron: '*/15 * * * *', scheduledTime };
+  return { cron: '15,45 * * * *', scheduledTime };
 }
 
 test('one Cron wake can run the bounded saved-step batch with a full 21-second gap after public writes', async () => {
@@ -96,25 +96,21 @@ test('the scheduled handler stops on a failed step and never tries a blind extra
   assert.equal(calls, 1);
 });
 
-test('the scheduled handler accepts the approved fifteen-minute observation schedule', async () => {
+test('the scheduled handler rejects the retired fifteen-minute observation schedule', async () => {
   let runtimeCreated = false;
   const handler = createScheduledHandler({
     createRuntime: async () => {
       runtimeCreated = true;
-      return {
-        async runScheduledStep() {
-          return { ran: false, status: 'idle' };
-        }
-      };
+      return { async runScheduledStep() { return { ran: false, status: 'idle' }; } };
     },
     logger: null,
     sleep: async () => {}
   });
-  await handler({
+  await assert.rejects(handler({
     cron: '*/15 * * * *',
     scheduledTime: Date.parse('2026-12-09T16:30:00.000Z')
-  }, {});
-  assert.equal(runtimeCreated, true);
+  }, {}), /unexpected Cron expression/u);
+  assert.equal(runtimeCreated, false);
 });
 
 test('the scheduled handler rejects unsafe batch settings', () => {
@@ -276,10 +272,14 @@ test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction'
       throw new Error('runtime must not start after D1 exhaustion');
     },
     preflight: async () => {
-      throw Object.assign(
-        new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
-        { code: 7500 }
-      );
+      throw new Error('scheduled-preflight-wrapper', {
+        cause: new Error('repository-adapter-wrapper', {
+          cause: Object.assign(
+            new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit."),
+            { code: 7500 }
+          )
+        })
+      });
     },
     logger: null
   });

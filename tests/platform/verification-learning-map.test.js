@@ -93,6 +93,63 @@ test('solver receives five distinct recent failure lessons within its fixed prom
   assert.ok(capturedPrompt.length <= 2_200);
 });
 
+test('compact live solver prompt receives outcome-level rejection and safe-refusal lessons', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    {
+      pass: 1,
+      previousFailures: [
+        { status: 'failed', reason: 'moltbook-rejected-verification', solverAttempts: [] },
+        { status: 'failed', reason: 'platform-rejected-reason', solverAttempts: [] },
+        { status: 'quarantined', reason: 'safe-refusal-needs-better-recognition', solverAttempts: [] }
+      ]
+    }
+  );
+  assert.match(capturedPrompt, /Platform rejected a previous answer: re-read the complete current challenge/u);
+  assert.match(capturedPrompt, /Definite platform rejection: re-read the current challenge/u);
+  assert.match(capturedPrompt, /A safe refusal is not a wrong answer; keep ambiguity quarantined/u);
+});
+
+test('compact live solver prompt uses a verified method precedent without copying old operands', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    {
+      pass: 1,
+      previousFailures: [{
+        status: 'verified',
+        challengeText: 'A prior, separate challenge used two different quantities.',
+        verifiedInterpretation: { operandA: 71, operandB: 29, operator: '*', answer: 2059, confidence: 0.99 }
+      }]
+    }
+  );
+  assert.match(capturedPrompt, /previous verified method used multiplication/u);
+  assert.match(capturedPrompt, /never copy old values or answer/u);
+  assert.equal(capturedPrompt.includes('71'), false);
+  assert.equal(capturedPrompt.includes('29'), false);
+  assert.equal(capturedPrompt.includes('2059'), false);
+  assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
+});
+
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
   const keys = [
     'invalid-operands-operator-or-confidence',
@@ -117,6 +174,29 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
   assert.match(prompt, /unitless speed-change amount may inherit the established speed unit only for a clear new-speed question/u);
   assert.ok(prompt.length <= 700);
+});
+
+test('every historical verification reason alias maps to a concrete compact live-solver rule', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four',
+        qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  const challenge = 'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?';
+  for (const reason of Object.keys(VERIFICATION_REASON_LESSON_GUIDANCE)) {
+    await solver(challenge, {
+      pass: 1,
+      previousFailures: [{ status: 'quarantined', reason, solverAttempts: [] }]
+    });
+    assert.match(capturedPrompt, /^Rule: (?!undefined$).+/mu, 'missing compact lesson for ' + reason);
+    assert.doesNotMatch(capturedPrompt, /Rule:\s*undefined/u, 'undefined lesson for ' + reason);
+  }
 });
 
 test('solver prompt keeps factor wording when recent learning concerns operation evidence', async () => {
