@@ -1276,7 +1276,7 @@ function deriveCountedForceSourceScale(challengeText) {
   if (!['', 's', sourceEntity, sourceEntity + 's'].includes(remainder)) return null;
 
   const question = deriveQuestionEvidence(challengeText);
-  if (!question || !normalizeEvidence(question).includes('totalforce')) return null;
+  if (!question || !normalizeEvidence(question).includes('total')) return null;
   if (physicalDimension(challengeText) !== 'force' || unitSignature(challengeText) !== '*newton') return null;
 
   const aE = magnitude.display + ' newtons';
