@@ -468,7 +468,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.editorialScoreEnforced, true);
   assert.equal(firstRecord?.editorialReviewPresent, true);
   assert.equal(firstRecord?.editorialScorePassed, true);
-  assert.ok(firstRecord?.editorialTotal >= 7);
+  assert.ok(firstRecord?.editorialTotal >= 8);
   assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
