@@ -2081,5 +2081,9 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userData = JSON.parse(userPrompt);
     assert.ok(userData.sourceText.includes('SOURCE_DETAIL_45'), 'the actual source comment must survive compaction');
     assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
+    assert.ok(systemPrompt.includes('specific useful point'),
+      'the notification task instruction must not be truncated to an unusable fragment');
+    assert.ok(systemPrompt.includes('Make the point useful and natural'),
+      'the editorial feedback lesson must survive notification prompt compaction');
   }
 });
