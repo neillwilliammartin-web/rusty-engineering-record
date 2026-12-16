@@ -178,6 +178,22 @@ test('AI writer times out a stalled Workers AI call and settles its reservation 
   assert.deepEqual(repo.calls[1][3], { usageSource: 'estimated' });
 });
 
+test('provider failures retain only safe exception and transport diagnostics', async () => {
+  const repo = repository();
+  const cause = Object.assign(new Error('private socket details'), { code: 'ECONNRESET' });
+  const error = Object.assign(new TypeError('private provider message'), { cause });
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { throw error; } }, repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.errorName, 'TypeError');
+  assert.equal(result.responseDiagnostics.causeName, 'Error');
+  assert.equal(result.responseDiagnostics.causeCode, 'ECONNRESET');
+  assert.doesNotMatch(JSON.stringify(result.responseDiagnostics), /private|socket details/u);
+});
+
 test('daily Workers AI free-quota exhaustion is diagnosed without retaining provider text', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({
