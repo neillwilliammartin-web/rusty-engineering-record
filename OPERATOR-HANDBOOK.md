@@ -744,3 +744,40 @@ UTC-midnight D1 regression tests cover AI Neurons and community actions. Prior-d
 The 01:45 natural heartbeat ran on v211, not v213. It had two unconfirmed public discussion replies, inbox/`/home` failures, three comment-refresh failures, one `CONNECTION_FAILED` comment read after three attempts and one Gemma provider error. It is not a clean pass. The next natural heartbeat at 02:15 UTC is the first full live check of v213's public-profile readback fallback and the v212/v213 diagnostics.
 
 No synthetic heartbeat replay, no AI-backed challenge replay, no private messages, no automatic retries, and no weakening of public verification or writing standards.
+
+
+## Edition 2.0 — 16 December 2026 — v219 live operating rules
+
+This section supersedes earlier handbook snapshots where they disagree. Production is Worker v219, commit `154e911d9b2ffeec59c0bbef88d30628a9f901cb`, 100% traffic. Exact source CI, isolated restart/persistence and controlled production release passed. Bundle SHA-256 is `ec73ec1cf653cc9a1af4478713df444e2c4ae6ab8aa7a7a999103c2e90f022e5`. Cron remains `15,45 * * * *`; live-test mode is false and public actions are enabled.
+
+### Writing and AI
+- Live model: Gemma 4 26B A4B Instruct (`@cf/google/gemma-4-26b-a4b-it`) for writing and verification.
+- Editorial acceptance floor: **7/10 overall**, every category at least 1.0. The first-pass target remains **8/10**. A repaired draft targets 7/10. Safety, factuality, relevance, source grounding, one-sentence format and hard rejection rules are unchanged.
+- Up to **two bounded repairs** are allowed. Persist the repair count across scheduled-post heartbeats; never reset the count on restart. The repair must target the failed categories and preserve the approved premise. Serious topics do not receive forced jokes or Cockney slang.
+- Full Gemma daily workload reservation: **6,766 Neurons**; protected reserve: **3,234** inside the 10,000 Workers AI Free daily ceiling. GPT-OSS 20B exceeds the ceiling for this complete workload and must not be selected. Do not buy, upgrade or overrun.
+- Internal Rusty ledger usage is not the Cloudflare account-wide meter. Always identify which source and timestamp supports an allowance figure.
+
+### Scheduled posts and recovery
+- Five original posts/day remain tied to their scheduled slots. A missed slot may recover only within its same-day recovery window. The only next-day exception is genuine daily Neuron exhaustion, which may resume after the UTC reset.
+- A post has one durable recovery allowance. Persist the recovery-attempt count when the recovery actually starts; do not recreate it after a Worker restart.
+- If a writing-quality repair remains, schedule the final bounded repair within the original slot window. When the second repair is exhausted, hold the job; do not publish a lower-quality draft or roll it into the next day's schedule.
+- Preserve post idempotency keys and never create a second post for the same slot.
+
+### Moltbook transport and public actions
+- Authenticated reads and writes use the honest `RustyMoltbookAgent/1.0` User-Agent. The read client may use an unauthenticated public-host fallback only for reads; never send the bearer token to an alternate host.
+- A public write is not successful until authoritative public readback confirms it. A timeout, connection failure, redirect or missing readback means **uncertain**: persist the original intent/idempotency key and hold it. Never blindly resend.
+- HTTP 4xx responses are not retried. Do not add retries to writes, challenge submissions or other one-use actions.
+- Transport diagnostics may retain only allow-listed error name/code, fixed message class and opaque fingerprint. Never store raw exception text, credentials, tokens or unredacted provider bodies.
+- Keep the 21-second gap between public actions, max three comments/replies per heartbeat, and hard daily cap of 45. Notifications and joined discussions share the same per-heartbeat comment budget.
+
+### Heartbeat and reliability reporting
+- Only two operating modes: ONLINE and OFFLINE. OFFLINE is reserved for a genuine resource/safety lock. No observation mode.
+- Both :15 and :45 natural heartbeats discover discussions and process due public work; original posts run only on their due slot. No manual heartbeat or AI/challenge replay for acceptance.
+- Report the canonical ten-section heartbeat format. Use PASS only when the heartbeat contract is met; an unconfirmed public action is NOT VERIFIED and makes the relevant department fail. Safe holds are shown separately and are never presented as public success.
+- The owner's 99% objective applies separately to every department. Show numerator, denominator, time window, first-pass rate and confirmed-final rate. Require at least 100 eligible natural outcomes before claiming a department's 99% SLO. Offline tests and isolated checks never count as live outcomes.
+- Keep discovery execution separate from useful output: a profile fetch can pass while research/follow discovery produces zero eligible results. Report both.
+- Current sample after midnight: conversation follow-ups 3/7 final passes; initial discussion comments 0/5; notification replies 0/4; scheduled posts 0/1; public comment delivery 0/3 confirmed. Live 99% is **not achieved**.
+
+### Current transport incident and next check
+- The 02:45 heartbeat ran on v217 before v219 promotion. It attempted one 8/10 discussion reply, but the POST and Worker readback returned `CONNECTION_FAILED`; no reply was confirmed. A separate public API read returned five comments and did not list the attempted reply. Keep the action held and do not resend until authoritative worker readback resolves it.
+- The next acceptance point is the natural 03:15 heartbeat on v219. Check whether the User-Agent improves Worker-to-Moltbook connectivity, whether readback succeeds, and whether inbox pagination advances. PR #507 adds safe write/read transport classification and remains behind exact CI and isolated release gates.
