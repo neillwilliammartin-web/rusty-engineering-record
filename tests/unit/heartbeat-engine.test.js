@@ -1937,7 +1937,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
+test('scheduled post quality allows two bounded repair attempts across the AI writer and heartbeat retry', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -2004,8 +2004,9 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   const first = await runPost(original, rejectedAfterInternalRepair);
   assert.equal(first.calls.length, 1);
   assert.equal(first.calls[0].repairAttempt, 0);
-  assert.equal(first.result.status, 'held', 'the writer has already used the single repair');
-  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(first.result.status, 'deferred', 'the final bounded repair is scheduled after the first repair');
+  assert.equal(first.result.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 2);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
@@ -2016,7 +2017,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
     state: 'deferred',
     reason: 'ai-post-writing-quality-repair-retry',
     nextAttemptAt: now,
-    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
+    payload: { ...original.payload, postDraftAttemptCount: 2, postDraftQaFeedback: { errors } }
   });
   const rejectedWithoutInternalRepair = {
     ...rejectedAfterInternalRepair,
@@ -2024,10 +2025,10 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
   assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed repair must not start another internal repair');
+  assert.equal(second.calls[0].repairAttempt, 2, 'the resumed draft is the second and final bounded repair');
   assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 2);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 3);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
