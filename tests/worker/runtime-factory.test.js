@@ -1509,7 +1509,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
       .bind(
         'historical-community-budget-exhaustion:' + bucket,
         bucket,
-        JSON.stringify([bucket, 'aiNeurons']),
+        JSON.stringify([bucket, 'aiCommunityWriting', 'aiNeurons']),
         amount, amount, 'historical-community-budget-exhaustion:' + bucket,
         '2026-12-08', 'settled', now, now
       ).run();
