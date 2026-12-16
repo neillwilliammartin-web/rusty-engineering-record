@@ -1465,7 +1465,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } else if (compactDiscussionPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief, 900, {
         instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
-        preserveFeedback: true, preserveHistory: true, compactHistory: false,
+        preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
       });
     }
