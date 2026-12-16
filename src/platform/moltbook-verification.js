@@ -309,6 +309,7 @@ function normalizeEvidence(value) {
       .replace(/ga+i+n+s+/gu, 'gains')
       .replace(/multipl+i+es/gu, 'multiplies')
       .replace(/multipl+i+e+d/gu, 'multiplied')
+      .replace(/multipl+i+e{2,}d/gu, 'multiplied')
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
