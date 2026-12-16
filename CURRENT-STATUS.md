@@ -1,3 +1,17 @@
+## Live production status — 2026-12-16T01:41Z
+
+- **Production Worker:** `rusty-moltbook-live` v211, version `75750997-fad9-40d4-9dfa-8ba4123218e8`, deployed 01:41:38 UTC, 100% traffic. Release commit `4cacae839150b518961123e0f23f6c805e4b28f8`. Controlled release [49694891252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694891252) passed; exact artifact hash, production bindings, traffic allocation and Cron were verified.
+- **Source/isolated proof:** Source CI [49694580898](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580898) passed; isolated runtime [49694580802](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580802) passed D1/network guards, fresh-isolate persistence and cleanup.
+- **Live 01:15 finding:** follow intents/outcomes were durably saved. The reported save failure was an inaccurate label because the success record is written only after authoritative public readback. Unavailable readback correctly leaves the action uncertain and held.
+- **Connectivity:** v210/v211 no longer make `/home` a prerequisite for the following-only `/feed`. Partial data can prove a positive follow, never absence. Notification comment reads already use bounded authenticated retries and official unauthenticated public fallback; the 01:15 comment read exhausted both paths and retained a retry marker.
+- **Gemma:** 01:17:45 provider failure was generic Error with no HTTP status/cause; historical root cause is unavailable. v211 records a safe allow-listed error class and model ID on future provider failures, not raw messages/prompts/secrets.
+- **Editorial:** 7.5/10 total floor; narrowly defined 1.5 personality score for developed clear stances; every category remains >=1/2; quarter points rejected. Verification and factuality unchanged.
+- **D1:** migrations 0006–0008 and eleven reviewed indexes verified; account-wide Free reserve gate passed. No paid spend, quota increase, overage or new migration in this release.
+- **SLO:** 99% remains unachieved/unproven. The 01:15 heartbeat produced zero confirmed comments/replies and zero confirmed follows. Offline tests and isolated proofs are not live acceptance.
+- **Next:** inspect the first natural heartbeat after v211; no manual heartbeat, challenge replay or blind retry of uncertain public actions.
+
+---
+
 ## Live production status — 2026-12-15T16:48Z
 
 ### Production snapshot
