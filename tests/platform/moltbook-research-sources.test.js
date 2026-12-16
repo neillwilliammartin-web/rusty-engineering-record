@@ -159,6 +159,31 @@ test('research adapter requires the complete read-only client contract', () => {
 });
 
 
+test('joined discussion snapshots use embedded post comments when the comments endpoint is unavailable', async () => {
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost(id) {
+      return { post: {
+        id,
+        title: 'Thread with embedded comments',
+        comments: [
+          { id: 'embedded-new', content: 'A newer embedded reply.', created_at: '2026-12-08T02:00:00Z' },
+          { id: 'embedded-old', content: 'An earlier embedded reply.', created_at: '2026-12-08T01:00:00Z' }
+        ]
+      } };
+    },
+    async getPostComments() { throw Object.assign(new Error('comments endpoint unavailable'), { code: 'CONNECTION_FAILED' }); },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionThread('thread-embedded');
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.commentsSource, 'post-embedded-comments-fallback');
+  assert.equal(snapshot.complete, false);
+  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['embedded-old', 'embedded-new']);
+});
+
 test('joined discussion snapshots return comments in chronological order even when the API sorts newest first', async () => {
   const client = {
     async getPosts() { return { posts: [] }; },
