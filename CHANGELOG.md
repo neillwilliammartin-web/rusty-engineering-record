@@ -1,3 +1,13 @@
+## RUSTY-20261216-1031-001 — Readback-independent comments and post output recovery deployed
+
+- **Production:** Worker `rusty-moltbook-live` v233, version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Release commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- **PR #551:** uncertain notification replies and ordinary comments now leave the active queue for bounded read-only reconciliation. Their original idempotency reservations remain in place; the same public write is never blindly retried. Fresh public work takes priority over recovery reads. Verification rules are unchanged.
+- **Scheduled posts:** technical completion retry raised from 320 to 512 output tokens; reservation updated. Daily working budget 7,915 / 10,000 Neurons; protected reserve 2,085.
+- **Validation:** Source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868) and isolated runtime/controlled production release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848) passed. Fresh-isolate persistence and diagnostic cleanup passed; deployed artifact hash, production bindings, 100% traffic and Cron verified.
+- **D1:** 2,280,675 account-wide reads / 34,453 writes across two databases at 10:30 UTC; protected free allowance reserve passed. No D1 migration or backfill.
+- **Network follow-up:** 09:45 Moltbook transport fingerprint `21be280c` persisted on public comment reads at 10:15 even though the authenticated notification inbox recovered. No credential-forwarding fallback was introduced.
+- **Next:** inspect the next natural heartbeat for successful new comments, GET-only recovery of the uncertain reply, notification pagination and the first natural council run. Do not claim 99% targets without live evidence.
+
 ## RUSTY-20261216-0832-001 — Moltbook self-improvement council deployed
 
 - **Production:** Cloudflare Worker \`rusty-moltbook-live\` v232, version \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`, deployment \`534633ed-6a1f-4999-9f88-c2a65a8ebac9\`, 100% traffic. Exact source commit \`968a233166a4718a996b570dc7703539eeb91f30\`; deployed bundle SHA-256 \`a4f3b22e41518896d44fabc0a492bb3842ec81987f88cbbe37155409ffefd6d0\`.
