@@ -77,7 +77,7 @@ test('short Rusty comments must meet the 7.5 threshold with a distinctively witt
 
 test('a 7.5-point draft passes with half-point personality credit and every category floor intact', () => {
   const review = scoreMoltbookEditorialDraft(
-    'I disagree; the queue needs one clear owner before another job is added.'
+    'I disagree; this queue needs one clear owner before another job is added.'
   );
   assert.equal(review.scores.personality, 1.5);
   assert.equal(review.total, 7.5);
