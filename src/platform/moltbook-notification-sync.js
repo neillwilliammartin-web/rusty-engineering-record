@@ -565,7 +565,19 @@ export function createMoltbookNotificationSynchronizer({
           endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
           platformError: typeof error?.platformError === 'string' ? error.platformError : null,
           platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
-          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
+          transportErrorName: ['Error', 'TypeError', 'AbortError', 'TimeoutError', 'NetworkError', 'OtherError'].includes(error?.transportErrorName)
+            ? error.transportErrorName : null,
+          transportCauseName: ['Error', 'TypeError', 'AbortError', 'TimeoutError', 'NetworkError', 'OtherError'].includes(error?.transportCauseName)
+            ? error.transportCauseName : null,
+          transportErrorCode: ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED',
+            'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
+            'UND_ERR_HEADERS_TIMEOUT', 'ABORT_ERR', 'ERR_TLS_CERT_ALTNAME_INVALID',
+            'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(error?.transportErrorCode)
+            ? error.transportErrorCode : null,
+          transportErrorCategory: ['dns', 'connection-reset', 'connection-refused', 'network-unreachable',
+            'tls', 'timeout', 'unclassified'].includes(error?.transportErrorCategory)
+            ? error.transportErrorCategory : null
         };
       }
 
@@ -687,6 +699,10 @@ export function createMoltbookNotificationSynchronizer({
         platformError: notificationInboxReadError?.platformError ?? null,
         platformHint: notificationInboxReadError?.platformHint ?? null,
         responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
+        transportErrorName: notificationInboxReadError?.transportErrorName ?? null,
+        transportCauseName: notificationInboxReadError?.transportCauseName ?? null,
+        transportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
+        transportErrorCategory: notificationInboxReadError?.transportErrorCategory ?? null,
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
