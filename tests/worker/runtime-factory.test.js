@@ -673,6 +673,8 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
   assert.equal(aiCalls.length, 2, 'one conversation follow-up and one private recommendation are drafted');
+  assert.ok(aiCalls.every(call => call.model === '@cf/google/gemma-4-26b-a4b-it'),
+    'all live writing inference uses the model priced by the protected Gemma Neuron budget');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   const recommendationPrompt = prompts.find((prompt) => prompt.includes('private research recommendation'));

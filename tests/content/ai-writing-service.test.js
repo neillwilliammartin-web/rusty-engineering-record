@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
 import { buildWritingLessonInstruction } from '../../src/content/writing-quality-spec.js';
 
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
@@ -252,7 +252,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
       calls += 1;
       return { status: 'error', error: { code: 4006 } };
     } },
-    repository: repo, clock: testClock
+    repository: repo, clock: testClock, model: DEFAULT_WRITING_MODEL
   });
 
   const first = await exhaustedWriter.draft({ kind: 'comment', subject: 'A thread' });
@@ -333,7 +333,7 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   const sensitiveMessage = 'Cannot read properties of undefined while processing a private provider response';
   const writer = createAccountedAiWritingService({
     ai: { async run() { throw new TypeError(sensitiveMessage); } },
-    repository: repo, clock
+    repository: repo, clock, model: DEFAULT_WRITING_MODEL
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.reason, 'ai-provider-error');
