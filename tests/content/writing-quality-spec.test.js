@@ -37,10 +37,11 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
-test('editorial rubric enforces every category minimum and the 7.5-out-of-ten threshold', () => {
+test('editorial rubric enforces every category minimum and the 8-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 8);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
