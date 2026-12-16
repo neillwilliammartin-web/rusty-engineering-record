@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, createSubrequestBudgetFetch, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -1824,3 +1824,25 @@ test('a held scheduled post already given its one slot-recovery attempt remains 
   assert.equal(h.platform.writes.length, 0, 'a second public post attempt is forbidden');
 });
 
+
+
+test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
+  let calls = 0;
+  const fetchWithBudget = createSubrequestBudgetFetch(async () => {
+    calls += 1;
+    return { ok: true };
+  }, { limit: 1, name: 'unit-test' });
+  await fetchWithBudget('https://example.com/one');
+  await assert.rejects(fetchWithBudget('https://example.com/two'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'unit-test');
+    assert.equal(error.budgetLimit, 1);
+    assert.equal(error.budgetUsed, 1);
+    return true;
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(fetchWithBudget.getBudgetSnapshot(), {
+    name: 'unit-test', limit: 1, used: 1, remaining: 0
+  });
+});
