@@ -132,10 +132,14 @@ test('public feed fallback uses the documented posts endpoint without an Authori
 });
 
 test('public agent profile fallback uses the documented profile endpoint without an Authorization header', async () => {
-  const fake = fakeFetch([response({ success: true, agent: { id: 'agent-1', name: 'Alpha' } })]);
+  const fake = fakeFetch([response({
+    success: true, agent: { id: 'agent-1', name: 'Alpha' },
+    recentComments: [{ id: 'recent-comment-1', content: 'A public reply' }]
+  })]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
   const result = await client.getPublicAgentProfile('Alpha');
   assert.equal(result.agent.name, 'Alpha');
+  assert.equal(result.recentComments[0].id, 'recent-comment-1');
   assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
   assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/profile');
   assert.equal(fake.calls[0].url.searchParams.get('name'), 'Alpha');
