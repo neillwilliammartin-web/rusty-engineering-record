@@ -462,7 +462,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         }
   }
 
-  let followedRecordSaved = job.kind !== 'follow-agent';
+  // A followed-agent record is required only after authoritative public readback confirms the follow.
+  // An unavailable readback leaves the reservation uncertain; it is not a failed local record save.
+  let followedRecordSaved = job.kind !== 'follow-agent' || resolution.state !== 'visible';
   if (resolution.state === 'visible' && job.kind === 'follow-agent') {
     try {
       if (typeof storage?.saveResearchRecord !== 'function') throw new Error('followed-agent record storage unavailable');
