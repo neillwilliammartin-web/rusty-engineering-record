@@ -496,7 +496,9 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     retryDelayMs: 0,
     fetchImpl: async () => {
       calls += 1;
-      throw new TypeError('temporary network failure');
+      const error = new TypeError('temporary network failure');
+      error.cause = { code: 'ECONNRESET' };
+      throw error;
     }
   });
   await assert.rejects(client.getNotifications(), error => {
@@ -505,7 +507,9 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     assert.equal(error.endpoint, '/api/v1/notifications');
     assert.equal(error.retryAttempts, 3);
     assert.equal(error.fallbackHostTried, false);
-    assert.doesNotMatch(error.message, /secret/u);
+    assert.equal(error.transportErrorName, 'typeerror');
+    assert.equal(error.transportErrorCode, 'ECONNRESET');
+    assert.doesNotMatch(error.message, /secret|temporary network failure/u);
     return true;
   });
   assert.equal(calls, 4);
