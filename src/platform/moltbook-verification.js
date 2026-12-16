@@ -2348,7 +2348,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, modelsByPass = {} } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
@@ -2386,7 +2386,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
-    const r = await ai.run(model, {
+    const selectedModel = modelsByPass[pass] ?? model;
+    const r = await ai.run(selectedModel, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_completion_tokens: 384,

@@ -3283,3 +3283,34 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
 });
+
+
+test('verification specialist team routes independent and repair passes to different models', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, request) {
+      calls.push({ model, prompt: request.messages[0].content });
+      return { response: JSON.stringify(s) };
+    }
+  }, {
+    modelsByPass: {
+      1: '@cf/google/gemma-4-26b-a4b-it',
+      2: '@cf/openai/gpt-oss-20b',
+      3: '@cf/google/gemma-4-26b-a4b-it',
+      4: '@cf/openai/gpt-oss-20b'
+    }
+  });
+  for (const pass of [1, 2, 3, 4]) {
+    await solver(c.challenge_text, { pass, repairAttempt: pass > 2 ? 1 : 0 });
+  }
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/openai/gpt-oss-20b'
+  ]);
+  assert.match(calls[0].prompt, /Independent parse A:/u);
+  assert.match(calls[1].prompt, /Independent parse B:/u);
+  assert.match(calls[2].prompt, /One controlled correction pass/u);
+  assert.match(calls[3].prompt, /One controlled correction pass/u);
+});
