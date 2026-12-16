@@ -217,7 +217,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const broadSearchTwo = BROAD_DISCUSSION_SEARCH_TERMS[
         ((searchWindow + 3) % BROAD_DISCUSSION_SEARCH_TERMS.length + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
-      const searchTerms = [...new Set([broadSearchOne, agentImprovementSearch, broadSearchTwo])].slice(0, 3);
+      const searchTerms = [...new Set([broadSearchOne, agentImprovementSearch])].slice(0, 2);
       const searchResults = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try {
@@ -228,7 +228,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           }))
         : [];
       const searchResponses = searchResults.map(item => item.response);
-      const broadSearchTerms = new Set([broadSearchOne, broadSearchTwo]);
+      const broadSearchTerms = new Set([broadSearchOne]);
       // Keep the deliberate broad-search provenance separate from the configured
       // interest query. The ranker may admit only fresh, low-crowd broad hits.
       const broadDiscoveryIds = new Set(searchResults
