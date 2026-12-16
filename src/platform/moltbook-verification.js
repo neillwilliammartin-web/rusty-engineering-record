@@ -314,7 +314,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neuotons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
@@ -1342,11 +1342,12 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (explicitScalarOperation) return false;
 
   const clawMentions = (raw.match(/claw/giu) ?? []).length;
+  const countedSameSourceClaws = /(?:uses?twoclaw(?:s)?|twoclaw(?:s)?)/u.test(source);
   // normalizeEvidence corrects the known OCR spellings before counting units.
   const forceUnitMentions = (source.match(/newtons?/gu) ?? []).length;
   const explicitTorque = operationCueMatches(/forcedistance/u, raw) &&
     containsNoisyTerm(raw, ['torque']);
-  return !explicitTorque && (clawMentions >= 2 || forceUnitMentions >= 2);
+  return !explicitTorque && ((clawMentions >= 2 && !countedSameSourceClaws) || forceUnitMentions >= 2);
 }
 
 function normalizeChallengeSolverOutput(value) {
