@@ -339,8 +339,27 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   assert.equal(result.reason, 'ai-provider-error');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
+  assert.equal(result.responseDiagnostics.providerMessageClass, 'unclassified');
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
+});
+
+test('Gemma provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
+  for (const [message, expectedClass] of [
+    ['Capacity temporarily exceeded; try again later.', 'capacity'],
+    ['socket connection reset by peer', 'network'],
+    ['upstream internal server error', 'upstream']
+  ]) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { throw new Error(message); } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.responseDiagnostics.providerMessageClass, expectedClass);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes(message), false);
+  }
 });
 
 test('writer refuses to call AI when durable reservation is denied and records the pre-inference reason', async () => {
