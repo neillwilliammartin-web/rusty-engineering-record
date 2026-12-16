@@ -2133,10 +2133,10 @@ export async function runHeartbeat(input, ports) {
       ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
     nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
   } else if (resolution.state === 'uncertain') {
-    // Do not retry the write. Schedule a later read-only verification pass.
+    // A readback outage or ambiguous transport must never hold up fresh comments.
+    // Defer this one idempotent action to GET-only reconciliation; never resend it.
+    state = 'deferred';
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
-    // Accepted plus verified is enough to finish submission; visibility stays unconfirmed.
-    if (acceptedAndVerified) state = 'deferred';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
     reason: captureDeferredJob ? captureDeferredJob.reason :
