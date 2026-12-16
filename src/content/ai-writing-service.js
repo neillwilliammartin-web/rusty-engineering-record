@@ -480,7 +480,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
     const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
-      text: briefText(item.text, compactNotificationPrompt && maxChars > 640 ? 120 : maxChars <= 400 ? 32 : 52),
+      text: briefText(item.text, maxChars <= 400 ? 32 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
       jokeMechanism: briefText(item.jokeMechanism, maxChars <= 300 ? 20 : 24),
       openingKey: briefText(item.openingKey, maxChars <= 300 ? 12 : 24)
@@ -1446,9 +1446,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instruction: briefText(rawBrief.instruction, 120),
         voice: Array.isArray(rawBrief.voice) ? rawBrief.voice.slice(0, 1).map(item => briefText(item, 64)) : [],
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)),
+        ...(Array.isArray(compactBrief.research) && compactBrief.research.length
+          ? { research: compactBrief.research.slice(0, 1).map(item => ({
+              title: briefText(item?.title, 48), summary: briefText(item?.summary, 36)
+            })) } : {}),
+        ...(Array.isArray(compactBrief.successfulExamples) && compactBrief.successfulExamples.length
+          ? { successfulExamples: compactBrief.successfulExamples.slice(0, 1) } : {}),
         ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
         ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
-          ? { recentHistory: compactBrief.recentHistory.slice(0, 4) } : {}),
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 2) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {})
       };
       compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
@@ -1457,7 +1463,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 900, {
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 2_000 ? 600 : 900, {
         instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: false,
         compactDiscussionPrompt: true
@@ -1582,8 +1588,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // The request may have consumed compute even if the response was lost.
       await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
       if (activeModel === model && activeModel !== FALLBACK_WRITING_MODEL &&
-          classified.responseDiagnostics.failureClass === 'provider-error' &&
-          !['daily-neuron-quota-exhausted', 'timeout'].includes(classified.responseDiagnostics.providerCode)) {
+          (classified.responseDiagnostics.failureClass === 'provider-error' ||
+            classified.responseDiagnostics.providerCode === 'timeout') &&
+          classified.responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted') {
         return draft({ kind, purpose, subject, context, writingBrief, sourceText,
           maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars,
           compactPrompt, repairAttempt, modelOverride: FALLBACK_WRITING_MODEL });
