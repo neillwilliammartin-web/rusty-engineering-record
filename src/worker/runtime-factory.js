@@ -551,6 +551,19 @@ function actionableWritingLessonReasons(reasons, contentType) {
         // storing raw provider messages, prompts or credentials.
         providerCode: typeof result.responseDiagnostics.providerCode === 'string'
           ? result.responseDiagnostics.providerCode.slice(0, 64) : null,
+        failureStage: ['workers-ai-inference', 'workers-ai-response', 'writing-pipeline', 'usage-settlement', 'pre-inference-reservation'].includes(result.responseDiagnostics.failureStage)
+          ? result.responseDiagnostics.failureStage : null,
+        providerInvoked: typeof result.responseDiagnostics.providerInvoked === 'boolean' ? result.responseDiagnostics.providerInvoked : null,
+        providerErrorName: typeof result.responseDiagnostics.providerErrorName === 'string'
+          ? result.responseDiagnostics.providerErrorName.slice(0, 32) : null,
+        providerHttpStatus: Number.isInteger(result.responseDiagnostics.providerHttpStatus) && result.responseDiagnostics.providerHttpStatus >= 400 && result.responseDiagnostics.providerHttpStatus <= 599
+          ? result.responseDiagnostics.providerHttpStatus : null,
+        providerCauseCode: typeof result.responseDiagnostics.providerCauseCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.providerCauseCode)
+          ? result.responseDiagnostics.providerCauseCode : null,
+        pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string'
+          ? result.responseDiagnostics.pipelineErrorName.slice(0, 32) : null,
+        pipelineErrorCode: typeof result.responseDiagnostics.pipelineErrorCode === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(result.responseDiagnostics.pipelineErrorCode)
+          ? result.responseDiagnostics.pipelineErrorCode.toLowerCase() : null,
         completionState: result.responseDiagnostics.completionState ?? null,
         finishReason: result.responseDiagnostics.finishReason ?? null,
         textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
