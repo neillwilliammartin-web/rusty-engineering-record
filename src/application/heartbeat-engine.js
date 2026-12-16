@@ -614,7 +614,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         continue;
       }
       if (expiredIntent) continue;
-      const expired = transitionJob(candidate, 'held', {
+      const expired = createJob({
+        ...candidate,
+        state: 'held',
         reason: 'scheduled-post-slot-expired',
         nextAttemptAt: null
       });
