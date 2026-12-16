@@ -2330,7 +2330,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
@@ -2380,10 +2380,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // so a valid-but-wrong-shaped first interpretation gets a genuinely
     // independent model rather than the same model repeating itself.
     const parseB = pass % 2 === 0;
-    let activeModel = repairAttempt > 0
+    let activeModel = providerModel || (repairAttempt > 0
       ? (parseB ? model : fallbackModel)
-      : (parseB ? fallbackModel : model);
+      : (parseB ? fallbackModel : model));
     const alternateModel = activeModel === model ? fallbackModel : model;
+    let usedFallback = fallbackAttempted;
     let r;
     try {
       r = await ai.run(activeModel, solverInput);
@@ -2392,8 +2393,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       // Provider/network failures may use one separately-accounted fallback.
       // Never spend a second reservation when the actual problem is our own
       // daily budget or quota lock.
-      if (activeModel === alternateModel || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      if (usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
+      usedFallback = true;
       r = await ai.run(activeModel, solverInput);
     }
     const contentText = value => {
@@ -2451,13 +2453,15 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence);
-    if (activeModel !== alternateModel &&
+    if (!usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, missing confidence and provider error envelopes are
       // retried once with the separately-accounted fallback. Missing source
       // operands can still be recovered locally from exact quoted evidence;
       // ambiguous but well-formed interpretations remain fail-closed.
-      const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: alternateModel, fallbackModel: activeModel });
+      const fallbackSolver = createWorkersAiChallengeSolver(ai, {
+        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true
+      });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
     const usage = obj(r?.usage) ?? {};
