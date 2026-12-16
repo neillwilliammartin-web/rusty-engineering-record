@@ -1130,6 +1130,49 @@ function operationCueMatches(pattern, value) {
   return false;
 }
 
+function deriveExplicitSingleClawForceMultiplier(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText);
+  if (!question || !normalizeEvidence(question).includes('totalforce') ||
+      physicalDimension(challengeText) !== 'force' ||
+      unitSignature(challengeText) !== '*newton') return null;
+
+  // Require one explicit force magnitude followed by an explicit scalar
+  // multiplication phrase. Do not infer multiplication from "total" alone.
+  const forceIndex = source.indexOf('forceis');
+  if (forceIndex < 0 || source.indexOf('forceis', forceIndex + 1) >= 0) return null;
+  const afterForce = source.slice(forceIndex + 'forceis'.length);
+  const magnitude = matchLeadingChallengeNumber(afterForce);
+  if (!magnitude || magnitude.number <= 0) return null;
+  const afterMagnitude = afterForce.slice(magnitude.phrase.length);
+  const unit = afterMagnitude.match(/^newtons?/u);
+  if (!unit) return null;
+
+  const multiplier = deriveExplicitScalarMultiplier(challengeText);
+  const operation = findOperationCue(OPERATOR_INFERENCE_CUES['*'], challengeText);
+  const operations = Object.entries(OPERATOR_INFERENCE_CUES)
+    .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
+    .map(([operator]) => operator);
+  if (!multiplier || !Number.isFinite(multiplier.value) || multiplier.value <= 1 ||
+      !operation || operations.length !== 1 || operations[0] !== '*' ||
+      !containsNoisyTerm(question, ['force'])) return null;
+
+  const aE = magnitude.display + ' newtons';
+  const bE = multiplier.evidence;
+  if (!evidenceOccursInSource(challengeText, aE) ||
+      !evidenceOccursInSource(challengeText, bE) ||
+      !evidenceOccursInSource(challengeText, operation) ||
+      !evidenceOccursInSource(challengeText, question)) return null;
+  return {
+    operandA: magnitude.number,
+    operandB: multiplier.value,
+    operator: '*',
+    confidence: 0.99,
+    aE, bE, opE: operation, qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function deriveExplicitScalarMultiplier(challengeText) {
   const tokens = normalizeCueTokens(challengeText);
   for (let index = 0; index < tokens.length - 2; index += 1) {
@@ -2380,7 +2423,6 @@ function findStructuredSolverPayload(value, depth = 0) {
 }
 
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false } = {}) {
-  if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
@@ -2390,6 +2432,32 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       : null;
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
+    // A narrow, source-grounded force multiplier grammar is safer and more
+    // reliable than asking a model to interpret a simple one-source equation.
+    // checkedSolution still independently validates units, operation,
+    // operands, question, arithmetic and direction before any code is submitted.
+    const deterministic = deriveExplicitSingleClawForceMultiplier(puzzle);
+    if (deterministic) {
+      return {
+        ...deterministic,
+        _responseDiagnostics: {
+          responseShape: ['deterministic-source-parser'],
+          solverModel: 'deterministic-source-parser',
+          solverMethod: 'deterministic-source-parser',
+          messageContentType: 'not-applicable',
+          rawResponseLength: 0,
+          structuredPayloadFound: true,
+          parseFailed: false,
+          promptCharacters: 0,
+          learningRuleCount: 0,
+          finishReason: 'deterministic',
+          inputTokens: 0,
+          outputTokens: 0,
+          structuredKeys: ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']
+        }
+      };
+    }
+    if (!ai || typeof ai.run !== 'function') return null;
     const ocrNoiseInstruction = /[A-Z][a-z][A-Z]|([A-Za-z])\1{2,}|[A-Za-z][^\p{L}\p{N}\s][A-Za-z]/u.test(puzzle)
       ? 'OCR noise: ignore case/punctuation and repeated letters; correct 1–2-letter errors only if one source reading is unique.'
       : null;
@@ -2417,13 +2485,18 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
-    const solverInput = {
+    const solverInput = activeModel => ({
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_completion_tokens: 512,
+      // Workers AI uses max_completion_tokens for GPT-OSS and max_tokens for
+      // Gemma. Sending the GPT-OSS field to Gemma silently leaves its default
+      // 384-token output ceiling in place, truncating otherwise valid JSON.
+      ...(activeModel.startsWith('@cf/openai/gpt-oss-')
+        ? { max_completion_tokens: 512, reasoning_effort: 'low' }
+        : { max_tokens: 512 }),
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
-    };
+    });
     // Use both free providers for the two independent first-pass parses.
     // A correction pass switches to the other provider for that same parse,
     // so a valid-but-wrong-shaped first interpretation gets a genuinely
@@ -2437,7 +2510,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     let usedFallback = fallbackAttempted;
     let r;
     try {
-      r = await ai.run(activeModel, solverInput);
+      r = await ai.run(activeModel, solverInput(activeModel));
     } catch (error) {
       const failureCode = String(error?.code ?? error?.message ?? '');
       // Provider/network failures may use one separately-accounted fallback.
@@ -2446,7 +2519,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       if (usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
       usedFallback = true;
-      r = await ai.run(activeModel, solverInput);
+      r = await ai.run(activeModel, solverInput(activeModel));
     }
     const contentText = value => {
       if (typeof value === 'string') return value.trim();
@@ -2519,6 +2592,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       solverModel: activeModel,
+      solverMethod: 'workers-ai-independent-parse',
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
       messageParsedType: Array.isArray(message?.parsed) ? 'array' : typeof message?.parsed,
       rawResponseLength: raw.length,
@@ -2980,7 +3054,10 @@ export function createMoltbookVerificationHandler({
       operandB: first.b,
       operator: first.op,
       confidence: Math.min(first.confidence, second.confidence),
-      confidenceBasis: 'two-independent-parses-and-local-evidence-checks',
+      confidenceBasis: attempts.slice(0, 2).every(item =>
+        item?.responseDiagnostics?.solverMethod === 'deterministic-source-parser')
+        ? 'deterministic-source-parser-and-local-evidence-checks'
+        : 'two-independent-parses-and-local-evidence-checks',
       solverPasses: [firstPass, secondPass],
       evidence: attempts.find(item => item.pass === firstPass)?.evidence ?? null
     };
