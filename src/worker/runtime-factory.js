@@ -15,7 +15,7 @@ import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
 import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, FALLBACK_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -66,35 +66,33 @@ export function buildNotificationQualityFeedbackRules(reasons) {
 
 const AI_FREE_DAILY_LIMIT = 10_000;
 
-// Budget reservations follow Rusty's selected live inference model.
-// Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-
-// These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
-// Each allocation is calculated from the actual model reservation formula,
-// expected daily call count and output-token ceiling for that work lane.
+// First public drafts and primary challenge parses use GPT-OSS; bounded repairs,
+// independent second parses, correction passes and private recommendations use Gemma.
+// The weighted allowance keeps the expected full workload below Cloudflare Free's 10,000 Neurons.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 15, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus two repair allowances each.
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 }, // Two bounded repairs for each of eighteen community comments.
-  // Two follow-ups plus two bounded repairs each; keep the 384-token challenge solver protected.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 6, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_500, maxOutputTokens: 256 }, // Ten initial comments plus two bounded repairs each.
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 45, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus two bounded repairs each.
-  // Each community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
-  // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
-  // Reserve one low-priority research recommendation separately so they cannot
-  // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: AI_BUDGET_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts-first-pass', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts-repair', model: FALLBACK_WRITING_MODEL, calls: 10, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments-first-pass', model: DEFAULT_WRITING_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: FALLBACK_WRITING_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups-first-pass', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups-repair', model: FALLBACK_WRITING_MODEL, calls: 4, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments-first-pass', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments-repair', model: FALLBACK_WRITING_MODEL, calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies-first-pass', model: DEFAULT_WRITING_MODEL, calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies-repair', model: FALLBACK_WRITING_MODEL, calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-independent-primary', model: DEFAULT_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-independent-secondary', model: FALLBACK_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-correction', model: FALLBACK_CHALLENGE_SOLVER_MODEL, calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: FALLBACK_WRITING_MODEL, calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
-export function calculateAiDailyBudget(model = AI_BUDGET_MODEL) {
-  if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI budget model is required');
+export function calculateAiDailyBudget(model = null) {
+  if (model !== null && (typeof model !== 'string' || !model.trim())) throw new TypeError('AI budget model is required');
   const allocation = {};
   for (const item of AI_DAILY_WORKLOAD) {
-    allocation[item.bucket] = item.calls * estimateWritingReservation({
-      model,
+    const selectedModel = model ?? item.model;
+    allocation[item.bucket] = (allocation[item.bucket] ?? 0) + item.calls * estimateWritingReservation({
+      model: selectedModel,
       maxInputChars: item.maxInputChars,
       maxOutputTokens: item.maxOutputTokens
     });
