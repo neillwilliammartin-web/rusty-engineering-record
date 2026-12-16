@@ -86,6 +86,13 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
   return budgetedFetch;
 }
 
+export function createResearchSubrequestBudgetPools(fetchImpl) {
+  return Object.freeze({
+    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 6, name: 'research-optional' }),
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'research-discovery' })
+  });
+}
+
 const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
@@ -246,8 +253,8 @@ export function createRustyWorkerRuntime(env, {
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
   // the six-request remainder; they cannot consume discovery capacity.
-  const researchOptionalFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'research-optional' });
-  const researchDiscoveryFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'research-discovery' });
+  const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
+    createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
   const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'authoritative-readback' });
 
