@@ -111,6 +111,7 @@ function readbackErrorDetails(error) {
     fallbackHostTried: error?.fallbackHostTried === true,
     transportErrorName: safeReadbackDiagnostic(error?.transportErrorName, 48),
     transportErrorCode: safeReadbackDiagnostic(error?.transportErrorCode, 48),
+    transportErrorMessageClass: safeReadbackDiagnostic(error?.transportErrorMessageClass, 48),
     platformError: safeReadbackDiagnostic(error?.platformError, 160),
     platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
     responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
