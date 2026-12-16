@@ -49,20 +49,26 @@ export function canonicalizeWorkerModuleBytes(moduleBytes) {
 }
 
 export async function verifyWorkerBundle(options) {
-  const maxAttempts = 3;
+  // Allow up to 31 seconds for Cloudflare's post-deploy content readback to propagate.
+  const maxAttempts = 6;
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       return await verifyWorkerBundleOnce(options);
     } catch (error) {
       lastError = error;
-      // Cloudflare's version-content endpoint can briefly return stale content
-      // immediately after a deployment. Retry only a hash mismatch; never
-      // retry authentication, permission, or transport failures.
-      if (!/Deployed Worker bundle SHA-256 mismatch/.test(String(error?.message || error)) || attempt === maxAttempts) {
+      // Cloudflare can briefly return HTTP 404 or stale content from the
+      // version-content endpoint immediately after a deployment. Retry only
+      // that bounded propagation window and hash mismatches; never retry
+      // authentication, permission, or other transport failures.
+      const message = String(error?.message || error);
+      const retryable = /Deployed Worker bundle SHA-256 mismatch/.test(message)
+        || /Cloudflare Worker content read failed with HTTP 404/.test(message);
+      if (!retryable || attempt === maxAttempts) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 16_000);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
   throw lastError;
