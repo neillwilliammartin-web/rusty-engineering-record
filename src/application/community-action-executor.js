@@ -462,8 +462,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         }
   }
 
-  let followedRecordSaved = job.kind !== 'follow-agent';
+  // A followed-agent record is required only after authoritative public readback confirms the follow.
+  // An uncertain or not-visible result must remain held/deferred without misreporting
+  // the intentionally absent success record as a local persistence failure.
+  let followedRecordSaved = job.kind !== 'follow-agent' || resolution.state !== 'visible';
   if (resolution.state === 'visible' && job.kind === 'follow-agent') {
+    followedRecordSaved = false;
     try {
       if (typeof storage?.saveResearchRecord !== 'function') throw new Error('followed-agent record storage unavailable');
       await storage.saveResearchRecord({
@@ -520,10 +524,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // "processed" means this work step was durably handled, not that the
     // public action was confirmed. The job/resolution fields carry held and
     // uncertain states until authoritative readback completes recovery.
-    status: budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved
-      ? 'processed'
-      : updated.state === 'held' ? 'held'
-        : updated.state === 'deferred' ? 'deferred' : 'partial',
+    status: updated.state === 'held' ? 'held'
+      : updated.state === 'deferred' ? 'deferred'
+        : budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
