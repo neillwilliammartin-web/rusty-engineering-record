@@ -380,7 +380,8 @@ function normalizedTextWithOffsets(value) {
     { from: 'veloocity', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 8] },
     { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
     { from: 'multipliies', to: 'multiplies', kept: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] },
-    { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] }
+    { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] },
+    { from: 'neutons', to: 'newtons', kept: [0, 1, 2, 3, 4, 5, 6] }
   ];
   for (const correction of corrections) {
     cursor = 0;
@@ -1308,12 +1309,42 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
+  const raw = String(value ?? '');
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
+  const units = [...normalized.matchAll(/newtons?/gu)];
+  if (units.length !== 2) return false;
+  const spans = units.map(match => {
+    const start = offsets[match.index];
+    const last = offsets[match.index + match[0].length - 1];
+    return Number.isInteger(start) && Number.isInteger(last) ? { start, end: last + 1 } : null;
+  });
+  if (spans.some(span => !span) || spans[0].end >= spans[1].start) return false;
+  const hasNumberImmediatelyBeforeUnit = unitStart => {
+    const segment = raw.slice(Math.max(0, unitStart - 60), unitStart);
+    const tokens = segment.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
+    if (/^\d+(?:\.\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
+    for (let index = Math.max(0, tokens.length - 4); index < tokens.length; index += 1) {
+      const match = numberWordMatch(tokens, index);
+      if (match && !match.ambiguous && index + match.size === tokens.length) return true;
+    }
+    return false;
+  };
+  if (!spans.every(span => hasNumberImmediatelyBeforeUnit(span.start))) return false;
+  const gap = raw.slice(spans[0].end, spans[1].start);
+  const operators = [];
+  if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(gap)) operators.push('+');
+  if (/(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(gap)) operators.push('-');
+  return operators.length === 1;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
