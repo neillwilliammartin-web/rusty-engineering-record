@@ -122,17 +122,17 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 37);
   assert.equal(researchBudget.workingLimit, 37);
-  assert.equal(communityWritingBudget.dailyLimit, 3_384);
-  assert.equal(communityWritingBudget.workingLimit, 3_384);
+  assert.equal(communityWritingBudget.dailyLimit, 4_272);
+  assert.equal(communityWritingBudget.workingLimit, 4_272);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
-  assert.equal(notificationBudget.dailyLimit, 1_305);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 900);
-  assert.equal(verificationBudget.dailyLimit, 1_140);
+  assert.equal(notificationBudget.dailyLimit, 1_620);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
+  assert.equal(verificationBudget.dailyLimit, 2_085);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 6766);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3234);
+  assert.equal(totalAiBudget.workingLimit, 9159);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 841);
   assert.equal(requests, 0);
 });
 
@@ -140,7 +140,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   const now = '2026-12-15T08:17:00.000Z';
   const runtime = createRustyWorkerRuntime(env(), { clock: { now: () => now } });
 
-  // Reproduce a Gemma-priced day where community work has used most of its
+  // Reproduce the weighted GPT-OSS/Gemma day where community work has used most of its
   // shared pool and a conversation return settles above its reservation.
   const initial = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 600, 'live-like-initial-usage', now
@@ -155,7 +155,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_384);
+  assert.equal(pooled.dailyLimit, 4_272);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
@@ -176,8 +176,8 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_305);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_140);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_620);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_085);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -877,7 +877,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 900, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 1_145, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1370,7 +1370,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 6766);
+  assert.equal(total.committed, 9159);
   assert.equal(total.remaining, 0);
 });
 
