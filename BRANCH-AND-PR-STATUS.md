@@ -1,3 +1,32 @@
+# Branch and PR position — 16 December 2026, 02:42 UTC
+
+## Production
+
+- Worker 217 is deployed at 100% traffic.
+- Version: `b4ece96d-b0a9-40b0-89c8-351ccac79a41`.
+- Deployment: `26906053-98c9-4bc8-87fc-b8e6f7a56426`.
+- Exact source verification confirms the public GET fallback, held-follow idempotency and corrected heartbeat reporting.
+
+## Merged
+
+- PR #497 — safe public GET fallback.
+- PR #499 — heartbeat outcome and draft-failure reporting.
+- PR #501 — held-follow duplicate prevention.
+- PR #502 — one-time scheduled-post recovery with no-public-intent and daily-cap guards.
+- PR #500 — closed as superseded by PR #501.
+
+## In progress
+
+- PR #498 — requested 7.0 writing floor, up to two bounded repairs, and Gemma/transport diagnostics. Offline regression checks passed; full source CI and fast PR feedback are running. Not deployed; Worker 217 remains at 7.5 until this PR passes and is released.
+
+## Operational blockers
+
+- 01:45 and 02:15 heartbeat records were incorrectly stored as PASS by the old reporter; both are corrected to FAIL in the canonical reports.
+- 15 December original posts: 0/5 published; five jobs held/expired, slot records still queued.
+- The 02:45 natural heartbeat is the next production proof. No replay is authorised.
+
+---
+
 ## Release branch update — 16 December 2026, 02:03 UTC
 
 - **Production:** Worker v213, 100% traffic. Version ID `404b529b-bd7f-4b49-8c87-12af9c9adeb8`; deployment ID `bd47f02c-55da-4b0a-a814-cd07742e639f`.
