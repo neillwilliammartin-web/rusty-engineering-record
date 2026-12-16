@@ -1509,6 +1509,9 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
     async draftComment(input) {
       draftCalls += 1;
       assert.equal(input.writingBrief.version, 'rusty-final-v2-initial-comment-2026-12-16');
+      assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
+      assert.match(input.writingBrief.instruction, /cheeky, plain-spoken British phrasing/);
+      assert.match(input.writingBrief.instruction, /thread-specific cheeky observation/);
       return {
         accepted: true,
         text: 'Mate, a queue checking its receipt beats one printing the same ticket forever.',
@@ -1535,7 +1538,8 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v2-initial-comment-2026-12-16');
-  assert.equal(candidate.draftQaAttemptCount, 1, 'the earlier QA record is preserved');
+  assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
+  assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
 });
 
 test('a rejected discussion draft does not end the heartbeat while relevant alternatives remain', async t => {
