@@ -88,6 +88,9 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  verificationReader: '@cf/google/gemma-4-26b-a4b-it',
+  verificationSolver: '@cf/openai/gpt-oss-20b',
+  // Compatibility alias for budget overrides and older diagnostics.
   verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
@@ -107,8 +110,9 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
-  // Budget fifteen daily challenges with two independent parses each.
-  { bucket: 'aiVerificationChecks', modelLane: 'verification', calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
+  // Budget fifteen daily challenges: one Gemma evidence read and one independent GPT-OSS solve each.
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
   { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   // At most five scheduled posts and ten first discussion joins receive an independent critique.
   { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_800, maxOutputTokens: 120 }
@@ -273,11 +277,19 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    model: AI_MODEL_ASSIGNMENTS.verification,
+    model: AI_MODEL_ASSIGNMENTS.verificationSolver,
     maxInputChars: 2_200, maxOutputTokens: 384
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
-    model: AI_MODEL_ASSIGNMENTS.verification
+    model: AI_MODEL_ASSIGNMENTS.verificationSolver,
+    modelsByPass: {
+      1: AI_MODEL_ASSIGNMENTS.verificationReader,
+      2: AI_MODEL_ASSIGNMENTS.verificationSolver,
+      3: AI_MODEL_ASSIGNMENTS.verificationReader,
+      4: AI_MODEL_ASSIGNMENTS.verificationSolver,
+      5: AI_MODEL_ASSIGNMENTS.verificationReader,
+      6: AI_MODEL_ASSIGNMENTS.verificationSolver
+    }
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
