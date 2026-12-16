@@ -1770,7 +1770,7 @@ test('a missed previous-London-day post with no draft or public intent is recove
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a held scheduled post already given its one slot-recovery attempt remains held', async () => {
+test('a held scheduled post can receive one additional safe recovery within six hours', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
@@ -1810,18 +1810,20 @@ test('a held scheduled post already given its one slot-recovery attempt remains 
     research: null
   };
 
-  await runHeartbeat({
-    runId: 'held-post-recovery-already-used',
+  const result = await runHeartbeat({
+    runId: 'held-post-recovery-second-safe-attempt',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
 
-  const held = await runtime.repository.listHeldJobs(200);
-  assert.equal(held.find(candidate => candidate.id === job.id)?.state, 'held');
-  assert.equal(aiCalls.length, 0, 'a second slot-recovery attempt must not consume AI allowance');
-  assert.equal(h.platform.writes.length, 0, 'a second public post attempt is forbidden');
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 2);
+  assert.equal(result.job.payload.postSlotRecoveryPending, false);
+  assert.equal(aiCalls.length, 1, 'the second bounded recovery receives one fresh draft');
+  assert.equal(h.platform.writes.length, 1, 'the original idempotency key is submitted once');
 });
 
 
