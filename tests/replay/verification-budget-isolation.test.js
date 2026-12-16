@@ -20,7 +20,7 @@ test('exhausting verification-check AI allowance does not stop notification writ
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     AI: { async run() { return { response: 'That memory note needs its source timestamp, mate; otherwise nobody can tell which version is current.', usage: { neurons: 18.25 } }; } }
-  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); } });
+  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); }, enforceEditorialScore: false });
 
   const verificationReservation = await runtime.repository.reserveUsage(
     'aiVerificationChecks', 3_270, 'verification-budget-exhaustion-seed', now
