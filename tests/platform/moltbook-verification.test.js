@@ -3283,3 +3283,31 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
 });
+
+
+test('keeps the 07:45 two-claw total-force challenge quarantined without explicit direction', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const candidate = {
+    operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
+    aE: 'thirty five newtons', bE: 'twelve newtons',
+    opE: 'total', qE: 'what is the total force'
+  };
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-two-claw-force',
+    clock: () => Date.parse('2026-12-16T07:46:00.000Z'),
+    solveChallenge: async () => candidate,
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_two_claw_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T08:00:00.000Z'
+  } } }, { actionId: 'live-0745-two-claw-force', kind: 'notification-reply' });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(submissions.length, 0, 'an ambiguous resultant must never be submitted');
+  assert.equal(saved.at(-1)?.answerSubmissionAttempted, false);
+});
