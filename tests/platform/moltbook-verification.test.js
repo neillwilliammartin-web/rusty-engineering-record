@@ -2785,8 +2785,9 @@ test('replays the captured added claw force as a total', { timeout: 15000 }, asy
     opE: 'aDdS',
     qE: 'ToTaL FoRcE'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '64.00');
+  assert.equal(replay.result.status, 'quarantined', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(replay.submissions, []);
 });
 
 test('replays the captured noisy speed increase with a source-grounded inherited unit', { timeout: 15000 }, async () => {
