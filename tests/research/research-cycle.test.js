@@ -702,7 +702,7 @@ test('agent discovery keeps more candidates than the daily follow limit and skip
   };
   const result = await runAutonomousResearchCycle({
     now,
-    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3, agentCandidateDiscoveryLimit: 30 },
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3, agentCandidateDiscoveryLimit: 30, followProfileChecksPerCycle: 4 },
     sources, repository, ownAgentName: 'Rusty'
   });
   const savedCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 50 });
