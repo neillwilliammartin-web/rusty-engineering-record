@@ -359,7 +359,7 @@ jobs:
             ['idx_rusty_research_created_id', 'CREATE INDEX idx_rusty_research_created_id ON rusty_research_records(created_at DESC, id DESC)'],
             ['idx_rusty_research_kind_created_id', 'CREATE INDEX idx_rusty_research_kind_created_id ON rusty_research_records(kind, created_at DESC, id DESC)'],
             ['idx_rusty_runtime_type_created_id', 'CREATE INDEX idx_rusty_runtime_type_created_id ON rusty_runtime_records(record_type, created_at DESC, record_id DESC)'],
-            ['idx_rusty_runtime_jobs_priority_due', "CREATE INDEX idx_rusty_runtime_jobs_priority_due ON rusty_runtime_records( record_type, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC ) WHERE record_type = 'job'"],
+            ['idx_rusty_runtime_jobs_priority_due', "CREATE INDEX idx_rusty_runtime_jobs_priority_due ON rusty_runtime_records(record_type, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC) WHERE record_type = 'job'"],
             ['idx_rusty_runtime_heartbeat_parent_created', "CREATE INDEX idx_rusty_runtime_heartbeat_parent_created ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC) WHERE record_type = 'heartbeat_event'"],
             ['idx_rusty_runtime_action_parent_created', "CREATE INDEX idx_rusty_runtime_action_parent_created ON rusty_runtime_records(parent_id, created_at ASC, record_id ASC) WHERE record_type = 'action_intent'"],
             ['idx_rusty_runtime_jobs_state_created', "CREATE INDEX idx_rusty_runtime_jobs_state_created ON rusty_runtime_records(record_type, state, created_at ASC, record_id ASC) WHERE record_type = 'job' AND state = 'running'"],
@@ -376,17 +376,17 @@ jobs:
           }
           if (actual.has('idx_rusty_research_kind_created')) throw new Error('Redundant research index remains in production.');
           const migrations = new Set((response.result[1].results ?? []).map(row => row.name));
-          for (const name of ['0007_daily_read_efficiency.sql', '0008_remaining_heartbeat_read_paths.sql']) {
+          for (const name of ['0006_error_event_classifications.sql', '0007_daily_read_efficiency.sql', '0008_remaining_heartbeat_read_paths.sql']) {
             if (!migrations.has(name)) throw new Error(`Required production migration is not recorded: ${name}`);
           }
-          if (migrations.has('0006_error_event_classifications.sql')) {
-            throw new Error('Historical migration 0006 must remain unapplied.');
+          if (!migrations.has('0006_error_event_classifications.sql')) {
+            throw new Error('Required production migration 0006 is not recorded.');
           }
           const totals = response.result.reduce((sum, item) => ({
             rows_read: sum.rows_read + item.meta.rows_read,
             rows_written: sum.rows_written + item.meta.rows_written
           }), {rows_read:0,rows_written:0});
-          console.log(JSON.stringify({verifiedIndexes:expected.size,verifiedMigrations:2,historical0006Absent:true,gateQueryUsage:totals}));
+          console.log(JSON.stringify({verifiedIndexes:expected.size,verifiedMigrations:3,migration0006Applied:true,gateQueryUsage:totals}));
           NODE
 
       - name: Require trustworthy account-wide D1 usage and preserve the Free daily reserve
