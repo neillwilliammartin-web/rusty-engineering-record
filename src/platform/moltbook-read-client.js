@@ -133,6 +133,12 @@ export function safeTransportErrorFingerprint(error, apiKey) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+function isWorkerSubrequestLimitError(error) {
+  const message = [error?.message, error?.cause?.message].filter(value => typeof value === 'string').join(' ');
+  return error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+    /too many subrequests(?: by single worker invocation)?/iu.test(message);
+}
+
 export class MoltbookReadError extends Error {
   constructor(message, {
     status = null,
@@ -245,6 +251,19 @@ export function createMoltbookReadClient({
         }
         break;
       } catch (error) {
+        if (isWorkerSubrequestLimitError(error)) {
+          throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the read is deferred to a later wake.', {
+            code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+            failureCategory: 'worker_resource_limit',
+            endpoint: url.pathname,
+            retryAttempts,
+            fallbackHostTried,
+            transportErrorName: safeTransportErrorName(error?.name),
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorMessageClass: 'worker-subrequest-limit',
+            transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
+          });
+        }
         if (error?.code === 'REDIRECT_REJECTED') {
           throw new MoltbookReadError('Moltbook redirected to an unapproved address.', {
             code: 'REDIRECT_REJECTED',
@@ -355,6 +374,18 @@ export function createMoltbookReadClient({
           redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
         break;
       } catch (error) {
+        if (isWorkerSubrequestLimitError(error)) {
+          throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the public post read is deferred.', {
+            code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+            failureCategory: 'worker_resource_limit',
+            endpoint: postUrl.pathname,
+            retryAttempts,
+            transportErrorName: safeTransportErrorName(error?.name),
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorMessageClass: 'worker-subrequest-limit',
+            transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
+          });
+        }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         // Public post-page reads are idempotent. Retry transient network faults
         // just like API GETs, without following redirects or changing hosts.
@@ -407,6 +438,17 @@ export function createMoltbookReadClient({
         signal: AbortSignal.timeout(timeoutMs)
       });
     } catch (error) {
+      if (isWorkerSubrequestLimitError(error)) {
+        throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the public profile read is deferred.', {
+          code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+          failureCategory: 'worker_resource_limit',
+          endpoint: profileUrl.pathname,
+          transportErrorName: safeTransportErrorName(error?.name),
+          transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+          transportErrorMessageClass: 'worker-subrequest-limit',
+          transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
+        });
+      }
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       throw new MoltbookReadError(timedOut ? 'Public Moltbook profile page read timed out.'
         : 'Public Moltbook profile page could not be reached.', {
