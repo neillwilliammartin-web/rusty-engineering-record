@@ -97,6 +97,11 @@ function findPublicPostComment(html, content, ownName) {
   return { verified: /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header) };
 }
 
+function isHardReadbackBudgetExhaustion(error) {
+  return error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+    error?.failureCategory === 'worker_resource_limit';
+}
+
 function readbackErrorDetails(error) {
   let endpoint = null;
   if (typeof error?.endpoint === 'string') {
@@ -192,6 +197,7 @@ export function createMoltbookCommunityActionClient({
   agentId = null,
   agentName = null,
   readClient,
+  recoveryReadClient = readClient,
   verificationHandler = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -393,7 +399,8 @@ export function createMoltbookCommunityActionClient({
     };
   }
 
-  async function readback(intent, submission = null) {
+  async function readback(intent, submission = null, { recovery = false } = {}) {
+    const activeReadClient = recovery ? recoveryReadClient : readClient;
     if (!intent || !['follow-agent', 'thread-participation'].includes(intent.kind)) {
       throw new TypeError('follow or thread participation intent required');
     }
@@ -411,7 +418,7 @@ export function createMoltbookCommunityActionClient({
             evidence: 'follow-endpoint-confirmed-already-following'
           };
         }
-        const overview = await readClient.getFollowingOverview({ limit: 50 });
+        const overview = await activeReadClient.getFollowingOverview({ limit: 50 });
         const observed = Array.isArray(overview?.observedAgentNames) ? overview.observedAgentNames : [];
         const visible = observed.some(name => typeof name === 'string' && name.toLowerCase() === String(intent.payload?.agentName ?? '').toLowerCase());
         // A positive match proves the follow; absence never proves it did not happen.
@@ -431,13 +438,14 @@ export function createMoltbookCommunityActionClient({
       let profileReadbackError = null;
       let publicProfileReadbackError = null;
       let publicPostPageReadbackError = null;
-      if ((!ownId || !ownName) && typeof readClient.getOwnProfile === 'function') {
+      if ((!ownId || !ownName) && typeof activeReadClient.getOwnProfile === 'function') {
         try {
-          const profileResponse = await readClient.getOwnProfile();
+          const profileResponse = await activeReadClient.getOwnProfile();
           const agent = ownAgent(profileResponse);
           ownId ??= typeof agent?.id === 'string' ? agent.id : null;
           ownName ??= typeof agent?.name === 'string' ? agent.name : null;
         } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
           profileReadbackError = error;
         }
       }
@@ -464,8 +472,9 @@ export function createMoltbookCommunityActionClient({
       let publicThreadReadbackError = null;
       let commentsResponse = null;
       try {
-        commentsResponse = await readClient.getPostComments(postId, { sort: 'new', limit: 100 });
+        commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
       } catch (error) {
+        if (isHardReadbackBudgetExhaustion(error)) throw error;
         threadReadbackError = error;
       }
 
@@ -476,9 +485,9 @@ export function createMoltbookCommunityActionClient({
         ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
         : {};
       if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
-      if (!inspected.match && !inspected.mismatch && typeof readClient.getPublicPostComments === 'function') {
+      if (!inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
         try {
-          const publicResponse = await readClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+          const publicResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
           const publicRows = commentRows(publicResponse);
           if (publicRows) {
             const publicInspection = inspectCommentRows(publicRows, {
@@ -492,12 +501,13 @@ export function createMoltbookCommunityActionClient({
             }
           }
         } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
           publicThreadReadbackError = error;
         }
       }
-      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getAgentComments === 'function') {
+      if (!inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getAgentComments === 'function') {
         try {
-          const profileCommentsResponse = await readClient.getAgentComments(ownName, { limit: 100 });
+          const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
           const profileRows = commentRows(profileCommentsResponse);
           if (profileRows) {
             const profileInspection = inspectCommentRows(profileRows, {
@@ -511,13 +521,14 @@ export function createMoltbookCommunityActionClient({
             }
           }
         } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
           profileReadbackError = error;
         }
       }
 
-      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getPublicPostPage === 'function') {
+      if (!inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
         try {
-          const publicPage = await readClient.getPublicPostPage(postId);
+          const publicPage = await activeReadClient.getPublicPostPage(postId);
           const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
           if (pageMatch) {
             const verified = pageMatch.verified === true || (noChallengeRequired && submissionVerified);
@@ -533,15 +544,18 @@ export function createMoltbookCommunityActionClient({
               ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
               ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}) };
           }
-        } catch (error) { publicPostPageReadbackError = error; }
+        } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
+          publicPostPageReadbackError = error;
+        }
       }
 
       // The documented public agent profile response includes recentComments.
       // Use it as positive evidence only; an absent comment remains uncertain.
       if (!inspected.match && !inspected.mismatch && ownName &&
-          typeof readClient.getPublicAgentProfile === 'function') {
+          typeof activeReadClient.getPublicAgentProfile === 'function') {
         try {
-          const publicProfileResponse = await readClient.getPublicAgentProfile(ownName);
+          const publicProfileResponse = await activeReadClient.getPublicAgentProfile(ownName);
           const publicProfileRows = commentRows(publicProfileResponse);
           if (publicProfileRows) {
             const publicProfileInspection = inspectCommentRows(publicProfileRows, {
@@ -555,6 +569,7 @@ export function createMoltbookCommunityActionClient({
             }
           }
         } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
           publicProfileReadbackError = error;
         }
       }
