@@ -340,6 +340,12 @@ export function buildHeartbeatReport({
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
+    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
+    initialCommentsDraftFailures: normalizedEvents.reduce((total, event) => {
+      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
+      const value = Number(event.details?.initialCommentsDraftFailures ?? event.details?.summary?.initialCommentsDraftFailures ?? 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
@@ -361,6 +367,9 @@ export function buildHeartbeatReport({
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
+  if (counts.initialCommentsDraftFailures > 0) {
+    cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
+  }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
     resource: cleanLine(resourceLockInput?.resource) ?? 'Cloudflare Free daily resource allowance',
@@ -374,7 +383,8 @@ export function buildHeartbeatReport({
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    counts.errors > 0 || counts.publicActionsAttempted > counts.publicActionsConfirmed ||
+    counts.errors > 0 || counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
+    counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 ||
     (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
@@ -443,6 +453,7 @@ export function buildHeartbeatReport({
           initialThreadsChecked: event.details?.initialThreadsChecked ?? summary.initialThreadsChecked ?? 0,
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
+          initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&
