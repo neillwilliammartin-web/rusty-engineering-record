@@ -1546,7 +1546,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'conversation-follow-up': 'aiConversationReturns',
       'initial-discussion-comment': 'aiInitialDiscussionComments',
       'notification-reply': 'aiNotificationReplies',
-      'research-recommendation': 'aiResearchRecommendations'
+      'research-recommendation': 'aiResearchRecommendations',
+      'research-scout': 'aiResearchRecommendations',
+      'research-skeptic': 'aiResearchRecommendations',
+      'research-synthesizer': 'aiResearchRecommendations'
     };
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
     const reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
