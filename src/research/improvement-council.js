@@ -52,7 +52,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     maxOutputTokens: 120,
     context: JSON.stringify({
       evidence,
-      task: 'Find one concrete Rusty capability gap or improvement opportunity. State the evidence, why it matters, and one measurable £0 test. Do not write the final recommendation.'
+      task: 'You are the opportunity scout. Find one concrete Rusty capability gap or improvement opportunity. State the evidence, why it matters, and one measurable £0 test. Do not write the final recommendation.'
     }),
     writingBrief: {
       ...base.writingBrief,
@@ -76,7 +76,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     context: JSON.stringify({
       evidence,
       scoutProposal: clean(scout.text).slice(0, 320),
-      task: 'Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful.'
+      task: 'You are the independent devil’s advocate. Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful.'
     }),
     writingBrief: {
       ...base.writingBrief,
@@ -102,7 +102,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
       evidence,
       scoutProposal: clean(scout.text).slice(0, 320),
       skepticChallenge: clean(skeptic.text).slice(0, 320),
-      task: 'Chair the debate. Keep the idea only if it survives the objection. Convert it into one small, reversible, measurable improvement recommendation for Rusty. If it does not survive, return exactly [SKIP].'
+      task: 'You are the independent chair and synthesizer. Chair the debate. Keep the idea only if it survives the objection. Convert it into one small, reversible, measurable improvement recommendation for Rusty. If it does not survive, return exactly [SKIP].'
     }),
     writingBrief: {
       ...base.writingBrief,
