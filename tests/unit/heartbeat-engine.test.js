@@ -2903,7 +2903,8 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   const recoverableReasons = [
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
-    'ai-post-draft-failed-validation'
+    'ai-post-draft-failed-validation',
+    'ai-post-ai-response-output-limited'
   ];
 
   for (const reason of recoverableReasons) {
@@ -2921,7 +2922,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
         postSlotName: slot.name,
         postSlotKey: slot.key,
         postDraftAttemptCount: 0,
-        postDraftTechnicalRetryCount: 0,
+        postDraftTechnicalRetryCount: reason === 'ai-post-ai-response-output-limited' ? 1 : 0,
         postSlotRecoveryAttemptCount: 0
       },
       scheduledAt: slot.scheduledAtUtc,
