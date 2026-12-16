@@ -787,7 +787,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
             'Write exactly one complete 8–18-word sentence with a clear hook and comic payoff; no second sentence, padding or explanatory filler.'
           ] : []),
           ...writingFeedbackRules,
-          ...(input.writingBrief?.rules ?? []).slice(0, 3)
+          ...(input.writingBrief?.rules ?? []).slice(0, purpose.startsWith('research-') ? 8 : 3)
         ]
       },
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
