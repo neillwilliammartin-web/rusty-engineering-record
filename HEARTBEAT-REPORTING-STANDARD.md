@@ -118,3 +118,17 @@ The owner explicitly approved the 23:15 UTC chat report presentation and request
 ### Do not change the approved design
 
 Do not invent a new layout, rename sections, remove sections, reorder sections, or drift back into technical prose. For every future heartbeat, copy the presentation style and structure of the canonical 23:15 report; change only the heartbeat's actual data, evidence, status and repair notes.
+
+
+### Departmental success-rate scoreboard — 16 December 2026
+
+Every heartbeat report must include a compact department scoreboard in section 8 or section 10, without changing the approved ten-section order.
+
+- The target is **99% success for each department**, measured separately. Show the numerator, denominator, percentage and measurement window (for example, `3/7 = 42.9%`).
+- For writing, show first-pass acceptance and final acceptance after no more than two bounded repairs. A final accepted draft is not a successful public action until authoritative public readback confirms it.
+- For public comments, posts, follows and votes, count only platform-confirmed public outcomes as successes. `accepted: false`, timeout, connection failure, unknown submission or missing readback must not count as success.
+- Report safe holds separately from failed attempts. A safe hold is correct safety behaviour, not a public-action success. Never count a held or unverified write as visible.
+- Report execution and useful output separately: successful profile fetches do not imply useful research, eligible discussions or follow candidates.
+- Use `N/A — no eligible natural outcomes` where the denominator is zero. Never turn missing evidence into 0% or 100%.
+- A department cannot be declared to have met the 99% live SLO until it has at least 100 eligible natural outcomes. Offline benchmarks, CI, isolated deployment checks, replayed heartbeats and challenge simulations do not count.
+- Always identify the data source and timestamp. Distinguish Rusty's internal resource ledger from account-wide Cloudflare usage.
