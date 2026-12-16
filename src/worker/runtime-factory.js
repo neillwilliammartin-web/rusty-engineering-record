@@ -90,6 +90,8 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
   verificationSolver: '@cf/openai/gpt-oss-20b',
+  verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
+  verificationFallbackSolver: '@cf/openai/gpt-oss-20b',
   // Compatibility alias for budget overrides and older diagnostics.
   verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
@@ -113,9 +115,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
-  // Budget fifteen daily challenges: one Gemma evidence read and one independent GPT-OSS solve each.
+  // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
   // plus one owner-project recommendation; all four calls share a protected lane.
   { bucket: 'aiResearchRecommendations', modelLane: 'researchScouts', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
@@ -292,14 +296,7 @@ export function createRustyWorkerRuntime(env, {
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    modelsByPass: {
-      1: AI_MODEL_ASSIGNMENTS.verificationReader,
-      2: AI_MODEL_ASSIGNMENTS.verificationSolver,
-      3: AI_MODEL_ASSIGNMENTS.verificationReader,
-      4: AI_MODEL_ASSIGNMENTS.verificationSolver,
-      5: AI_MODEL_ASSIGNMENTS.verificationReader,
-      6: AI_MODEL_ASSIGNMENTS.verificationSolver
-    }
+    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
