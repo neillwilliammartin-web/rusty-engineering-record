@@ -1347,10 +1347,8 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (explicitScalarReduction || explicitSameSourceMultiplier) return false;
 
   const clawMentions = (raw.match(/claw/giu) ?? []).length;
-  const normalized = normalizedTextWithOffsets(raw).normalized;
-  const forceUnitMentions = normalized.split(/[^a-z]+/u)
-    .filter(token => /^(?:newtons?|newotons?|neutons?|neutoons?|neeutons?|neowotons?)$/u.test(token) ||
-      canonicalUnitWord(token) === 'newton').length;
+  // normalizeEvidence maps the captured OCR spellings to canonical "newtons".
+  const forceUnitMentions = (source.match(/newtons?/gu) ?? []).length;
   const explicitTorque = operationCueMatches(/forcedistance/u, raw) &&
     containsNoisyTerm(raw, ['torque']);
   return !explicitTorque && (clawMentions >= 2 || forceUnitMentions >= 2);
