@@ -12,7 +12,7 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 7,
+  minimumTotal: 8,
   maximumTotal: 10,
   goldMinimum: 10,
   silverMinimum: 7,
@@ -93,7 +93,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, use its approved joke mechanism to land a specific comic turn in the final clause: reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Tie the punchline to the approved premise; a bland observation or stock catchword is not wit. If the seed cannot support a fresh turn, choose another approved seed. For serious comments, use a clear grounded stance or useful challenge without forcing humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
-  'editorial-score-below-threshold': 'Pass at 7/10 or better; every category must score at least one.',
+  'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and natural British phrasing. Cockney language is optional and occasional; never force slang or rely on stock catchwords such as daft, rubbish or cheeky as a substitute for personality.',
