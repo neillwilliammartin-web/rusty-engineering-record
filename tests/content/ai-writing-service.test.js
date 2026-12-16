@@ -22,7 +22,9 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
+  assert.equal(estimate, 289, 'the 12,000-character default reservation uses GPT-OSS token-density pricing');
+  assert.equal(estimateWritingReservation({ model: '@cf/google/gemma-4-26b-a4b-it' }), 151,
+    'the Gemma fallback is independently reserved at its own published rate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
