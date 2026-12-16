@@ -48,6 +48,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
   const scout = await draftRecommendation({
     ...base,
     purpose: 'research-scout',
+    stageOnly: true,
     maxOutputTokens: 120,
     context: JSON.stringify({
       evidence,
@@ -70,6 +71,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
   const skeptic = await draftRecommendation({
     ...base,
     purpose: 'research-skeptic',
+    stageOnly: true,
     maxOutputTokens: 120,
     context: JSON.stringify({
       evidence,
