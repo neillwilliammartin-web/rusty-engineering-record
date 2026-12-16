@@ -1902,7 +1902,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_completion_tokens, 512);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
-  assert.equal(captured.input.reasoning_effort, undefined);
+  assert.equal(captured.input.reasoning_effort, 'low',
+    'GPT-OSS must keep hidden reasoning from consuming the short structured-answer allowance');
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
@@ -1926,6 +1927,11 @@ test('challenge solver uses one accounted Gemma fallback after a transient GPT-O
   assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
+  assert.equal(calls[0].input.max_completion_tokens, 512);
+  assert.equal(calls[0].input.max_tokens, undefined);
+  assert.equal(calls[1].input.max_tokens, 512,
+    'Gemma must receive its supported output-limit field rather than silently using its 384-token default');
+  assert.equal(calls[1].input.max_completion_tokens, undefined);
   assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
