@@ -658,3 +658,48 @@ test('public agent comments endpoint works without an agent token', async () => 
   assert.equal(fake.calls[0].options.headers.Authorization, undefined);
   assert.equal(fake.calls[0].options.method, 'GET');
 });
+
+
+test('public comment read falls back to the official bare host after canonical transport exhaustion without credentials', async () => {
+  const calls = [];
+  const client = createMoltbookReadClient({
+    apiKey: 'must-not-leak',
+    connectionRetries: 1,
+    retryDelayMs: 0,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      if (calls.length <= 2) throw new TypeError('temporary network failure');
+      return response({ success: true, post_id: 'post_123', comments: [{ id: 'comment_1' }] });
+    }
+  });
+  const result = await client.getPublicPostComments('post_123', { limit: 20 });
+  assert.equal(result.comments[0].id, 'comment_1');
+  assert.deepEqual(calls.map(call => call.url.origin), [
+    'https://www.moltbook.com',
+    'https://www.moltbook.com',
+    'https://moltbook.com'
+  ]);
+  assert.ok(calls.every(call => call.options.headers.Authorization === undefined));
+  assert.ok(calls.every(call => call.options.method === 'GET'));
+});
+
+test('authenticated reads never fall back to the bare host or send credentials there', async () => {
+  const calls = [];
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-token',
+    connectionRetries: 0,
+    retryDelayMs: 0,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      throw new TypeError('temporary network failure');
+    }
+  });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.fallbackHostTried, false);
+    return true;
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer secret-token');
+});
