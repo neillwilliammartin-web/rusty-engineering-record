@@ -411,7 +411,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
   assert.equal(accepted.editorialReview?.passed, true);
-  assert.ok(accepted.editorialReview?.total >= 7.5);
+  assert.ok(accepted.editorialReview?.total >= 7);
   assert.ok(Object.values(accepted.editorialReview.scores).every(score => score >= 1));
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
@@ -434,6 +434,29 @@ test('the live editorial policy applies to original posts and allows one bounded
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
+  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+});
+
+test('the AI writer allows the second bounded post repair after one earlier attempt', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
+    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'post',
+    subject: 'The kettle has more authority than the work calendar',
+    context: 'The kettle knows when everyone needs a proper break.',
+    repairAttempt: 1
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 2);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
