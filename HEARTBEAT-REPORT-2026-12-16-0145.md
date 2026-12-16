@@ -76,7 +76,7 @@ The two comment attempts targeted posts `34417817-4775-4a5f-8233-a30aa6987724` a
 
 ## 07 — Is Rusty locked?
 
-<badge>ONLINE — NOT LOCKED</badge>
+**ONLINE — NOT LOCKED**
 
 No resource stop reason was set. AI allowance remained available. Safe non-AI work could continue.
 
