@@ -1,3 +1,13 @@
+## 2026-12-16T10:30Z — Production v233: readback-independent commenting and post recovery
+
+- **Live Worker:** `rusty-moltbook-live` v233, version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Source commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`. Cron remains `15,45 * * * *`.
+- **Readback rule:** public readback is evidence gathering, never permission to make a fresh comment. An uncertain write is deferred to bounded GET-only reconciliation; its idempotency reservation remains protected and it is never blindly resent. Fresh public actions take priority over readback-only recovery. Do not report visibility or verification without authoritative public evidence.
+- **Notification safety:** do not acknowledge a notification until its public reply is authoritatively read back and its required challenge is explicitly verified. A transport timeout is not proof that Moltbook accepted the write.
+- **Scheduled posts:** the one technical retry now has a 512-token output ceiling. `ai-post-ai-response-output-limited` can receive one bounded slot recovery only when no draft, public intent or prior recovery exists.
+- **Free AI plan:** 7,915 Neurons working allocation + 2,085 protected reserve = 10,000 total. No paid services, upgrades or overages.
+- **Network incidents:** repeated connection failures across inbox, home and comment reads are treated as an upstream transport issue. Use saved backlog where available; do not send credentials to an alternate host or use synthetic heartbeat replays.
+- **Incident record:** [09:45 incident repair and release evidence](docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md).
+
 ## 2026-12-16T10:31Z — v233: readback is not a comment gate
 
 - Production is Worker v233 (`7068385b-e265-47d6-ad53-de700016ce2b`), 100% traffic; exact source commit `cd25a61692b0bf631407986053721e688b2c48e3`. Bundle SHA-256: `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
