@@ -270,24 +270,36 @@ jobs:
               raise SystemExit("Recovered v98 source build has no exact live-bundle match.")
           PY
 
-      - name: Ensure source and release workflow definitions match the default branch
+      - name: Ensure source and release workflow definitions match the relevant release line
         shell: bash
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "main" ]]; then
-            echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
-          else
-            git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
-              git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
-              if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-                echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
-                diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
-                exit 1
-              fi
-            done
-            echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+            echo "Default-branch workflow PR; source and release parity is validated after merge."
+            exit 0
           fi
+
+          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "rusty-production-release-20261211" ]]; then
+            comparison_ref="origin/${GITHUB_BASE_REF}"
+            git fetch --no-tags origin "${GITHUB_BASE_REF}" --depth=1
+            # The production release branch owns the active deployment workflow.
+            # This source workflow is validated above and is intentionally versioned on the release line.
+            workflows=(.github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml)
+          else
+            comparison_ref="origin/main"
+            git fetch --no-tags origin main --depth=1
+            workflows=(.github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml)
+          fi
+
+          for workflow in "${workflows[@]}"; do
+            git show "${comparison_ref}:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
+            if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
+              echo "::error::$workflow differs from ${comparison_ref}; synchronise the reviewed release workflow before promotion."
+              diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
+              exit 1
+            fi
+          done
+          echo "Candidate workflow definitions match the relevant release line."
 
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
