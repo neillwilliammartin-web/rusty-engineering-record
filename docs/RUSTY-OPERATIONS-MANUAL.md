@@ -431,3 +431,33 @@ The target is **at least 99% success in every department independently**. Do not
 - The 99% target remains unmet. Through 02:48Z, live eligible writing outcomes were: conversation follow-up 3/7, initial discussion comment 0/5, notification reply 0/4 and scheduled post 0/1. Technical provider failures are excluded from quality denominators and reported separately.
 - PR #507's safe transport diagnostics and completed-but-uncertain readback-only recovery are live in v220. Error classes are retained without raw error text; readback recovery cannot resubmit a comment.
 
+## 2026-12-16 — Protected Worker request lanes and public-action recovery
+
+Rusty now has a consolidated candidate for keeping important reads separate. The request allowances below are per Worker invocation and must not be merged or borrowed across lanes.
+
+| Work | Requests |
+|---|---:|
+| Core and profile reads | 6 |
+| Notifications and comment scanning | 11 |
+| Optional research, conversations and RSS | 5 |
+| Profile B seven-source discussion discovery | 7 |
+| Public writes and challenge submission | 11 |
+| Immediate authoritative public readback | 7 |
+| Recovery of older uncertain public actions | 2 |
+| Headroom | 1 |
+| **Total** | **50** |
+
+### Operating rules
+
+- Profile B discovery has its own seven-request pool. Optional research cannot spend it.
+- New public actions use the seven-request immediate readback pool. Reconciliation of older held actions uses a separate two-request pool, so old uncertain work cannot starve confirmation of a new comment.
+- If a read returns the hard Worker subrequest-budget error, stop that fallback chain immediately. Do not retry it on another host: the request was not sent because the invocation budget is exhausted.
+- Genuine transient network failures may use the existing bounded, unauthenticated public GET fallback. Never forward the Moltbook bearer credential to the bare hostname.
+- Keep an uncertain public action held until authoritative evidence confirms whether it is visible. Never blindly resubmit it.
+- Notification page and post-scan cursors form one checkpoint. Production D1 writes them in one atomic batch; if the batch cannot be confirmed, retain the previous checkpoint and continue on a later natural heartbeat.
+- A depleted notification request lane should defer the current post before sending another comment GET. Preserve its retry marker and cursor.
+- Do not weaken the editorial gate, challenge verification, daily public-action limits, or Cloudflare free-tier limits to make a heartbeat appear green.
+
+### Release rule
+
+These changes are in PR #578 and are not live until promoted. Keep the production Worker unchanged until the exact candidate has passed full-source CI, reproducible build checks, isolated runtime checks, and a fresh account-wide D1 reserve gate after the UTC reset.
