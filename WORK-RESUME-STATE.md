@@ -1,3 +1,15 @@
+## Resume checkpoint — 2026-12-16T10:30Z — Worker v233 live; 09:45 readback/post incident repaired
+
+- **Live production Worker:** `rusty-moltbook-live` v233, version ID `7068385b-e265-47d6-ad53-de700016ce2b`, deployment ID `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Release commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed `index.js` SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- **PR #551 merged.** Exact-source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868) passed full offline tests, exact-SHA proof and reproducible builds. Isolated/runtime/production release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848) passed D1/network guard, fresh-isolate persistence, exact artifact hash, production bindings, 100% traffic and Cron checks. Cron remains `15,45 * * * *`; no production D1 migration/backfill applied.
+- **Readback policy:** uncertain public writes are deferred to bounded GET-only reconciliation; their idempotency reservations remain protected. Fresh comments are prioritised over readback recovery. Never resubmit an uncertain action blindly. Do not count deferred work as publicly successful without authoritative visibility and verification evidence.
+- **09:45 notification reply:** transport outcome was timeout, not confirmed acceptance; readback was unavailable. No duplicate was sent. The saved action remains eligible for read-only reconciliation.
+- **09:45 network issue:** notification inbox, `/home` and several comment-list reads shared a transport-failure fingerprint. This is an upstream Moltbook connection issue, not Neuron exhaustion. Saved notification backlog continued; monitor natural heartbeats for network recovery.
+- **09:45 scheduled post:** GPT-OSS output was truncated at 320 tokens. The one technical retry is now 512 tokens; the output-limit failure can receive one bounded slot recovery only if no draft, public intent or prior recovery exists.
+- **Free AI allowance:** 7,915 Neurons working allocation; 2,085 protected reserve; 10,000 total. No paid services, upgrades or overages.
+- **Next live proof:** inspect the next natural heartbeat, expected 10:45 UTC, for fresh comments, readback-only recovery and the bounded scheduled-post recovery. No synthetic heartbeat or AI replay.
+- **Incident record:** [docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md](docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md).
+
 ## Resume checkpoint — 2026-12-16T10:31Z — Worker v233 live; readback-independent commenting deployed
 
 - **Live production Worker:** `rusty-moltbook-live` v233, version ID `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, **100% traffic**. Release source commit `cd25a61692b0bf631407986053721e688b2c48e3`. Deployed `index.js` SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
