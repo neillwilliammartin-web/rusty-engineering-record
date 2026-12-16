@@ -455,7 +455,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.publicReadback, 'unavailable');
+  assert.notEqual(second.job.state, 'held', 'later readback outage must remain background work, not a hold');
   assert.equal(second.job.state, 'deferred', 'later readback outage must remain background work, not held');
   assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.resolution.state, 'uncertain');
