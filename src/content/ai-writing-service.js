@@ -931,6 +931,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   }
   if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1 || aiTimeoutMs > 90_000) throw new TypeError('AI timeout must be between 1 and 90000 milliseconds');
   const reservationEstimate = estimateWritingReservation({ model, maxInputChars, maxOutputTokens });
+  const immutableModelsByPurpose = Object.freeze({ ...modelsByPurpose });
+  const modelForPurpose = (purpose, repairAttempt = 0) => {
+    const repairModel = repairAttempt > 0
+      ? immutableModelsByPurpose[`${purpose}-repair`] ?? immutableModelsByPurpose.repair
+      : null;
+    return repairModel ?? immutableModelsByPurpose[purpose] ?? model;
+  };
+  const reservationEstimateFor = ({ purpose, repairAttempt = 0,
+    maxInputChars: inputLimit = maxInputChars, maxOutputTokens: outputLimit = maxOutputTokens } = {}) =>
+    estimateWritingReservation({ model: modelForPurpose(purpose, repairAttempt),
+      maxInputChars: inputLimit, maxOutputTokens: outputLimit });
 
   async function settleReservedUsage(reservationId, actual, options) {
     try {
@@ -948,10 +959,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
-    const repairModel = repairAttempt > 0
-      ? modelsByPurpose[`${purpose}-repair`] ?? modelsByPurpose.repair
-      : null;
-    const resolvedModel = repairModel ?? modelsByPurpose[purpose] ?? model;
+    const resolvedModel = modelForPurpose(purpose, repairAttempt);
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
@@ -1718,7 +1726,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
-  return Object.freeze({ draft, reservationEstimate, model });
+  return Object.freeze({ draft, reservationEstimate, reservationEstimateFor, modelForPurpose, modelsByPurpose: immutableModelsByPurpose, model });
 }
 
 
