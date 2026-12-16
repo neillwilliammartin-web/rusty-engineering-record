@@ -931,7 +931,8 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence, max 25, with terminal punctuation/u);
+  assert.match(requests[0].messages[0].content, /silently check that it is complete.*does not repeat its opening word/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
