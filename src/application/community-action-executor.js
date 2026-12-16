@@ -22,6 +22,13 @@ function defer(job, reason, nextAttemptAt) {
   return transitionJob(base, 'deferred', { reason, nextAttemptAt });
 }
 
+function hasExplicitSubmissionVerification(submission) {
+  if (submission?.accepted !== true || submission?.verified !== true) return false;
+  return submission.verificationRequired === true
+    ? submission.verificationStatus === 'verified'
+    : submission.verificationRequired === false && submission.verificationStatus === 'not-required';
+}
+
 function publicReadbackState(readback) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
@@ -387,13 +394,19 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     publicReadback = publicReadbackState(readback);
     submitResponse = submissionForReadback;
   }
-  const resolution = publicReadback === 'visible-unverified' && intent.kind === 'thread-participation'
-    ? {
-        state: 'visible',
-        retryable: false,
-        reason: 'public-readback-confirmed-verification-pending'
-      }
-    : resolvePublicAction(intent, transportOutcome, publicReadback);
+  const acceptedVerifiedCommentAwaitingReadback =
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind) &&
+    transportOutcome === 'accepted' && publicReadback === 'unavailable' &&
+    hasExplicitSubmissionVerification(submitResponse);
+  const resolution = acceptedVerifiedCommentAwaitingReadback
+    ? { state: 'accepted', retryable: false, reason: 'submission-accepted-and-verified-readback-pending' }
+    : publicReadback === 'visible-unverified' && intent.kind === 'thread-participation'
+      ? {
+          state: 'visible',
+          retryable: false,
+          reason: 'public-readback-confirmed-verification-pending'
+        }
+      : resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
   if (intent.kind === 'thread-participation' && resolution.state === 'visible') {
@@ -540,6 +553,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   let updated;
   if (resolution.state === 'visible' && budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved) {
     updated = transitionJob(running, 'completed', { reason: resolution.reason });
+  } else if (resolution.state === 'accepted' && budgetSaved && outcomeSaved) {
+    // The verified submission is accepted; only public observation remains. Defer this
+    // job for read-only reconciliation so it cannot monopolise the comment queue.
+    updated = defer(running, resolution.reason, nextRecoveryCheck(observedAt));
   } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
