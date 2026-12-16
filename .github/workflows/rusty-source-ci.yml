@@ -1,5 +1,7 @@
 name: Rusty source CI
 
+# Re-run the exact release candidate after the D1 migration gate and default release workflow were synchronised.
+
 # Release validation can be re-triggered after database gates change without modifying application code.
 # Runtime route exposure is temporary; deploy-isolated-runtime.yml always disables it and deletes its one-shot token after the proof.
 on:
