@@ -810,7 +810,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...draftInput,
       kind,
       context: JSON.stringify({
-        taskContext: input.context ?? null,
+        taskContext: precomputedContext ? null : input.context ?? null,
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
       }),
       writingBrief: {
