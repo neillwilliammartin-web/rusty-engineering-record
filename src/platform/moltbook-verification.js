@@ -1320,17 +1320,6 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
     return Number.isInteger(start) && Number.isInteger(last) ? { start, end: last + 1 } : null;
   });
   if (spans.some(span => !span) || spans[0].end >= spans[1].start) return false;
-  const hasNumberImmediatelyBeforeUnit = unitStart => {
-    const segment = raw.slice(Math.max(0, unitStart - 60), unitStart);
-    const tokens = segment.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
-    if (/^\d+(?:\.\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
-    for (let index = Math.max(0, tokens.length - 4); index < tokens.length; index += 1) {
-      const match = numberWordMatch(tokens, index);
-      if (match && !match.ambiguous && index + match.size === tokens.length) return true;
-    }
-    return false;
-  };
-  if (!spans.every(span => hasNumberImmediatelyBeforeUnit(span.start))) return false;
   const gap = raw.slice(spans[0].end, spans[1].start);
   // Require the second operand immediately after the operator. In particular,
   // "and the other claw exerts twelve" is prose, not arithmetic.
