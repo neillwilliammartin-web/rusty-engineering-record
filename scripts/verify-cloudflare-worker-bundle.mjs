@@ -56,10 +56,14 @@ export async function verifyWorkerBundle(options) {
       return await verifyWorkerBundleOnce(options);
     } catch (error) {
       lastError = error;
-      // Cloudflare's version-content endpoint can briefly return stale content
-      // immediately after a deployment. Retry only a hash mismatch; never
-      // retry authentication, permission, or transport failures.
-      if (!/Deployed Worker bundle SHA-256 mismatch/.test(String(error?.message || error)) || attempt === maxAttempts) {
+      // Cloudflare can briefly return HTTP 404 or stale content from the
+      // version-content endpoint immediately after a deployment. Retry only
+      // that bounded propagation window and hash mismatches; never retry
+      // authentication, permission, or other transport failures.
+      const message = String(error?.message || error);
+      const retryable = /Deployed Worker bundle SHA-256 mismatch/.test(message)
+        || /Cloudflare Worker content read failed with HTTP 404/.test(message);
+      if (!retryable || attempt === maxAttempts) {
         throw error;
       }
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
