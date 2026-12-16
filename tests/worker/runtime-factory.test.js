@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -1870,7 +1870,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return { ok: true };
   });
 
-  for (let index = 0; index < 6; index += 1) {
+  for (let index = 0; index < 5; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1890,8 +1890,35 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 13);
+  assert.equal(sent.length, 12);
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
     name: 'research-discovery', limit: 7, used: 7, remaining: 0
+  });
+});
+
+
+test('held-action recovery cannot consume immediate public readback capacity', async () => {
+  const sent = [];
+  const pools = createReadbackSubrequestBudgetPools(async url => {
+    sent.push(url);
+    return { ok: true };
+  });
+
+  for (let index = 0; index < 2; index += 1) {
+    await pools.recoveryFetch('https://example.com/recovery-' + index);
+  }
+  await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'readback-recovery');
+    return true;
+  });
+
+  for (let index = 0; index < 7; index += 1) {
+    await pools.immediateFetch('https://example.com/immediate-' + index);
+  }
+  assert.equal(sent.length, 9);
+  assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
+    name: 'authoritative-readback', limit: 7, used: 7, remaining: 0
   });
 });
