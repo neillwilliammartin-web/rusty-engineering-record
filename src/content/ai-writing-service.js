@@ -1751,7 +1751,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     let editorialReview = null;
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
+      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: `${cleanSubject} ${cleanContext}`, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
       if (!editorialReview.passed) {
         // A score of 1 is valid but below target; name that category so the repair knows exactly what to strengthen.
         const editorialReasons = buildEditorialLessonReasons(editorialReview);
