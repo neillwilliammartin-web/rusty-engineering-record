@@ -864,6 +864,17 @@ function singleGroundedSpeedUnitSignature(value) {
 
 function unitSignatureAfterEvidence(challengeText, evidence) {
   const raw = String(challengeText ?? '');
+  if (symbol === '+') {
+    const rawLower = raw.toLocaleLowerCase('en-US');
+    const rawA = String(operandAEvidence ?? '');
+    const rawB = String(operandBEvidence ?? '');
+    const rawAStart = rawLower.indexOf(rawA.toLocaleLowerCase('en-US'));
+    const rawBStart = rawLower.indexOf(rawB.toLocaleLowerCase('en-US'), rawAStart + rawA.length);
+    if (rawAStart >= 0 && rawBStart > rawAStart) {
+      const exactBetween = raw.slice(rawAStart + rawA.length, rawBStart);
+      if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(exactBetween)) return true;
+    }
+  }
   const phrase = normalizeEvidence(evidence);
   if (!phrase) return '';
   const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
