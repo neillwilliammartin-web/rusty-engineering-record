@@ -1477,10 +1477,10 @@ export async function runHeartbeat(input, ports) {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
-          // A single technical output-limit retry gets a larger completion
-          // budget; retrying with the same truncated 160-token ceiling cannot
-          // recover a draft that was cut off at finish_reason=length.
-          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
+          // The 09:45 production draft hit finish_reason=length at 320 tokens.
+          // Give the one technical retry enough room to finish without changing
+          // the editorial-repair allowance or creating another retry loop.
+          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 512 : 192,
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
           repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
