@@ -105,7 +105,129 @@ async function saveJob(job, storage, jobs) {
   return job;
 }
 
-async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
+async function reconcileFollowStateEvidence({ job, intent, reservation, previousOutcome, now, storage, jobs, heartbeatId }) {
+  if (job.kind !== 'follow-agent' || typeof storage.getResearchRecord !== 'function') return null;
+  const agentId = intent.payload?.agentId ?? job.payload?.agentId;
+  const agentName = intent.payload?.agentName ?? job.payload?.agentName;
+  if (typeof agentId !== 'string' || !agentId.trim() || typeof agentName !== 'string' || !agentName.trim()) return null;
+
+  const followState = await storage.getResearchRecord(`follow-state:${agentId}`);
+  const reservationAt = Date.parse(reservation?.createdAt ?? reservation?.updatedAt ?? '');
+  const evidenceAt = Date.parse(followState?.createdAt ?? '');
+  const evidence = followState?.evidence ?? {};
+  const identityMatches = followState?.kind === 'follow-state' &&
+    followState.status === 'already-following' &&
+    followState.subjectId === agentId &&
+    String(followState.title ?? '').trim().toLowerCase() === agentName.trim().toLowerCase();
+  const publicCommentEvidence = evidence.source === 'moltbook-comment-response' &&
+    evidence.alreadyFollowing === true &&
+    typeof evidence.threadId === 'string' && evidence.threadId.trim().length > 0 &&
+    typeof evidence.jobId === 'string' && evidence.jobId.trim().length > 0 &&
+    evidence.jobId !== job.id;
+  if (!identityMatches || !publicCommentEvidence || !Number.isFinite(reservationAt) ||
+      !Number.isFinite(evidenceAt) || evidenceAt <= reservationAt) return null;
+
+  const publicReadbackEvidence = {
+    available: true,
+    authoritative: true,
+    visible: true,
+    evidence: 'subsequent-moltbook-comment-response-already-following',
+    agentId,
+    agentName,
+    commentJobId: evidence.jobId,
+    threadId: evidence.threadId,
+    followStateRecordId: followState.id,
+    observedAt: followState.createdAt
+  };
+  const resolution = {
+    state: 'visible',
+    retryable: false,
+    reason: 'follow-confirmed-by-subsequent-comment-response'
+  };
+
+  const followedRecord = await storage.saveResearchRecord({
+    id: `followed-agent:${agentId}`,
+    kind: 'followed-agent',
+    lane: 'moltbook',
+    subjectId: agentId,
+    title: agentName,
+    status: 'confirmed',
+    createdAt: followState.createdAt,
+    evidence: {
+      source: 'subsequent-moltbook-comment-response',
+      followJobId: job.id,
+      commentJobId: evidence.jobId,
+      threadId: evidence.threadId,
+      followStateRecordId: followState.id,
+      observedAt: followState.createdAt,
+      alreadyFollowing: true
+    }
+  });
+  if (followedRecord === false) return null;
+
+  const settled = await storage.settleCommunityAction(reservation.idempotencyKey, {
+    now,
+    verifiedVisible: true
+  });
+  if (settled === false) return null;
+
+  const outcomeSaved = await storage.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: previousOutcome?.transportOutcome ?? 'accepted',
+    publicReadback: 'visible',
+    resolution,
+    publicReadbackEvidence,
+    submissionEvidence: previousOutcome?.submissionEvidence ?? null
+  });
+  if (outcomeSaved === false) return null;
+
+  const running = transitionJob(job, 'running', { reason: 'reconciling-follow-state-evidence' });
+  const updated = transitionJob(running, 'completed', { reason: resolution.reason });
+  await saveJob(updated, storage, jobs);
+
+  if (heartbeatId && typeof storage.recordHeartbeatEvent === 'function') {
+    try {
+      await storage.recordHeartbeatEvent({
+        id: `follow-confirmed:${job.id}:${followState.createdAt}`,
+        heartbeatId,
+        at: now,
+        type: 'public-action-confirmed',
+        description: 'Rusty confirmed a previously uncertain follow using a later public comment response.',
+        details: {
+          actionKind: 'follow-agent',
+          attempted: false,
+          confirmed: true,
+          reconciled: true,
+          agentId,
+          agentName,
+          commentJobId: evidence.jobId,
+          threadId: evidence.threadId
+        }
+      });
+    } catch {
+      // The durable action outcome remains authoritative if reporting fails.
+    }
+  }
+
+  return {
+    status: 'processed',
+    job: updated,
+    publicWrites: 0,
+    followsSent: 0,
+    followedRecordSaved: true,
+    publicReadback: 'visible',
+    resolution,
+    publicReadbackEvidence,
+    reconciledExistingReservation: true
+  };
+}
+
+async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs, heartbeatId }) {
+  const followStateReconciliation = await reconcileFollowStateEvidence({
+    job, intent, reservation, previousOutcome, now, storage, jobs, heartbeatId
+  });
+  if (followStateReconciliation) return followStateReconciliation;
   // recordedAt is when the outcome was saved, not when Moltbook accepted the comment.
   // Only pass durable submission evidence; otherwise the client falls back to the original intent time.
   const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
@@ -191,7 +313,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   };
 }
 
-export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs }) {
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, heartbeatId = null }) {
   const observedAt = iso(now);
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
@@ -313,7 +435,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         ? await storage.getPublicOutcome(intent.id) : null;
       return await reconcileReusedReservation({
         job, intent, reservation: reserved.reservation, previousOutcome,
-        now: observedAt, storage, communityActions, jobs
+        now: observedAt, storage, communityActions, jobs, heartbeatId
       });
     } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -462,8 +584,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         }
   }
 
-  let followedRecordSaved = job.kind !== 'follow-agent';
+  let followedRecordSaved = true;
   if (resolution.state === 'visible' && job.kind === 'follow-agent') {
+    followedRecordSaved = false;
     try {
       if (typeof storage?.saveResearchRecord !== 'function') throw new Error('followed-agent record storage unavailable');
       await storage.saveResearchRecord({
