@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyWritingDraftOutcome } from '../../src/content/writing-reliability.js';
 
-test('completed draft checks expose the 99 percent target and separate first-pass from repaired success', () => {
+test('completed draft checks expose the 100 percent first-pass target and separate first-pass from repaired success', () => {
   const firstPass = classifyWritingDraftOutcome({
     accepted: true, text: 'A finished comment.', repairAttempts: 0
   }, 'comment');
@@ -10,7 +10,7 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(firstPass.sloPass, true);
   assert.equal(firstPass.sloFirstPass, true);
   assert.equal(firstPass.sloRepairedPass, false);
-  assert.equal(firstPass.sloTargetPercent, 99);
+  assert.equal(firstPass.sloTargetPercent, 100);
 
   const repaired = classifyWritingDraftOutcome({
     accepted: true, text: 'A repaired comment.', firstAttemptFailure: 'writing-quality-rejected', repairAttempts: 1
@@ -27,7 +27,7 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   }, 'comment');
   assert.equal(rejected.sloEligible, true);
   assert.equal(rejected.sloPass, false);
-  assert.equal(rejected.sloTargetPercent, 99);
+  assert.equal(rejected.sloTargetPercent, 100);
 
   const repairProviderFailure = classifyWritingDraftOutcome({
     accepted: false, reason: 'ai-provider-unavailable',
@@ -63,7 +63,7 @@ test('output-limit diagnostics without a completed quality review stay technical
   assert.equal(result.sloEligible, false);
   assert.equal(result.sloPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 7);
+  assert.equal(result.sloVersion, 8);
 });
 
 
@@ -90,7 +90,7 @@ test('a later repair review cannot make an output-limited first attempt eligible
   assert.equal(result.sloPass, false);
   assert.equal(result.sloRepairedPass, false);
   assert.equal(result.outcomeClass, 'technical-failure');
-  assert.equal(result.sloVersion, 7);
+  assert.equal(result.sloVersion, 8);
 });
 
 test('an explicit first-attempt editorial rejection stays eligible when repair reservation is denied', () => {
@@ -134,7 +134,7 @@ test('deterministic first-attempt validator failures remain eligible misses', ()
     assert.equal(result.sloEligible, true, failure);
     assert.equal(result.sloFirstPass, false, failure);
     assert.equal(result.outcomeClass, 'quality-failure', failure);
-    assert.equal(result.sloVersion, 7, failure);
+    assert.equal(result.sloVersion, 8, failure);
   }
 });
 
@@ -160,5 +160,5 @@ test('a repair accepted after an output-limited first attempt is technical recov
   assert.equal(result.sloRepairedPass, false);
   assert.equal(result.qualityCheckPassed, true);
   assert.equal(result.outcomeClass, 'technical-recovery');
-  assert.equal(result.sloVersion, 7);
+  assert.equal(result.sloVersion, 8);
 });
