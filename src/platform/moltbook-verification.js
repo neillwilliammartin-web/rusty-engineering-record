@@ -1,6 +1,7 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-20b';
+export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
@@ -2329,7 +2330,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
@@ -2367,13 +2368,37 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
-    const r = await ai.run(model, {
+    const solverInput = {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_completion_tokens: 384,
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
-    });
+    };
+    // Use both free providers for the two independent first-pass parses.
+    // A correction pass switches to the other provider for that same parse,
+    // so a valid-but-wrong-shaped first interpretation gets a genuinely
+    // independent model rather than the same model repeating itself.
+    const parseB = pass % 2 === 0;
+    const correctionPass = repairAttempt > 0 || pass >= 3;
+    let activeModel = providerModel || (correctionPass
+      ? (parseB ? model : fallbackModel)
+      : (parseB ? fallbackModel : model));
+    const alternateModel = activeModel === model ? fallbackModel : model;
+    let usedFallback = fallbackAttempted;
+    let r;
+    try {
+      r = await ai.run(activeModel, solverInput);
+    } catch (error) {
+      const failureCode = String(error?.code ?? error?.message ?? '');
+      // Provider/network failures may use one separately-accounted fallback.
+      // Never spend a second reservation when the actual problem is our own
+      // daily budget or quota lock.
+      if (usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      activeModel = alternateModel;
+      usedFallback = true;
+      r = await ai.run(activeModel, solverInput);
+    }
     const contentText = value => {
       if (typeof value === 'string') return value.trim();
       if (!Array.isArray(value)) return '';
@@ -2427,10 +2452,24 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const modelReturnedError = modelErrorPresent &&
       !(hasUsableOperands && hasUsableOperator && hasUsableConfidence && hasGroundedEvidence);
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
+    const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
+    const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
+      !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
+    if (!usedFallback &&
+        (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
+      // Truncated JSON, malformed operands, missing confidence or ungrounded
+      // evidence get one independent, separately-accounted fallback parse.
+      // Well-formed but semantically ambiguous challenges remain fail-closed.
+      const fallbackSolver = createWorkersAiChallengeSolver(ai, {
+        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true
+      });
+      return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
+    }
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
+      solverModel: activeModel,
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
       messageParsedType: Array.isArray(message?.parsed) ? 'array' : typeof message?.parsed,
       rawResponseLength: raw.length,
@@ -2439,7 +2478,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       parseFailed: !parsed,
       promptCharacters: prompt.length,
       learningRuleCount: completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0,
-      finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
+      finishReason,
       inputTokens: Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0
         ? usage.prompt_tokens : Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
           ? usage.input_tokens : null,
