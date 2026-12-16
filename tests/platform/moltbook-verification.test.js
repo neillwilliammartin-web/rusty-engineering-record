@@ -1920,6 +1920,26 @@ test('challenge solver uses one accounted Gemma fallback after a transient GPT-O
   assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
+test('challenge solver falls back once when the primary model truncates its JSON response', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) {
+        return { response: '{"operandA":20,"operandB":5', finish_reason: 'length' };
+      }
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(result._responseDiagnostics.finishReason, 'stop');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/openai/gpt-oss-20b');
+});
+
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
   const wrapped = {
     operandA: { value: 20, evidence: 'twenty metres per second' },
