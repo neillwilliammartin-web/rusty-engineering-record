@@ -247,13 +247,13 @@ export function createRustyWorkerRuntime(env, {
     solveChallenge: challengeSolver,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
-      if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
-      return runtime.researchRepository.listResearchRecords({
+      if (typeof researchRepository?.listResearchRecords !== 'function') return [];
+      return researchRepository.listResearchRecords({
         kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
       });
     },
     saveAttempt: async record => {
-      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
+      if (typeof researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
       if (typeof recordKey !== 'string' || !recordKey) return false;
       const saved = await saveResearchRecordWithTransientRetry(runtime.researchRepository, {
@@ -275,11 +275,12 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
-  const baseResearchRepository = runtime.researchRepository;
+  let researchRepository = runtime.researchRepository;
+  const baseResearchRepository = researchRepository;
   if (baseResearchRepository && typeof baseResearchRepository.saveResearchRecord === 'function') {
-    // The D1 repository is immutable. Wrap it rather than mutating its methods;
-    // newly saved RSS/research must be visible to the next draft in this isolate.
-    runtime.researchRepository = new Proxy(baseResearchRepository, {
+    // Both runtime and D1 repository adapters may be immutable. Keep the
+    // cache-invalidating proxy local instead of mutating either owner object.
+    researchRepository = new Proxy(baseResearchRepository, {
       get(target, property, receiver) {
         if (property === 'saveResearchRecord') {
           return async (...args) => {
@@ -490,7 +491,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Learning storage must not turn a safe draft rejection into a public action. */
@@ -744,7 +745,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       publicActionState,
       settings: researchSettings,
       sources: researchSources,
-      repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
+      repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
         draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input, purpose: 'research-recommendation' }, 'recommendation', 'research-recommendation')
@@ -863,7 +864,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     })
   }) : null;
   runtime.ports.writing = writing;
-  runtime.ports.researchRepository = runtime.researchRepository;
+  runtime.ports.researchRepository = researchRepository;
   return Object.freeze({
     ...runtime,
     publicWritesEnabled,
