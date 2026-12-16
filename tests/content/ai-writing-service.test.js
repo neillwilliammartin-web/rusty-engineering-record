@@ -1711,9 +1711,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
-  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
+  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
+  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
 });
 
 
@@ -1932,7 +1932,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -2008,7 +2008,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -2072,7 +2072,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+    assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
