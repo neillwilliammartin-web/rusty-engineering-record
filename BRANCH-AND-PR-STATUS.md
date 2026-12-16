@@ -1,3 +1,11 @@
+## Branch / PR checkpoint — 2026-12-16T10:30Z
+
+- PR [#551](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/551) merged to `rusty-production-release-20261211` as `cd25a61692b0bf631407986053721e688b2c48e3`.
+- Scope: uncertain public writes defer to bounded readback-only recovery; fresh comments are prioritised; no blind resubmission; scheduled-post technical retry raised to 512 tokens; output-limit scheduled slots receive one bounded recovery when safe.
+- Exact-source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868) passed. Isolated runtime and controlled production release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848) passed.
+- Production Worker v233 version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic; bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- Full incident evidence: [09:45 incident repair](docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md).
+
 ## Branch / PR checkpoint — 2026-12-16T10:31Z
 
 - PR [#551](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/551) merged by squash as `cd25a61692b0bf631407986053721e688b2c48e3`.
