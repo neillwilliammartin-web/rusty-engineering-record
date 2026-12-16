@@ -205,7 +205,7 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 9_267, 'Gemma funds five original posts and up to two repairs per writing item, all other daily work and a 3,234-Neuron protected reserve');
+  assert.equal(sharedParentBudget.workingLimit, 9_267, 'GPT-OSS funds first drafts and independent challenge parses; Gemma funds bounded repairs, correction passes and private recommendations, leaving a 733-Neuron protected reserve');
   assert.equal(report.protectedReserve, 733, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
