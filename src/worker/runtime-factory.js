@@ -243,7 +243,11 @@ export function createRustyWorkerRuntime(env, {
   // No read lane can consume the requests reserved for confirming a public write.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
-  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 13, name: 'research' });
+  // Keep Profile B's seven-source discovery batch in a physically separate
+  // request pool. Optional conversations, follow planning and RSS can use only
+  // the six-request remainder; they cannot consume discovery capacity.
+  const researchOptionalFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'research-optional' });
+  const researchDiscoveryFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'research-discovery' });
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
   const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'authoritative-readback' });
 
@@ -268,9 +272,14 @@ export function createRustyWorkerRuntime(env, {
     connectionRetries: 0
   });
   const researchReadClient = createMoltbookReadClient({
-    apiKey, fetchImpl: researchFetch,
-    // Research discovery is resumable too. One failed source must not consume
-    // the requests reserved for the remaining independent discovery sources.
+    apiKey, fetchImpl: researchOptionalFetch,
+    // Optional research is resumable and strictly bounded to six requests.
+    connectionRetries: 0
+  });
+  const researchDiscoveryReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchDiscoveryFetch,
+    // The seven independent Profile B discovery sources have their own pool.
+    // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
@@ -319,7 +328,12 @@ export function createRustyWorkerRuntime(env, {
   ]);
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
-    readFeed: createRssFeedReader({ fetchImpl: researchFetch }),
+    // Override only fresh discussion discovery with its isolated seven-request
+    // pool. All other research sources remain on the six-request optional pool.
+    listDiscussions: createMoltbookResearchSources({
+      client: researchDiscoveryReadClient, interests: researchInterests
+    }).listDiscussions,
+    readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
   // The same interest list must reach both discovery and ranking. Without this,
