@@ -418,11 +418,24 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
     (previousOutcome.submissionEvidence?.verified === true &&
       previousOutcome.submissionEvidence?.verificationStatus === 'verified');
+  const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
+    (previousOutcome.submissionEvidence?.verified === true &&
+      previousOutcome.submissionEvidence?.verificationStatus === 'verified');
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else if (outcomeSaved && submissionWasVerified && resolution.state !== 'visible') {
+    // Reconcile accepted, verified writes with read-only checks; never hold them for GET failures.
+    updated = recreateJob(running, {
+      state: hasMoreChecks ? 'deferred' : 'completed',
+      reason: hasMoreChecks
+        ? 'submission-accepted-verification-passed-readback-pending'
+        : 'submission-accepted-public-visibility-unconfirmed',
+      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null,
+      payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
+    });
   } else {
     const reason = hasMoreChecks
       ? (publicReadback === 'visible-unverified'
