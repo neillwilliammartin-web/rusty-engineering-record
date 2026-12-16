@@ -1,6 +1,7 @@
 name: Rusty isolated runtime deployment
 
 on:
+  workflow_dispatch:
   push:
     branches: [rusty-production-release-20261211]
     paths:
@@ -28,7 +29,7 @@ concurrency:
 
 jobs:
   deploy-isolated-runtime:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
