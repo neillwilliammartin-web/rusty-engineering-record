@@ -815,3 +815,12 @@ test('Worker subrequest exhaustion is not retried or sent to the bare host', asy
   });
   assert.equal(calls, 1, 'a hard invocation limit must not trigger futile retries');
 });
+
+test('read client exposes its lane budget without making a network request', () => {
+  const snapshot = { name: 'authoritative-readback', limit: 6, used: 2, remaining: 4 };
+  const fetchImpl = Object.assign(async () => {
+    throw new Error('budget snapshot must not perform a fetch');
+  }, { getBudgetSnapshot: () => snapshot });
+  const client = createMoltbookReadClient({ apiKey: 'k', fetchImpl });
+  assert.deepEqual(client.getBudgetSnapshot(), snapshot);
+});
