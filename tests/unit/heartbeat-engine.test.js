@@ -2969,7 +2969,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   h.storage.listHeldJobs = async () => [withIntent, withDraft, alreadyRecovered];
 
   await engine.runHeartbeat({
-    runId: 'next-day-post-recovery-fail-closed',
+    runId: 'same-day-post-recovery-fail-closed',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
@@ -2979,4 +2979,74 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   assert.equal(h.storage.jobs.length, 0);
   assert.equal(h.storage.intents.length, 1);
   assert.equal(h.platform.writes.length, 0);
+});
+
+
+test('previous-day scheduled-post jobs expire instead of being backfilled on an ordinary heartbeat', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T02:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-15')[0];
+  const queued = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'queued',
+    reason: 'scheduled-post-due',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  let draftCalls = 0;
+  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'previous-day-post-no-backfill',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, { ...h.ports, writing });
+  assert.equal(draftCalls, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'scheduled-post-slot-expired');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+  assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
+});
+
+test('same-day scheduled-post recovery does not run after the bounded slot window', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T09:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-16')[0];
+  const held = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-writing-quality-rejected',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  h.storage.listHeldJobs = async () => [held];
+  let draftCalls = 0;
+  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-window-expired',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, { ...h.ports, writing });
+  assert.equal(draftCalls, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
 });
