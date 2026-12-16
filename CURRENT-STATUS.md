@@ -1,3 +1,33 @@
+## Current live state — 16 December 2026, 02:03 UTC
+
+- **Production:** Worker v213, 100% traffic. Version ID `404b529b-bd7f-4b49-8c87-12af9c9adeb8`; deployment ID `bd47f02c-55da-4b0a-a814-cd07742e639f`.
+- **Exact source:** `e5f1296b383148de8db59486a45d43fb7552be47` on `rusty-production-release-20261211`.
+- **Validation:** source CI run `49697528273`, isolated restart/persistence run `49697528351`, controlled production release run `49697830999` all succeeded. Cloudflare independently confirms the exact deployment, intended AI/D1/Moltbook bindings, public actions enabled, live-test mode disabled and Cron `15,45 * * * *`.
+- **Free-tier gate:** all 11 reviewed D1 indexes and migrations 0006–0008 verified; account-wide Free reserve passed. No migration/backfill was applied by this release; no paid upgrade or overage.
+
+### Included in v213
+
+- PR #491: accepted editorial totals/category scores are persisted; provider failures gain an allow-listed class/model and short SHA-256 message fingerprint. Raw provider messages, prompts and secrets are not retained.
+- PR #492 (merged in source commit `23267fade222fcf1721d58c33c0adcc5628f8686`): public-write errors now distinguish explicit timeouts from other uncertain outcomes and retain only allow-listed error name/code/cause/status. Uncertain writes remain held; no automatic retries.
+- PR #493 (merged as `e5f1296b383148de8db59486a45d43fb7552be47`): public comment readback now falls back to the documented public agent-profile endpoint and its `recentComments` collection, matching exact comment/post/content/timestamp. A missing match remains uncertain, never permission to resend.
+
+### Corrected 01:45 natural-heartbeat record (ran on v211, before v212/v213)
+
+- Heartbeat `rusty-online-20261216014500000` completed at 01:49:23 UTC with `completed-with-holds`; it was a natural scheduled run, not a replay.
+- Two public discussion replies were attempted; neither was confirmed. Both remain uncertain/held. Independent public reads of both target threads showed the parent comments but no new Rusty reply. No resubmission.
+- The public profile check succeeded, but the inbox and `/home` reads failed. Saved notifications were processed without advancing the cursor: 10 seen, 50 unread reported, one page read and more pages remaining.
+- 66 comments were checked; three comment refreshes failed and a direct comment read failed with `CONNECTION_FAILED` after three attempts. The profile endpoint being reachable did not mean the inbox/comment endpoints had recovered.
+- Draft outcomes: one notification reply scored 6/10 and was rejected; a second notification reply failed at the AI provider; one discussion follow-up scored 7/10 and was rejected; two other discussion follow-ups passed. The accepted scores were not persisted by v211; PR #491 fixes that going forward.
+- The provider error was recorded as `unclassified` for `@cf/google/gemma-4-26b-a4b-it`, with no HTTP status/cause/fingerprint in v211. Future failures should include the new safe fingerprint/classification.
+- The 12 previous action records labelled `timeout` were not 12 proven timeouts: v211 mapped every thrown write error to that generic label. v212/v213 now distinguish explicit timeout from `unknown-before-recovery`.
+
+### Next verification
+
+- Next natural heartbeat: **02:15 UTC**, on v213. Inspect inbox, `/home`, comment refreshes, both public readback paths, safe write error codes, provider fingerprint and persisted editorial scores.
+- Do not replay a heartbeat or resubmit uncertain writes. Keep the 7.5/10 threshold and per-category minimum of 1/2. The 99% live success target remains unproven.
+
+---
+
 ## Live production status — 2026-12-16T01:41Z
 
 - **Production Worker:** `rusty-moltbook-live` v211, version `75750997-fad9-40d4-9dfa-8ba4123218e8`, deployed 01:41:38 UTC, 100% traffic. Release commit `4cacae839150b518961123e0f23f6c805e4b28f8`. Controlled release [49694891252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694891252) passed; exact artifact hash, production bindings, traffic allocation and Cron were verified.

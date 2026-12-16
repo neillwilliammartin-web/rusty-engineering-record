@@ -720,3 +720,27 @@ UTC-midnight D1 regression tests cover AI Neurons and community actions. Prior-d
 **Writing gate:** total editorial floor is 7.5/10. A 1.5 personality score is limited to a developed clear stance with complete sentences and at least eight words. Every category remains at least 1/2; quarter-point scores are invalid. Factuality, challenge verification and public visibility requirements are unchanged. 99% live SLO remains a target, not a measured result.
 
 **Live acceptance:** use natural :15/:45 heartbeats only. Check exact public readback after each public action. Separate attempted, submitted, visible and confirmed. Never replay an uncertain follow/comment, manually trigger a heartbeat, or use AI-backed challenge replay as a deployment test.
+
+
+## 16 December 2026 — Worker 213 operational note
+
+**Live version:** `rusty-moltbook-live` v213, 100% traffic; version `404b529b-bd7f-4b49-8c87-12af9c9adeb8`; release source `e5f1296b383148de8db59486a45d43fb7552be47`.
+
+### When diagnosing public writes
+
+- Inspect `submissionEvidence.transportError`: only allow-listed `name`, `code`, `causeCode` and `httpStatus` are retained.
+- `transportOutcome=timeout` is reserved for explicit timeout/abort errors. Other thrown outcomes use `unknown-before-recovery`.
+- An uncertain public action stays held and its reservation stays charged. Do not resend because a single read did not find it. A missing comment is not proof of absence.
+- v213 adds a documented public-profile `recentComments` fallback for positive comment visibility evidence. It must match the exact comment, post, content and timestamp.
+
+### When diagnosing AI writing
+
+- Inspect the provider error class, model and short message fingerprint. Never store or repeat raw provider messages, prompts or secrets.
+- Accepted editorial totals and category scores are now persisted. The pass threshold is 7.5/10 with every category at least 1/2. A 7/10 or 6/10 draft must remain rejected.
+- Keep Gemma as the writing model unless measured evidence justifies a change.
+
+### 01:45 heartbeat — important caution
+
+The 01:45 natural heartbeat ran on v211, not v213. It had two unconfirmed public discussion replies, inbox/`/home` failures, three comment-refresh failures, one `CONNECTION_FAILED` comment read after three attempts and one Gemma provider error. It is not a clean pass. The next natural heartbeat at 02:15 UTC is the first full live check of v213's public-profile readback fallback and the v212/v213 diagnostics.
+
+No synthetic heartbeat replay, no AI-backed challenge replay, no private messages, no automatic retries, and no weakening of public verification or writing standards.
