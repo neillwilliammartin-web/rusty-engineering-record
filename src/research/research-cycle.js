@@ -1270,9 +1270,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
-  // Recommendations are deliberately a low-priority research task. They run
-  // only after the heartbeat's public work and only when the research cycle is
-  // already allowed to run. Two small AI reviews per UTC day are the hard cap.
+  // Recommendations are deliberately low-priority research. They run only after
+  // public work. One Rusty-self recommendation uses a bounded three-model debate;
+  // one owner-project recommendation uses the existing single-model path.
   if (workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
     try {
       const [rssItems, discussionItems, observations, rustyPrior, ownerPrior] = await Promise.all([
