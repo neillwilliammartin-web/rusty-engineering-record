@@ -275,6 +275,20 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  const originalSaveResearchRecord = runtime.researchRepository?.saveResearchRecord;
+  if (typeof originalSaveResearchRecord === 'function') {
+    runtime.researchRepository.saveResearchRecord = async (...args) => {
+      const saved = await originalSaveResearchRecord.apply(runtime.researchRepository, args);
+      const kind = args[0]?.kind;
+      if (['rss-item', 'research-observation', 'discussion-candidate'].includes(kind)) {
+        // A new research item saved in this isolate must be visible to the
+        // next draft; retain the per-isolate cache between writes, invalidate
+        // only when a new public-research source arrives.
+        sharedResearchRecordsPromise = null;
+      }
+      return saved;
+    };
+  }
   let sharedWritingLessonsPromise;
   let sharedWritingPostExamplesPromise;
   let sharedWritingReplyExamplesPromise;
