@@ -1948,6 +1948,23 @@ test('challenge solver falls back once when the primary model truncates its JSON
   assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
+test('challenge solver uses one independent fallback for malformed operands and ungrounded evidence', async () => {
+  const calls = [];
+  const malformed = { ...s, operandA: null, confidence: null, aE: '', bE: '' };
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      return { response: JSON.stringify(calls.length === 1 ? malformed : s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2, 'only one fallback is permitted');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
+});
+
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
   const wrapped = {
     operandA: { value: 20, evidence: 'twenty metres per second' },
