@@ -1283,6 +1283,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
     const savedJob = repository.jobs.get(jobId);
     assert.equal(draftCalls, 1, fixture.suffix);
     assert.equal(result.replyJobsCreated, 1, fixture.suffix);
+    assert.equal(result.draftFailures, 1, fixture.suffix);
     assert.equal(result.notificationInboxReadFailed, true, fixture.suffix);
     assert.equal(result.postsRemainingInPage, true, fixture.suffix);
     assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor', 'a failed inbox read must not advance its saved cursor');
