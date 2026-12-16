@@ -91,7 +91,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run", "workflow_call"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -101,12 +101,27 @@ jobs:
                   raise SystemExit(f"{filename} has unexpected triggers: {sorted(events)}")
               print(f"YAML parsed and safe trigger policy verified: {filename}")
 
+          release_workflow = yaml.load(
+              Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
+              Loader=yaml.BaseLoader,
+          )
+          release_input = release_workflow["on"]["workflow_call"]["inputs"]["release_sha"]
+          if release_input.get("required") != "true" or release_input.get("type") != "string":
+              raise SystemExit("Reusable production release must require the exact release SHA.")
+          
           with Path(".github/workflows/deploy-isolated-runtime.yml").open(encoding="utf-8") as stream:
               runtime_deploy = yaml.load(stream, Loader=yaml.BaseLoader)
           runtime_trigger = runtime_deploy["on"]["push"]
           if runtime_trigger.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Isolated runtime deployment must be limited to the release branch.")
           runtime_job = runtime_deploy["jobs"]["deploy-isolated-runtime"]
+          promotion_job = runtime_deploy["jobs"].get("promote-production", {})
+          if promotion_job.get("needs") != "deploy-isolated-runtime":
+              raise SystemExit("Production promotion must depend on successful isolated runtime validation.")
+          if promotion_job.get("uses") != "./.github/workflows/deploy-live-release.yml":
+              raise SystemExit("Isolated runtime must call the controlled reusable production release workflow.")
+          if promotion_job.get("secrets") != "inherit":
+              raise SystemExit("Controlled production release must receive the required repository secrets.")
           runtime_steps = runtime_job["steps"]
           runtime_step_names = [step.get("name", "") for step in runtime_steps]
           if runtime_step_names.count("Recheck release branch head immediately before isolated deployment") != 1:
