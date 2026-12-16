@@ -993,6 +993,8 @@ export async function runHeartbeat(input, ports) {
         retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
           ? error.retryAttempts : null,
         fallbackHostTried: error?.fallbackHostTried === true,
+        transportErrorName: typeof error?.transportErrorName === 'string' ? error.transportErrorName : null,
+        transportErrorCode: typeof error?.transportErrorCode === 'string' ? error.transportErrorCode : null,
         errorStatus: Number.isInteger(error?.status) ? error.status : null,
         failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
         errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
@@ -1058,7 +1060,9 @@ export async function runHeartbeat(input, ports) {
             responsePreview: notificationSync.responsePreview ?? null,
             retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
               ? notificationSync.retryAttempts : null,
-            fallbackHostTried: notificationSync.fallbackHostTried === true
+            fallbackHostTried: notificationSync.fallbackHostTried === true,
+            transportErrorName: notificationSync.transportErrorName ?? null,
+            transportErrorCode: notificationSync.transportErrorCode ?? null
           }
         });
       }
@@ -1485,14 +1489,22 @@ export async function runHeartbeat(input, ports) {
         });
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
-        const providerCode = /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
-          ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown';
+        // Only the AI service's inference boundary may label a failure as a
+        // provider error. Exceptions escaping the complete writing pipeline
+        // can originate in context preparation or persistence, so preserve
+        // their safe type/code without falsely blaming Gemma.
+        const pipelineErrorName = typeof error?.name === 'string' && /^[a-z][a-z0-9]{0,31}$/iu.test(error.name)
+          ? error.name.toLowerCase() : null;
+        const pipelineErrorCode = typeof error?.code === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(error.code)
+          ? error.code.toLowerCase() : null;
+        const failureStage = error?.stage === 'usage-settlement' ? 'usage-settlement' : 'writing-pipeline';
         generated = {
           accepted: false,
-          reason: /timeout|timed.?out|abort|deadline|504/iu.test(providerCode) ? 'ai-provider-timeout' : 'ai-provider-error',
+          reason: 'ai-writing-pipeline-error',
           responseDiagnostics: {
-            responseShape: 'none', failureClass: 'provider-error', completionState: 'provider-error',
-            providerCode, textReturned: false, textCharacters: 0, inputTokens: null, outputTokens: null
+            responseShape: 'none', failureClass: 'pipeline-error', completionState: 'pipeline-error',
+            failureStage, pipelineErrorName, pipelineErrorCode, providerCode: null, providerInvoked: null,
+            textReturned: false, textCharacters: 0, inputTokens: null, outputTokens: null
           }
         };
       }
@@ -1519,7 +1531,7 @@ export async function runHeartbeat(input, ports) {
           : [];
         const { repairsUsed, draftAttemptCount } = postRepairAccounting(job, generated);
         const technicalRetries = Number(job.payload?.postDraftTechnicalRetryCount ?? 0);
-        const technicalFailure = ['provider-error', 'refusal', 'output-limit', 'malformed-output', 'empty-output']
+        const technicalFailure = ['provider-error', 'pipeline-error', 'refusal', 'output-limit', 'malformed-output', 'empty-output']
           .includes(responseDiagnostics?.failureClass);
         if (technicalFailure) {
           await persistPostDraftRecord(ports, {
@@ -1530,6 +1542,13 @@ export async function runHeartbeat(input, ports) {
             responseDiagnostics: {
               failureClass: responseDiagnostics.failureClass ?? null,
               providerCode: responseDiagnostics.providerCode ?? null,
+              failureStage: responseDiagnostics.failureStage ?? null,
+              providerErrorName: responseDiagnostics.providerErrorName ?? null,
+              providerHttpStatus: Number.isInteger(responseDiagnostics.providerHttpStatus) ? responseDiagnostics.providerHttpStatus : null,
+              providerCauseCode: responseDiagnostics.providerCauseCode ?? null,
+              pipelineErrorName: responseDiagnostics.pipelineErrorName ?? null,
+              pipelineErrorCode: responseDiagnostics.pipelineErrorCode ?? null,
+              providerInvoked: responseDiagnostics.providerInvoked ?? null,
               responseShape: responseDiagnostics.responseShape ?? null,
               completionState: responseDiagnostics.completionState ?? null,
               finishReason: responseDiagnostics.finishReason ?? null,
