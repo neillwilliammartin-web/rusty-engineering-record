@@ -24,6 +24,11 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
     return copy(result);
   });
   return Object.freeze({
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim()) throw new TypeError('research record id is required');
+      const state = await readState(filePath);
+      return copy(state.records.find(record => record.id === id.trim()) ?? null);
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       return update(state => { const i = state.records.findIndex(x => x.id === record.id); const saved = { ...record, updatedAt: clock() }; if (i < 0) state.records.push(saved); else state.records[i] = { ...state.records[i], ...saved }; return saved; });
