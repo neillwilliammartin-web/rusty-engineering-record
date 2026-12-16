@@ -302,6 +302,7 @@ test('profile-feed absence is not proof and thread readback errors retain redact
         retryAttempts: 2,
         transportErrorName: 'TypeError',
         transportErrorCode: 'ECONNRESET',
+        transportErrorMessageClass: 'connection-reset',
         platformError: 'Bearer secret-token rejected',
         platformHint: 'check api_key=super-secret',
         responseBodyKind: 'json',
@@ -323,6 +324,7 @@ test('profile-feed absence is not proof and thread readback errors retain redact
   assert.equal(result.primaryReadbackError.retryAttempts, 2);
   assert.equal(result.primaryReadbackError.transportErrorName, 'TypeError');
   assert.equal(result.primaryReadbackError.transportErrorCode, 'ECONNRESET');
+  assert.equal(result.primaryReadbackError.transportErrorMessageClass, 'connection-reset');
   assert.match(result.primaryReadbackError.platformError, /Bearer \[redacted\]/u);
   assert.doesNotMatch(JSON.stringify(result), /secret-token|super-secret|do-not-store/u);
 });
