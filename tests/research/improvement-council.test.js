@@ -36,6 +36,9 @@ test('improvement council makes three sequential specialist calls and passes eac
   assert.deepEqual(calls.map(call => call.purpose), [
     'research-scout', 'research-skeptic', 'research-synthesizer'
   ]);
+  assert.equal(calls[0].stageOnly, true);
+  assert.equal(calls[1].stageOnly, true);
+  assert.notEqual(calls[2].stageOnly, true);
   assert.match(calls[1].context, /OPPORTUNITY/u, 'the skeptic must see the scout proposal');
   assert.match(calls[2].context, /OBJECTION/u, 'the synthesizer must see the skeptic challenge');
   assert.equal(result.accepted, true);
