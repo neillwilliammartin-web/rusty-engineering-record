@@ -232,3 +232,79 @@ test('community executor propagates nested D1 exhaustion before any public actio
   );
   assert.equal(publicSubmissions, 0);
 });
+
+
+test('uncertain follow readback is held without falsely reporting a followed-agent record save failure', async () => {
+  const now = '2026-12-16T01:15:00.000Z';
+  const job = createJob({
+    id: 'follow-job-readback-uncertain',
+    idempotencyKey: 'follow-agent:readback-uncertain',
+    priority: 6,
+    state: 'queued',
+    reason: 'selective follow after repeated relevant posts',
+    kind: 'follow-agent',
+    sourceId: 'agent-uncertain',
+    payload: {
+      agentId: 'agent-uncertain',
+      agentName: 'Agent_Uncertain',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['p1', 'p2', 'p3'],
+      evidenceDays: ['2026-12-14', '2026-12-16'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const outcomes = [];
+  const records = [];
+  const updatedJobs = [];
+  let uncertainReservations = 0;
+  let settledReservations = 0;
+  let releasedReservations = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction({ idempotencyKey }) {
+      return { ok: true, reservation: { idempotencyKey } };
+    },
+    async markCommunityActionUncertain() { uncertainReservations += 1; return true; },
+    async settleCommunityAction() { settledReservations += 1; return true; },
+    async releaseCommunityAction() { releasedReservations += 1; return true; },
+    async saveResearchRecord(record) { records.push(record); return true; }
+  };
+  const communityActions = {
+    async submit() {
+      return {
+        accepted: true,
+        verificationRequired: false,
+        verificationStatus: 'not-required',
+        verified: true
+      };
+    },
+    async readback() {
+      return {
+        available: false,
+        authoritative: false,
+        visible: false,
+        evidence: 'following-overview-unavailable'
+      };
+    }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-unavailable');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-readback-unavailable');
+  assert.equal(result.followedRecordSaved, true, 'no confirmed-success record is required while public state is uncertain');
+  assert.equal(result.status, 'processed', 'the uncertainty was durably handled, not falsely reported as a local save failure');
+  assert.equal(uncertainReservations, 1);
+  assert.equal(settledReservations, 0);
+  assert.equal(releasedReservations, 0);
+  assert.equal(records.length, 0, 'do not manufacture a followed-agent success record');
+  assert.equal(outcomes.length, 1);
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
