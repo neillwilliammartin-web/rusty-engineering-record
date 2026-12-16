@@ -98,17 +98,17 @@ const SAFE_TRANSPORT_ERROR_CODES = new Set([
   'ERR_TLS_CERT_ALTNAME_INVALID', 'ERR_SSL_WRONG_VERSION_NUMBER'
 ]);
 
-function safeTransportErrorName(value) {
+export function safeTransportErrorName(value) {
   const name = typeof value === 'string' ? value.toLowerCase() : '';
   return SAFE_TRANSPORT_ERROR_NAMES.has(name) ? name : null;
 }
 
-function safeTransportErrorCode(value) {
+export function safeTransportErrorCode(value) {
   const code = typeof value === 'string' ? value.toUpperCase() : '';
   return SAFE_TRANSPORT_ERROR_CODES.has(code) ? code : null;
 }
 
-function safeTransportErrorMessageClass(value) {
+export function safeTransportErrorMessageClass(value) {
   const message = typeof value === 'string' ? value.toLowerCase() : '';
   if (/dns|resolve|enotfound|no such host/u.test(message)) return 'dns-resolution';
   if (/econnreset|connection reset|reset by peer|socket hang up/u.test(message)) return 'connection-reset';
@@ -119,7 +119,7 @@ function safeTransportErrorMessageClass(value) {
   return message ? 'unclassified' : null;
 }
 
-function safeTransportErrorFingerprint(error, apiKey) {
+export function safeTransportErrorFingerprint(error, apiKey) {
   const message = redactPlatformText([
     error?.name, error?.message, error?.cause?.name,
     error?.cause?.message, error?.cause?.code
