@@ -415,6 +415,54 @@ test('a saved intent without an outcome is treated as unknown and read back befo
   assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
 });
 
+test('accepted and challenge-verified public writes are not held by unavailable readback', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true, status: 201, remoteId: 'accepted-verified-comment',
+      verificationRequired: true, verificationStatus: 'verified', verified: true,
+      submittedAt: now, actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown',
+      evidence: 'temporary-readback-unavailable' };
+  };
+  const jobs = [job('accepted-verified-comment', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'accepted-verified-readback-outage-first', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(first.resolution.state, 'uncertain', 'public visibility must remain unconfirmed');
+  assert.equal(first.publicReadback, 'unavailable');
+  assert.equal(first.job.state, 'completed', 'accepted, verified submission must not be parked by a read outage');
+  assert.equal(first.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(first.publicWrites, 1);
+  assert.equal(submissions, 1);
+  assert.equal(h.ports.storage.outcomes[0].submissionEvidence.verified, true);
+  assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, false);
+
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  jobs[0] = first.job;
+  const second = await engine.runHeartbeat({
+    runId: 'accepted-verified-readback-outage-recheck', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.job.state, 'completed', 'later readback outage must not re-park the accepted submission');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(second.resolution.state, 'uncertain');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(submissions, 1, 'readback recovery must never resubmit an accepted action');
+  assert.equal(readbacks, 2);
+});
+
 test('reconciles an uncertain public write by readback only and never resubmits it', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
