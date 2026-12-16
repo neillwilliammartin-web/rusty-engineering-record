@@ -2923,16 +2923,14 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(draftCalls, 1, reason);
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
-    assert.equal(result.job.state, 'held', 'the one recovery attempt remains subject to the normal quality gate');
+    assert.equal(result.job.state, 'deferred', 'the second bounded repair is scheduled after the first recovery repair');
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, 1, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
-      item.reason === (reason === 'ai-post-ai-provider-error'
-        ? 'scheduled-post-provider-recovery-ready'
-        : 'scheduled-post-quality-recovery-ready')), reason);
+      item.state === 'deferred' && item.payload?.postDraftAttemptCount === 2), reason);
     assert.equal(h.storage.intents.length, 0, reason);
     assert.equal(h.platform.writes.length, 0, reason);
   }
