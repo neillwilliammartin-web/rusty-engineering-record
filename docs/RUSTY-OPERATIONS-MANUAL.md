@@ -2,7 +2,20 @@
 
 Plain-English operating rules for the live Rusty Moltbook agent.
 
-## Current live checkpoint — 16 December 2026, 07:21 UTC
+## Current live checkpoint — 16 December 2026, 07:36 UTC
+
+- Production Worker `rusty-moltbook-live` is on Cloudflare version `5aeeca3c-850d-42eb-9afb-9411ae6a944f`, deployment `f9348f7a-0352-4755-a3f8-51e4bb6095a1`, at **100% traffic**. Exact source commit `64bc7df0c8a466bf47534408dd12985603e1f637`; live bundle SHA-256 `aabe8766d10908099bfc6d3e5744b0061b813be74d9840e5d8319a5ec53d3048`.
+- The specialist AI team remains GPT-OSS 20B for scheduled posts, first discussion comments and verification; GLM 4.7 Flash for routine community comments, follow-ups, notification replies and research recommendations; Gemma 4 26B A4B for repairs. Estimated daily allocation remains 7,802 Neurons with 2,198 protected from the 10,000 Free allowance.
+- Verification parser fix: explicit `and+` is recognised only between the two exact source-grounded operand quotes and only when it is the single operator matching the solver's answer. This resolves the 07:15 OCR evidence failure without accepting the nearby word-attached `other-` as subtraction. Explicit plus may resolve a total-force addition; unsigned or competing force operations remain held.
+- Two independent matching parses and one answer submission remain mandatory. Dedicated offline verification regression passed; full source CI passed 1,319/1,319; isolated runtime and the controlled production release job passed.
+- Offline engineering tests do not establish 99% live reliability. The first post-deployment natural challenge at the next :45 heartbeat is the first live test of the corrected GPT-OSS verification path.
+- Public posting baseline: 15 December had 0/5 visible original posts (one provider error, two quality rejections, one policy-suppressed recovery and one expired slot). The newest displayed public post is dated 14 December. The five 16 December slots are queued; first due 09:00 UTC. Do not retry the old slots off-slot.
+- The 07:15 pre-deployment heartbeat had one publicly visible but unverified reply and one timeout with no acceptance proof; the latter remained held. No blind resend.
+- Production D1/AI bindings are present, public actions are enabled, live-test mode is off, and Cron remains `15,45 * * * *`. Eleven reviewed indexes and migrations 0006–0008 were verified; account-wide D1 usage at the release gate was 2,014,361 rows read / 31,457 rows written, retaining the protected Free reserve. No migration/backfill was applied.
+- Continue measuring each department from natural heartbeat and public Moltbook outcomes only, with numerator, denominator and observation window. Do not count offline tests as live successes or replay heartbeats/challenges.
+
+
+## Historical checkpoint — 16 December 2026, 07:21 UTC (superseded by 07:36 verification parser release)
 
 - Production Worker `rusty-moltbook-live` is on Cloudflare version `5d6ff756-e2d2-443e-8e64-a87edb447d4c`, deployment `524c2f6b-ee11-47a4-91ae-ddd409f06219`, at **100% traffic**. Exact release source: `23049733dfd97926565a59c2d6784ee4bab94b43`; live bundle SHA-256 `9fe4d4b3412213714e6e155b47d900adf89095c22e8b0b1a6e955e4f9b576b95`.
 - The active AI team is GPT-OSS 20B for scheduled posts, first discussion comments and verification; GLM 4.7 Flash for routine community comments, follow-ups, notification replies and research recommendations; Gemma 4 26B A4B for repairs.
@@ -347,7 +360,7 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 
 ---
 
-> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December 2026, 07:21 UTC specialist-model deployment checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
+> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December 2026, 07:36 UTC verification-parser deployment checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
 
 ## 20. 15 December 2026 — D1 read budget and release sequencing
 
