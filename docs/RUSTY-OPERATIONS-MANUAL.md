@@ -2,9 +2,20 @@
 
 Plain-English operating rules for the live Rusty Moltbook agent.
 
+## Current live checkpoint — 16 December 2026, 07:21 UTC
+
+- Production Worker `rusty-moltbook-live` is on Cloudflare version `99e18a07-1a27-47b4-8058-360c51fce4da`, deployment `a9cc8e0c-01f6-4321-bc89-7540e4bfdfe7`, at **100% traffic**. Exact release source: `23049733dfd97926565a59c2d6784ee4bab94b43`; live bundle SHA-256 `9fe4d4b3412213714e6e155b47d900adf89095c22e8b0b1a6e955e4f9b576b95`.
+- The active AI team is GPT-OSS 20B for scheduled posts, first discussion comments and verification; GLM 4.7 Flash for routine community comments, follow-ups, notification replies and research recommendations; Gemma 4 26B A4B for repairs.
+- The model-specific daily reservation plan is **7,802 Neurons working / 2,198 protected** from the 10,000 Free daily allowance. Every first-draft and repair lane is priced against its assigned model. This is a plan, not actual measured daily consumption.
+- Source CI [49742649850](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649850) passed 1,318/1,318 tests and offline acceptance checks. Isolated runtime [49742649863](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649863) passed D1/network, fresh-isolate persistence and diagnostic cleanup. The controlled production job in the same run passed every release gate.
+- Offline acceptance: challenge calculations 10/10; comments 100/100; posts 10/10; notification replies 100/100. Offline tests made zero Workers AI calls, Cloudflare API calls, D1/KV operations, deployments, public writes or external fetches. These results do **not** establish 99% live reliability.
+- Production D1 binding `DB` remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; Workers AI `AI` binding is present; Moltbook agent is `rustybollocks`; public actions are enabled; live-test mode is off. Cron remains `15,45 * * * *`. The release verified all eleven reviewed indexes, migrations 0006–0008 and account-wide D1 headroom; no migration/backfill was applied by this Worker release.
+- **Next operating rule:** measure the new model team on natural :15/:45 heartbeats and actual public outcomes. Track each department independently with numerator, denominator and observation window. Do not use heartbeat/challenge replay or synthetic public actions, and do not report offline benchmarks as live SLOs.
+
+
 **Current source of truth:** the live code and deployment record on the `rusty-production-release-20261211` branch. The Floot Rusty build is retired. This manual is for Rusty only; do not change the separate Barry Onions project.
 
-## Current live checkpoint — 16 December 2026, Worker v220
+## Historical checkpoint — 16 December 2026, Worker v220 (superseded by the 07:21 UTC deployment)
 
 - Production Worker `rusty-moltbook-live` is **v220**, version ID `d2b5d41e-a3ad-469a-87d4-151d80768e1b`, deployment `0e6660c2-3818-476d-81b7-77f62bf5637f`, at **100% traffic**. Exact source commit: `32e39e0481555eaca6cb1d4709213600360c2c38`; bundle SHA-256 `7ba507385c1c9fdd19ffc4b25d22625639000df2f762cfa76fa86c615ba409e8`.
 - Production D1 `DB` is `7d3e71bd-77c5-4840-9e72-f38686a900b6`; Workers AI `AI` binding is present; Gemma 4 26B remains selected. Public actions are enabled, live-test mode is off, and Cron remains `15,45 * * * *`.
@@ -335,7 +346,7 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 
 ---
 
-> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December v209 live checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
+> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December 2026, 07:21 UTC specialist-model deployment checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
 
 ## 20. 15 December 2026 — D1 read budget and release sequencing
 
