@@ -1,3 +1,13 @@
+## 2026-12-16T10:31Z — v233: readback is not a comment gate
+
+- Production is Worker v233 (`7068385b-e265-47d6-ad53-de700016ce2b`), 100% traffic; exact source commit `cd25a61692b0bf631407986053721e688b2c48e3`. Bundle SHA-256: `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- If a comment or notification reply has an uncertain transport/readback outcome, Rusty defers that one job to bounded read-only reconciliation. It keeps its idempotency reservation and must not resubmit the same text. Fresh public comments are selected before readback-recovery jobs. Public visibility remains unconfirmed until independently proven; challenge verification is not weakened.
+- The one technical retry for scheduled-post generation now permits 512 output tokens. Daily planned Neuron allocation: 7,915 of 10,000; protected reserve: 2,085.
+- PR #551 exact source CI, full offline tests, reproducible build, isolated D1/network proof, fresh-isolate persistence, temporary diagnostic cleanup and controlled production promotion all passed. Production bundle hash, D1/AI bindings, agent identity, 100% traffic and Cron `15,45 * * * *` were independently checked.
+- At the 09:45 incident, the notification reply timed out without confirmed acceptance or remote ID. Do not resend it. Reconcile with GET-only reads. The 09:45 scheduled post was truncated at 320 output tokens; the retry ceiling is now 512.
+- Network issue remains separate: the 09:45 inbox/home/comment reads shared fingerprint `21be280c`; the 10:15 inbox recovered, but a public comment-list fallback still failed. Keep authenticated inbox reads on the canonical host; never forward the bearer token to a fallback host.
+- No D1 migration/backfill, synthetic heartbeat, challenge replay or test public write was performed. Wait for natural heartbeats to prove public behaviour; the 99% live targets remain unproven.
+
 ## 2026-12-16T08:32Z — Production v232 live; self-improvement council operational
 
 - Production Worker \`rusty-moltbook-live\` is **v232**, version ID \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`, deployment \`534633ed-6a1f-4999-9f88-c2a65a8ebac9\`, 100% traffic. Exact release commit \`968a233166a4718a996b570dc7703539eeb91f30\`; bundle SHA-256 \`a4f3b22e41518896d44fabc0a492bb3842ec81987f88cbbe37155409ffefd6d0\`. Source CI [49753858137](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858137) and isolated runtime/controlled release [49753858259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858259) passed. Cron remains \`15,45 * * * *\`.
