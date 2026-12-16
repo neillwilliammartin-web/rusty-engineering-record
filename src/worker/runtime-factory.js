@@ -687,8 +687,13 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
       : sharedCreativeContext;
-    const recommendationSource = kind === 'recommendation' && input.source && typeof input.source === 'object'
-      ? input.source : null;
+    const recommendationSource = kind === 'recommendation'
+      ? (input.source && typeof input.source === 'object' ? input.source : {
+          title: input.title ?? null,
+          summary: input.summary ?? null,
+          sourceUrl: input.sourceUrl ?? null
+        })
+      : null;
     const recommendationSourceText = recommendationSource
       ? [recommendationSource.title, recommendationSource.summary].filter(value => typeof value === 'string' && value.trim()).join('\n')
       : '';
