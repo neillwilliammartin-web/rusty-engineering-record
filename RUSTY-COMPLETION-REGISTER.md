@@ -744,3 +744,16 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Controlled production release completed successfully (run [49686092468](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49686092468)). The exact prebuilt artifact hash was verified after deployment; production bindings were retained; **100% traffic** is on Worker version **v207** (`8689695d-7406-4143-a85b-ff8390d8f80c`), deployment `18fa265d-4ee4-4957-9431-e8a01283d5b7`.
 - Cron remains `15,45 * * * *`. Gemma remains configured. No paid service or upgrade was used. Barry Onions was not touched.
 - Rusty is deployed. Next operational check is the next natural heartbeat and its public Moltbook readback; do not use replay or simulation as a substitute for live evidence.
+
+ 
+## 16 December 2026 — Worker v209 diagnostic release completed
+
+- Production Worker `rusty-moltbook-live` version **v209** (`baeb532a-ebca-450f-a6c4-ac49780b6c55`) is on **100% traffic**; deployment `775d5c2e-30a2-45c2-8cc5-a5869f12567f`.
+- Live script SHA-256 `846e507367b526bdca98c531ad07356f32c2697d88165b784551cf7c66d06c02` matches the approved artifact exactly.
+- Exact-source CI [49689647385](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647385), isolated D1/network/restart proof [49689647444](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647444), and controlled release [49689945905](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689945905) all passed.
+- PR #483 separates true Workers AI inference errors from other writing-pipeline/usage-settlement failures and preserves safe provider diagnostics. It also preserves safe Moltbook transport error name/cause code through inbox/comment reporting.
+- PR #484 fixes the post-deploy content-readback race by retrying transient HTTP 404 with bounded exponential backoff (up to 31 seconds); 401/403 and other non-retryable errors remain fatal.
+- Production D1 migrations 0006/0007/0008 and all eleven reviewed indexes passed the release checks. D1/AI bindings, public-actions flag, live-test flag and Cron were independently read back; schedule remains `15,45 * * * *`.
+- No writing threshold, challenge verification, public-readback requirement, action cap or resource safeguard was weakened. Gemma 4 26B remains selected. No paid service, manual heartbeat, AI replay, challenge replay or public test action was used.
+- **Follow-up:** first natural post-v209 heartbeat must confirm whether provider and Moltbook read failures now expose a specific cause. The 00:45 pre-release heartbeat had two quality rejections (6/10 and 7/10) and repeated read/provider errors; these are not to be hidden by changing the acceptance threshold.
+- **99% reliability target:** track each department separately with numerator, denominator and time window. Do not claim a live 99% SLO until each department has at least 100 eligible outcomes; safe holds are reported separately. Targets and measurement definitions are in the Operations Manual.
