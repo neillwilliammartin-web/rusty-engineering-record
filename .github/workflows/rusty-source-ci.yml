@@ -1,7 +1,6 @@
 name: Rusty source CI
 
-# Revalidate the exact release candidate after production D1 migration bookkeeping is complete; this comment intentionally changes no runtime source.
-
+# Release validation can be re-triggered after database gates change without modifying application code.
 # Runtime route exposure is temporary; deploy-isolated-runtime.yml always disables it and deletes its one-shot token after the proof.
 on:
   workflow_dispatch:
