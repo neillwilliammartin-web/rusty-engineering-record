@@ -12,7 +12,7 @@ function sourceContext(recommendation, source) {
     url: source.sourceUrl ?? source.url ?? recommendation.sourceUrl ?? null,
     publishedAt: source.publishedAt ?? recommendation.sourcePublishedAt ?? null,
     sourceKind: source.kind ?? recommendation.sourceKind,
-    sourceSummary: clean([source.summary ?? source.description ?? source.content ?? recommendation.sourceSummary, source.threadCommentsSummary ? 'Recent thread replies: ' + source.threadCommentsSummary : ''].filter(Boolean).join(' | '))
+    sourceSummary: clean([String(source.summary ?? source.description ?? source.content ?? recommendation.sourceSummary ?? '').slice(0, 240), source.threadCommentsSummary ? 'Recent thread replies: ' + String(source.threadCommentsSummary).slice(0, 140) : ''].filter(Boolean).join(' | '))
   };
 }
 
