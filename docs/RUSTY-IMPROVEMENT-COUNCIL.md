@@ -7,7 +7,7 @@
 
 ## Production incident follow-up — 16 December 2026, 10:31 UTC
 
-The 09:45 notification reply timed out before Moltbook returned a confirmed acceptance or remote comment ID. PR #551 changes the public-action queue so an uncertain comment/reply is deferred to bounded GET-only reconciliation; the original idempotency reservation remains in place, and the same write is never blindly resubmitted. Fresh public comments are selected ahead of readback-recovery work. This does not weaken challenge verification or allow an unverified action to be reported as visible.
+The 09:45 notification reply timed out before Moltbook returned a confirmed acceptance or remote comment ID. PR #551 changes the public-action queue so an uncertain ordinary comment or notification reply is deferred to bounded GET-only reconciliation; the original idempotency reservation remains in place, and the same write is never blindly resubmitted. Fresh public comments are selected ahead of readback-recovery work. This does not weaken challenge verification or allow an unverified action to be reported as visible.
 
 The same PR raises the one technical scheduled-post completion retry to 512 output tokens after a 320-token truncation. The planned daily working allocation is now 7,915 / 10,000 Free Neurons, with 2,085 protected. Exact source CI, isolated D1/network proof, fresh-isolate persistence, cleanup and controlled production release passed. The first natural council debate remains pending; no artificial cycle was created.
 
