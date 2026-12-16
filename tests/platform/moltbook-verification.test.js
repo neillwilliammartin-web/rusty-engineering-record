@@ -813,7 +813,7 @@ test('verification parses use distinct A and B instructions and scope correction
   assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
 });
 
-test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
+test('challenge solver verifies only an explicitly repeated identical force source and records its 100 percent first-pass SLO', async () => {
   const challenge = 'Each lobster has thirty newtons claw force and two lobsters push together, what is the total force?';
   const expected = {
     operandA: 30, operandB: 2, operator: '*', confidence: 1,
