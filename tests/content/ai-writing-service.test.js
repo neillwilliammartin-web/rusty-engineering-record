@@ -1824,7 +1824,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal/i);
+  assert.match(prompt, /land a clear thread-specific comic turn/i);
   assert.match(prompt, /On light topics, make the thread-specific comic turn visible/i);
   assert.match(prompt, /on serious topics, do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
