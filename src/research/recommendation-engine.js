@@ -89,7 +89,9 @@ export function selectRecommendationSources({ sources = [], existingRecommendati
   const values = [...unique.values()];
   const laneOrder = Array.isArray(preferredLanes) ? preferredLanes.filter(lane => Object.hasOwn(TARGETS, lane)) : [];
   const preferred = laneOrder.length ? values.filter(item => laneOrder.includes(item.lane)) : [];
-  const pool = preferred.length ? preferred : values;
+  const moltbookSelfImprovement = laneOrder.includes('rusty_self')
+    ? preferred.filter(item => item.kind === 'discussion-candidate') : [];
+  const pool = moltbookSelfImprovement.length ? moltbookSelfImprovement : preferred.length ? preferred : values;
   return pool
     .sort((a, b) => {
       if (preferred.length) {
