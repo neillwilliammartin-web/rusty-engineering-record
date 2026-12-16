@@ -86,6 +86,39 @@ test('AI writer reserves before inference and settles measured neurons', async (
   assert.equal(repo.calls[1][2], 23.75);
 });
 
+test('writing purpose selects its specialist model and reserves against that model rate', async () => {
+  const repo = repository();
+  let calledModel;
+  const specialist = '@cf/zai-org/glm-4.7-flash';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calledModel = model;
+      assert.equal(input.max_tokens, 256);
+      return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 17 } };
+    } },
+    repository: repo,
+    clock,
+    modelsByPurpose: { 'community-comment': specialist }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'community-comment',
+    subject: 'A thread about queue delays and repeated meetings',
+    context: 'The queue keeps backing up because no one tracks arrival times.',
+    sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.'
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(calledModel, specialist);
+  assert.equal(result.model, specialist);
+  const promptChars = repo.calls[0][3];
+  assert.ok(Number.isInteger(promptChars));
+  assert.equal(repo.calls[0][2], estimateWritingReservation({
+    model: specialist,
+    maxInputChars: promptChars,
+    maxOutputTokens: 256
+  }));
+});
+
 test('per-request output token limits are honoured in both reservation and model call', async () => {
   const repo = repository();
   let modelInput;
