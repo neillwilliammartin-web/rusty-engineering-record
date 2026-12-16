@@ -3078,7 +3078,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
-  const heldAfterDraft = h.storage.jobs.find(item => item.id === held.id);
+  const heldAfterDraft = [...h.storage.jobs].reverse().find(item => item.id === held.id);
   assert.equal(draftCalls, 1);
   assert.equal(heldAfterDraft.state, 'held');
   assert.equal(heldAfterDraft.idempotencyKey, held.idempotencyKey);
