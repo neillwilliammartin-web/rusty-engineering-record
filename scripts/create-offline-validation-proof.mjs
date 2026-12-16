@@ -11,7 +11,7 @@ if (!/^[0-9]+$/u.test(runId ?? '')) throw new Error('GitHub validation run ID is
 
 const benchmarks = await runOfflineQualityBenchmarks();
 if (benchmarks.allMeetTarget !== true) {
-  throw new Error('Offline 9/10 arithmetic, comment, post and notification benchmarks must all pass before proof creation: ' +
+  throw new Error('Offline 10/10 arithmetic and post plus 100/100 comment and notification benchmarks must all pass before proof creation: ' +
     JSON.stringify(Object.fromEntries(Object.entries(benchmarks).map(([key, value]) =>
       [key, value?.failures ?? value?.allMeetTarget ?? null]))));
 }
