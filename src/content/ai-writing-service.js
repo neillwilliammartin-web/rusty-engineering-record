@@ -1446,12 +1446,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instruction: briefText(rawBrief.instruction, 120),
         voice: Array.isArray(rawBrief.voice) ? rawBrief.voice.slice(0, 1).map(item => briefText(item, 64)) : [],
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)),
-        ...(Array.isArray(compactBrief.research) && compactBrief.research.length
-          ? { research: compactBrief.research.slice(0, 1).map(item => ({
+        ...(researchItems.length
+          ? { research: researchItems.slice(0, 1).map(item => ({
               title: briefText(item?.title, 48), summary: briefText(item?.summary, 36)
-            })) } : {}),
-        ...(Array.isArray(compactBrief.successfulExamples) && compactBrief.successfulExamples.length
-          ? { successfulExamples: compactBrief.successfulExamples.slice(0, 1) } : {}),
+            })).filter(item => item.title || item.summary) } : {}),
+        ...(compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 56).length
+          ? { successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 56) } : {}),
         ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
         ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
           ? { recentHistory: compactBrief.recentHistory.slice(0, 2) } : {}),
