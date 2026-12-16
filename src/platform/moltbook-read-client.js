@@ -42,6 +42,33 @@ function redactPlatformText(value, apiKey, maxLength = 400) {
   return safe.slice(0, maxLength) || null;
 }
 
+const SAFE_TRANSPORT_CODES = new Set([
+  'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED',
+  'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'ABORT_ERR',
+  'ERR_TLS_CERT_ALTNAME_INVALID', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+]);
+
+function transportDiagnostics(error) {
+  const cause = error?.cause && typeof error.cause === 'object' ? error.cause : null;
+  const rawCode = String(cause?.code ?? error?.code ?? '').toUpperCase();
+  const code = SAFE_TRANSPORT_CODES.has(rawCode) ? rawCode : null;
+  const knownNames = new Set(['Error', 'TypeError', 'AbortError', 'TimeoutError', 'NetworkError']);
+  const name = knownNames.has(error?.name) ? error.name : 'OtherError';
+  const causeName = cause
+    ? knownNames.has(cause.name) ? cause.name : 'OtherError'
+    : null;
+  const category = code === 'EAI_AGAIN' || code === 'ENOTFOUND' ? 'dns'
+    : code === 'ECONNRESET' || code === 'EPIPE' || code === 'UND_ERR_SOCKET' ? 'connection-reset'
+      : code === 'ECONNREFUSED' ? 'connection-refused'
+        : code === 'EHOSTUNREACH' || code === 'ENETUNREACH' ? 'network-unreachable'
+          : code?.startsWith('ERR_TLS') || code?.startsWith('CERT_') || code?.startsWith('UNABLE_') ? 'tls'
+            : code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'UND_ERR_HEADERS_TIMEOUT' ||
+              name === 'TimeoutError' || name === 'AbortError' ? 'timeout'
+              : 'unclassified';
+  return { transportErrorName: name, transportCauseName: causeName, transportErrorCode: code, transportErrorCategory: category };
+}
+
 function classifyHttpFailure(status, details = {}) {
   if (status === 401) return 'authentication';
   if (status === 403) {
@@ -101,7 +128,11 @@ export class MoltbookReadError extends Error {
     responseBodyKind = null,
     responsePreview = null,
     retryAttempts = 0,
-    fallbackHostTried = false
+    fallbackHostTried = false,
+    transportErrorName = null,
+    transportCauseName = null,
+    transportErrorCode = null,
+    transportErrorCategory = null
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -116,6 +147,10 @@ export class MoltbookReadError extends Error {
     this.responsePreview = responsePreview;
     this.retryAttempts = retryAttempts;
     this.fallbackHostTried = fallbackHostTried;
+    this.transportErrorName = transportErrorName;
+    this.transportCauseName = transportCauseName;
+    this.transportErrorCode = transportErrorCode;
+    this.transportErrorCategory = transportErrorCategory;
   }
 }
 
@@ -188,7 +223,8 @@ export function createMoltbookReadClient({
             fallbackHostTried
           });
         }
-        const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+        const transport = transportDiagnostics(error);
+        const timedOut = transport.transportErrorCategory === 'timeout';
         // GET is idempotent: retry transient connection failures and timeouts.
         // Redirects and HTTP denials are not retried; writes use a separate client.
         // Keep every authenticated read on Moltbook's canonical www hostname.
@@ -206,7 +242,8 @@ export function createMoltbookReadClient({
             failureCategory: timedOut ? 'timeout' : 'network',
             endpoint: url.pathname,
             retryAttempts,
-            fallbackHostTried
+            fallbackHostTried,
+            ...transport
           }
         );
       }
