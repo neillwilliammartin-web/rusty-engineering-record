@@ -349,7 +349,10 @@ export function createMoltbookReadClient({
           continue;
         }
         throw new MoltbookReadError(timedOut ? 'Public Moltbook post page read timed out.' : 'Public Moltbook post page could not be reached.',
-          { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts });
+          { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname, retryAttempts,
+            transportErrorName: safeTransportErrorName(error?.name),
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorHint: classifyTransportErrorHint(error) });
       }
     }
     if (response.status >= 300 && response.status < 400) throw new MoltbookReadError(
@@ -391,7 +394,10 @@ export function createMoltbookReadClient({
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       throw new MoltbookReadError(timedOut ? 'Public Moltbook profile page read timed out.'
         : 'Public Moltbook profile page could not be reached.', {
-        code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED'
+        code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
+        transportErrorName: safeTransportErrorName(error?.name),
+        transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+        transportErrorHint: classifyTransportErrorHint(error)
       });
     }
 
