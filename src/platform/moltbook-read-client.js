@@ -178,7 +178,16 @@ export function createMoltbookReadClient({
     let response;
     let requestUrl = url;
     let retryAttempts = 0;
+    let hostRetryAttempts = 0;
     let fallbackHostTried = false;
+    const switchToPublicFallback = () => {
+      if (authenticated || fallbackHostTried) return false;
+      requestUrl = new URL(url.href);
+      requestUrl.hostname = 'moltbook.com';
+      fallbackHostTried = true;
+      hostRetryAttempts = 0;
+      return true;
+    };
     for (;;) {
       try {
         response = await fetchMoltbookApi(fetchImpl, requestUrl, {
@@ -191,14 +200,18 @@ export function createMoltbookReadClient({
             'User-Agent': 'RustyMoltbookAgent/1.0'
           },
           signal: AbortSignal.timeout(timeoutMs)
-        });
+        }, { allowedHosts: authenticated ? ['www.moltbook.com'] : ['www.moltbook.com', 'moltbook.com'] });
         // GETs are idempotent. Retry only transient server failures as well as
         // transport failures; never retry 4xx denials or any public write.
-        if ([500, 502, 503, 504].includes(response?.status) && retryAttempts < connectionRetries) {
-          retryAttempts += 1;
-          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
-          if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-          continue;
+        if ([500, 502, 503, 504].includes(response?.status)) {
+          if (hostRetryAttempts < connectionRetries) {
+            hostRetryAttempts += 1;
+            retryAttempts += 1;
+            const delay = Math.min(2_000, retryDelayMs * (2 ** (hostRetryAttempts - 1)));
+            if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          if (switchToPublicFallback()) { retryAttempts += 1; continue; }
         }
         break;
       } catch (error) {
@@ -216,12 +229,14 @@ export function createMoltbookReadClient({
         // Redirects and HTTP denials are not retried; writes use a separate client.
         // Keep every authenticated read on Moltbook's canonical www hostname.
         // Never forward the bearer key to the bare hostname, even after a network failure.
-        if (retryAttempts < connectionRetries) {
+        if (hostRetryAttempts < connectionRetries) {
+          hostRetryAttempts += 1;
           retryAttempts += 1;
-          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (hostRetryAttempts - 1)));
           if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
+        if (switchToPublicFallback()) { retryAttempts += 1; continue; }
         throw new MoltbookReadError(
           timedOut ? 'Moltbook read timed out on the official host.' : 'Moltbook read could not connect to the official host.',
           {

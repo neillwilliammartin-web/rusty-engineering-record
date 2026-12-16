@@ -9,9 +9,9 @@ export class MoltbookRedirectError extends Error {
   }
 }
 
-function assertTrustedApiUrl(value) {
+function assertTrustedApiUrl(value, allowedHosts = TRUSTED_HOSTS) {
   const url = value instanceof URL ? value : new URL(value);
-  if (url.protocol !== 'https:' || !TRUSTED_HOSTS.has(url.hostname) ||
+  if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname) ||
       url.username || url.password || (url.port && url.port !== '443') || !url.pathname.startsWith('/api/v1/')) {
     throw new MoltbookRedirectError();
   }
@@ -24,13 +24,17 @@ function assertTrustedApiUrl(value) {
  * official hosts and API paths. POST requests follow only 307/308, which
  * preserve the original method and body.
  */
-export async function fetchMoltbookApi(fetchImpl, input, options = {}, { maxRedirects = 3 } = {}) {
+export async function fetchMoltbookApi(fetchImpl, input, options = {}, { maxRedirects = 3, allowedHosts = [...TRUSTED_HOSTS] } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetch implementation is required');
   if (!Number.isInteger(maxRedirects) || maxRedirects < 0 || maxRedirects > 5) {
     throw new TypeError('maxRedirects must be an integer from 0 to 5');
   }
 
-  let target = assertTrustedApiUrl(input);
+  const approvedHosts = new Set(allowedHosts);
+  if ([...approvedHosts].some(host => !TRUSTED_HOSTS.has(host) && host !== 'moltbook.com')) {
+    throw new TypeError('Only approved Moltbook hosts may be enabled');
+  }
+  let target = assertTrustedApiUrl(input, approvedHosts);
   const method = String(options.method ?? 'GET').toUpperCase();
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
@@ -44,7 +48,7 @@ export async function fetchMoltbookApi(fetchImpl, input, options = {}, { maxRedi
     }
 
     let next;
-    try { next = assertTrustedApiUrl(new URL(location, target)); }
+    try { next = assertTrustedApiUrl(new URL(location, target), approvedHosts); }
     catch { throw new MoltbookRedirectError(); }
     target = next;
   }
