@@ -4,6 +4,7 @@ import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const FALLBACK_WRITING_MODEL = '@cf/openai/gpt-oss-20b';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
@@ -936,8 +937,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
   }
 
-  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
+  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0, modelOverride = null } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
+    const activeModel = typeof modelOverride === 'string' && modelOverride.trim() ? modelOverride : model;
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
@@ -1228,7 +1230,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 1_800 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
-        repairAttempt: repairAttempt + 1 });
+        repairAttempt: repairAttempt + 1, modelOverride: activeModel });
       return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
@@ -1263,7 +1265,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: repairBrief,
         maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-        compactPrompt, repairAttempt: repairAttempt + 1
+        compactPrompt, repairAttempt: repairAttempt + 1, modelOverride: activeModel
       });
       return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason,
         firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
@@ -1512,6 +1514,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const now = clock.now();
     const jobId = `ai-writing:${purpose}:${crypto.randomUUID()}`;
     const callReservationEstimate = estimateWritingReservation({
+      model: activeModel,
       maxInputChars: Math.max(1, systemPrompt.length + userPrompt.length),
       maxOutputTokens: outputTokenLimit
     });
@@ -1548,24 +1551,31 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const reserved = reservation.reservation;
     let result;
     try {
-      result = await runAiWithTimeout(ai, model, {
+      result = await runAiWithTimeout(ai, activeModel, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        ...(model === DEFAULT_WRITING_MODEL
+        ...(activeModel === DEFAULT_WRITING_MODEL
           ? { max_completion_tokens: outputTokenLimit }
           : { max_tokens: outputTokenLimit }),
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
     } catch (error) {
-      const classified = await classifyProviderError(error, model);
+      const classified = await classifyProviderError(error, activeModel);
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-        await persistDailyAiQuotaLock(repository, clock.now(), model);
+        await persistDailyAiQuotaLock(repository, clock.now(), activeModel);
       }
       // The request may have consumed compute even if the response was lost.
       await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
+      if (activeModel === model && activeModel !== FALLBACK_WRITING_MODEL &&
+          classified.responseDiagnostics.failureClass === 'provider-error' &&
+          classified.responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted') {
+        return draft({ kind, purpose, subject, context, writingBrief, sourceText,
+          maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars,
+          compactPrompt, repairAttempt, modelOverride: FALLBACK_WRITING_MODEL });
+      }
       return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
@@ -1576,12 +1586,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       await persistDailyAiQuotaLock(repository, clock.now(), model);
     }
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
-    if (responseDiagnostics.failureClass === 'provider-error') return {
-      accepted: false,
-      reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
-        ? 'ai-daily-neuron-quota-exhausted' : 'ai-provider-error',
-      neurons: settled, responseDiagnostics
-    };
+    if (responseDiagnostics.failureClass === 'provider-error') {
+      if (activeModel === model && activeModel !== FALLBACK_WRITING_MODEL &&
+          responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted') {
+        return draft({ kind, purpose, subject, context, writingBrief, sourceText,
+          maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars,
+          compactPrompt, repairAttempt, modelOverride: FALLBACK_WRITING_MODEL });
+      }
+      return {
+        accepted: false,
+        reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
+          ? 'ai-daily-neuron-quota-exhausted' : 'ai-provider-error',
+        neurons: settled, responseDiagnostics
+      };
+    }
     if (responseDiagnostics.failureClass === 'refusal') return {
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
     };
@@ -1603,9 +1621,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       neurons: settled, responseDiagnostics
     };
     if (text === '[END]' && purpose === 'conversation-follow-up') return {
-      accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+      accepted: true, text, neurons: settled, usageVerified: measured !== null, model: activeModel,
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose })
+      aiWriting: createAiWritingProof({ model: activeModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose })
     };
     const wordCount = countMoltbookCommentWords(text);
     if (kind === 'post') {
@@ -1698,7 +1716,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled,
         wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
     }
-    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model: activeModel,
       ...(editorialReview ? { editorialReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
       aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
