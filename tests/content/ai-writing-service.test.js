@@ -340,6 +340,7 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
   assert.equal(result.responseDiagnostics.providerMessageClass, 'unclassified');
+  assert.match(result.responseDiagnostics.providerMessageFingerprint, /^[a-f0-9]{16}$/u);
   assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
@@ -409,7 +410,9 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   });
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
-  assert.equal(accepted.editorialReview, undefined);
+  assert.equal(accepted.editorialReview?.passed, true);
+  assert.ok(accepted.editorialReview?.total >= 7.5);
+  assert.ok(Object.values(accepted.editorialReview.scores).every(score => score >= 1));
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
