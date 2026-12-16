@@ -1621,7 +1621,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
+    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) ||
+      (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '+')) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   // "grabs away" is a bounded, source-grounded reduction cue from a live
   // challenge. It is accepted only with both grounded operands and a force
@@ -1688,7 +1689,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
-  const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
@@ -1772,9 +1772,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
     explicitCompoundProduct;
-  const symbolSupportsOperator = operatorSymbolBetweenEvidence(
-    challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
-  );
+  const sourceSymbolOperators = ['+', '-', '*', '/'].filter(symbol =>
+    operatorSymbolBetweenEvidence(challengeText, rawEvidence.operandA, rawEvidence.operandB, symbol));
+  const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
+    sourceSymbolOperators[0] === value.operator;
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
     return fail('operation-evidence-not-grounded');
   }
@@ -1789,7 +1790,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
+      symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
@@ -1923,6 +1925,17 @@ function cleanEvidenceText(value, maxLength = 140) {
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
+  if (symbol === '+') {
+    const rawLower = raw.toLocaleLowerCase('en-US');
+    const rawA = String(operandAEvidence ?? '');
+    const rawB = String(operandBEvidence ?? '');
+    const rawAStart = rawLower.indexOf(rawA.toLocaleLowerCase('en-US'));
+    const rawBStart = rawLower.indexOf(rawB.toLocaleLowerCase('en-US'), rawAStart + rawA.length);
+    if (rawAStart >= 0 && rawBStart > rawAStart) {
+      const exactBetween = raw.slice(rawAStart + rawA.length, rawBStart);
+      if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(exactBetween)) return true;
+    }
+  }
   const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
   const a = normalizeEvidence(operandAEvidence);
   const b = normalizeEvidence(operandBEvidence);
@@ -1964,7 +1977,13 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
         : symbol === '/' ? /[/÷]/u.test(between)
           : symbol === '-' ? /[-−–—]/u.test(between)
             : /[+＋]/u.test(between);
-      if (onlyUnits && symbolMatches) return true;
+      // Moltbook OCR can attach a real arithmetic symbol to a conjunction
+      // ("and+") while inserting unrelated hyphens into nearby words
+      // ("other-"). Accept only the explicit conjunction-plus form here;
+      // other symbols still need the intervening text to be units only.
+      const conjunctionSymbolMatches = symbol === '+' &&
+        /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between);
+      if ((onlyUnits && symbolMatches) || conjunctionSymbolMatches) return true;
     }
   }
   return false;

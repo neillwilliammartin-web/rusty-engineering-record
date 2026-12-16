@@ -3134,6 +3134,46 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(submissions, 0);
 });
 
+test('accepts a grounded and-plus symbol between noisy separate force operands', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
+  const interpretation = {
+    operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
+    aE: 'tHiRr T yY t wOo nEe-UtOnS',
+    bE: 'FoUrT EeN nOoTOnS',
+    // The model may quote the nearby question word rather than the symbol.
+    // The source-grounded and+ between these exact operands is authoritative.
+    opE: 'total',
+    qE: 'hOw^ mUcH ToTaL fOrCe?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-grounded-and-plus-force',
+    clock: () => Date.parse('2026-12-16T07:16:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'and-plus-force-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_grounded_and_plus_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T07:30:00.000Z'
+  } } }, { actionId: 'offline-grounded-and-plus-force', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '46.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
