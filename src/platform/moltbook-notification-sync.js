@@ -1685,19 +1685,28 @@ export function createMoltbookNotificationSynchronizer({
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {
+        let pageCursorPersisted = true;
         if (typeof repository.setNotificationPageCursor === 'function') {
-          try { await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null); }
-          catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+          try {
+            await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null);
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            pageCursorPersisted = false;
+            summary.postsRemainingInPage = true;
+            summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
+            summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+          }
         }
-        }
-        if (typeof repository.setNotificationScanCursor === 'function') {
+        // The post-scan cursor is part of the same continuation checkpoint.
+        // Never clear it unless the inbox-page cursor has been durably saved.
+        if (pageCursorPersisted && typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(null); }
           catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
-        }
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.postsRemainingInPage = true;
+            summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
+            summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+          }
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered
