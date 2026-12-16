@@ -791,8 +791,8 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const heldPostJob = { ...postJob, state: 'held', reason: 'ai-post-ai-provider-error' };
   assert.equal(await f.repository.updateJob(heldPostJob), true);
   assert.equal((await f.database.prepare(
-    "SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id=?"
-  ).bind(linkedSlot.key).get()).state, 'held');
+    "SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='scheduled-post:2026-12-07:provocative-opinion'"
+  ).get()).state, 'held');
   const heldSlot = { ...slot, state: 'held' };
   assert.equal(await f.repository.updatePostSlot(heldSlot), true);
   assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='slot-1'").get()).state, 'held');
