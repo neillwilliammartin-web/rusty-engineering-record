@@ -1355,9 +1355,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
                 title: briefText(item?.title, 60), summary: briefText(item?.summary, 48)
               })).filter(item => item.title || item.summary) : [],
-              inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
+              inspiration: inspirationItems.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
-              })).filter(item => item.kind || item.guidance) : [],
+              })).filter(item => item.kind || item.guidance),
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
                 phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
               })).filter(item => item.phrase || item.meaning) : [],
@@ -1451,6 +1451,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? { research: researchItems.slice(0, 1).map(item => ({
               title: briefText(item?.title, 36), summary: briefText(item?.summary, 24)
             })).filter(item => item.title || item.summary) } : {}),
+        ...(inspirationItems.length
+          ? { inspiration: inspirationItems.slice(0, 1).map(item => ({
+              kind: briefText(item?.kind, 20), guidance: briefText(item?.guidance, 24)
+            })).filter(item => item.kind || item.guidance) } : {}),
         ...(compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48).length
           ? { successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48) } : {}),
         ...(inspirationItems.length
