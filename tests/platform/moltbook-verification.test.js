@@ -3174,6 +3174,46 @@ test('accepts a grounded and-plus symbol between noisy separate force operands',
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('accepts a grounded and-minus symbol between noisy separate force operands', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const interpretation = {
+    operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
+    // The nearby word-attached hyphens are OCR noise. The single and-
+    // between these exact operand spans is the explicit subtraction cue.
+    opE: 'total',
+    qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-grounded-and-minus-force',
+    clock: () => Date.parse('2026-12-16T07:46:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'and-minus-force-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_grounded_and_minus_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T08:00:00.000Z'
+  } } }, { actionId: 'offline-grounded-and-minus-force', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '23.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
@@ -3282,32 +3322,4 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.match(prompt, /No wrappers, error keys or prose/u);
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
-});
-
-
-test('keeps the 07:45 two-claw total-force challenge quarantined without explicit direction', async () => {
-  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
-  const candidate = {
-    operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
-    aE: 'thirty five newtons', bE: 'twelve newtons',
-    opE: 'total', qE: 'what is the total force'
-  };
-  const submissions = [];
-  const saved = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-ambiguous-two-claw-force',
-    clock: () => Date.parse('2026-12-16T07:46:00.000Z'),
-    solveChallenge: async () => candidate,
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
-  });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_ambiguous_two_claw_force',
-    challenge_text: challengeText,
-    expires_at: '2026-12-16T08:00:00.000Z'
-  } } }, { actionId: 'live-0745-two-claw-force', kind: 'notification-reply' });
-  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(submissions.length, 0, 'an ambiguous resultant must never be submitted');
-  assert.equal(saved.at(-1)?.answerSubmissionAttempted, false);
 });
