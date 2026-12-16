@@ -112,6 +112,20 @@ function safeHttpStatus(value) {
   return Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
 }
 
+function safeProviderMessageClass(value) {
+  const message = String(value ?? '').toLowerCase();
+  if (!message) return 'missing';
+  if (/capacity|busy|overload|temporarily unavailable|queue full/u.test(message)) return 'capacity';
+  if (/timeout|timed.?out|abort|deadline/u.test(message)) return 'timeout';
+  if (/connection|socket|network|fetch|dns|reset|unreachable/u.test(message)) return 'network';
+  if (/rate limit|too many requests/u.test(message)) return 'rate-limit';
+  if (/unauthori[sz]ed|forbidden|access denied|not entitled/u.test(message)) return 'access';
+  if (/model (?:was )?not found|no such model|model not available/u.test(message)) return 'model';
+  if (/invalid|unsupported|unexpected parameter/u.test(message)) return 'invalid-request';
+  if (/internal|upstream|server error/u.test(message)) return 'upstream';
+  return 'unclassified';
+}
+
 // Keep provider diagnostics useful without retaining prompts, raw output or secrets.
 function summarizeAiResponse(result, text) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
@@ -179,6 +193,7 @@ function summarizeAiResponse(result, text) {
     providerErrorName,
     providerHttpStatus,
     providerCauseCode,
+    providerMessageClass: safeProviderMessageClass(providerErrorObject?.message),
     finishReason,
     incompleteReason,
     status,
@@ -194,7 +209,7 @@ function markContentRejected(diagnostics) {
   return { ...diagnostics, failureClass: 'content-rejected', completionState: 'text-returned' };
 }
 
-function classifyProviderError(error) {
+function classifyProviderError(error, model = null) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const message = String(error?.message ?? '').toLowerCase();
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
@@ -230,6 +245,8 @@ function classifyProviderError(error) {
       providerErrorName,
       providerHttpStatus,
       providerCauseCode,
+      providerMessageClass: safeProviderMessageClass(error?.message),
+      providerModel: typeof model === 'string' ? model.slice(0, 120) : null,
       textReturned: false,
       textCharacters: 0,
       inputTokens: null,
@@ -1533,7 +1550,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
     } catch (error) {
-      const classified = classifyProviderError(error);
+      const classified = classifyProviderError(error, model);
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
         await persistDailyAiQuotaLock(repository, clock.now(), model);
       }
