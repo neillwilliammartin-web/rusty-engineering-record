@@ -109,6 +109,8 @@ function readbackErrorDetails(error) {
     errorCategory: safeReadbackDiagnostic(error?.failureCategory, 80),
     retryAttempts: Number.isInteger(error?.retryAttempts) ? error.retryAttempts : null,
     fallbackHostTried: error?.fallbackHostTried === true,
+    transportErrorName: safeReadbackDiagnostic(error?.transportErrorName, 48),
+    transportErrorCode: safeReadbackDiagnostic(error?.transportErrorCode, 48),
     platformError: safeReadbackDiagnostic(error?.platformError, 160),
     platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
     responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
