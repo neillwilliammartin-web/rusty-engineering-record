@@ -1008,7 +1008,7 @@ test('follow planning treats held follow jobs as outstanding and avoids duplicat
     workProfile: 'b'
   });
   assert.equal(result.followPlanning.status, 'checked', JSON.stringify(result.followPlanning));
-  assert.equal(result.followPlanning.candidatesEligible, 1);
+  assert.equal(result.followPlanning.candidatesEligible, 0, 'an existing held job must not be re-eligible for a new job');
   assert.equal(result.followPlanning.skipped.duplicateJob, 1);
   assert.equal(result.followPlanning.jobsQueued, 0);
   assert.equal(result.followJobsQueued, 0);
