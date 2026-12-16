@@ -156,7 +156,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_235);
-  assert.equal(verificationBudget.dailyLimit, 1_515);
+  assert.equal(verificationBudget.dailyLimit, 3_030);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
@@ -207,7 +207,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_515);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_030);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
