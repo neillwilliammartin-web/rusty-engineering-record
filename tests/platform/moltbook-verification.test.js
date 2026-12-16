@@ -337,7 +337,7 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
-test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+test('preflights a noisy total-force challenge with no direction before any model call', async () => {
   const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
   let solverCalls = 0;
   let submissions = 0;
@@ -2808,6 +2808,21 @@ test('holds separate claw magnitudes without a stated common direction', { timeo
   });
   assert.notEqual(replay.result.status, 'verified');
   assert.equal(replay.submissions.length, 0);
+});
+
+test('replays the exact 13:15 live force-multiplied-by-four challenge from its source evidence', { timeout: 15000 }, async () => {
+  const challenge = String.raw`A] lOoObSsTtEeR] cLlAaWw FfOoRrCcEe Is] tW/eNnTtYy fIiVVe] nEu-WwTtOoNs ^*^ fOoRrCe\\ mUlTiPlIiEeD] bY] fOoUr, wHaT] iIs] tHe] tOoTaLl? ~lOo.bSsTtEr hUh um`;
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 25, operandB: 4, operator: '*', confidence: 0.99,
+    aE: 'tW/eNnTtYy fIiVVe nEu-WwTtOoNs',
+    bE: 'fOoUr',
+    opE: 'mUlTiPlIiEeD] bY',
+    qE: 'wHaT] iIs] tHe] tOoTaLl'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.deepEqual(replay.submissions, [{
+    verification_code: replay.verificationCode, answer: '100.00'
+  }]);
 });
 
 test('replays the captured force multiplied by four lobsters', { timeout: 15000 }, async () => {
