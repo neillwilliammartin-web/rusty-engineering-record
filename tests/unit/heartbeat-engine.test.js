@@ -2989,8 +2989,102 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   }
 });
 
+test('a new GPT-OSS recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
+  const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-16T14:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-16').find(item => item.localTime === '12:00');
+  const held = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-ai-response-output-limited',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftAttemptCount: 0,
+      postDraftTechnicalRetryCount: 1,
+      postSlotRecoveryAttemptCount: 2
+    },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  let heldJobs = [held];
+  h.storage.listHeldJobs = async () => heldJobs;
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  let draftCalls = 0;
+  const writing = { async draftPost() {
+    draftCalls += 1;
+    return {
+      accepted: false,
+      reason: 'ai-response-output-limited',
+      responseDiagnostics: {
+        failureClass: 'output-limit',
+        responseShape: 'text',
+        completionState: 'incomplete',
+        finishReason: 'length',
+        textCharacters: 0
+      }
+    };
+  } };
+  const ports = {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  };
+  await engine.runHeartbeat({
+    runId: 'gpt-oss-versioned-post-recovery-first',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  const heldAfterAttempt = h.storage.jobs.find(item => item.id === held.id);
+  assert.equal(draftCalls, 1);
+  assert.equal(heldAfterAttempt.state, 'held');
+  assert.equal(heldAfterAttempt.idempotencyKey, held.idempotencyKey);
+  assert.equal(heldAfterAttempt.payload.postSlotRecoveryAttemptCount, 3);
+  assert.equal(heldAfterAttempt.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
+  assert.equal(heldAfterAttempt.payload.postDraftAttemptCount, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+
+  heldJobs = [heldAfterAttempt];
+  await engine.runHeartbeat({
+    runId: 'gpt-oss-versioned-post-recovery-no-repeat',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+  assert.equal(draftCalls, 1, 'the same recovery version cannot trigger another attempt');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+});
+
 test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
-  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const makeHeld = (id, payload) => createJob({
@@ -3008,7 +3102,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   });
   const withIntent = makeHeld('held-post-with-intent', {});
   const withDraft = makeHeld('held-post-with-draft', { postDraftId: 'saved-draft-123' });
-  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2 });
+  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
   const h = createHarness({ now });
   h.storage.intents.push(createPublicActionIntent({
     id: withIntent.id,
