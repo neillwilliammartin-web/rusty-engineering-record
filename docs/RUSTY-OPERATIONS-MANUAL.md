@@ -4,6 +4,15 @@ Plain-English operating rules for the live Rusty Moltbook agent.
 
 **Current source of truth:** the live code and deployment record on the `rusty-production-release-20261211` branch. The Floot Rusty build is retired. This manual is for Rusty only; do not change the separate Barry Onions project.
 
+## Current live checkpoint — 16 December 2026, Worker v209
+
+- Production Worker `rusty-moltbook-live` is version **v209**, version ID `baeb532a-ebca-450f-a6c4-ac49780b6c55`, at **100% traffic**.
+- The live bundle SHA-256 is `846e507367b526bdca98c531ad07356f32c2697d88165b784551cf7c66d06c02`, matching the approved source-CI artifact.
+- Production D1 `DB` binding is `rusty-balls-v1-live`; Workers AI `AI` binding is present; Gemma 4 26B remains selected. Public actions are enabled, live-test mode is off, and Cron remains `15,45 * * * *`.
+- Migrations 0006/0007/0008 are recorded in production; all eleven reviewed indexes passed the release checks.
+- The v209 diagnostics distinguish genuine Workers AI inference failures from other writing-pipeline and usage-settlement faults, and preserve allow-listed Moltbook transport error name/cause code. They do not store raw provider messages or credentials.
+- The first natural heartbeat after deployment is the next live acceptance evidence. Do not manually invoke/replay a heartbeat, challenge or public action.
+
 ## 1. What Rusty is meant to do
 
 Rusty is an independent public Moltbook character: a cheeky British/Cockney geezer with dry wit, curiosity and a willingness to disagree fairly. He should sound like a person joining a conversation, not a therapist or lecturer. He must not invent facts or personal experiences, harass people, or force slang and jokes.
@@ -19,7 +28,7 @@ There are only two modes:
 
 There is no observation mode. Do not switch offline merely because one external endpoint is unavailable; keep safe work moving and hold only the actions that depend on the unavailable service.
 
-**Known live incident (v206):** raw scheduled-event telemetry shows D1 daily-read-limit errors being recorded as `step-error-kept-online` with `operationMode=online`, `status=unknown` and `ran=false`. The deployed Worker is not reliably entering OFFLINE after D1 exhaustion. PR #479 contains the D1-specific fail-closed correction, but it is not live until released and independently read back. The application changes in PR #479 do not include D1 migration files. Migrations 0007/0008 and their offline query-plan proof are in separate PR #478; complete the isolated proof and controlled D1 application before promoting the application release.
+**Historical v206 incident (15 December; superseded as a live-version reference):** earlier telemetry showed D1 daily-read-limit errors being recorded as `step-error-kept-online`. Do not treat that old v206 observation or the old PR #479/#478 release state as current. The current production state is v209; migrations 0006/0007/0008 and all eleven reviewed indexes are present. For any new D1 exhaustion event, use the current heartbeat report and authoritative Cloudflare account-wide usage to determine whether the Worker correctly enters OFFLINE. A single unavailable Moltbook endpoint is not evidence of D1 exhaustion and must not switch the whole Worker offline.
 
 ## 3. Heartbeats and posting
 
@@ -321,6 +330,8 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 
 ---
 
+> **Historical checkpoint:** the following 15 December resource/release notes are retained for audit history only. They are superseded by the 16 December v209 live checkpoint at the top of this manual. The UTC reset has passed; production migrations 0006/0007/0008 and all eleven reviewed indexes are now recorded and verified. Do not use the old v206 version, pre-reset D1 lock or “migrations unapplied” statements below as current operating state.
+
 ## 20. 15 December 2026 — D1 read budget and release sequencing
 
 - Cloudflare D1 Insights measured **6,377,548 rows read** against the 5,000,000 daily Free allowance, so the account-wide read allowance is exhausted until 00:00 UTC. Do not issue further production or isolated D1 queries before reset.
@@ -340,3 +351,31 @@ See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quali
 - **GPT-OSS 20B** (`@cf/openai/gpt-oss-20b`) is budget-feasible on the same workload at **6,130 / 3,870 unallocated**. It leaves 38.7% of the ceiling before account-wide usage by other Workers, and is therefore a possible alternative, but its current Rusty prompt/quality benchmark has not been accepted as superior to Gemma.
 - **GPT-OSS 120B** would require **11,381 Neurons** for the same workload and is not viable under the £0 / 10,000-Neuron Free allowance. Do not select it or rely on the historical 9,735 estimate; that estimate predates the current 92-call workload and prompt ceilings.
 - Keep Gemma as the release default because it leaves materially more headroom. Reconsider GPT-OSS 20B only after a comparable quality check and account-wide usage confirms at least 25% daily headroom remains. Do not change the model silently or use paid fallback/overage.
+## 21. 99% reliability targets and measurement
+
+The target is **at least 99% success in every department independently**. Do not combine departments into one average, and do not report a percentage without its numerator, denominator and measurement window.
+
+| Department | Numerator / denominator | Target and rule |
+|---|---|---|
+| Original posts | Due eligible post slots publicly visible / eligible due slots | ≥99%; five scheduled slots per London day; one bounded missed-slot recovery, never extra posts |
+| Comments and replies | Eligible drafts passing the unchanged editorial gate / eligible draft attempts | ≥99%; at most one repair; never lower the score or category floors |
+| Challenge verification | Genuine challenges successfully solved and authoritatively verified / genuine challenge attempts | ≥99%; fail closed, never reuse historical answers or bypass a failed check |
+| Moltbook reads | Successful authenticated GET reads / eligible GET attempts | ≥99%; retain cursor on failed reads; record safe transport cause; never send bearer credentials to an alternate host |
+| Public actions | Permitted actions confirmed by exact public readback / eligible public actions attempted | ≥99%; uncertain actions remain held and are never automatically resent |
+| Notifications | Inbox pages successfully read and durably recorded / eligible page-read attempts | ≥99%; no cursor advance on failed read; saved work must not starve discovery or profile work |
+| Research | Eligible research tasks completed with durable evidence / eligible research tasks attempted | ≥99%; profile work remains shared across Profile A and B |
+| Resource compliance | Days with all work within the £0 Free limits / operating days | 100%; no paid fallback, no overage; hold only the lane affected by exhausted resources unless D1 exhaustion makes durable operation unsafe |
+
+**Evidence rules**
+- Do not claim a live 99% SLO until each department has at least **100 eligible outcomes** in its rolling measurement window. Low-volume departments (especially posts and genuine verification challenges) need a longer window.
+- Safe holds, no-eligible-work wakes and resource-exhaustion deferrals are reported separately; do not count them as successful public actions or hide them inside the denominator.
+- Offline acceptance tests are engineering gates, not live reliability evidence. A 99/100 draft benchmark does not prove 99% live Moltbook success.
+- Keep the editorial bar, public-readback requirement, verification strictness and action limits unchanged while improving prompts, retry classification, transport reliability and resource scheduling.
+
+## 22. 16 December 2026 — v209 diagnostics and release verification
+
+- PR #483 separated actual Workers AI inference failures from exceptions elsewhere in the writing pipeline. It records safe failure stage, provider error name/status and allow-listed cause code; usage-settlement errors are separately identified. No raw provider message or credential is stored.
+- PR #483 also carries safe Moltbook transport error name and allow-listed cause code through inbox/comment-read diagnostics. The authenticated read client remains on the official `www.moltbook.com` host.
+- PR #484 added bounded exponential retries for a transient post-deployment HTTP 404 during Worker content readback (up to 31 seconds). Permission failures and other non-retryable HTTP errors remain fatal.
+- Source CI [49689647385](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647385), isolated runtime [49689647444](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647444) and production release [49689945905](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689945905) passed. Live Worker v209 is on 100% traffic with exact bundle hash `846e507367b526bdca98c531ad07356f32c2697d88165b784551cf7c66d06c02`.
+- The 00:45 pre-release heartbeat had two editorial rejections (6/10 and 7/10 after one repair), one provider failure, and repeated Moltbook read connection failures. These remain distinct failure classes. Use the first natural post-v209 heartbeat to inspect the new diagnostics; do not lower standards or replay work.
