@@ -1332,25 +1332,21 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
 function isUnanswerableTotalForceDirection(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
-  if (physicalDimension(raw) !== 'force' ||
-      !source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
+  if (!source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
 
-  // Explicitly stated removal/reduction is a scalar-change instruction. A
+  // A clearly stated removal/reduction is a scalar-change instruction. A
   // bare "adds", "and+", "and-" or "total force" does not establish vector
   // direction for two separately named claw forces.
   const explicitScalarReduction =
     /(?:grabs?away|takenaway|reduces?(?:the)?forceby|reducedby|decreases?(?:the)?forceby|decreasedby|subtracts?|subtracted|subtracting|minus|loses?|lost|losing)/u.test(source);
   if (explicitScalarReduction) return false;
-  // An explicit two-claw/multiplier instruction is a scalar scaling operation,
-  // not a sum of two independently directed forces.
-  if (/(?:usestwoclaw|twoclaw|multipliesby|factorof)/u.test(source)) return false;
 
   const clawMentions = (raw.match(/claw/giu) ?? []).length;
   const normalized = normalizedTextWithOffsets(raw).normalized;
-  // OCR frequently distorts Newtons ("newotons", "neutoons"). Count bounded
-  // Newton-like tokens rather than requiring one exact canonical spelling.
-  const forceUnitMentions = [...normalized.matchAll(/n[a-z]{1,5}t[a-z]{0,3}n[a-z]*/gu)].length;
+  const forceUnitMentions = normalized.split(/[^a-z]+/u)
+    .filter(token => canonicalUnitWord(token) === 'newton' ||
+      /^n[a-z]{1,6}t[a-z]{0,3}n[a-z]*$/u.test(token)).length;
   const explicitTorque = operationCueMatches(/forcedistance/u, raw) &&
     containsNoisyTerm(raw, ['torque']);
   return !explicitTorque && (clawMentions >= 2 || forceUnitMentions >= 2);
