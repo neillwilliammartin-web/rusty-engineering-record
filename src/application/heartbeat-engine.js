@@ -554,8 +554,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Recover held scheduled posts once within the same-day cooldown or the
-  // immediately following London day (strictly under 24 hours old). The
+  // Recover held scheduled posts up to twice within the six-hour same-day window
+  // or the immediately following London day (strictly under 24 hours old). The
   // existing UTC daily cap still applies, so recovery never adds allowance.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
@@ -588,7 +588,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         hasDraftArtifact ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || recoveryAttempts !== 0 ||
+        !Number.isInteger(recoveryAttempts) || recoveryAttempts >= 2 ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
@@ -626,8 +626,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       continue;
     }
     if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
-    // One bounded same-day catch-up or one immediately-following-day recovery
-    // is safe only while its original slot remains within its explicit window.
+    // At most two bounded recovery attempts are safe while the original slot
+    // remains inside its explicit catch-up window.
     // The existing UTC daily post cap still applies before any public write.
 
     let savedIntent;
