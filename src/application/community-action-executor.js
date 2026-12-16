@@ -138,7 +138,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   // Only pass durable submission evidence; otherwise the client falls back to the original intent time.
   const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
   let readback;
-  try { readback = await communityActions.readback(intent, readbackSubmission); } catch (error) {
+  try { readback = await communityActions.readback(intent, readbackSubmission, { recovery: true }); } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           readback = null;
         }
