@@ -316,7 +316,7 @@ test('a seven-point draft fails and receives targeted 7.5/10 repair guidance', (
   const reasons = buildEditorialLessonReasons(review);
   assert.ok(reasons.includes('editorial-score-below-threshold'));
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /8\/10/u);
+  assert.match(instruction, /7\.5\/10/u);
 });
 test('writing example review rejects incomplete, fractional and mis-tiered score cards', () => {
   const gold = {
