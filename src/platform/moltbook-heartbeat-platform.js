@@ -288,8 +288,17 @@ function postRow(response) {
 
 function rowsOf(response, key) {
   const root = rootData(response);
-  const rows = root?.[key] ?? root?.data?.[key] ?? response?.[key];
-  return Array.isArray(rows) ? rows : null;
+  // Moltbook has returned both comments and recentComments for comment feeds,
+  // including under the profile agent object. Accept only known list fields.
+  const keys = key === 'comments' ? ['comments', 'recentComments'] : [key];
+  const candidates = [
+    ...keys.map(name => root?.[name]),
+    ...keys.map(name => root?.agent?.[name]),
+    ...keys.map(name => root?.data?.[name]),
+    ...keys.map(name => root?.data?.agent?.[name]),
+    ...keys.map(name => response?.[name])
+  ];
+  return candidates.find(Array.isArray) ?? null;
 }
 
 function flattenComments(rows) {

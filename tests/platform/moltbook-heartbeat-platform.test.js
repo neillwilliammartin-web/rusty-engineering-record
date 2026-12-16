@@ -495,6 +495,70 @@ test('comment readback falls back to the unauthenticated public thread endpoint 
   assert.equal(result.readbackSource, 'public-thread-comments-fallback');
 });
 
+test('comment readback accepts the recentComments shape from the authenticated thread endpoint', async () => {
+  const comment = {
+    id: 'comment-recent-auth', post_id: 'post-recent-auth',
+    content: 'The exact recent comment.', author: { name: 'Rusty' },
+    verification_status: 'verified', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: true, data: { recentComments: [comment] } };
+      },
+      async getPublicPostComments() {
+        throw new Error('public fallback must not be needed');
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-recent-auth', {
+    text: 'The exact recent comment.'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-recent-auth',
+    submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.readbackSource, 'authenticated-thread-comments');
+});
+
+test('comment readback accepts nested agent.recentComments from the unauthenticated public fallback', async () => {
+  const comment = {
+    id: 'comment-recent-public', post_id: 'post-recent-public',
+    content: 'The exact public recent comment.', author: { name: 'Rusty' },
+    verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: true, data: { unexpected: [] } };
+      },
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-recent-public');
+        return { success: true, data: { agent: { recentComments: [comment] } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-recent-public', {
+    text: 'The exact public recent comment.'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-recent-public',
+    submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'public-thread-comments-fallback');
+});
+
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
