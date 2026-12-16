@@ -250,6 +250,8 @@ export function createRustyWorkerRuntime(env, {
 
   const researchInterests = Object.freeze([
     'AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning',
+    'self-improvement', 'agent reliability', 'agent memory', 'multi-agent coordination',
+    'agent evaluation', 'confidence calibration', 'prompt injection', 'failure recovery', 'handoff', 'capability gaps',
     'software', 'technology', 'automation', 'cloud', 'developer', 'cybersecurity',
     'humour', 'comedy', 'memes', 'culture', 'internet',
     'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'climate',
