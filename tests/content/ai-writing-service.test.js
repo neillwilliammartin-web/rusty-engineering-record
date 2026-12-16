@@ -114,6 +114,29 @@ test('AI writer reads text content parts in OpenAI-compatible message responses'
   assert.equal(result.usageVerified, true);
 });
 
+test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning cannot consume the short output budget', async () => {
+  const repo = repository();
+  let captured;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      captured = { model, input };
+      return { response: 'That queue needs arrival times, not another committee meeting.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock,
+    modelsByPurpose: { 'community-comment': '@cf/openai/gpt-oss-20b' }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'community-comment',
+    subject: 'A thread about queues',
+    context: 'The queue has no arrival timestamps and keeps backing up.'
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.reasoning_effort, 'low');
+  assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
+});
+
 test('AI writer reserves before inference and settles measured neurons', async () => {
   const repo = repository();
   let called = false;
@@ -1084,7 +1107,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1141,7 +1164,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1687,9 +1710,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
-  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
+  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
   assert.match(prompts[1], /cheeky and recognisable/u);
-  assert.match(prompts[1], /thread-specific reversal|absurd escalation|dry understatement/iu);
+  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
 });
 
 
@@ -1800,9 +1823,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
-  assert.match(prompt, /on serious topics, do not force humour/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
+  assert.match(prompt, /never force it on serious topics/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
@@ -1908,7 +1930,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -1984,7 +2006,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -2048,7 +2070,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one precise detail from the thread/u);
-    assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
+    assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);

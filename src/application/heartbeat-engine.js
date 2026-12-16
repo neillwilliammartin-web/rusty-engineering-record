@@ -2,7 +2,7 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
-import { canPublishPost } from '../domain/post-slots.js';
+import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource-ledger.js';
 import { getLondonDate } from '../domain/time.js';
@@ -516,6 +516,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
     ...queued,
     payload: {
       ...payload,
+      postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
       postSlotRecoveryPending: true,
       postSlotRecoveryReadyAt: now,
       postSlotRecoveryAttemptCount: 1
@@ -582,13 +583,17 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
     const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
       typeof payload.text === 'string' || typeof payload.content === 'string';
+    const modelRevisionRecovery = candidate?.reason === 'ai-post-ai-response-output-limited' &&
+      recoveryAttempts === 2 &&
+      payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
+      draftAttempts === 0 && technicalRetries <= 1;
     if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
         !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
         hasDraftArtifact ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || recoveryAttempts >= 2 ||
+        !Number.isInteger(recoveryAttempts) || (recoveryAttempts >= 2 && !modelRevisionRecovery) ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
@@ -652,6 +657,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       ...transitioned,
       payload: {
         ...payload,
+        postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
         postSlotRecoveryAttemptCount: recoveryAttempts + 1,
         postSlotRecoveryPending: true,
         postSlotRecoveryAttemptedAt: now

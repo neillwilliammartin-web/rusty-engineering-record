@@ -198,7 +198,13 @@ const variedComments = [
   const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
   assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
   assert.equal(calls.length, 83);
-  assert.ok(calls.every(call => call.input.reasoning_effort === undefined));
+  const writingCalls = calls.filter(call =>
+    call.input.max_tokens !== 384 &&
+    !/Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
+  assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
+  assert.ok(gptOssWritingCalls.every(call => call.input.reasoning_effort === 'low'),
+    JSON.stringify(gptOssWritingCalls.map(call => ({ model: call.model, max_tokens: call.input.max_tokens, reasoning_effort: call.input.reasoning_effort }))));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);

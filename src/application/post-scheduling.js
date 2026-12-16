@@ -1,5 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
-import { createDailyPostSlots } from '../domain/post-slots.js';
+import { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { getLondonDate } from '../domain/time.js';
 
 export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at } = {}) {
@@ -163,7 +163,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       sourceId: slot.key,
       payload: {
         postSlotName: slot.name,
-        postSlotKey: slot.key
+        postSlotKey: slot.key,
+        postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION
       },
       scheduledAt: slot.scheduledAtUtc,
       createdAt: now
