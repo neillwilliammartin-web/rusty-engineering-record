@@ -700,3 +700,15 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - **Exact-head CI pending:** the latest candidate branch head is f0f446c84f5af04e85ed9616b3aad8584249aa99. The earlier source-CI failure on 5eaa880 was the workflow-parity guard; that parity mismatch is now corrected and the new D1 budget gate added. Fresh exact-head CI results must pass before any merge or isolated deployment.
 - **Production migration decision unchanged:** the conservative total 0007/0008 index-entry estimate is 62,473. With a 11,145-row natural-write allowance based on 15 December production use and 1,591 current-day isolated writes, applying both sets today would project 75,209 writes, above the 75,000 ceiling. Apply 0007 and 0008 on separate UTC days; do not trade away the 25% reserve.
 - **00:15 NO-GO:** no production DDL or migration record has been applied; no Worker promotion, heartbeat replay, challenge replay, AI inference or public Moltbook action has occurred. Production remains Worker v206 / 100% traffic / Cron 15,45 * * * *.
+
+
+## 16 December 2026 — exact candidate CI completed (00:16 UTC)
+
+- **Validated candidate SHA:** e96ecdf7b9b69bb92cd870e0eedecaad31d96486.
+- **Rusty Source CI:** run 49681549743 passed **1,292/1,292 tests**, zero failures. The exact-SHA offline proof passed arithmetic 10/10, original posts 10/10, comment drafts 99/100 and notification replies 99/100, with zero Cloudflare resource use. Production and isolated Wrangler dry-runs, repeat-build reproducibility, candidate archive equality, prebuilt dry-run upload and artifact packaging all passed.
+- **Fast PR feedback:** run 49681549761 passed.
+- **Offline verification regression:** run 49681549755 passed, including all 45 archived challenge patterns through both independent safety checks.
+- **Exact candidate artifact:** run 49681549743, artifact 16946561559, named rusty-production-candidate-e96ecdf7b9b69bb92cd870e0eedecaad31d96486. Uploaded ZIP SHA-256: 2b4ea6f42c961215c160f925a660bc9ea09987e707a293dd6d5652e2ec6e38ae. Reproducible candidate-bundle.tar SHA-256: 065c25bb873b37f211464033a974570b860fb1ad07fcc94113a2171b0f8a3807.
+- The workflow parity correction is confirmed: the candidate release workflow and main workflow are byte-identical. The new production D1 migration/index gate and account-wide Free reserve gate are present in both.
+- **No production promotion:** the candidate passed source validation, but production 0007/0008 migration records and indexes are not yet applied; the isolated fresh-isolate restart/persistence workflow has not been run for this candidate. The D1 write budget also does not safely accommodate both production migration sets today when the 11,145-row natural-work allowance and 1,591 current-day isolated writes are reserved. Do not merge or deploy this candidate at 00:15.
+- Production remains Worker v206, version 63d52472-8e9b-4239-9dc0-a7d1e01289f5, 100% traffic, Cron 15,45 * * * *. No production DDL/migration, Worker deployment, public Moltbook action, heartbeat/challenge replay or AI inference was performed.
