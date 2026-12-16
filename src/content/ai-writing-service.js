@@ -1322,7 +1322,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
               ...(Array.isArray(compactBriefSource.writingFeedbackRules) ? { writingFeedbackRules: compactBriefSource.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 64)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
-              recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
+              recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 120),
                 category: briefText(item?.category ?? item?.topicKey, 16),
                 jokeMechanism: briefText(item?.jokeMechanism, 16)
@@ -1448,7 +1448,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)),
         ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
         ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
-          ? { recentHistory: compactBrief.recentHistory.slice(0, 1) } : {}),
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 4) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {})
       };
       compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
