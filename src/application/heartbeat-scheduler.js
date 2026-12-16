@@ -430,6 +430,7 @@ export async function runScheduledHeartbeatStep({
         initialThreadsChecked: Number(result.research?.initialThreadsChecked ?? 0),
         initialCommentsQueued: Number(result.research?.initialCommentsQueued ?? 0),
         initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
+        initialCommentsDraftFailures: Number(result.research?.initialCommentsDraftFailures ?? 0),
         feedItemsFound: Number(result.research?.feedItemsFound ?? 0),
         feedScans: Number(result.research?.feedScans?.length ?? 0),
         followJobsQueued: Number(result.research?.followJobsQueued ?? 0),
