@@ -748,8 +748,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           authorName: input.notification?.authorName ?? null,
           postId: input.currentPostId ?? null,
           receivedAt: input.notification?.receivedAt ?? null
-        },
-        sharedCreativeContext: creativeContextForWriting
+        }
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 256,
