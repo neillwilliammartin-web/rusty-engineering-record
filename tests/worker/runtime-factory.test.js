@@ -89,7 +89,7 @@ test('notification editorial-score feedback matches the 8/10 threshold', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
   assert.ok(rules.some(rule => rule.includes('8/10')));
-  assert.equal(rules[0].includes('8/10'), false);
+  assert.equal(rules[0].includes('8/10'), true);
 });
 
 test('runtime builder requires the Moltbook key and account identity', () => {
