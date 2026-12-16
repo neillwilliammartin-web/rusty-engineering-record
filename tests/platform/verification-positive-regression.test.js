@@ -242,7 +242,7 @@ test('the captured live noisy centimetres-per-second challenge preserves matchin
   assert.equal(submissions[0].answer, '30.00');
 });
 
-test('the captured live two-claw force total rejects a solver that contradicts its explicit and-minus cue', async () => {
+test('the captured live two-claw force total is quarantined before a solver can guess its direction', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wHaT] Is^ tHe/ ToTaL- FoR|cE?';
   const parse = {
     operandA: 35,
@@ -268,12 +268,12 @@ test('the captured live two-claw force total rejects a solver that contradicts i
     expires_at: '2026-12-12T17:00:00.000Z'
   } } });
 
-  // The source contains one grounded minus symbol between the two quoted operands.
-  // The model's proposed plus contradicts it, so the independent parses must not publish.
-  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer is considered');
+  // Separate claw forces have no defined vector relationship, even when OCR
+  // contains an arithmetic-looking separator. Stop before spending solver calls.
+  assert.equal(solverCalls, 0);
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.equal(submissions, 0, 'contradictory addition must never be submitted');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(submissions, 0, 'an ambiguous vector total must never be submitted');
 });
 
 test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
