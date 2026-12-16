@@ -1108,7 +1108,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
-      assert.match(firstPrompt, /Make the turn unmistakable, not merely a dry observation/i);
+      assert.match(firstPrompt, /make the thread-specific comic turn visible/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
