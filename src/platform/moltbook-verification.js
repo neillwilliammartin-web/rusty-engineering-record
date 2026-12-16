@@ -1331,9 +1331,11 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
 
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
-  const question = deriveQuestionEvidence(challengeText);
+  // The final question is sometimes OCR-split or phrased as "how much total
+  // force?" rather than "what is the total force?". Ground the intent in the
+  // complete normalised source instead of depending on one question parser.
   if (physicalDimension(challengeText) !== 'force' ||
-      !question || !normalizeEvidence(question).includes('totalforce')) return false;
+      !source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   const rawChallenge = String(challengeText ?? '');
   // A plus glyph between two separately named claws is vector addition, not
