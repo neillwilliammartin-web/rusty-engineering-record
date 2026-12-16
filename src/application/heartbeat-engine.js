@@ -422,13 +422,15 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
-  } else if (outcomeSaved && publicReadback === 'unavailable' && submissionWasVerified) {
-    // Keep an accepted, challenge-passed submission complete while readback
-    // is unavailable. Future heartbeats may reconcile visibility, but never
-    // turn a read-only outage into a block on unrelated public actions.
-    updated = transitionJob(running, 'completed', {
-      reason: 'submission-accepted-verification-passed-readback-pending',
-      nextAttemptAt
+  } else if (outcomeSaved && submissionWasVerified && resolution.state !== 'visible') {
+    // Keep the accepted public action out of the held lane. A low-priority
+    // deferred pass performs readback only; after the bounded checks, close
+    // the local job while retaining public visibility as unconfirmed.
+    updated = transitionJob(running, hasMoreChecks ? 'deferred' : 'completed', {
+      reason: hasMoreChecks
+        ? 'submission-accepted-verification-passed-readback-pending'
+        : 'submission-accepted-public-visibility-unconfirmed',
+      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null
     });
   } else {
     const reason = hasMoreChecks
@@ -2120,11 +2122,11 @@ export async function runHeartbeat(input, ports) {
     // enough to finish the submission job. Keep public visibility explicitly
     // unconfirmed and reconcile it read-only; a failed profile/thread GET must
     // not park this post/comment or block unrelated public work.
-    if (publicReadback === 'unavailable' && acceptedAndVerified) state = 'completed';
+    if (acceptedAndVerified) state = 'deferred';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
     reason: captureDeferredJob ? captureDeferredJob.reason :
-      (state === 'completed' && resolution.state === 'uncertain'
+      (state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
         ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
