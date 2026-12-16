@@ -32,7 +32,34 @@ function publicReadbackState(readback) {
   return readback.visible ? 'visible' : 'not-visible';
 }
 
-function submissionEvidenceOf(submission, observedAt = null) {
+const SAFE_COMMUNITY_ACTION_ERROR_NAMES = new Set([
+  'MoltbookCommunityActionError', 'TimeoutError', 'AbortError', 'TypeError', 'Error'
+]);
+const SAFE_COMMUNITY_ACTION_ERROR_CODES = new Set([
+  'PUBLIC_ACTIONS_DISABLED', 'HOST_BLOCKED', 'REDIRECT_REJECTED', 'CONNECTION_FAILED',
+  'TIMEOUT', 'RESPONSE_TOO_LARGE', 'SERVER_OUTCOME_UNKNOWN', 'SUCCESS_NOT_CONFIRMED',
+  'WRITE_FAILED'
+]);
+const SAFE_COMMUNITY_ACTION_CAUSE_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN',
+  'ENETUNREACH', 'EHOSTUNREACH', 'ECONNABORTED', 'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'
+]);
+
+function safeCommunityActionError(error) {
+  if (!error || typeof error !== 'object') return null;
+  const evidence = {
+    name: SAFE_COMMUNITY_ACTION_ERROR_NAMES.has(error.name) ? error.name : 'Error'
+  };
+  if (SAFE_COMMUNITY_ACTION_ERROR_CODES.has(error.code)) evidence.code = error.code;
+  if (SAFE_COMMUNITY_ACTION_CAUSE_CODES.has(error.cause?.code)) evidence.causeCode = error.cause.code;
+  if (Number.isInteger(error.status) && error.status >= 100 && error.status <= 599) {
+    evidence.httpStatus = error.status;
+  }
+  return evidence;
+}
+
+function submissionEvidenceOf(submission, observedAt = null, transportError = null) {
   const result = submission?.result?.data ?? submission?.result ?? {};
   const comment = result?.comment ?? result?.data?.comment ?? null;
   const post = result?.post ?? result?.data?.post ?? null;
@@ -62,7 +89,8 @@ function submissionEvidenceOf(submission, observedAt = null) {
     ...(Number.isInteger(submission?.verificationAttemptCount)
       ? { verificationAttemptCount: submission.verificationAttemptCount } : {}),
     ...(submittedAt ? { submittedAt: new Date(Date.parse(submittedAt)).toISOString() } : {}),
-    ...(remoteId ? { remoteId } : {})
+    ...(remoteId ? { remoteId } : {}),
+    ...(transportError ? { transportError: safeCommunityActionError(transportError) } : {})
   };
 }
 
@@ -328,14 +356,18 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let transportOutcome;
   let submitResponse = null;
+  let submitError = null;
   try {
     submitResponse = await communityActions.submit(intent);
     transportOutcome = submitResponse?.accepted === true ? 'accepted'
       : submitResponse?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
+    submitError = error;
     transportOutcome = error?.code === 'PUBLIC_ACTIONS_DISABLED' ? 'disabled'
-      : error?.notSent === true ? 'not-sent' : 'timeout';
+      : error?.notSent === true ? 'not-sent'
+        : error?.code === 'TIMEOUT' || ['TimeoutError', 'AbortError'].includes(error?.name)
+          ? 'timeout' : 'unknown-before-recovery';
   }
 
   let readback = null;
@@ -425,7 +457,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       publicReadback,
       resolution,
       publicReadbackEvidence: readback,
-      submissionEvidence: submissionEvidenceOf(submitResponse, observedAt)
+      submissionEvidence: submissionEvidenceOf(submitResponse, observedAt, submitError)
     });
   } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
