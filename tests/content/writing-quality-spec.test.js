@@ -16,7 +16,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -40,7 +40,7 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
 test('editorial rubric enforces every category minimum and the 7.5-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -61,7 +61,7 @@ test('editorial rubric enforces every category minimum and the 7.5-out-of-ten th
 });
 
 
-test('short Rusty comments must meet the 7/10 threshold with a distinctively witty or argumentative angle', () => {
+test('short Rusty comments must meet the 8/10 threshold with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
@@ -71,20 +71,20 @@ test('short Rusty comments must meet the 7/10 threshold with a distinctively wit
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Thanks for sharing. This is worth thinking about.');
   assert.equal(bland.passed, false);
-  assert.ok(bland.total < 7);
+  assert.ok(bland.total < 8);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
-test('a 7.5-point draft passes with half-point personality credit and every category floor intact', () => {
+test('a 7.5-point draft is rejected below the 8/10 floor despite every category floor', () => {
   const review = scoreMoltbookEditorialDraft(
     'I disagree with adding another job to the queue; one clear owner and a proper handover would be better.'
   );
   assert.equal(review.scores.personality, 1.5);
   assert.equal(review.total, 7.5);
-  assert.equal(review.passed, true);
-  assert.equal(review.tier, 'silver');
+  assert.equal(review.passed, false);
+  assert.equal(review.tier, 'rejected');
   assert.ok(Object.values(review.scores).every(score => score >= 1));
-  assert.deepEqual(buildEditorialLessonReasons(review), []);
+  assert.ok(buildEditorialLessonReasons(review).includes('editorial-score-below-threshold'));
 });
 
 test('because-led wording alone does not earn full reader-value credit', () => {
@@ -321,13 +321,13 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft passes at the reduced 7/10 floor without lowering category minimums', () => {
+test('a seven-point draft is rejected below the 8/10 floor without lowering category minimums', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
-  assert.equal(review.passed, true);
-  assert.equal(review.tier, 'silver');
+  assert.equal(review.passed, false);
+  assert.equal(review.tier, 'rejected');
   assert.ok(Object.values(review.scores).every(score => score >= 1));
-  assert.deepEqual(buildEditorialLessonReasons(review), []);
+  assert.ok(buildEditorialLessonReasons(review).includes('editorial-score-below-threshold'));
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {
