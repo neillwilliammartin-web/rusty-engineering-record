@@ -519,7 +519,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
     .test(normalizedSource);
   const explicitForceDelta = forceDimension && asksResultingForce && (
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\w+more)/u, source) ||
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|(?:add(?:s|ed|ing)?|ad(?:s|ed|ing)?)|ads?\w+more)/u, source) ||
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, source)
   );
@@ -1343,7 +1343,7 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   if (/(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(gap)) operators.push('-');
   // A plus sign still means vector addition and needs a stated common direction.
   // An explicit minus sign states scalar subtraction, so it is independently sufficient.
-  return operators.length === 1 && operators[0] === '-';
+  return operators.length === 1 ? operators[0] : null;
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
