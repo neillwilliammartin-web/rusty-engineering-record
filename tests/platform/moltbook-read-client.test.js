@@ -509,6 +509,7 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     assert.equal(error.fallbackHostTried, false);
     assert.equal(error.transportErrorName, 'typeerror');
     assert.equal(error.transportErrorCode, 'ECONNRESET');
+    assert.equal(error.transportErrorHint, 'connection-reset');
     assert.doesNotMatch(error.message, /secret|temporary network failure/u);
     return true;
   });
