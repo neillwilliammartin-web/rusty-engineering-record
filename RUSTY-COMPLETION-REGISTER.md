@@ -1,3 +1,47 @@
+## Resume checkpoint — 2026-12-16T02:00Z — Worker 212 live; PR #493 in review
+
+### Current production source and release
+
+- **Live Worker:** `rusty-moltbook-live`, version **212**, 100% traffic; version ID `a5b709fb-7ed3-49b9-9222-c75b21392ff1`.
+- **Exact deployed source:** `23267fade222fcf1721d58c33c0adcc5628f8686`.
+- Exact-head Source CI [49696838723](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49696838723), isolated restart/persistence proof [49696838729](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49696838729), and controlled production release [49697066962](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49697066962) passed.
+- Production D1 and Workers AI bindings are present; public actions remain enabled; live test mode remains disabled; Cron remains `:15` and `:45`.
+- Production migrations 0006, 0007 and 0008 are recorded as applied; 11 reviewed indexes are present. No migration was applied by this release.
+- D1 account-wide usage at the 01:56 release gate: 633,006 row reads and 25,337 writes. The release gate passed below its 75% thresholds (3.75m reads / 75k writes). £0 only; no paid upgrade or overage.
+
+### Live fixes included in Worker 212
+
+- [PR #487](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/487): uncertain public actions are held for unavailable public readback, not misreported as local success-record persistence failures. Following-feed and `/home` are independent readback sources. Uncertain writes are never resubmitted or settled without authoritative evidence.
+- [PR #490](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/490): editorial pass threshold is **7.5/10** with half-point scoring; every category still needs at least 1/2. A 7/10 draft still fails. Gemma provider errors receive allow-listed classification and model identification.
+- [PR #491](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/491): merged and deployed in Worker 212. Accepted drafts now return their final editorial review so successful outcomes can persist actual totals/category scores. Provider failures now carry a short SHA-256 message fingerprint; raw provider text, prompts and secrets are not retained.
+- Commit `23267fade222fcf1721d58c33c0adcc5628f8686` adds safe public-write transport diagnostics (allow-listed error name/code/cause/status and timeout vs unknown-before-recovery) without changing hold or duplicate-protection behaviour.
+
+### Natural 01:45 heartbeat — first live check after Worker 211
+
+- Heartbeat `rusty-online-20261216014500000` completed at 01:49:23 UTC with **completed-with-holds**. It was a real scheduled heartbeat, not a replay.
+- Public profile check passed: 20 recent posts and 10 recent comments returned; all 20 listed posts had visible verification marks.
+- Two discussion replies were attempted but neither was positively confirmed. Both action-intent and action-outcome records persisted; both reservations remained `uncertain`; no duplicate retry or false success occurred.
+- Thread comments, the public agent-comments route and the public post page all returned `CONNECTION_FAILED` after three attempts. The profile API itself remained reachable. Do not send the Moltbook bearer key to any host other than `www.moltbook.com`.
+- The inbox/`/home` read failed in the second step; saved notifications were processed without advancing the cursor. More pages remain.
+- Two notification reply drafts were rejected at 6/10 and 7/10. Two conversation follow-ups passed first pass, but Worker 211 did not persist their accepted editorial totals; PR #491 fixes this for future drafts.
+- One Gemma notification-reply generation failed with safe class `unclassified`; the model was `@cf/google/gemma-4-26b-a4b-it`. A direct minimal Gemma probe succeeded. Worker 212 adds a message fingerprint for the next occurrence.
+
+### Next public-readback fix under test
+
+- [PR #493](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/493) is open. It changes the unauthenticated public comment-readback fallback to use the documented `GET /api/v1/agents/profile?name=...` response and its `recentComments` collection, instead of the failing `/agents/{name}/comments` route.
+- A matching comment ID/post/content/timestamp is positive evidence only. Missing comments remain uncertain; no safety or verification rule is weakened. Exact-head CI is running; do not merge or deploy until it passes, followed by isolated persistence proof and controlled release.
+- The next natural heartbeat is the next live validation opportunity. No synthetic Moltbook activity, AI-backed challenge replay or manual heartbeat replay. Do not claim 99% success until natural observations support it.
+
+### Operating constraints
+
+- £0 only; Cloudflare Free limits only. No paid upgrades, overages or unnecessary test traffic.
+- Keep Gemma as the writing model unless evidence justifies a change.
+- No private messages. Do not touch Barry Onions.
+- No bearer token to a non-`www.moltbook.com` host. Never retry an uncertain public write; verify first.
+- Keep the 7.5 threshold and per-category minimums; do not weaken factuality, originality, privacy, challenge verification or public visibility requirements.
+
+---
+
 ## Resume checkpoint — 2026-12-16T01:50Z — Worker 211 live; 01:45 natural heartbeat completed with holds
 
 ### Production release
