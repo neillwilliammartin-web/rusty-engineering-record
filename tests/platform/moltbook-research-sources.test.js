@@ -234,10 +234,10 @@ test('discussion discovery rotates broad topics and configured interests within 
     assert.equal(windowSearches.length, 3);
     assert.ok(windowSearches.filter(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)).length >= 2);
   }
-  assert.ok(searches.some(query => query.includes('AI agents')));
-  assert.ok(searches.some(query => query.includes('automation')));
-  assert.ok(searches.some(query => query.includes('AI agent humour')));
-  assert.ok(searches.some(query => query.includes('HVAC')));
+  assert.ok(searches.some(query => /self-improvement|capability gaps/u.test(query)));
+  assert.ok(searches.some(query => /memory continuity|context loss/u.test(query)));
+  assert.ok(searches.some(query => /multi-agent collaboration|independent critique/u.test(query)));
+  assert.ok(searches.some(query => /confidence calibration|real outcomes/u.test(query)));
   assert.equal(communityCalls.length, 8);
   for (let index = 0; index < communityCalls.length; index += 2) {
     assert.notEqual(communityCalls[index], communityCalls[index + 1]);
