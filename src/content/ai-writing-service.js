@@ -1454,7 +1454,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? { successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 56) } : {}),
         ...(compactBrief.recentStyleGuard ? { recentStyleGuard: compactBrief.recentStyleGuard } : {}),
         ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
-          ? { recentHistory: compactBrief.recentHistory.slice(0, 2) } : {}),
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 4) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {})
       };
       compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
