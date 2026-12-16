@@ -425,14 +425,20 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
-  } else if (outcomeSaved && submissionWasVerified && resolution.state !== 'visible') {
-    // Reconcile accepted, verified writes with read-only checks; never hold them for GET failures.
+  } else if (outcomeSaved && hasMoreChecks) {
+    // Readback is observation, never a gate on the next public contribution.
+    // Whether the original POST was accepted or timed out, keep its idempotency
+    // reservation and schedule GET-only reconciliation; never resubmit it here.
     updated = recreateJob(running, {
-      state: hasMoreChecks ? 'deferred' : 'completed',
-      reason: hasMoreChecks
+      state: 'deferred',
+      reason: submissionWasVerified
         ? 'submission-accepted-verification-passed-readback-pending'
-        : 'submission-accepted-public-visibility-unconfirmed',
-      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null,
+        : publicReadback === 'visible-unverified'
+          ? 'public-comment-visible-verification-pending'
+          : publicReadback === 'not-visible'
+            ? 'public-readback-not-confirmed'
+            : 'public-readback-unavailable',
+      nextAttemptAt,
       payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
     });
   } else {
