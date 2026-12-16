@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, resolveAiModelAssignments } from '../../src/worker/runtime-factory.js';
+import { estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -134,6 +135,41 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(totalAiBudget.workingLimit, 6766);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3234);
   assert.equal(requests, 0);
+});
+
+test('specialist AI model assignments price every department independently and preserve the free daily reserve', () => {
+  const defaultBudget = calculateAiDailyBudget();
+  assert.equal(defaultBudget.workingLimit, 6_766);
+  assert.equal(defaultBudget.safetyReserve, 3_234);
+
+  const assignments = resolveAiModelAssignments({
+    RUSTY_AI_MODEL_SCHEDULED_POSTS: '@cf/zai-org/glm-4.7-flash',
+    RUSTY_AI_MODEL_COMMUNITY_COMMENTS: '@cf/zai-org/glm-4.7-flash',
+    RUSTY_AI_MODEL_COMMUNITY_REPAIRS: '@cf/google/gemma-4-26b-a4b-it',
+    RUSTY_AI_MODEL_CONVERSATION_FOLLOWUPS: '@cf/zai-org/glm-4.7-flash',
+    RUSTY_AI_MODEL_INITIAL_DISCUSSIONS: '@cf/zai-org/glm-4.7-flash',
+    RUSTY_AI_MODEL_NOTIFICATION_REPLIES: '@cf/zai-org/glm-4.7-flash',
+    RUSTY_AI_MODEL_VERIFICATION: '@cf/openai/gpt-oss-20b',
+    RUSTY_AI_MODEL_RESEARCH: '@cf/zai-org/glm-4.7-flash'
+  });
+  const budget = calculateAiDailyBudget(assignments);
+  const expected = [
+    ['aiScheduledPosts', 15, 4_299, 320],
+    ['aiCommunityComments', 18, 2_500, 256],
+    ['aiCommunityCommentRepairs', 36, 1_800, 512],
+    ['aiConversationReturns', 6, 3_280, 256],
+    ['aiInitialDiscussionComments', 30, 2_500, 256],
+    ['aiNotificationReplies', 45, 1_800, 256],
+    ['aiVerificationChecks', 30, 2_200, 384],
+    ['aiResearchRecommendations', 1, 2_048, 400]
+  ].reduce((total, [bucket, calls, input, output]) => total +
+    calls * estimateWritingReservation({ model: assignments[bucket], maxInputChars: input, maxOutputTokens: output }), 0);
+  assert.equal(budget.workingLimit, expected);
+  assert.equal(budget.workingLimit, 6_589);
+  assert.equal(budget.safetyReserve, 3_411);
+  assert.equal(assignments.aiVerificationChecks, '@cf/openai/gpt-oss-20b');
+  assert.throws(() => resolveAiModelAssignments({ RUSTY_AI_MODEL_SCHEDULED_POSTS: '@cf/unknown/model' }), /no verified Neuron rates/);
+  assert.throws(() => calculateAiDailyBudget('@cf/openai/gpt-oss-120b'), /exceeds the Cloudflare Free daily allocation/);
 });
 
 test('community writing lanes share one capped pool without borrowing notification or verification reserves', async () => {
