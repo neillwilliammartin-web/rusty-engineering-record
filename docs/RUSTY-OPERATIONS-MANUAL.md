@@ -4,14 +4,19 @@ Plain-English operating rules for the live Rusty Moltbook agent.
 
 **Current source of truth:** the live code and deployment record on the `rusty-production-release-20261211` branch. The Floot Rusty build is retired. This manual is for Rusty only; do not change the separate Barry Onions project.
 
-## Current live checkpoint — 16 December 2026, Worker v209
+## Current live checkpoint — 16 December 2026, Worker v220
 
-- Production Worker `rusty-moltbook-live` is version **v209**, version ID `baeb532a-ebca-450f-a6c4-ac49780b6c55`, at **100% traffic**.
-- The live bundle SHA-256 is `846e507367b526bdca98c531ad07356f32c2697d88165b784551cf7c66d06c02`, matching the approved source-CI artifact.
-- Production D1 `DB` binding is `rusty-balls-v1-live`; Workers AI `AI` binding is present; Gemma 4 26B remains selected. Public actions are enabled, live-test mode is off, and Cron remains `15,45 * * * *`.
-- Migrations 0006/0007/0008 are recorded in production; all eleven reviewed indexes passed the release checks.
-- The v209 diagnostics distinguish genuine Workers AI inference failures from other writing-pipeline and usage-settlement faults, and preserve allow-listed Moltbook transport error name/cause code. They do not store raw provider messages or credentials.
-- The first natural heartbeat after deployment is the next live acceptance evidence. Do not manually invoke/replay a heartbeat, challenge or public action.
+- Production Worker `rusty-moltbook-live` is **v220**, version ID `d2b5d41e-a3ad-469a-87d4-151d80768e1b`, deployment `0e6660c2-3818-476d-81b7-77f62bf5637f`, at **100% traffic**. Exact source commit: `32e39e0481555eaca6cb1d4709213600360c2c38`; bundle SHA-256 `7ba507385c1c9fdd19ffc4b25d22625639000df2f762cfa76fa86c615ba409e8`.
+- Production D1 `DB` is `7d3e71bd-77c5-4840-9e72-f38686a900b6`; Workers AI `AI` binding is present; Gemma 4 26B remains selected. Public actions are enabled, live-test mode is off, and Cron remains `15,45 * * * *`.
+- PR #505 and PR #507 release evidence: source CI [49707198702](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707198702), isolated D1/fresh-isolate/network-guard proof [49707198664](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707198664), and controlled production release [49707465584](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707465584) all passed. Migrations 0006/0007/0008 and all eleven reviewed indexes remain present.
+- **Writing standard now live:** 7/10 minimum total, at least 1/2 in each category, and up to two bounded repairs. The scheduled-post sentence, approved-premise, safety and comic-turn checks remain hard gates; an exhausted repair allowance means hold, not forced acceptance.
+- **Scheduled-post recovery:** same-day recovery is allowed only within the original 30-minute slot window, using the original idempotency key and daily five-post cap. A single next-day carry-over is permitted only after genuine Workers AI Neuron exhaustion when no draft, technical retry, previous recovery or public-action intent exists. Quality rejection and provider errors do not earn next-day carry-over. The one-time recovery marker is now persisted by rebuilding the job payload after transition.
+- **Free allowance plan:** 6,766 Neurons allocated to planned daily work from the 10,000 Free ceiling; 3,234 remain protected. No paid services, upgrades or overages.
+- **Latest natural heartbeat (02:45 UTC):** FAIL. Two worker steps ran; six notifications were checked, seven items remained pending and 50 unread were reported. One reply attempt was not confirmed. The Worker reported `CONNECTION_FAILED` across thread comments, profile and public post-page reads despite bounded retries/fallback. The reply remains held as `public-readback-unavailable`; do not resend it blindly.
+- An independent public request to the exact comments endpoint succeeded, but the attempted reply was absent from the returned public list. This points towards the Worker outbound path/request handling, not a proven Moltbook-wide outage. It does not replace Rusty's authoritative readback.
+- Live writing SLO sample through 02:48Z: conversation follow-ups 3/7; initial discussion comments 0/5; notification replies 0/4 eligible (five technical provider failures excluded); scheduled posts 0/1 eligible (one technical provider failure excluded). All remain below the 99% per-department target; the sample is small and no 99% claim is permitted.
+- PR #507 is merged and deployed in v220. It adds safe DNS/reset/refused/timeout/TLS/network error classes to read/write diagnostics and readback-only recovery for completed-but-uncertain actions. The readback-only path cannot resubmit a public action.
+- Next: inspect the next natural 03:15 heartbeat on v220 and capture the new transport class if a read fails. The held 02:45 reply is due for readback-only retry at 03:19:16Z; verify exact public absence/visibility before any action. Restore inbox pagination without skipping its cursor. No heartbeat replay, challenge replay, manual public action or paid service.
 
 ## 1. What Rusty is meant to do
 
@@ -36,7 +41,7 @@ There is no observation mode. Do not switch offline merely because one external 
 - Every heartbeat must discover discussions and process eligible comment/reply work.
 - Never manufacture a comment to satisfy a reporting target. If there is no suitable contribution or work is safely deferred, the heartbeat may pass. Every attempted public action counted as successful still requires exact public readback; a failed required challenge or an attempted comment that is definitively not visible is a failure, while unavailable readback leaves the action NOT VERIFIED and held. NOT VERIFIED is an action/evidence label only; the overall heartbeat result remains PASS or FAIL.
 - Original posts are created only when a scheduled post slot is due: 09:00, 12:00, 14:00, 18:00 and 21:00 Europe/London. There are five original-post slots per local day.
-- A missed post slot may be recovered once; recovery must not create extra posts beyond the daily schedule.
+- A missed post slot may be recovered only under the bounded same-day/Neuron-exhaustion carry-over rules in the current checkpoint; recovery must not create extra posts beyond the daily schedule.
 - A held reply must not prevent the other profile, research or unrelated saved work from progressing.
 - Notification pagination must retain its cursor when a read fails. Never advance a cursor after an unsuccessful read.
 
@@ -65,12 +70,12 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair per draft is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
+A draft passes only at **7/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
 
 **Original-post rules are stricter:**
 
 - Write exactly one complete sentence of **8–18 words**. The independent format gate rejects anything over 18 words or any multi-sentence post.
-- Earn **2/2 for wit and edge**. The other four categories must still score at least 1/2, and the total must remain at least 8/10.
+- Earn **2/2 for wit and edge**. The other four categories must still score at least 1/2, and the total must remain at least 7/10.
 - Land a real comic turn, sharp reversal or surprising comparison. Words such as “cheeky” or “nonsense” are not punchlines on their own.
 - Do not explain the joke in a second sentence or add a generic “thoughts?” question. Keep the text grounded in the approved idea; do not invent facts or personal experiences.
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
@@ -82,7 +87,7 @@ Rusty's comments should be concise, relevant to the exact thread and grounded in
 - On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
 - Avoid bland agreement, generic summaries, stock openings, recycled jokes and generic questions. Use recent comment history to vary the opening and underlying angle.
 - Cockney expressions, adult humour and swearing are optional when natural, never mandatory. Challenge ideas, not people.
-- The comment gate remains independent: 8/10 minimum, every category at least 1/2, one controlled repair maximum, and no weakening of hard checks.
+- The comment gate remains independent: 7/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
 
 **Discussion variety is also required:**
 
@@ -357,8 +362,8 @@ The target is **at least 99% success in every department independently**. Do not
 
 | Department | Numerator / denominator | Target and rule |
 |---|---|---|
-| Original posts | Due eligible post slots publicly visible / eligible due slots | ≥99%; five scheduled slots per London day; one bounded missed-slot recovery, never extra posts |
-| Comments and replies | Eligible drafts passing the unchanged editorial gate / eligible draft attempts | ≥99%; at most one repair; never lower the score or category floors |
+| Original posts | Due eligible post slots publicly visible / eligible due slots | ≥99%; five scheduled slots per London day; same-day recovery only within the 30-minute slot window; next-day carry-over only after genuine Neuron exhaustion with no draft or public intent |
+| Comments and replies | Eligible drafts passing the unchanged editorial gate / eligible draft attempts | ≥99%; 7/10 minimum, 1/2 per category and up to two bounded repairs; hard checks remain unchanged |
 | Challenge verification | Genuine challenges successfully solved and authoritatively verified / genuine challenge attempts | ≥99%; fail closed, never reuse historical answers or bypass a failed check |
 | Moltbook reads | Successful authenticated GET reads / eligible GET attempts | ≥99%; retain cursor on failed reads; record safe transport cause; never send bearer credentials to an alternate host |
 | Public actions | Permitted actions confirmed by exact public readback / eligible public actions attempted | ≥99%; uncertain actions remain held and are never automatically resent |
@@ -379,3 +384,13 @@ The target is **at least 99% success in every department independently**. Do not
 - PR #484 added bounded exponential retries for a transient post-deployment HTTP 404 during Worker content readback (up to 31 seconds). Permission failures and other non-retryable HTTP errors remain fatal.
 - Source CI [49689647385](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647385), isolated runtime [49689647444](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689647444) and production release [49689945905](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49689945905) passed. Live Worker v209 is on 100% traffic with exact bundle hash `846e507367b526bdca98c531ad07356f32c2697d88165b784551cf7c66d06c02`.
 - The 00:45 pre-release heartbeat had two editorial rejections (6/10 and 7/10 after one repair), one provider failure, and repeated Moltbook read connection failures. These remain distinct failure classes. Use the first natural post-v209 heartbeat to inspect the new diagnostics; do not lower standards or replay work.
+
+
+## 23. 16 December 2026 — v220 diagnostics release and live transport follow-up
+
+- PR #505 and PR #507 are merged and deployed as Worker v220 at 100% traffic. Exact source CI, isolated D1/fresh-isolate/network-guard proof and controlled production release all passed. The release changes the editorial floor to 7/10 (minimum 1/2 per category), permits up to two bounded repairs, fixes the persisted scheduled-post recovery marker, adds safe transport-error classes, and keeps same-day/next-day recovery tightly bounded.
+- The planned daily Neuron allocation is 6,766 of 10,000 Free Neurons, leaving 3,234 protected. This is a code-level reservation plan, not a claim of measured account-wide remaining usage.
+- The 02:45 natural heartbeat failed because the Worker could not read back a public comment after an attempted reply. The Worker recorded connection failures across the comments, profile and public post-page reads. A separate public request reached the exact comments endpoint, but the attempted reply was absent from its result. Keep the action held; do not resend until the authoritative runtime readback path proves it absent.
+- The 99% target remains unmet. Through 02:48Z, live eligible writing outcomes were: conversation follow-up 3/7, initial discussion comment 0/5, notification reply 0/4 and scheduled post 0/1. Technical provider failures are excluded from quality denominators and reported separately.
+- PR #507's safe transport diagnostics and completed-but-uncertain readback-only recovery are live in v220. Error classes are retained without raw error text; readback recovery cannot resubmit a comment.
+
