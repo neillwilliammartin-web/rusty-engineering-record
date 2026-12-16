@@ -2382,7 +2382,7 @@ test('accepts uniquely wrapped unknown numeric leaves only when the captured spe
 });
 
 test('rejects a solver that contradicts the explicit and-minus force symbol', async () => {
-  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const structured = {
     operandA: { parsed_magnitude: '35', unit: 'newtons' },
     operandB: { computed_quantity: '12', unit: 'newtons' },
@@ -2417,9 +2417,9 @@ test('rejects a solver that contradicts the explicit and-minus force symbol', as
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer can be considered');
-  assert.equal(submissions, 0, 'the solver proposed addition despite the source-grounded minus symbol');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0, 'ordinary conjunction is quarantined before model inference');
+  assert.equal(submissions, 0, 'no answer is submitted when force direction is ambiguous');
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
@@ -3181,6 +3181,44 @@ test('accepts a grounded and-minus symbol between noisy separate force operands'
     bE: 'tWElVe }nEu- ToNs',
     // The nearby word-attached hyphens are OCR noise. The single and-
     // between these exact operand spans is the explicit subtraction cue.
+    opE: 'total',
+    qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-grounded-and-minus-force',
+    clock: () => Date.parse('2026-12-16T07:46:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'and-minus-force-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_grounded_and_minus_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T08:00:00.000Z'
+  } } }, { actionId: 'offline-grounded-and-minus-force', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '23.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
+test('accepts a grounded and-minus symbol directly before the second noisy force operand', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const interpretation = {
+    operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
     opE: 'total',
     qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
   };
