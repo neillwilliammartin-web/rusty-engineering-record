@@ -67,13 +67,15 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
     notificationReplies: '@cf/zai-org/glm-4.7-flash',
     notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
+    verificationReader: '@cf/google/gemma-4-26b-a4b-it',
+    verificationSolver: '@cf/openai/gpt-oss-20b',
     verification: '@cf/openai/gpt-oss-20b',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 7_377);
-  assert.equal(budget.safetyReserve, 2_623);
-  assert.equal(calculateAiDailyBudget().workingLimit, 8_072,
+  assert.equal(budget.workingLimit, 7_002);
+  assert.equal(budget.safetyReserve, 2_998);
+  assert.equal(calculateAiDailyBudget().workingLimit, 7_697,
     'the selected specialist mix prices every first-draft and repair lane independently');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -154,7 +156,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
-  assert.equal(verificationBudget.dailyLimit, 1_890);
+  assert.equal(verificationBudget.dailyLimit, 1_515);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // All core calls plus one separately reserved low-priority research recommendation
@@ -205,7 +207,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_890);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 1_515);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -1398,7 +1400,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8072);
+  assert.equal(total.committed, 7697);
   assert.equal(total.remaining, 0);
 });
 
