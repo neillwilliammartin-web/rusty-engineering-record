@@ -20,7 +20,7 @@ import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActi
 const POST_COOLDOWN_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
-const POST_RECOVERY_WINDOW_MS = 60 * 60_000;
+const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
@@ -554,8 +554,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Recover held scheduled posts once within the same-day cooldown or the
-  // immediately following London day (strictly under 24 hours old). The
+  // Recover held scheduled posts up to twice within the six-hour same-day window
+  // or the immediately following London day (strictly under 24 hours old). The
   // existing UTC daily cap still applies, so recovery never adds allowance.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
@@ -572,7 +572,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
     'ai-post-writing-quality-rejected',
-    'ai-post-draft-failed-validation'
+    'ai-post-draft-failed-validation',
+    'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     const payload = candidate?.payload ?? {};
@@ -587,7 +588,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         hasDraftArtifact ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || recoveryAttempts !== 0 ||
+        !Number.isInteger(recoveryAttempts) || recoveryAttempts >= 2 ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
@@ -625,8 +626,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       continue;
     }
     if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
-    // One bounded same-day catch-up or one immediately-following-day recovery
-    // is safe only while its original slot remains within its explicit window.
+    // At most two bounded recovery attempts are safe while the original slot
+    // remains inside its explicit catch-up window.
     // The existing UTC daily post cap still applies before any public write.
 
     let savedIntent;
@@ -651,8 +652,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       ...transitioned,
       payload: {
         ...payload,
-        postSlotRecoveryAttemptCount: 1,
-        postSlotRecoveryPending: false,
+        postSlotRecoveryAttemptCount: recoveryAttempts + 1,
+        postSlotRecoveryPending: true,
         postSlotRecoveryAttemptedAt: now
       }
     });
@@ -1496,7 +1497,7 @@ export async function runHeartbeat(input, ports) {
           payload: {
             ...job.payload,
             postSlotRecoveryPending: false,
-            postSlotRecoveryAttemptCount: 1,
+            postSlotRecoveryAttemptCount: Math.max(1, Number(job.payload?.postSlotRecoveryAttemptCount ?? 1)),
             postSlotRecoveryStartedAt: now
           }
         });

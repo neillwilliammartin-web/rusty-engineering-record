@@ -233,7 +233,18 @@ async function planDiscoveredFollowJobs({
   const followCandidates = [];
   const profilesByAgentId = {};
 
-  for (const record of [...records].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
+  const sortedFollowRecords = [...records].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  // Rotate the starting candidate each quarter-hour so a small per-wake
+  // profile-read allowance does not repeatedly retry the same failed handles.
+  const rotationIndex = sortedFollowRecords.length
+    ? Math.floor(Date.parse(now) / (15 * 60_000)) % sortedFollowRecords.length : 0;
+  const rotatedFollowRecords = [
+    ...sortedFollowRecords.slice(rotationIndex),
+    ...sortedFollowRecords.slice(0, rotationIndex)
+  ];
+  const maxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
+    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 2;
+  for (const record of rotatedFollowRecords) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
     if (!id || !name) { stats.skipped.missingIdentity += 1; continue; }
@@ -255,6 +266,7 @@ async function planDiscoveredFollowJobs({
     const evidence = qualifyingFollowEvidence(record, now);
     if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
     stats.evidenceQualified += 1;
+    if (stats.profilesChecked >= maxProfilesPerCycle) break;
     try {
       stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
@@ -1194,6 +1206,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
+      let feedBudgetExhausted = false;
       for (const feed of profileFeeds.slice(0, 30)) {
         try {
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
@@ -1246,6 +1259,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
+            feedBudgetExhausted = true;
+            summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
+            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
+            break;
+          }
           const errorCode = error?.code ?? error?.name ?? 'Error';
           const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
             .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
@@ -1264,7 +1283,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         }
       }
-      await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
+      await schedule(feedScheduleKey, feedBudgetExhausted
+        ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       summary.warnings.push(`feed-discovery:${error.message}`);

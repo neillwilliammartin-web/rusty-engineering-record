@@ -209,7 +209,7 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
-test('discussion discovery rotates broad topics and all six agent-improvement themes within the three-search ceiling', async () => {
+test('discussion discovery rotates broad topics and all six agent-improvement themes within the two-search budget', async () => {
   const searches = [];
   const communityCalls = [];
   const client = {
@@ -231,8 +231,8 @@ test('discussion discovery rotates broad topics and all six agent-improvement th
     const before = searches.length;
     await sources.listDiscussions({ limit: 50, now });
     const windowSearches = searches.slice(before);
-    assert.equal(windowSearches.length, 3);
-    assert.ok(windowSearches.filter(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)).length >= 2);
+    assert.equal(windowSearches.length, 2);
+    assert.ok(windowSearches.some(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)));
   }
   assert.ok(searches.some(query => /self-improvement|capability gaps/u.test(query)));
   assert.ok(searches.some(query => /memory continuity|context loss/u.test(query)));
@@ -280,7 +280,7 @@ test('broad human-interest searches retain fresh posts outside configured techni
   assert.equal(result.broadDiscovery, true);
   assert.deepEqual(result.tags, []);
   assert.equal(result.submolt, 'todayilearned');
-  assert.equal(calls.filter(call => call.kind === 'search').length, 3);
+  assert.equal(calls.filter(call => call.kind === 'search').length, 2);
 });
 
 test('discussion discovery samples rotating non-general communities and preserves forum identity', async () => {

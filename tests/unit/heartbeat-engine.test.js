@@ -2989,7 +2989,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   }
 });
 
-test('same-day held scheduled-post recovery fails closed when a draft, public intent or prior recovery exists', async () => {
+test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
@@ -3008,7 +3008,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   });
   const withIntent = makeHeld('held-post-with-intent', {});
   const withDraft = makeHeld('held-post-with-draft', { postDraftId: 'saved-draft-123' });
-  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 1 });
+  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2 });
   const h = createHarness({ now });
   h.storage.intents.push(createPublicActionIntent({
     id: withIntent.id,
@@ -3124,9 +3124,9 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
 });
 
-test('same-day scheduled-post recovery expires a missed slot after the one-hour window', async () => {
+test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
-  const now = '2026-12-16T10:15:00.000Z';
+  const now = '2026-12-16T15:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const held = createJob({
     id: 'scheduled-post:' + slot.key,
