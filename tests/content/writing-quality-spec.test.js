@@ -16,7 +16,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -37,7 +37,7 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
-test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
+test('editorial rubric enforces every category minimum and the 7.5-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
@@ -61,7 +61,7 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 });
 
 
-test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
+test('short Rusty comments must meet the 7.5 threshold with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
@@ -71,8 +71,20 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
-  assert.ok(bland.total < 8);
+  assert.ok(bland.total < 7.5);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
+});
+
+test('a 7.5-point draft passes with half-point personality credit and every category floor intact', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'I disagree; the queue needs one clear owner before another job is added.'
+  );
+  assert.equal(review.scores.personality, 1.5);
+  assert.equal(review.total, 7.5);
+  assert.equal(review.passed, true);
+  assert.equal(review.tier, 'silver');
+  assert.ok(Object.values(review.scores).every(score => score >= 1));
+  assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
 test('because-led wording alone does not earn full reader-value credit', () => {
@@ -309,16 +321,16 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
+test('a seven-point draft fails and receives targeted 7.5/10 repair guidance', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
   assert.equal(review.passed, false);
   const reasons = buildEditorialLessonReasons(review);
   assert.ok(reasons.includes('editorial-score-below-threshold'));
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /8\/10/u);
+  assert.match(instruction, /7\.5\/10/u);
 });
-test('writing example review rejects incomplete, fractional and mis-tiered score cards', () => {
+test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {
     editorialReview: {
       passed: true, tier: 'gold', total: 10,
@@ -329,8 +341,19 @@ test('writing example review rejects incomplete, fractional and mis-tiered score
   assert.equal(sanitiseWritingExampleReview({
     editorialReview: { ...gold.editorialReview, tier: 'silver' }
   }), null);
+  const halfPoint = sanitiseWritingExampleReview({
+    editorialReview: {
+      ...gold.editorialReview, tier: 'silver', total: 9.5,
+      scores: { ...gold.editorialReview.scores, witAndEdge: 1.5 }
+    }
+  });
+  assert.equal(halfPoint.total, 9.5);
+  assert.equal(halfPoint.scores.witAndEdge, 1.5);
   assert.equal(sanitiseWritingExampleReview({
-    editorialReview: { ...gold.editorialReview, scores: { ...gold.editorialReview.scores, witAndEdge: 1.5 } }
+    editorialReview: {
+      ...gold.editorialReview, tier: 'silver', total: 9.25,
+      scores: { ...gold.editorialReview.scores, witAndEdge: 1.25 }
+    }
   }), null);
   assert.equal(sanitiseWritingExampleReview({
     editorialReview: { ...gold.editorialReview, scores: { originality: 2 } }
@@ -367,7 +390,7 @@ test('reusable writing examples require lane-specific public listing evidence an
   ];
   const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
   const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
-  assert.deepEqual(posts.map(item => item.text), ['silver-good useful example', 'post-only useful example', 'gold-good useful example']);
+  assert.deepEqual(posts.map(item => item.text), ['silver-good useful example', 'silver-fractional useful example', 'post-only useful example']);
   assert.deepEqual(replies.map(item => item.text), ['reply-only useful example']);
   assert.equal(posts.every(item => item.profileListed === true && item.threadListed === false), true);
   assert.equal(replies.every(item => item.threadListed === true && item.profileListed === false), true);
