@@ -286,6 +286,7 @@ test('post uses only the official www /posts route and returns the remote post I
   assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
   assert.equal(fake.calls[0].options.method, 'POST');
   assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret-key');
+  assert.equal(fake.calls[0].options.headers['User-Agent'], 'RustyMoltbookAgent/1.0');
   assert.deepEqual(JSON.parse(fake.calls[0].options.body), {
     submolt_name: 'general', title: 'A proper Rusty post', content: 'A proper Rusty post.'
   });
