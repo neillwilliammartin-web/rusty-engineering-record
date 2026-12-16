@@ -88,6 +88,30 @@ function safeResponseLabel(value, kind) {
   return SAFE_RESPONSE_LABELS[kind]?.has(label) ? label : null;
 }
 
+const SAFE_ERROR_NAMES = new Set([
+  'error', 'typeerror', 'aborterror', 'timeouterror', 'networkerror', 'rangeerror', 'referenceerror', 'syntaxerror'
+]);
+const SAFE_PROVIDER_CAUSE_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENOTFOUND', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_SOCKET',
+  'ERR_TLS_CERT_ALTNAME_INVALID', 'ERR_SSL_WRONG_VERSION_NUMBER'
+]);
+
+function safeErrorName(value) {
+  const name = typeof value === 'string' ? value.toLowerCase() : '';
+  return SAFE_ERROR_NAMES.has(name) ? name : null;
+}
+
+function safeProviderCauseCode(value) {
+  const code = typeof value === 'string' ? value.toUpperCase() : '';
+  return SAFE_PROVIDER_CAUSE_CODES.has(code) ? code : null;
+}
+
+function safeHttpStatus(value) {
+  const status = Number(value);
+  return Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
+}
+
 // Keep provider diagnostics useful without retaining prompts, raw output or secrets.
 function summarizeAiResponse(result, text) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
@@ -135,9 +159,13 @@ function summarizeAiResponse(result, text) {
         : failureClass === 'content-candidate' ? 'text-returned'
           : failureClass === 'skip' ? 'skip'
             : failureClass === 'malformed-output' ? 'malformed' : 'empty';
-  const providerCodeRaw = result?.error?.code ?? result?.result?.error?.code;
+  const providerErrorObject = result?.error ?? result?.result?.error ?? null;
+  const providerCodeRaw = providerErrorObject?.code;
   const providerCode = Number(providerCodeRaw) === 4006 || String(providerCodeRaw ?? '') === '4006'
     ? 'daily-neuron-quota-exhausted' : safeResponseLabel(providerCodeRaw, 'provider');
+  const providerErrorName = safeErrorName(providerErrorObject?.name ?? providerErrorObject?.type);
+  const providerHttpStatus = safeHttpStatus(providerErrorObject?.status ?? providerErrorObject?.statusCode ?? result?.statusCode);
+  const providerCauseCode = safeProviderCauseCode(providerErrorObject?.cause?.code ?? providerErrorObject?.causeCode);
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
@@ -146,6 +174,11 @@ function summarizeAiResponse(result, text) {
     failureClass,
     completionState,
     providerCode,
+    failureStage: providerError ? 'workers-ai-response' : null,
+    providerInvoked: true,
+    providerErrorName,
+    providerHttpStatus,
+    providerCauseCode,
     finishReason,
     incompleteReason,
     status,
@@ -171,6 +204,9 @@ function classifyProviderError(error) {
     /timeout|timed.?out|abort|deadline/u.test(message) || status === 408 || status === 504;
   // Preserve a useful, non-sensitive failure category. Provider messages and
   // raw error objects are deliberately never retained in runtime records.
+  const providerErrorName = safeErrorName(error?.name);
+  const providerHttpStatus = safeHttpStatus(status);
+  const providerCauseCode = safeProviderCauseCode(error?.cause?.code);
   const providerCode = dailyQuotaExhausted ? 'daily-neuron-quota-exhausted'
     : timeout ? 'timeout'
       : status === 400 || /invalid (?:request|input|parameter)|unknown parameter|unexpected parameter/u.test(message) ? 'invalid-request'
@@ -189,6 +225,11 @@ function classifyProviderError(error) {
       responseShape: 'none',
       failureClass: 'provider-error',
       providerCode: code,
+      failureStage: 'workers-ai-inference',
+      providerInvoked: true,
+      providerErrorName,
+      providerHttpStatus,
+      providerCauseCode,
       textReturned: false,
       textCharacters: 0,
       inputTokens: null,
