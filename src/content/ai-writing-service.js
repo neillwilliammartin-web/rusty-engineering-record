@@ -911,7 +911,7 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
 }
 
 export function createAccountedAiWritingService({ ai, repository, clock,
-  model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
+  model = DEFAULT_WRITING_MODEL, modelsByPurpose = {}, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
   maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS,
   enforceEditorialScore = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
@@ -920,6 +920,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   }
   if (!clock || typeof clock.now !== 'function') throw new TypeError('writing clock is required');
   if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI model is required');
+  if (!modelsByPurpose || typeof modelsByPurpose !== 'object' || Array.isArray(modelsByPurpose)) {
+    throw new TypeError('AI purpose model assignments must be an object');
+  }
+  for (const [purposeKey, assignedModel] of Object.entries(modelsByPurpose)) {
+    if (typeof purposeKey !== 'string' || !purposeKey.trim() || typeof assignedModel !== 'string' || !assignedModel.trim()) {
+      throw new TypeError('AI purpose model assignment is invalid');
+    }
+    estimateWritingReservation({ model: assignedModel, maxInputChars: 1, maxOutputTokens: 1 });
+  }
   if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1 || aiTimeoutMs > 90_000) throw new TypeError('AI timeout must be between 1 and 90000 milliseconds');
   const reservationEstimate = estimateWritingReservation({ model, maxInputChars, maxOutputTokens });
 
@@ -939,6 +948,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
+    const repairModel = repairAttempt > 0
+      ? modelsByPurpose[`${purpose}-repair`] ?? modelsByPurpose.repair
+      : null;
+    const resolvedModel = repairModel ?? modelsByPurpose[purpose] ?? model;
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
@@ -1512,6 +1525,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const now = clock.now();
     const jobId = `ai-writing:${purpose}:${crypto.randomUUID()}`;
     const callReservationEstimate = estimateWritingReservation({
+      model: resolvedModel,
       maxInputChars: Math.max(1, systemPrompt.length + userPrompt.length),
       maxOutputTokens: outputTokenLimit
     });
@@ -1548,21 +1562,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const reserved = reservation.reservation;
     let result;
     try {
-      result = await runAiWithTimeout(ai, model, {
+      result = await runAiWithTimeout(ai, resolvedModel, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        ...(model === DEFAULT_WRITING_MODEL
+        ...(resolvedModel === DEFAULT_WRITING_MODEL
           ? { max_completion_tokens: outputTokenLimit }
           : { max_tokens: outputTokenLimit }),
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
     } catch (error) {
-      const classified = await classifyProviderError(error, model);
+      const classified = await classifyProviderError(error, resolvedModel);
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-        await persistDailyAiQuotaLock(repository, clock.now(), model);
+        await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
       }
       // The request may have consumed compute even if the response was lost.
       await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
@@ -1573,7 +1587,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-      await persistDailyAiQuotaLock(repository, clock.now(), model);
+      await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
     }
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     if (responseDiagnostics.failureClass === 'provider-error') return {
@@ -1603,9 +1617,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       neurons: settled, responseDiagnostics
     };
     if (text === '[END]' && purpose === 'conversation-follow-up') return {
-      accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+      accepted: true, text, neurons: settled, usageVerified: measured !== null, model: resolvedModel,
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose })
+      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose })
     };
     const wordCount = countMoltbookCommentWords(text);
     if (kind === 'post') {
@@ -1698,10 +1712,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled,
         wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
     }
-    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model: resolvedModel,
       ...(editorialReview ? { editorialReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
+      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
   return Object.freeze({ draft, reservationEstimate, model });
