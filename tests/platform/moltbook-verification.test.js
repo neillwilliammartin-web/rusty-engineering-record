@@ -337,7 +337,7 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
-test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+test('preflights a noisy total-force challenge with no direction before any model call', async () => {
   const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
   let solverCalls = 0;
   let submissions = 0;
@@ -1890,7 +1890,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
   assert.equal(captured.input.max_completion_tokens, 384);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
@@ -1901,7 +1901,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
 });
 
-test('challenge solver uses one accounted GPT-OSS fallback after a transient primary provider error', async () => {
+test('challenge solver uses one accounted Gemma fallback after a transient GPT-OSS provider error', async () => {
   const calls = [];
   const solver = createWorkersAiChallengeSolver({
     async run(model, input) {
@@ -1915,9 +1915,9 @@ test('challenge solver uses one accounted GPT-OSS fallback after a transient pri
   assert.equal(result.operandB, 5);
   assert.equal(calls.length, 2, 'provider fallback is bounded to one additional call');
   assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(calls[1].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
-  assert.equal(result._responseDiagnostics.solverModel, '@cf/openai/gpt-oss-20b');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
