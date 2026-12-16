@@ -1447,6 +1447,7 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
     status: 403,
     failureCategory: 'forbidden',
     endpoint: '/api/v1/agents/profile',
+    transportErrorMessageClass: 'dns-resolution',
     platformError: 'Profile read forbidden',
     platformHint: 'This endpoint is not available to this account.'
   });
@@ -1460,6 +1461,7 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
   assert.equal(result.errorStatus, 403);
   assert.equal(result.failureCategory, 'forbidden');
   assert.equal(result.errorEndpoint, '/api/v1/agents/profile');
+  assert.equal(result.transportErrorMessageClass, 'dns-resolution');
   assert.equal(result.platformError, 'Profile read forbidden');
   assert.equal(result.platformHint, 'This endpoint is not available to this account.');
   assert.equal(result.agentStatus.status, 'claimed');
