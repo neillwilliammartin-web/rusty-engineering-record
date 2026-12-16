@@ -16,7 +16,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -40,8 +40,8 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
 test('editorial rubric enforces every category minimum and the 7.5-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
-  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
   );
@@ -61,7 +61,7 @@ test('editorial rubric enforces every category minimum and the 7.5-out-of-ten th
 });
 
 
-test('short Rusty comments must meet the 7.5 threshold with a distinctively witty or argumentative angle', () => {
+test('short Rusty comments must meet the 7/10 threshold with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
@@ -71,7 +71,7 @@ test('short Rusty comments must meet the 7.5 threshold with a distinctively witt
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
-  assert.ok(bland.total < 7.5);
+  assert.ok(bland.total < 7);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
@@ -321,14 +321,13 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft fails and receives targeted 7.5/10 repair guidance', () => {
+test('a seven-point draft passes at the reduced 7/10 floor without lowering category minimums', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
-  assert.equal(review.passed, false);
-  const reasons = buildEditorialLessonReasons(review);
-  assert.ok(reasons.includes('editorial-score-below-threshold'));
-  const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /7\.5\/10/u);
+  assert.equal(review.passed, true);
+  assert.equal(review.tier, 'silver');
+  assert.ok(Object.values(review.scores).every(score => score >= 1));
+  assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {
