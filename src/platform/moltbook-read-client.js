@@ -499,6 +499,10 @@ export function createMoltbookReadClient({
   }
 
   return Object.freeze({
+    getBudgetSnapshot() {
+      return typeof fetchImpl.getBudgetSnapshot === 'function'
+        ? fetchImpl.getBudgetSnapshot() : null;
+    },
     getOwnProfile() {
       return get('/agents/me');
     },
