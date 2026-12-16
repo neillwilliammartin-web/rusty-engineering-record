@@ -278,21 +278,18 @@ export function createRustyWorkerRuntime(env, {
   let researchRepository = runtime.researchRepository;
   const baseResearchRepository = researchRepository;
   if (baseResearchRepository && typeof baseResearchRepository.saveResearchRecord === 'function') {
-    // Both runtime and D1 repository adapters may be immutable. Keep the
-    // cache-invalidating proxy local instead of mutating either owner object.
-    researchRepository = new Proxy(baseResearchRepository, {
-      get(target, property, receiver) {
-        if (property === 'saveResearchRecord') {
-          return async (...args) => {
-            const saved = await target.saveResearchRecord(...args);
-            if (['rss-item', 'research-observation', 'discussion-candidate'].includes(args[0]?.kind)) {
-              sharedResearchRecordsPromise = null;
-            }
-            return saved;
-          };
+    // Both runtime and D1 repository adapters may be immutable. Copy bound
+    // methods into a wrapper rather than proxying or mutating the frozen owner.
+    researchRepository = Object.freeze({
+      ...Object.fromEntries(Object.entries(baseResearchRepository).map(([key, value]) => [
+        key, typeof value === 'function' ? value.bind(baseResearchRepository) : value
+      ])),
+      saveResearchRecord: async (...args) => {
+        const saved = await baseResearchRepository.saveResearchRecord(...args);
+        if (['rss-item', 'research-observation', 'discussion-candidate'].includes(args[0]?.kind)) {
+          sharedResearchRecordsPromise = null;
         }
-        const value = Reflect.get(target, property, receiver);
-        return typeof value === 'function' ? value.bind(target) : value;
+        return saved;
       }
     });
   }
