@@ -291,6 +291,7 @@ test('uncertain follow with unavailable readback stays held without a false loca
   });
 
   assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.status, 'held');
   assert.equal(result.job.state, 'held');
   assert.equal(result.job.reason, 'public-readback-unavailable');
   assert.equal(result.followedRecordSaved, true, 'no success record is required before public confirmation');
