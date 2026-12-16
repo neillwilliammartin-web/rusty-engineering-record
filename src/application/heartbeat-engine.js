@@ -1062,7 +1062,8 @@ export async function runHeartbeat(input, ports) {
               ? notificationSync.retryAttempts : null,
             fallbackHostTried: notificationSync.fallbackHostTried === true,
             transportErrorName: notificationSync.transportErrorName ?? null,
-            transportErrorCode: notificationSync.transportErrorCode ?? null
+            transportErrorCode: notificationSync.transportErrorCode ?? null,
+            transportErrorHint: notificationSync.transportErrorHint ?? null
           }
         });
       }
