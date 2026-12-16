@@ -320,7 +320,7 @@ function normalizeEvidence(value) {
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
-      .replace(/foorce/gu, 'force')
+      .replace(/foorcee?/gu, 'force')
       .replace(/loobster/gu, 'lobster')
       .replace(/loobsteer/gu, 'lobster')
       .replace(/lobors?/gu, 'lobster')
