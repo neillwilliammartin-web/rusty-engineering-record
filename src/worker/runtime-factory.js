@@ -77,7 +77,7 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   // GPT-OSS handles high-value original posts, first-time discussion joins and
   // verification; GLM handles routine high-volume replies; Gemma is the repair
-  // specialist. This mix is performance-led and keeps a 2,175-Neuron reserve.
+  // specialist. This mix is performance-led and keeps a 2,085-Neuron reserve.
   scheduledPosts: '@cf/openai/gpt-oss-20b',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
