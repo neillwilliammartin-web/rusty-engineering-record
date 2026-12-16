@@ -687,12 +687,23 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
       : sharedCreativeContext;
+    const recommendationSource = kind === 'recommendation' && input.source && typeof input.source === 'object'
+      ? input.source : null;
+    const recommendationSourceText = recommendationSource
+      ? [recommendationSource.title, recommendationSource.summary].filter(value => typeof value === 'string' && value.trim()).join('\n')
+      : '';
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
-      sourceText: draftInput.sourceText ?? input.sourceText ?? input.discussionContext ?? input.context ?? '',
+      subject: draftInput.subject ?? recommendationSource?.title,
+      sourceText: draftInput.sourceText ?? input.sourceText ?? input.discussionContext ?? input.context ?? recommendationSourceText,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
+        ...(recommendationSource ? { researchSource: {
+          title: recommendationSource.title ?? null,
+          summary: recommendationSource.summary ?? null,
+          sourceUrl: recommendationSource.sourceUrl ?? null
+        } } : {}),
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
       }),
       writingBrief: {
