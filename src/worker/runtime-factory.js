@@ -690,6 +690,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
+      sourceText: draftInput.sourceText ?? input.sourceText ?? input.discussionContext ?? input.context ?? '',
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
