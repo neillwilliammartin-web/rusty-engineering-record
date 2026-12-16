@@ -123,17 +123,17 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 37);
   assert.equal(researchBudget.workingLimit, 37);
-  assert.equal(communityWritingBudget.dailyLimit, 4_272);
-  assert.equal(communityWritingBudget.workingLimit, 4_272);
+  assert.equal(communityWritingBudget.dailyLimit, 4_320);
+  assert.equal(communityWritingBudget.workingLimit, 4_320);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
-  assert.equal(notificationBudget.dailyLimit, 1_620);
+  assert.equal(notificationBudget.dailyLimit, 1_680);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_145);
   assert.equal(verificationBudget.dailyLimit, 2_085);
   // All core calls plus one separately reserved low-priority research recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9159);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 841);
+  assert.equal(totalAiBudget.workingLimit, 9267);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 733);
   assert.equal(requests, 0);
 });
 
@@ -156,7 +156,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 4_272);
+  assert.equal(pooled.dailyLimit, 4_320);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
@@ -177,7 +177,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_620);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_680);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_085);
 });
 
@@ -1371,7 +1371,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9159);
+  assert.equal(total.committed, 9267);
   assert.equal(total.remaining, 0);
 });
 
