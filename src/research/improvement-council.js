@@ -79,7 +79,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     writingBrief: {
       ...base.writingBrief,
       rules: [...base.writingBrief.rules,
-        'Act as the independent devil's advocate. Assume the proposal may be wrong.',
+        "Act as the independent devil's advocate. Assume the proposal may be wrong.",
         'Return three short labelled lines: OBJECTION, RISK, FALSIFICATION TEST. Return [SKIP] if the source does not support a useful challenge.'
       ]
     }
