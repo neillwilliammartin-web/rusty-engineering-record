@@ -2440,14 +2440,17 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // as a valid answer and can never trigger a verification submission.
     const modelReturnedError = modelErrorPresent &&
       !(hasUsableOperands && hasUsableOperator && hasUsableConfidence && hasGroundedEvidence);
-    if (modelReturnedError && activeModel !== fallbackModel) {
-      // Some provider failures arrive as JSON error envelopes instead of
-      // thrown exceptions. Retry once with the accounted fallback model before
-      // classifying the challenge as a failed interpretation.
+    const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
+    const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
+    if (activeModel !== fallbackModel &&
+        (modelReturnedError || !parsed || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
+      // Truncated JSON, invalid scalar/schema output and provider error
+      // envelopes are retried once with the separately-accounted GPT-OSS
+      // fallback. Ambiguous but well-formed interpretations still go through
+      // the strict local checks and are never overridden by another guess.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: fallbackModel, fallbackModel });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
-    const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
@@ -2461,7 +2464,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       parseFailed: !parsed,
       promptCharacters: prompt.length,
       learningRuleCount: completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0,
-      finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
+      finishReason,
       inputTokens: Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0
         ? usage.prompt_tokens : Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
           ? usage.input_tokens : null,
