@@ -557,10 +557,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // A missed slot may have been held by a quality rejection, a provider error
-  // or day-boundary expiry before any public action was prepared. Allow one
-  // same-day/next-day recovery only when no draft text/ID and no saved intent
-  // exist. The original slot key and daily five-post cap remain authoritative.
+  // Recover a held scheduled post only within its original same-day slot
+  // window. Never backfill a previous day's slot on an ordinary heartbeat:
+  // that would bypass the due-slot schedule or consume tomorrow's allowance.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs;
@@ -575,8 +574,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
     'ai-post-writing-quality-rejected',
-    'ai-post-draft-failed-validation',
-    'scheduled-post-slot-expired'
+    'ai-post-draft-failed-validation'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     const payload = candidate?.payload ?? {};
@@ -603,8 +601,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
-    const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
-    if (scheduledLondonDate !== todayLondon && !previousDateRecovery) continue;
+    if (scheduledLondonDate !== todayLondon) continue;
+    const scheduledAtMs = Date.parse(candidate.scheduledAt);
+    if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs ||
+        nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
 
     let savedIntent;
     try {
@@ -617,11 +617,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     if (savedIntent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
-    const recoveryReason = previousDateRecovery
-      ? 'scheduled-post-next-day-recovery-ready'
-      : candidate.reason === 'ai-post-ai-provider-error'
-        ? 'scheduled-post-provider-recovery-ready'
-        : 'scheduled-post-quality-recovery-ready';
+    const recoveryReason = candidate.reason === 'ai-post-ai-provider-error'
+      ? 'scheduled-post-provider-recovery-ready'
+      : 'scheduled-post-quality-recovery-ready';
     const transitioned = transitionJob(candidate, 'queued', {
       reason: recoveryReason,
       nextAttemptAt: null
@@ -631,7 +629,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       payload: {
         ...payload,
         postSlotRecoveryAttemptCount: 1,
-        postSlotRecoveryPending: previousDateRecovery,
+        postSlotRecoveryPending: false,
         postSlotRecoveryAttemptedAt: now
       }
     });
