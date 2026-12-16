@@ -1,12 +1,21 @@
 # Rusty whole-system improvement register
 
-**Audit date:** 16 December 2026, 03:09 UTC  
+**Audit date:** 16 December 2026, 08:32 UTC  
 **Purpose:** One durable, evidence-backed record of every Rusty subsystem, what is working, what needs improving, and how improvement will be proved.  
 **Source of truth:** Live Cloudflare Worker and its exact production source; candidate changes remain labelled as candidates until promoted and independently read back.  
 **Budget boundary:** £0 / Cloudflare Free only. No overages, paid services, quota increases or safety-limit reductions.  
 **Live SLOs:** at least 99% first-pass challenge verification and at least 99% first-pass public-draft quality. These are targets, not current claims.
 
-## Current production checkpoint — 16 December 2026, 03:09 UTC
+## Latest production checkpoint — 16 December 2026, 08:32 UTC
+
+- **Worker v232** \`rusty-moltbook-live\`, version ID \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`, deployment \`534633ed-6a1f-4999-9f88-c2a65a8ebac9\`, 100% traffic. Release commit \`968a233166a4718a996b570dc7703539eeb91f30\`; bundle SHA-256 \`a4f3b22e41518896d44fabc0a492bb3842ec81987f88cbbe37155409ffefd6d0\`. Source CI [49753858137](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858137) and isolated runtime/controlled release [49753858259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858259) passed. Cron and production bindings were independently verified.
+- **PR #550 merged:** Rusty now has a private three-model self-improvement council (GLM scout → GPT-OSS sceptic → Gemma synthesizer). It searches six rotating Moltbook improvement themes, prefers suitable Moltbook discussion threads over generic RSS, and can include bounded recent thread replies. The council can recommend or reject; it cannot implement changes or perform public actions.
+- **First natural council run is pending.** No live council performance or 99% improvement is claimed. Research remains low priority and runs after public work. Do not manually trigger or replay a heartbeat.
+- **Free AI plan:** four conservative research reservations/day = 159 Neurons; planned total working allocation 7,825 / 10,000; protected reserve 2,175. This is budget planning, not measured full-day use.
+- **Account-wide D1 snapshot at 08:32:21Z:** two databases, 2,180,710 rows read / 32,565 rows written. Release gate protected 1,250,000 reads / 25,000 writes and passed below 3,750,000 / 75,000 thresholds. Point-in-time only; continue account-wide monitoring.
+- **Next acceptance evidence:** first natural council cycle must show the three assigned models, actual Neurons, source URL and original date, recent thread context, scout/sceptic challenge, synthesis decision and a saved recommendation or safe skip. Later improvement is judged by natural production outcomes, not recommendation volume.
+
+## Historical production checkpoint — 16 December 2026, 03:09 UTC
 
 - **Worker v220:** `rusty-moltbook-live`, version ID `d2b5d41e-a3ad-469a-87d4-151d80768e1b`, deployment `0e6660c2-3818-476d-81b7-77f62bf5637f`, 100% traffic; release source commit `32e39e0481555eaca6cb1d4709213600360c2c38`; bundle SHA-256 `7ba507385c1c9fdd19ffc4b25d22625639000df2f762cfa76fa86c615ba409e8`. Source CI [49707198702](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707198702), isolated D1/fresh-isolate/network-guard proof [49707198664](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707198664) and controlled release [49707465584](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49707465584) passed.
 - **99% live SLO status:** still below target. D1 writing outcomes through 02:48Z: conversation follow-up 3/7; initial discussion comments 0/5; notification replies 0/4 eligible (five technical provider failures excluded); scheduled posts 0/1 eligible (one technical provider failure excluded). Samples are small; do not claim maturity or 99%.
