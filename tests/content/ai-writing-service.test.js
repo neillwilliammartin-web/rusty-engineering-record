@@ -2142,6 +2142,7 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
+  assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -2152,7 +2153,7 @@ test('independent critic can request one bounded repair from the specialist mode
   const outputs = [
     { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
     { response: '{"verdict":"revise","categories":["specificity","readerValue"]}', usage: { neurons: 4 } },
-    { response: "The kettle outranks the work calendar: it schedules tea breaks before another bloody meeting nicks everyone's afternoon.", usage: { neurons: 12 } }
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
