@@ -38,9 +38,9 @@ test('verifies the deployed Worker bundle against the approved SHA-256', async (
 
 test('falls back to the script download endpoint when content/v2 returns 404', async () => {
   const boundary = 'rusty-endpoint-fallback-boundary';
-  const source = 'export default { fetch() { return new Response("approved fallback"); } };\\n';
+  const source = 'export default { fetch() { return new Response("approved fallback"); } };\n';
   const body = Buffer.from(
-    `--${boundary}\\r\\nContent-Disposition: form-data; name="index.js"\\r\\n\\r\\n${source}\\r\\n--${boundary}--\\r\\n`,
+    `--${boundary}\r\nContent-Disposition: form-data; name="index.js"\r\n\r\n${source}\r\n--${boundary}--\r\n`,
     'utf8'
   );
   const expected = createHash('sha256').update(Buffer.from(source)).digest('hex');
