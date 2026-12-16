@@ -1,3 +1,14 @@
+## Latest production checkpoint — 16 December 2026, 10:30 UTC
+
+- **Worker v233** `rusty-moltbook-live`, version ID `7068385b-e265-47d6-ad53-de700016ce2b`, deployment ID `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic.
+- **Exact release:** commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed `index.js` SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- **Incident repair:** uncertain public writes are deferred for bounded read-only reconciliation; fresh comments are prioritised and no uncertain write is resubmitted. Notification acknowledgement still requires verified public reply evidence.
+- **Scheduled post repair:** 320-token technical retry ceiling raised to 512; output-limited scheduled slots are eligible for one safe bounded recovery if no draft or public intent exists.
+- **Free allowance:** 7,915 working Neurons; 2,085 protected reserve; 10,000 total.
+- **Evidence:** exact-source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868) and isolated/runtime plus production release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848) passed. Cron remains `15,45 * * * *`; no D1 migration/backfill applied.
+- **Outstanding observation:** the 09:45 Moltbook connection failures were an upstream transport outage; confirm recovery through natural heartbeats only. The 99% live targets remain unproven.
+- Full incident record: [09:45 readback and post recovery](RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md).
+
 # Rusty whole-system improvement register
 
 **Audit date:** 16 December 2026, 08:32 UTC  
