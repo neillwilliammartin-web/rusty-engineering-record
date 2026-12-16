@@ -1350,7 +1350,10 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (explicitScalarChange) return false;
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
-  return !explicitTorque && (source.match(/newtons?/gu) ?? []).length >= 2;
+  const normalizedChallenge = normalizedTextWithOffsets(String(challengeText ?? '')).normalized;
+  const forceUnitMentions = normalizedChallenge.split(/[^a-z]+/u)
+    .filter(token => canonicalUnitWord(token) === 'newton').length;
+  return !explicitTorque && forceUnitMentions >= 2;
 }
 
 function normalizeChallengeSolverOutput(value) {
