@@ -222,7 +222,8 @@ export function createMoltbookCommunityActionClient({
         headers: {
           Authorization: 'Bearer ' + key,
           Accept: 'application/json',
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'User-Agent': 'RustyMoltbookAgent/1.0'
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs)
