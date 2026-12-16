@@ -775,6 +775,24 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const f = fixture();
   const slot = { key: 'slot-1', localDate: '2026-12-07', scheduledAtUtc: '2026-12-07T13:00:00.000Z', theme: 'technology' };
   await f.repository.upsertPostSlot(slot);
+  const linkedSlot = {
+    key: 'scheduled-post:2026-12-07:provocative-opinion',
+    localDate: '2026-12-07',
+    scheduledAtUtc: '2026-12-07T12:00:00.000Z',
+    theme: 'provocative opinion',
+    state: 'queued'
+  };
+  await f.repository.upsertPostSlot(linkedSlot);
+  const postJob = {
+    ...job('scheduled-post:2026-12-07:provocative-opinion', 'post', 1),
+    payload: { ...job('scheduled-post:2026-12-07:provocative-opinion', 'post', 1).payload, postSlotKey: linkedSlot.key }
+  };
+  await f.repository.saveJob(postJob);
+  const heldPostJob = { ...postJob, state: 'held', reason: 'ai-post-ai-provider-error' };
+  assert.equal(await f.repository.updateJob(heldPostJob), true);
+  assert.equal((await f.database.prepare(
+    "SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id=?"
+  ).bind(linkedSlot.key).get()).state, 'held');
   const heldSlot = { ...slot, state: 'held' };
   assert.equal(await f.repository.updatePostSlot(heldSlot), true);
   assert.equal((await f.database.prepare("SELECT state FROM rusty_runtime_records WHERE record_type='post_slot' AND record_id='slot-1'").get()).state, 'held');
