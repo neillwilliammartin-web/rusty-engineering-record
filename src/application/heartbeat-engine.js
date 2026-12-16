@@ -418,9 +418,6 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
     (previousOutcome.submissionEvidence?.verified === true &&
       previousOutcome.submissionEvidence?.verificationStatus === 'verified');
-  const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
-    (previousOutcome.submissionEvidence?.verified === true &&
-      previousOutcome.submissionEvidence?.verificationStatus === 'verified');
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
