@@ -8,12 +8,12 @@ import {
   scoreMoltbookEditorialDraft
 } from '../../src/content/writing-quality-spec.js';
 
-test('editorial rubric requires five independent 0–2 categories and the 7.5-out-of-ten minimum', () => {
+test('editorial rubric requires five independent 0–2 categories and the 7-out-of-ten minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 10);
-  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
 });
 
 test('every recovered writing lesson category has real prompt guidance', () => {

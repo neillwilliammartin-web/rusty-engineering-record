@@ -46,14 +46,14 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact comment.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang or invented lived experience.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge that fits this exact comment; avoid bland agreement and forced Cockney.',
+  'editorial-wit-and-edge-below-minimum': 'Use the approved joke mechanism where humour fits: a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement; otherwise use a clear grounded challenge.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
-  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 7.5/10, without padding or breaking the one-sentence limit.',
+  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 7/10, without padding or breaking the one-sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+  'editorial-wit-and-edge-needs-improvement': 'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise make a clear grounded challenge.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
@@ -74,14 +74,14 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Each allocation is calculated from the actual model reservation formula,
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus one repair allowance each.
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: AI_BUDGET_MODEL, calls: 15, maxInputChars: 4_299, maxOutputTokens: 320 }, // Five originals plus two repair allowances each.
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
-  // Two follow-ups and all fifteen permitted notification replies retain full one-sentence output while protecting the 384-token challenge solver.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 18, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus three repair allowances.
-  // Three controlled community-comment repairs each have their own 1,800-character prompt and full 512-token output reservation.
+  { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: AI_BUDGET_MODEL, calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 }, // Two bounded repairs for each of eighteen community comments.
+  // Two follow-ups plus two bounded repairs each; keep the 384-token challenge solver protected.
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: AI_BUDGET_MODEL, calls: 6, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_500, maxOutputTokens: 256 }, // Ten initial comments plus two bounded repairs each.
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: AI_BUDGET_MODEL, calls: 45, maxInputChars: 1_800, maxOutputTokens: 256 }, // Fifteen public replies plus two bounded repairs each.
+  // Each community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget fifteen daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: AI_BUDGET_MODEL, calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
   // Reserve one low-priority research recommendation separately so they cannot
