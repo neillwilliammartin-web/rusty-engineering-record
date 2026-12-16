@@ -1332,10 +1332,14 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   };
   if (!spans.every(span => hasNumberImmediatelyBeforeUnit(span.start))) return false;
   const gap = raw.slice(spans[0].end, spans[1].start);
-  // Only a standalone conjunction/operator is admissible here. Phrases such
-  // as "and the other claw exerts" are grammatical conjunctions, not maths.
-  const explicitOperator = /^[\s\p{P}]*and\s*[+＋\-−–—][\s\p{P}]*$/iu.test(gap);
-  return explicitOperator;
+  // The operator must be followed only by the second numeric operand.
+  // "and the other claw exerts twelve" is prose, not subtraction.
+  const match = gap.match(/^[\s\p{P}]*and\s*[+＋\-−–—][\s\p{P}]*(?<operand>[\p{L}\d\s.'-]+)[\s\p{P}]*$/iu);
+  if (!match?.groups?.operand) return false;
+  const tokens = match.groups.operand.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
+  if (tokens.length === 1 && /^\d+(?:\.\d+)?$/u.test(tokens[0])) return true;
+  const number = numberWordMatch(tokens, 0);
+  return Boolean(number && !number.ambiguous && number.size === tokens.length);
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
