@@ -1124,7 +1124,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(620, Math.max(620, Math.floor((inputLimit - 800) * 0.36)))
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(760, Math.max(700, Math.floor((inputLimit - 800) * 0.45)))
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1133,7 +1133,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 320 : 360 :
-            repairAttempt > 0 ? 260 : 72,
+            repairAttempt > 0 ? 260 : 120,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
@@ -1438,8 +1438,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 620, {
-        instructionLimit: 80, feedbackLimit: 64, feedbackItems: 2,
+      compactBrief = fitCompactWritingBrief(compactBrief, 700, {
+        instructionLimit: 120, feedbackLimit: 64, feedbackItems: 2,
         preserveFeedback: true, preserveHistory: inputLimit > 2_000,
         compactHistory: inputLimit > 2_000,
         compactNotificationPrompt: true
