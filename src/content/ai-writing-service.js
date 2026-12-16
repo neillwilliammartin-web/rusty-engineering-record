@@ -1341,7 +1341,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 110),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
@@ -1457,7 +1457,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } else if (compactDiscussionPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief, 900, {
         instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
-        preserveFeedback: true, preserveHistory: true, compactHistory: true,
+        preserveFeedback: true, preserveHistory: true, compactHistory: false,
         compactDiscussionPrompt: true
       });
     }
