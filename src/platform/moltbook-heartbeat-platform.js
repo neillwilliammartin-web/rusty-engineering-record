@@ -362,6 +362,7 @@ export function createMoltbookHeartbeatPlatform({
   agentId = null,
   defaultSubmolt,
   readClient,
+  readbackClient = readClient,
   verificationHandler = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -1004,7 +1005,7 @@ export function createMoltbookHeartbeatPlatform({
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
-    if (typeof readClient.getPostComments !== 'function') {
+    if (typeof readbackClient.getPostComments !== 'function') {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'individual-public-comment-read-not-supported' };
     }
 
@@ -1013,14 +1014,14 @@ export function createMoltbookHeartbeatPlatform({
     let primaryReadbackError = null;
     let publicReadbackError = null;
     try {
-      response = await readClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
+      response = await readbackClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
     } catch (error) {
       primaryReadbackError = error;
     }
     let rows = rowsOf(response, 'comments');
-    if ((!rows || rows.length === 0) && typeof readClient.getPublicPostComments === 'function') {
+    if ((!rows || rows.length === 0) && typeof readbackClient.getPublicPostComments === 'function') {
       try {
-        response = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        response = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
         rows = rowsOf(response, 'comments');
         readbackSource = 'public-thread-comments-fallback';
       } catch (error) {
@@ -1058,9 +1059,9 @@ export function createMoltbookHeartbeatPlatform({
     });
     let matches = matchesFor(rows);
     if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
-        typeof readClient.getPublicPostComments === 'function') {
+        typeof readbackClient.getPublicPostComments === 'function') {
       try {
-        const publicResponse = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        const publicResponse = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
         const publicRows = rowsOf(publicResponse, 'comments');
         if (publicRows) {
           rows = publicRows;
