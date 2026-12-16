@@ -79,12 +79,23 @@ async function verifyWorkerBundleOnce({
     throw new TypeError('Cloudflare account, token, Worker name and expected SHA-256 are required');
   }
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${encodeURIComponent(workerName)}/content/v2`;
-  const response = await fetchImpl(url, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${apiToken}` }
-  });
-  if (!response.ok) throw new Error(`Cloudflare Worker content read failed with HTTP ${response.status}`);
+  const baseUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${encodeURIComponent(workerName)}`;
+  const urls = [`${baseUrl}/content/v2`, baseUrl];
+  let response = null;
+  for (let index = 0; index < urls.length; index += 1) {
+    response = await fetchImpl(urls[index], {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiToken}` }
+    });
+    if (response.ok) break;
+    // Cloudflare's documented content/v2 route can return 404 for some
+    // account/API-token combinations even while the script download route is
+    // available. Fall back only on 404; auth and other failures stay fatal.
+    if (response.status !== 404 || index === urls.length - 1) {
+      throw new Error(`Cloudflare Worker content read failed with HTTP ${response.status}`);
+    }
+  }
+  if (!response?.ok) throw new Error('Cloudflare Worker content read failed on all supported endpoints');
 
   const contentType = response.headers.get('content-type') || '';
   const moduleBytes = extractIndexJsFromMultipart(Buffer.from(await response.arrayBuffer()), contentType);
