@@ -911,3 +911,23 @@ The first report also identified a high-priority scheduler/persistent-run-state 
 The 22:45 report was refined after reading the 21:45 public-profile snapshot and the saved action outcome. The 21:00 UTC mischief-humour post remote ID `49ff3486-30e8-4365-b55a-144b09791692` appears in the 21:45 public-profile API list as publicly listed and verified, with createdAt 21:15:56 UTC (15m56s after its scheduled slot). Its immediate readback at 21:15:59 was not-visible, the D1 action outcome remains uncertain, and the scheduled job remains held with `public-action-intent-conflict`. The visitor-facing post page returned only a Loading shell; exact individual page readback is incomplete. Never repost it; reconcile only by exact public readback.
 
 Stale-run inspection also found six uncertain community-action reservations with owner jobs still queued. Repository inspection therefore cannot safely release the stale lease. Keep the activeRun marker intact until each uncertain public outcome and job state is reconciled. Do not replay public actions or manually clear the lease. This is a safety/recovery block, not resource exhaustion; Rusty remains ONLINE.
+
+
+---
+
+## Decision 029 — Choose the AI team by performance, not lowest cost (2026-12-16)
+
+The objective is the strongest combined performance Rusty can sustain for a full 24-hour day within Cloudflare Workers AI's 10,000 free-Neuron daily allowance. Lowest cost is not the selection criterion; cost is a hard operating boundary. Compare model combinations on first-pass draft quality, usefulness and thread relevance, Rusty voice, first-pass verification success on genuine natural challenges, provider reliability, latency and measured public outcomes. A cheap model that creates repair work or poor public contributions is not a saving.
+
+PR #519 merged as `628a312855d7be73bf26920724c59b98d13c139c`. It adds independent model routing for each writing lane and its repair lane, prices each lane using the exact selected model, and routes challenge solving through the verification model. First-draft and repair calls are accounted separately even where they share a durable budget bucket. The exact candidate passed 1,318/1,318 offline tests, fast PR feedback and verification regressions. Its production source CI passed; isolated runtime validation is in progress at this checkpoint.
+
+No production model assignment changed in this PR. The default assignments remain Gemma 4 26B A4B for every lane until real performance evidence justifies a switch. The model-specific budget calculator is now ready to evaluate combinations without under-reserving repair calls.
+
+Current calculated full-day candidates (15% per-call reservation margin included):
+- All Gemma: 6,766 Neurons reserved; 3,234 headroom.
+- GLM 4.7 Flash first drafts, Gemma repairs, GPT-OSS 20B verification: 7,107 reserved; 2,893 headroom.
+- GPT-OSS 20B for all first drafts and verification, Gemma repairs, GLM research recommendation: 8,958 reserved; 1,042 headroom.
+
+These are reservation calculations, not quality measurements or account-wide usage proof. Do not choose a combination from cost figures alone. Evaluate writing using real natural discussion/post opportunities and public outcomes; evaluate verification only on genuine natural Moltbook challenges. Do not run AI-backed challenge replay, synthetic heartbeat replay or test public writes. Every inference must be charged to the shared daily ledger, and the complete planned workload plus evaluation allowance must remain within the free ceiling with a meaningful reserve.
+
+The next model decision must be supported by a clear comparison of public first-pass draft quality, repair frequency, challenge first-pass acceptance, provider failures and 24-hour Neuron use. Keep the current model assignment unchanged until that evidence exists.
