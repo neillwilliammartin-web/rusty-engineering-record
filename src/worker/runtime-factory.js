@@ -719,6 +719,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
+      modelOverride: kind === 'recommendation' ? FALLBACK_WRITING_MODEL : draftInput.modelOverride,
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
