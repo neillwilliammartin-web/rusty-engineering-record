@@ -363,6 +363,32 @@ test('preflights a noisy total-force challenge with no direction before any Gemm
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('preflights an obfuscated total-force challenge even when OCR inserts an and-plus cue', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ tHe oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-noisy-and-plus-force-direction',
+    clock: () => Date.parse('2026-12-16T07:16:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_noisy_and_plus_force_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-16T07:21:00.000Z'
+  } } }, { actionId: 'noisy-and-plus-force-direction', kind: 'notification-reply' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
+
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
