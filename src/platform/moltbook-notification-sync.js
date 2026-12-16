@@ -324,6 +324,22 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
 
 function sanitizeDraftDiagnostics(value) {
   if (!value || typeof value !== 'object') return null;
+  const provider = {};
+  const providerStringFields = {
+    failureClass: 80, completionState: 60, finishReason: 80, incompleteReason: 80,
+    responseShape: 60, providerCode: 80, failureStage: 80, providerErrorName: 60,
+    providerCauseCode: 80, providerMessageClass: 80, providerMessageFingerprint: 40,
+    providerModel: 120
+  };
+  for (const [field, limit] of Object.entries(providerStringFields)) {
+    if (typeof value[field] === 'string' && value[field].trim()) provider[field] = value[field].trim().slice(0, limit);
+  }
+  for (const field of ['providerHttpStatus', 'textCharacters', 'inputTokens', 'outputTokens']) {
+    if (Number.isSafeInteger(value[field]) && value[field] >= 0) provider[field] = value[field];
+  }
+  for (const field of ['providerInvoked', 'textReturned']) {
+    if (typeof value[field] === 'boolean') provider[field] = value[field];
+  }
   return {
     valid: value.valid === true,
     wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
@@ -336,7 +352,8 @@ function sanitizeDraftDiagnostics(value) {
     finalWord: typeof value.finalWord === 'string' ? value.finalWord.slice(0, 24) : null,
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
-      : []
+      : [],
+    ...(Object.keys(provider).length ? { provider } : {})
   };
 }
 
@@ -542,6 +559,7 @@ export function createMoltbookNotificationSynchronizer({
           fallbackHostTried: error?.fallbackHostTried === true,
           transportErrorName: typeof error?.transportErrorName === 'string' ? error.transportErrorName : null,
           transportErrorCode: typeof error?.transportErrorCode === 'string' ? error.transportErrorCode : null,
+          transportErrorFingerprint: typeof error?.transportErrorFingerprint === 'string' ? error.transportErrorFingerprint : null,
           message: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
           status: Number.isInteger(error?.status) ? error.status : null,
           failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
@@ -658,6 +676,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
         notificationInboxTransportErrorName: notificationInboxReadError?.transportErrorName ?? null,
         notificationInboxTransportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
+        notificationInboxTransportErrorFingerprint: notificationInboxReadError?.transportErrorFingerprint ?? null,
         reason: notificationInboxReadFailed
           ? (notificationInboxReadError?.message === 'Moltbook notifications response had no valid list.'
             ? 'moltbook-notifications-response-had-no-valid-list'
@@ -671,6 +690,7 @@ export function createMoltbookNotificationSynchronizer({
         errorEndpoint: notificationInboxReadError?.endpoint ?? null,
         transportErrorName: notificationInboxReadError?.transportErrorName ?? null,
         transportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
+        transportErrorFingerprint: notificationInboxReadError?.transportErrorFingerprint ?? null,
         platformError: notificationInboxReadError?.platformError ?? null,
         platformHint: notificationInboxReadError?.platformHint ?? null,
         responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
@@ -705,7 +725,17 @@ export function createMoltbookNotificationSynchronizer({
         pendingWork: notificationInboxReadFailed
           ? ['The inbox page could not be refreshed; durable saved notifications are still being processed and the inbox cursor is retained.'] : [],
         warnings: notificationInboxReadFailed
-          ? [...expiryWarnings, 'The live notification inbox read failed; the saved backlog will be processed without advancing the page cursor.']
+          ? [...expiryWarnings, 'The live notification inbox read failed (' + [
+              notificationInboxReadError?.code ?? null,
+              notificationInboxReadError?.endpoint ? 'endpoint=' + notificationInboxReadError.endpoint : null,
+              Number.isInteger(notificationInboxReadError?.status) ? 'http=' + notificationInboxReadError.status : null,
+              notificationInboxReadError?.failureCategory ? 'category=' + notificationInboxReadError.failureCategory : null,
+              notificationInboxReadError?.transportErrorName ? 'transport=' + notificationInboxReadError.transportErrorName : null,
+              notificationInboxReadError?.transportErrorCode ? 'transportCode=' + notificationInboxReadError.transportErrorCode : null,
+              notificationInboxReadError?.transportErrorFingerprint ? 'transportFingerprint=' + notificationInboxReadError.transportErrorFingerprint : null,
+              Number.isInteger(notificationInboxReadError?.retryAttempts) ? 'retries=' + notificationInboxReadError.retryAttempts : null,
+              'fallbackHostTried=' + (notificationInboxReadError?.fallbackHostTried === true)
+            ].filter(Boolean).join('; ') + '); the saved backlog will be processed without advancing the page cursor.']
           : expiryWarnings,
         pendingNotificationReplyJobs: 0,
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
@@ -941,6 +971,7 @@ export function createMoltbookNotificationSynchronizer({
         }
         let commentsResponse;
         let usedSavedNotificationFallback = false;
+        let attemptedPublicCommentFallback = false;
         const commentReadOptions = {
           sort: 'new',
           limit: maxCommentsPerPost,
@@ -959,6 +990,7 @@ export function createMoltbookNotificationSynchronizer({
           if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
               [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
               typeof readClient.getPublicPostComments === 'function') {
+            attemptedPublicCommentFallback = true;
             try {
               commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
               summary.publicCommentFallbacks += 1;
@@ -996,6 +1028,9 @@ export function createMoltbookNotificationSynchronizer({
                 readError?.platformHint ? 'platformHint=' + readError.platformHint : null,
                 readError?.transportErrorName ? 'transport=' + readError.transportErrorName : null,
                 readError?.transportErrorCode ? 'transportCode=' + readError.transportErrorCode : null,
+                readError?.transportErrorFingerprint ? 'transportFingerprint=' + readError.transportErrorFingerprint : null,
+                'fallbackHostTried=' + (readError?.fallbackHostTried === true),
+                'publicFallbackAttempted=' + attemptedPublicCommentFallback,
                 Number.isInteger(readError?.retryAttempts) ? 'retries=' + readError.retryAttempts : null
               ].filter(Boolean).join('; ');
               summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
@@ -1380,6 +1415,7 @@ export function createMoltbookNotificationSynchronizer({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+              failureDiagnostics: error?.responseDiagnostics ?? error?.draftDiagnostics ?? null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
@@ -1422,7 +1458,7 @@ export function createMoltbookNotificationSynchronizer({
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
               failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
+              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? draft.responseDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
