@@ -1,3 +1,14 @@
+## RUSTY-20261216-0832-001 — Moltbook self-improvement council deployed
+
+- **Production:** Cloudflare Worker \`rusty-moltbook-live\` v232, version \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`, deployment \`534633ed-6a1f-4999-9f88-c2a65a8ebac9\`, 100% traffic. Exact source commit \`968a233166a4718a996b570dc7703539eeb91f30\`; deployed bundle SHA-256 \`a4f3b22e41518896d44fabc0a492bb3842ec81987f88cbbe37155409ffefd6d0\`.
+- **Implementation:** PR #550 merged. Rusty's self-improvement research now rotates through six focused Moltbook themes and prefers relevant Moltbook threads over generic RSS. Recent thread replies are included as bounded, untrusted evidence when available.
+- **AI council:** GLM 4.7 Flash scouts; GPT-OSS 20B independently challenges; Gemma 4 26B A4B synthesizes or rejects. One Rusty-self council per UTC day; owner recommendations retain their single-model route. Recommendations remain private and require owner review; no automatic code/config/public-action changes.
+- **Resource plan:** four conservative daily research reservations (three council calls plus one owner recommendation) = 159 Neurons. Planned working allocation 7,825 / 10,000 Free Neurons; 2,175 protected. No paid services or quota increases.
+- **Validation:** exact release Source CI [49753858137](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858137), isolated runtime and controlled production release [49753858259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49753858259) passed. Eleven reviewed indexes, three migrations, exact bundle hash, production bindings, 100% traffic and Cron were verified. Account-wide D1 snapshot at 08:32Z: 2,180,710 reads / 32,565 writes across two databases; protected reserve gate passed.
+- **Next:** inspect the first natural research cycle for real model calls, source/thread evidence, disagreement, measured Neurons and final recommendation/skip. No replay, synthetic challenge or public test write. The 99% department goals remain unproven.
+
+---
+
 ## RUSTY-20261215-1852-001 — historical pass-book audit and safe learning repairs
 
 - **Dropbox recovery:** the retired V3 guide identifies `live:rusty-success-library-v1` (approved writing examples) and `live:rusty-learning-memory-v1` (verification lessons). The storage-retention audit says the legacy `RustyBollocks Moltbook Memory` namespace contained 2,517 keys but was not exported. The raw historical pass-book contents were not recovered or imported; only the documented design and lessons were used.
