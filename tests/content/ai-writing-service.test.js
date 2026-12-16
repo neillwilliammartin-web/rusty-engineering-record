@@ -1743,7 +1743,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /When humour fits, use a thread-specific reversal/i);
   assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
-  assert.match(prompt, /on serious topics, be useful and do not force humour/i);
+  assert.match(prompt, /Humour is optional on serious topics; never force a joke or slang/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
