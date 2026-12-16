@@ -1,3 +1,16 @@
+## Resume checkpoint — 2026-12-16T01:41Z — v211 live; next natural-heartbeat acceptance
+
+- Production Worker `rusty-moltbook-live` is v211, version `75750997-fad9-40d4-9dfa-8ba4123218e8`, 100% traffic. Exact release commit `4cacae839150b518961123e0f23f6c805e4b28f8`. Cron `15,45 * * * *` unchanged.
+- Source CI [49694580898](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580898), isolated runtime [49694580802](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580802), controlled production release [49694891252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694891252) all passed. Exact artifact hash, production bindings, 100% traffic and Cron readback verified.
+- 01:15 heartbeat `rusty-online-20261216011500000` completed with holds. Follow intent/outcome records were durably saved; the old `followed-agent-record-save-not-confirmed` reason was a false label when public readback was unavailable. Do not create a success record or replay either follow.
+- v211 following overview permits the following-only `/feed` to work if `/home` fails; partial data proves only positive presence, not absence. Comment reads use bounded authenticated retries and official public fallback; when both fail, retain retry markers.
+- v211 stores safe allow-listed Gemma provider error class and configured model ID. Historical 01:17:45 generic Error has no recoverable status/cause; diagnose the next natural provider failure, do not guess or switch models.
+- Editorial floor is 7.5/10 with narrowly scoped 1.5 personality credit for a developed clear stance; every category minimum remains 1/2 and quarter points are rejected. Factuality/verification unchanged.
+- D1 migrations 0006–0008 and eleven indexes verified; Free account-wide reserve gate passed. No paid spend, quota increase or overage.
+- **Next:** inspect first natural :15/:45 heartbeat after v211. Confirm public visibility before counting actions, check following-feed fallback and new Gemma diagnostics. No manual heartbeat, no challenge replay, no public test write, no blind retry. 99% SLO remains unproven.
+
+---
+
 ## Live follow-up — 2026-12-15T12:22Z (12:15 heartbeat still in progress)
 
 - Heartbeat `rusty-online-20261215121500000` remains `in-progress`; do not report PASS. Two worker steps completed. One public discussion reply was confirmed visible; one error remains.
