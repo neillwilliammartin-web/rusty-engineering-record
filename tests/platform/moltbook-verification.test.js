@@ -2782,7 +2782,7 @@ test('replays the captured force multiplied by four lobsters', { timeout: 15000 
   assert.equal(replay.submissions[0].answer, '92.00');
 });
 
-test('replays the captured added claw force as a total', { timeout: 15000 }, async () => {
+test('quarantines separate claw forces even when the wording says the other claw adds force', { timeout: 15000 }, async () => {
   const challenge = 'A] lO.bStEr ClAw^ FoRcE Is- fOrTy ]nEuToNs ~ aNd- tHe/ oThEr ClAw| aDdS TwEnTy FoUr {nEu-TonS, hOw^ MuCh ToTaL FoRcE?';
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 40, operandB: 24, operator: null, confidence: 0.99,
@@ -2791,8 +2791,9 @@ test('replays the captured added claw force as a total', { timeout: 15000 }, asy
     opE: 'aDdS',
     qE: 'ToTaL FoRcE'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '64.00');
+  assert.equal(replay.result.status, 'quarantined', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.result.reason, 'force-direction-ambiguous');
+  assert.equal(replay.submissions.length, 0);
 });
 
 test('replays the captured noisy speed increase with a source-grounded inherited unit', { timeout: 15000 }, async () => {
