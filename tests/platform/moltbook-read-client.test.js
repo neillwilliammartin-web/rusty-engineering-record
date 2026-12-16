@@ -252,6 +252,22 @@ test('response stream failures return a safe, specific read error', async () => 
   });
 });
 
+test('network failures expose safe DNS/socket cause diagnostics without retaining exception text', async () => {
+  const cause = Object.assign(new Error('private socket address'), { code: 'ECONNRESET' });
+  const error = Object.assign(new TypeError('private network message'), { cause });
+  const fake = fakeFetch([error]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
+  await assert.rejects(client.getHome(), readError => {
+    assert.equal(readError.code, 'CONNECTION_FAILED');
+    assert.equal(readError.transportErrorName, 'TypeError');
+    assert.equal(readError.transportCauseName, 'Error');
+    assert.equal(readError.transportErrorCode, 'ECONNRESET');
+    assert.equal(readError.transportErrorCategory, 'connection-reset');
+    assert.doesNotMatch(JSON.stringify(readError), /private|socket address|secret/u);
+    return true;
+  });
+});
+
 test('network errors do not leak credentials or change the canonical hostname', async () => {
   const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
