@@ -11,7 +11,7 @@ import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
@@ -38,12 +38,16 @@ export function postDraftQaInstruction(feedback) {
     ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
 }
 
-function postRepairAccounting(job, generated) {
-  const priorRepairs = Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0;
-  const currentRepairs = Number(generated?.repairAttempts ?? 0) > 0 ? 1 : 0;
+export function postRepairAccounting(job, generated) {
+  const limit = EDITORIAL_SCORE_RULES.rewriteLimit;
+  const priorValue = Number(job?.payload?.postDraftAttemptCount ?? 0);
+  const reportedValue = Number(generated?.repairAttempts ?? 0);
+  const priorRepairs = Number.isFinite(priorValue) ? Math.max(0, Math.floor(priorValue)) : 0;
+  const reportedRepairs = Number.isFinite(reportedValue) ? Math.max(0, Math.floor(reportedValue)) : 0;
+  const repairsUsed = Math.min(limit, Math.max(priorRepairs, reportedRepairs));
   return {
-    repairsUsed: Math.min(1, priorRepairs + currentRepairs),
-    draftAttemptCount: 1 + priorRepairs + currentRepairs
+    repairsUsed,
+    draftAttemptCount: 1 + repairsUsed
   };
 }
 
@@ -465,7 +469,7 @@ function previousLondonDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
-async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+export async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
   const payload = candidate.payload ?? {};
   let scheduledLondonDate;
   try {
@@ -481,7 +485,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
       typeof payload.postDraftId === 'string') return false;
 
   const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
-  const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
+  const alreadyPending = recoveryCount >= 1 && recoveryCount <= 2 && payload.postSlotRecoveryPending === true;
   // The caller only supplies queued/deferred slot jobs. Their internal hold
   // reason is deliberately not used as a proxy for whether a post was sent:
   // absence of draft text/ID and the authoritative no-intent read are the
@@ -507,7 +511,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
 
   const recoveredPayload = {
     ...payload,
-    postSlotRecoveryAttemptCount: 1,
+    postSlotRecoveryAttemptCount: alreadyPending ? recoveryCount : 1,
     postSlotRecoveryPending: true,
     postSlotRecoveryAttemptedAt: payload.postSlotRecoveryAttemptedAt ?? now
   };
@@ -545,8 +549,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
     // A UTC allowance reset can land exactly on the London date boundary.
-    // Preserve one no-draft/no-intent recovery on the new day; the post still
-    // consumes that day's five-post allowance and keeps its original key.
+    // Preserve an already-authorised bounded no-draft/no-intent recovery; the
+    // recovered post still consumes that day's five-post allowance and keeps its original key.
     if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
@@ -556,36 +560,55 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
-async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Only recover a same-day scheduled post that failed before producing any
-  // draft text. This is one bounded slot-recovery attempt, separate from the
-  // original technical retry. A second provider failure remains held.
+export async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
+  // Recover only a held scheduled slot that has no saved public-action intent
+  // and no draft payload that could already have been submitted. The daily
+  // five-post cap remains authoritative; each slot gets at most two recoveries.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs;
   try {
     heldJobs = await ports.storage.listHeldJobs(200);
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
-    // If the durable held-job list cannot be read, fail closed.
+    if (isD1DailyRowReadLimitError(error)) throw error;
     return;
   }
   const todayLondon = getLondonDate(now);
+  const recoverableReasons = new Set([
+    'ai-post-ai-provider-error',
+    'ai-post-writing-quality-rejected',
+    'scheduled-post-slot-expired'
+  ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     const payload = candidate?.payload ?? {};
     if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
-        candidate.reason !== 'ai-post-ai-provider-error' ||
+        !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
-        payload.postDraftTechnicalRetryCount !== 1 ||
-        payload.postDraftAttemptCount !== 0 ||
-        (payload.postSlotRecoveryAttemptCount ?? 0) >= 1 ||
-        !candidate.nextAttemptAt ||
-        !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
+        typeof payload.text === 'string' ||
+        typeof payload.content === 'string' ||
+        typeof payload.postDraftId === 'string') continue;
+
+    const recoveryCountValue = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+    const recoveryCount = Number.isFinite(recoveryCountValue)
+      ? Math.max(0, Math.floor(recoveryCountValue)) : 0;
+    if (recoveryCount >= 2) continue;
+
+    const repairsValue = Number(payload.postDraftAttemptCount ?? 0);
+    const repairsUsed = Number.isFinite(repairsValue) ? Math.max(0, Math.floor(repairsValue)) : 0;
+    if (repairsUsed > EDITORIAL_SCORE_RULES.rewriteLimit) continue;
+
+    if (candidate.reason === 'ai-post-ai-provider-error' &&
+        Number(payload.postDraftTechnicalRetryCount ?? 0) !== 1) continue;
+
+    const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
+    if (candidate.nextAttemptAt &&
+        (!Number.isFinite(nextAttemptMs) || nextAttemptMs > nowMs)) continue;
+
     let scheduledLondonDate;
     try {
       scheduledLondonDate = getLondonDate(candidate.scheduledAt);
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
     const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
@@ -595,24 +618,33 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     try {
       savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
-      // An unreadable intent is not proof that no public action was started.
+      if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
     if (savedIntent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
+    const recoveryReason = candidate.reason === 'ai-post-writing-quality-rejected'
+      ? 'scheduled-post-quality-recovery-ready'
+      : candidate.reason === 'ai-post-ai-provider-error'
+        ? 'scheduled-post-provider-recovery-ready'
+        : 'scheduled-post-expired-slot-recovery-ready';
     const transitioned = transitionJob(candidate, 'queued', {
-      reason: 'scheduled-post-provider-recovery-ready',
+      reason: recoveryReason,
       nextAttemptAt: null
     });
     const recovered = createJob({
       ...transitioned,
       payload: {
         ...payload,
-        postSlotRecoveryAttemptCount: 1,
+        postSlotRecoveryAttemptCount: recoveryCount + 1,
         postSlotRecoveryPending: previousDateRecovery,
-        postSlotRecoveryAttemptedAt: now
+        postSlotRecoveryAttemptedAt: now,
+        postSlotRecoveryReason: candidate.reason,
+        postDraftRecoveryPriorAttemptCount: repairsUsed,
+        postDraftRecoveryPriorTechnicalRetryCount: Number(payload.postDraftTechnicalRetryCount ?? 0),
+        postDraftAttemptCount: 0,
+        postDraftEditorialReview: null
       }
     });
     await replaceAndSave(input, ports, candidate, recovered);
@@ -1472,7 +1504,7 @@ export async function runHeartbeat(input, ports) {
           maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
-          repairAttempt: Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0,
+          repairAttempt: Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, Math.max(0, Number(job.payload?.postDraftAttemptCount ?? 0) || 0)),
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
@@ -1575,7 +1607,7 @@ export async function runHeartbeat(input, ports) {
             responseDiagnostics, editorialReview: generated?.editorialReview
           });
         }
-        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < 1) {
+        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < EDITORIAL_SCORE_RULES.rewriteLimit) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
@@ -1619,7 +1651,7 @@ export async function runHeartbeat(input, ports) {
             editorialReview: draft.editorialReview
           });
         }
-        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
+        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < EDITORIAL_SCORE_RULES.rewriteLimit) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
