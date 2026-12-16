@@ -339,8 +339,27 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   assert.equal(result.reason, 'ai-provider-error');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'typeerror');
+  assert.equal(result.responseDiagnostics.providerMessageClass, 'unclassified');
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
+});
+
+test('Gemma provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
+  for (const [message, expectedClass] of [
+    ['Capacity temporarily exceeded; try again later.', 'capacity'],
+    ['socket connection reset by peer', 'network'],
+    ['upstream internal server error', 'upstream']
+  ]) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { throw new Error(message); } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.responseDiagnostics.providerMessageClass, expectedClass);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes(message), false);
+  }
 });
 
 test('writer refuses to call AI when durable reservation is denied and records the pre-inference reason', async () => {
@@ -1712,7 +1731,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /Prefer a distinctive dry observation, absurdly specific comparison or fair cheeky challenge when it fits/u);
-  assert.match(readerValueAndWit, /8\/10/u);
+  assert.match(readerValueAndWit, /7\.5\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -1723,7 +1742,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /distinctive dry observation, absurdly specific comparison or fair cheeky challenge/u);
-  assert.match(personalityReaderValueAndWit, /8\/10/u);
+  assert.match(personalityReaderValueAndWit, /7\.5\/10/u);
 });
 
 
@@ -1753,7 +1772,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 draft follows the 8/10 gate: ' + historical.name, async () => {
+  test('historical 13:16 draft follows the 7.5/10 gate: ' + historical.name, async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
@@ -1830,7 +1849,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('replays the actual 13:16 draft under the 8/10 gate: ' + historical.name, async () => {
+  test('replays the actual 13:16 draft under the 7.5/10 gate: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     assert.ok(historical.productionEvidence.inputTokens > 0);
     assert.ok(historical.productionEvidence.outputTokens > 0);

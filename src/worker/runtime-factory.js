@@ -560,6 +560,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ? result.responseDiagnostics.providerHttpStatus : null,
         providerCauseCode: typeof result.responseDiagnostics.providerCauseCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.providerCauseCode)
           ? result.responseDiagnostics.providerCauseCode : null,
+        providerMessageClass: ['missing', 'capacity', 'timeout', 'network', 'rate-limit', 'access', 'model', 'invalid-request', 'upstream', 'unclassified'].includes(result.responseDiagnostics.providerMessageClass)
+          ? result.responseDiagnostics.providerMessageClass : null,
+        providerModel: typeof result.responseDiagnostics.providerModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(result.responseDiagnostics.providerModel)
+          ? result.responseDiagnostics.providerModel : null,
         pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string'
           ? result.responseDiagnostics.pipelineErrorName.slice(0, 32) : null,
         pipelineErrorCode: typeof result.responseDiagnostics.pipelineErrorCode === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(result.responseDiagnostics.pipelineErrorCode)

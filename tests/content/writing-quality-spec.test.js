@@ -16,7 +16,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -37,10 +37,10 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
-test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
+test('editorial rubric enforces every category minimum and the 7.5-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -309,14 +309,14 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
+test('a seven-point draft fails and receives targeted 7.5/10 repair guidance', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
   assert.equal(review.passed, false);
   const reasons = buildEditorialLessonReasons(review);
   assert.ok(reasons.includes('editorial-score-below-threshold'));
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /8\/10/u);
+  assert.match(instruction, /7\.5\/10/u);
 });
 test('writing example review rejects incomplete, fractional and mis-tiered score cards', () => {
   const gold = {
