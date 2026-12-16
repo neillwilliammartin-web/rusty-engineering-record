@@ -3060,34 +3060,17 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
     utcDateCount: 0
   }, ports);
 
-  const queuedAfterRecovery = h.storage.jobs.find(item => item.id === held.id);
-  assert.equal(draftCalls, 0, 'the recovery step only releases the job; it does not force an extra draft in the same step');
-  assert.equal(queuedAfterRecovery.state, 'queued');
-  assert.equal(queuedAfterRecovery.idempotencyKey, held.idempotencyKey);
-  assert.equal(queuedAfterRecovery.payload.postSlotRecoveryAttemptCount, 3);
-  assert.equal(queuedAfterRecovery.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
-  assert.equal(queuedAfterRecovery.payload.postDraftAttemptCount, 0);
+  const heldAfterAttempt = [...h.storage.jobs].reverse().find(item => item.id === held.id);
+  assert.equal(draftCalls, 1, 'the revised model gets one bounded no-draft recovery attempt');
+  assert.equal(heldAfterAttempt.state, 'held');
+  assert.equal(heldAfterAttempt.idempotencyKey, held.idempotencyKey);
+  assert.equal(heldAfterAttempt.payload.postSlotRecoveryAttemptCount, 3);
+  assert.equal(heldAfterAttempt.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
+  assert.equal(heldAfterAttempt.payload.postDraftAttemptCount, 0);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 
-  heldJobs = [];
-  await engine.runHeartbeat({
-    runId: 'gpt-oss-versioned-post-recovery-draft',
-    leaseMs: 60_000,
-    jobs: [queuedAfterRecovery],
-    heartbeatState: h.heartbeatState,
-    utcDateCount: 0
-  }, ports);
-  const heldAfterDraft = [...h.storage.jobs].reverse().find(item => item.id === held.id);
-  assert.equal(draftCalls, 1);
-  assert.equal(heldAfterDraft.state, 'held');
-  assert.equal(heldAfterDraft.idempotencyKey, held.idempotencyKey);
-  assert.equal(heldAfterDraft.payload.postSlotRecoveryAttemptCount, 3);
-  assert.equal(heldAfterDraft.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
-  assert.equal(h.platform.writes.length, 0);
-  assert.equal(h.storage.intents.length, 0);
-
-  heldJobs = [heldAfterDraft];
+  heldJobs = [heldAfterAttempt];
   await engine.runHeartbeat({
     runId: 'gpt-oss-versioned-post-recovery-no-repeat',
     leaseMs: 60_000,
@@ -3099,7 +3082,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 });
-
+ 
 test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T09:15:00.000Z';
