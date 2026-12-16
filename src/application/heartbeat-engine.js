@@ -290,7 +290,7 @@ function isVerifiedPostOutcome(job, outcome) {
     evidence.renderedListed !== false &&
     ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
       .includes(evidence.profileReadbackSource) &&
-    ['verified', 'not-required'].includes(evidence.verificationStatus);
+    evidence.verificationStatus === 'verified';
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
