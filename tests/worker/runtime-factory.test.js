@@ -94,6 +94,8 @@ test('production runtime research adapter forwards the shared public-action thro
     'the research vote path must share the same persisted 21-second public-action throttle state');
   assert.ok(calls[0].sources);
   assert.ok(calls[0].repository);
+  assert.equal(typeof calls[0].repository.listOutstandingJobs, 'function',
+    'follow planning must receive held jobs as well as queued and deferred jobs');
 });
 
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
