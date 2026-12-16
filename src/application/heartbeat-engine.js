@@ -415,9 +415,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
-  const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
-    (previousOutcome.submissionEvidence?.verified === true &&
-      previousOutcome.submissionEvidence?.verificationStatus === 'verified');
+  const submissionWasVerified = previousOutcome.submissionEvidence?.verified === true &&
+    previousOutcome.submissionEvidence?.verificationStatus === 'verified';
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
@@ -2007,8 +2006,8 @@ export async function runHeartbeat(input, ports) {
 
   const acceptedAndVerified = transportOutcome === 'accepted' &&
     submissionResult?.accepted === true &&
-    (submissionResult?.verificationStatus === 'not-required' ||
-      (submissionResult?.verified === true && submissionResult?.verificationStatus === 'verified'));
+    submissionResult?.verified === true &&
+    submissionResult?.verificationStatus === 'verified';
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
   await ports.storage.recordOutcome({
     actionId: intent.id,
