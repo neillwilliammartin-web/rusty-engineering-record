@@ -336,7 +336,26 @@ function sanitizeDraftDiagnostics(value) {
     finalWord: typeof value.finalWord === 'string' ? value.finalWord.slice(0, 24) : null,
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
-      : []
+      : [],
+    ...(value.failureClass === 'provider-error' ? { failureClass: 'provider-error' } : {}),
+    ...(typeof value.providerCode === 'string' && /^[a-z0-9-]{2,48}$/u.test(value.providerCode)
+      ? { providerCode: value.providerCode } : {}),
+    ...(value.errorName === 'Error' || value.errorName === 'TypeError' ||
+        value.errorName === 'RangeError' || value.errorName === 'AbortError' ||
+        value.errorName === 'TimeoutError' || value.errorName === 'AiError' ||
+        value.errorName === 'NetworkError' || value.errorName === 'OtherError'
+      ? { errorName: value.errorName } : {}),
+    ...(value.causeName === 'Error' || value.causeName === 'TypeError' ||
+        value.causeName === 'RangeError' || value.causeName === 'AbortError' ||
+        value.causeName === 'TimeoutError' || value.causeName === 'AiError' ||
+        value.causeName === 'NetworkError' || value.causeName === 'OtherError'
+      ? { causeName: value.causeName } : {}),
+    ...(['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED',
+      'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'ABORT_ERR'].includes(value.causeCode)
+      ? { causeCode: value.causeCode } : {}),
+    ...(Number.isInteger(value.httpStatus) && value.httpStatus >= 100 && value.httpStatus <= 599
+      ? { httpStatus: value.httpStatus } : {})
   };
 }
 
