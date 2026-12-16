@@ -459,8 +459,42 @@ function replaceAndSave(input, ports, oldJob, newJob) {
   });
 }
 
+function previousLondonDate(value) {
+  const date = new Date(`${value}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+  const scheduledLondonDate = getLondonDate(candidate.scheduledAt);
+  if (scheduledLondonDate !== previousLondonDate(todayLondon)) return false;
+  if (candidate.reason !== 'ai-post-exhausted' || !candidate.nextAttemptAt || !isDue(candidate, nowMs)) return false;
+  const payload = candidate.payload && typeof candidate.payload === 'object' && !Array.isArray(candidate.payload)
+    ? candidate.payload : {};
+  const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
+  const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
+  const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+  const hasDraftArtifact = Boolean(payload.postDraftId || payload.text || payload.content);
+  const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+  if (draftAttempts !== 0 || technicalRetries !== 0 || recoveryAttempts !== 0 ||
+      hasDraftArtifact || savedIntent) return false;
+  const recovered = transitionJob(candidate, 'queued', {
+    reason: 'scheduled-post-next-day-recovery-ready',
+    nextAttemptAt: null,
+    payload: {
+      ...payload,
+      postSlotRecoveryPending: true,
+      postSlotRecoveryReadyAt: now,
+      postSlotRecoveryAttemptCount: 0
+    }
+  });
+  await replaceAndSave(input, ports, candidate, recovered);
+  return true;
+}
+
 async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
+  const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         !['queued', 'deferred'].includes(candidate.state)) continue;
