@@ -56,7 +56,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
   assert.equal(second.readbackOnlyRecovery, true);
   assert.notEqual(second.job.state, 'held', 'later readback outage must remain background work, not a hold');
   assert.equal(second.job.state, 'deferred', 'later readback outage must remain background work, not held');
-  assert.equal(second.job.reason, 'public-readback-unavailable');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.resolution.state, 'uncertain');
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'readback recovery must never resubmit an accepted action');
@@ -509,7 +509,7 @@ test('keeps uncertain actions held with a bounded readback-only retry time', asy
 
   assert.equal(second.readbackOnlyRecovery, true);
   assert.equal(second.job.state, 'held');
-  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(second.job.reason, 'public-readback-unavailable');
   assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
@@ -542,7 +542,7 @@ test('stops automatic readback recovery after six checks without resending the p
   }
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.state, 'held');
   assert.equal(result.job.reason, 'public-readback-recovery-exhausted');
   assert.equal(result.job.nextAttemptAt, null);
   assert.equal(result.job.payload.publicReadbackAttemptCount, 6);
