@@ -122,6 +122,31 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   assert.equal(result.conversationsChecked, 1);
 });
 
+test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
+  const { repository } = await temporaryRepository(t);
+  let discussionReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-16T22:15:00.000Z',
+    workProfile: 'b',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 6, used: 6, remaining: 0 }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 0, remaining: 7
+      }),
+      async listDiscussions() {
+        discussionReads += 1;
+        return [];
+      }
+    },
+    repository
+  });
+
+  assert.equal(discussionReads, 1, 'an exhausted optional pool must not defer protected discovery');
+  assert.equal(result.discussionsFound, 0);
+  assert.equal(result.warnings.some(warning => warning.includes('discussion-discovery-deferred')), false);
+});
+
 test('unverified public outcomes cannot teach the learning system', async t => {
   const { repository } = await temporaryRepository(t);
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });
