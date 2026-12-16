@@ -328,6 +328,38 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
+test('transient primary writing-provider failures fall back once to accounted GPT-OSS', async () => {
+  const repo = repository();
+  const calls = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) {
+        throw Object.assign(new TypeError('upstream connection reset'), { code: 'ECONNRESET' });
+      }
+      return {
+        response: "That queue's applied for witness protection; log arrivals before the next meeting.",
+        usage: { neurons: 19 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A thread about queue delays',
+    context: 'The queue keeps backing up because no one tracks arrival times.',
+    sourceText: 'The queue keeps backing up because no one tracks arrival times.',
+    maxOutputTokens: 160, maxInputChars: 1_800, compactPrompt: true
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls.length, 2, 'fallback is bounded to one additional provider call');
+  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[1].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
 test('Gemma TypeError failures are classified safely without retaining provider messages', async () => {
   const repo = repository();
   const sensitiveMessage = 'Cannot read properties of undefined while processing a private provider response';
