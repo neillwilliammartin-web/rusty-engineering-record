@@ -557,35 +557,50 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Only recover a same-day scheduled post that failed before producing any
-  // draft text. This is one bounded slot-recovery attempt, separate from the
-  // original technical retry. A second provider failure remains held.
+  // A missed slot may have been held by a quality rejection, a provider error
+  // or day-boundary expiry before any public action was prepared. Allow one
+  // same-day/next-day recovery only when no draft text/ID and no saved intent
+  // exist. The original slot key and daily five-post cap remain authoritative.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs;
   try {
     heldJobs = await ports.storage.listHeldJobs(200);
   } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyRowReadLimitError(error)) throw error;
     // If the durable held-job list cannot be read, fail closed.
     return;
   }
   const todayLondon = getLondonDate(now);
+  const recoverableReasons = new Set([
+    'ai-post-ai-provider-error',
+    'ai-post-writing-quality-rejected',
+    'ai-post-draft-failed-validation',
+    'scheduled-post-slot-expired'
+  ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     const payload = candidate?.payload ?? {};
+    const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
+    const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
+    const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+    const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
+      typeof payload.text === 'string' || typeof payload.content === 'string';
     if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
-        candidate.reason !== 'ai-post-ai-provider-error' ||
+        !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
-        payload.postDraftTechnicalRetryCount !== 1 ||
-        payload.postDraftAttemptCount !== 0 ||
-        (payload.postSlotRecoveryAttemptCount ?? 0) >= 1 ||
-        !candidate.nextAttemptAt ||
+        hasDraftArtifact ||
+        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
+        !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
+        !Number.isInteger(recoveryAttempts) || recoveryAttempts !== 0 ||
+        (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
+        (candidate.reason === 'scheduled-post-slot-expired' &&
+          (draftAttempts !== 0 || technicalRetries !== 0)) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
     try {
       scheduledLondonDate = getLondonDate(candidate.scheduledAt);
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
     const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
@@ -595,15 +610,20 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     try {
       savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyRowReadLimitError(error)) throw error;
       // An unreadable intent is not proof that no public action was started.
       continue;
     }
     if (savedIntent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
+    const recoveryReason = previousDateRecovery
+      ? 'scheduled-post-next-day-recovery-ready'
+      : candidate.reason === 'ai-post-ai-provider-error'
+        ? 'scheduled-post-provider-recovery-ready'
+        : 'scheduled-post-quality-recovery-ready';
     const transitioned = transitionJob(candidate, 'queued', {
-      reason: 'scheduled-post-provider-recovery-ready',
+      reason: recoveryReason,
       nextAttemptAt: null
     });
     const recovered = createJob({
