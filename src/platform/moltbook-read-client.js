@@ -108,6 +108,20 @@ function safeTransportErrorCode(value) {
   return SAFE_TRANSPORT_ERROR_CODES.has(code) ? code : null;
 }
 
+function safeTransportErrorFingerprint(error, apiKey) {
+  const message = redactPlatformText([
+    error?.name, error?.message, error?.cause?.name,
+    error?.cause?.message, error?.cause?.code
+  ].filter(value => typeof value === 'string' && value).join('|'), apiKey, 512);
+  if (!message) return null;
+  let hash = 2166136261;
+  for (let index = 0; index < message.length; index += 1) {
+    hash ^= message.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 export class MoltbookReadError extends Error {
   constructor(message, {
     status = null,
@@ -122,7 +136,8 @@ export class MoltbookReadError extends Error {
     retryAttempts = 0,
     fallbackHostTried = false,
     transportErrorName = null,
-    transportErrorCode = null
+    transportErrorCode = null,
+    transportErrorFingerprint = null
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -139,6 +154,8 @@ export class MoltbookReadError extends Error {
     this.fallbackHostTried = fallbackHostTried;
     this.transportErrorName = safeTransportErrorName(transportErrorName);
     this.transportErrorCode = safeTransportErrorCode(transportErrorCode);
+    this.transportErrorFingerprint = typeof transportErrorFingerprint === 'string' && /^[a-f0-9]{8}$/u.test(transportErrorFingerprint)
+      ? transportErrorFingerprint : null;
   }
 }
 
@@ -246,7 +263,8 @@ export function createMoltbookReadClient({
             retryAttempts,
             fallbackHostTried,
             transportErrorName: safeTransportErrorName(error?.name),
-            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code)
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
           }
         );
       }
