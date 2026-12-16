@@ -1,3 +1,13 @@
+## Branch / PR checkpoint — 2026-12-16T10:31Z
+
+- PR [#551](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/551) merged by squash as `cd25a61692b0bf631407986053721e688b2c48e3`.
+- Worker v233 `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic; bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- Exact source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868), isolated runtime and controlled release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848): all passed. D1/network isolated proofs, fresh-isolate restart, cleanup, artifact hash, production bindings, account-wide reserve, 100% traffic and Cron verified.
+- Scope: defer uncertain comments/replies to GET-only reconciliation while preserving idempotency; fresh comments take priority; scheduled-post technical retry raised to 512 output tokens with 2,085 Neurons protected.
+- No open PR remains for this incident. Next validation is the next natural heartbeat; no heartbeat or challenge replay was used.
+
+---
+
 ## Branch / PR checkpoint — 2026-12-16T08:32Z
 
 - PR [#550](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/550) — merged by squash as \`968a233166a4718a996b570dc7703539eeb91f30\`.
