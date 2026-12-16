@@ -545,9 +545,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Recover a held scheduled post only within its original same-day slot
-  // window. Never backfill a previous day's slot on an ordinary heartbeat:
-  // that would bypass the due-slot schedule or consume tomorrow's allowance.
+  // Recover held scheduled posts once within the same-day cooldown or the
+  // immediately following London day (strictly under 24 hours old). The
+  // existing UTC daily cap still applies, so recovery never adds allowance.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs;
@@ -587,10 +587,16 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
-    if (scheduledLondonDate !== todayLondon) continue;
+    const sameDayRecovery = scheduledLondonDate === todayLondon;
+    const nextDayRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
+    if (!sameDayRecovery && !nextDayRecovery) continue;
     const scheduledAtMs = Date.parse(candidate.scheduledAt);
-    if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs ||
-        nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
+    if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs) continue;
+    if (sameDayRecovery && nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
+    if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
+    // One bounded recovery on the immediately following London day is safe
+    // only while the original slot is less than 24 hours old. The existing
+    // UTC daily post cap still applies before any public write.
 
     let savedIntent;
     try {
@@ -1477,7 +1483,9 @@ export async function runHeartbeat(input, ports) {
           maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
-          repairAttempt: Math.max(0, Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))),
+          repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
+            ? 0
+            : Math.max(0, Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))),
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
