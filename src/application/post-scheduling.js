@@ -99,6 +99,17 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         if (!confirmedNotVisibleRetryable) continue;
       }
     }
+    if (existingJob?.state === 'held' && ['queued', 'deferred'].includes(slot.state)) {
+      // Keep the durable calendar view aligned with a held no-draft job. Do
+      // not reset its recovery count, reservation or original idempotency key.
+      const heldSlot = { ...slot, state: 'held' };
+      if (typeof repository.updatePostSlot !== 'function' ||
+          await repository.updatePostSlot(heldSlot) !== true) {
+        throw new Error('held scheduled post could not reconcile its calendar slot');
+      }
+      slot = heldSlot;
+      continue;
+    }
     if (!['queued', 'deferred'].includes(slot.state)) {
       if (existingJob && ['queued', 'deferred'].includes(existingJob.state)) {
         const held = transitionJob(existingJob, 'held', {

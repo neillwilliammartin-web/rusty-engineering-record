@@ -273,3 +273,32 @@ test('a saved scheduled-post intent protects its calendar slot even if the job r
     'a durable submission intent must not be replaced by a newly queued scheduled post');
   assert.equal(repository.jobs.size, 4);
 });
+
+
+test('held 09:00 post reconciles its stale calendar row without reopening the slot', async () => {
+  const localDate = '2026-12-16';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
+  const jobId = 'scheduled-post:' + slot.key;
+  const heldJob = createJob({
+    id: jobId,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'scheduled-post-slot-expired',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftTechnicalRetryCount: 1, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-16T09:00:00.000Z'
+  });
+  const repository = createRepository({ existingSlots: [slot], existingJobs: [heldJob] });
+  await ensureDailyPostJobs({ repository, at: '2026-12-16T12:15:00.000Z', liveStartedAt: '2026-12-16T00:45:00.000Z' });
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'scheduled-post-slot-expired');
+  assert.equal(repository.jobs.get(jobId).payload.postDraftTechnicalRetryCount, 1);
+  assert.equal(repository.jobs.get(jobId).payload.postSlotRecoveryAttemptCount, 0);
+  assert.equal(repository.slots.get(slot.key).state, 'held');
+  assert.equal(repository.jobs.get('scheduled-post:2026-12-16:provocative-opinion').state, 'queued');
+  assert.equal(repository.jobs.size, 5);
+});
