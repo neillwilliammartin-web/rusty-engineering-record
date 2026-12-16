@@ -460,7 +460,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(accepted.accepted, true);
   assert.equal(accepted.editorialReview?.passed, true);
-  assert.ok(accepted.editorialReview?.total >= 7);
+  assert.ok(accepted.editorialReview?.total >= 8);
   assert.ok(Object.values(accepted.editorialReview.scores).every(score => score >= 1));
   const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
   assert.equal(rejectedThenRepaired.accepted, true);
@@ -553,7 +553,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 7/10.'
+    'LESSON_SCORE: aim for 8/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -744,7 +744,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
+test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -1402,7 +1402,7 @@ test('verified post example and comedian technique survive scheduled-post compac
         profileReadbackSource: 'public-profile-api-only-fallback',
         verificationStatus: 'not-required'
       }],
-      writingFeedbackRules: ['Pass the 7/10 independent editorial gate.'],
+      writingFeedbackRules: ['Pass the 8/10 independent editorial gate.'],
       recentHistory: [{ text: 'An older post about a kettle and a calendar', openingKey: 'opening-old' }]
     }
   });
@@ -1693,7 +1693,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 7/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 8/10 editorial gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1710,7 +1710,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 7/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1720,7 +1720,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 8/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1751,7 +1751,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 7/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
@@ -1843,8 +1843,8 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
 
 for (const historical of [
   {
-    name: 'borderline reader value and wit draft passes at 7/10',
-    expectedRepairs: 0,
+    name: 'borderline reader value and wit draft passes at 8/10',
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1855,8 +1855,8 @@ for (const historical of [
     ]
   },
   {
-    name: 'borderline personality, reader value and wit draft passes at 7/10',
-    expectedRepairs: 0,
+    name: 'borderline personality, reader value and wit draft passes at 8/10',
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -1867,7 +1867,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 draft follows the 7/10 gate: ' + historical.name, async () => {
+  test('historical 13:16 draft follows the 8/10 gate: ' + historical.name, async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
@@ -1902,7 +1902,7 @@ for (const historical of [
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /7\/10/u);
+      assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
@@ -1919,9 +1919,9 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '13:16 reader-value and wit draft passes at 7/10',
+    name: '13:16 reader-value and wit draft passes at 8/10',
     expectedAccepted: true,
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1931,9 +1931,9 @@ for (const historical of [
     ]
   },
   {
-    name: '13:16 personality, reader-value and wit draft passes at 7/10',
+    name: '13:16 personality, reader-value and wit draft passes at 8/10',
     expectedAccepted: true,
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -1944,7 +1944,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('replays the actual 13:16 draft under the 7/10 gate: ' + historical.name, async () => {
+  test('replays the actual 13:16 draft under the 8/10 gate: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     assert.ok(historical.productionEvidence.inputTokens > 0);
     assert.ok(historical.productionEvidence.outputTokens > 0);
@@ -1982,7 +1982,7 @@ for (const historical of [
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /7\/10/u);
+      assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /thread-specific reversal|absurd escalation|mock authority|status inversion|personification|dry understatement/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
@@ -1998,14 +1998,14 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '15:16 reader-value and wit draft passes at 7/10',
-    expectedRepairs: 0,
+    name: '15:16 reader-value and wit draft passes at 8/10',
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
   {
-    name: '15:16 personality, reader-value and wit draft passes at 7/10',
-    expectedRepairs: 0,
+    name: '15:16 personality, reader-value and wit draft passes at 8/10',
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 72, inputTokens: 362, outputTokens: 18 },
     first: 'Malloc hands arraylist memory!'
   }
