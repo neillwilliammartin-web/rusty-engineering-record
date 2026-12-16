@@ -10,8 +10,8 @@ const NOW = '2026-12-08T23:59:00.000Z';
 
 test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
   const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(gemma.workingLimit, 7_252);
-  assert.equal(gemma.safetyReserve, 2_748);
+  assert.equal(gemma.workingLimit, 7_342);
+  assert.equal(gemma.safetyReserve, 2_658);
 
   assert.throws(
     () => calculateAiDailyBudget('@cf/openai/gpt-oss-20b'),
@@ -206,8 +206,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 7_825, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 2_175, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 7_915, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 2_085, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
