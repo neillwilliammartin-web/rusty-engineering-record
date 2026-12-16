@@ -483,6 +483,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
+  assert.equal(result.neurons, 30, 'revised draft totals include writer, critic and repair inference');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2107,4 +2108,114 @@ test('compact notification and follow-up prompts preserve source context inside 
     assert.ok(userData.sourceText.includes('SOURCE_DETAIL_45'), 'the actual source comment must survive compaction');
     assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
   }
+});
+
+
+test('independent critic reviews a high-value first draft and records its separate budget', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
+    { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.criticReview.status, 'completed');
+  assert.equal(result.criticReview.verdict, 'pass');
+  assert.equal(result.neurons, 18, 'draft totals include both writer and critic inference');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
+  assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
+  assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('independent critic can request one bounded repair from the specialist model', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
+    { response: '{"verdict":"revise","categories":["specificity","readerValue"]}', usage: { neurons: 4 } },
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.criticReview.verdict, 'revise');
+  assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue']);
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/openai/gpt-oss-20b',
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  assert.equal(calls.length, 3, 'repair is not sent through a second critic loop');
+});
+
+test('independent critic provider failure does not discard a locally accepted draft', async () => {
+  const repo = repository();
+  let calls = 0;
+  const outputs = [
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      if (calls === 1) return outputs.shift();
+      throw Object.assign(new Error('temporary critic outage'), { code: 'UPSTREAM_UNAVAILABLE' });
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.criticReview.status, 'provider-error');
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2,
+    'both the writer and failed critic reservations are settled conservatively');
 });
