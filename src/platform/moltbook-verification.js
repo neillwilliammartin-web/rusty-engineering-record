@@ -1344,9 +1344,10 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return false;
+  // An arithmetic plus sign between two force magnitudes still does not
+  // establish their physical direction. Only explicit same/opposite direction
+  // evidence (checked above) can make a total-force vector question answerable.
   // Match the same explicit scalar-change exceptions used by checkedSolution.
-  // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
     /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
