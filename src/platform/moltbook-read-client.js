@@ -108,6 +108,34 @@ function safeTransportErrorCode(value) {
   return SAFE_TRANSPORT_ERROR_CODES.has(code) ? code : null;
 }
 
+const SAFE_TRANSPORT_ERROR_HINTS = new Set([
+  'timeout', 'connection-reset', 'connection-refused', 'dns-failure', 'tls-failure',
+  'network-fetch-failed', 'aborted', 'unclassified-transport-error'
+]);
+
+function classifyTransportErrorHint(error) {
+  const code = safeTransportErrorCode(error?.cause?.code ?? error?.code);
+  const message = [error?.message, error?.cause?.message]
+    .filter(value => typeof value === 'string').join(' ').toLowerCase();
+  const name = String(error?.name ?? error?.cause?.name ?? '').toLowerCase();
+  const hint = code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'UND_ERR_HEADERS_TIMEOUT' ||
+      /timeout|timed out|deadline/u.test(message) || name === 'timeouterror' || name === 'aborterror'
+    ? 'timeout'
+    : code === 'ECONNRESET' || code === 'UND_ERR_SOCKET' || /econnreset|connection reset|socket hang up|reset by peer/u.test(message)
+      ? 'connection-reset'
+      : code === 'ECONNREFUSED' || /econnrefused|connection refused/u.test(message)
+        ? 'connection-refused'
+        : code === 'ENOTFOUND' || /enotfound|eai_again|dns|name resolution/u.test(message)
+          ? 'dns-failure'
+          : code === 'ERR_TLS_CERT_ALTNAME_INVALID' || code === 'ERR_SSL_WRONG_VERSION_NUMBER' ||
+              /tls|ssl|certificate|handshake/u.test(message)
+            ? 'tls-failure'
+            : /abort|cancelled|canceled/u.test(message) ? 'aborted'
+              : /fetch failed|network error|connection error|upstream/u.test(message) ? 'network-fetch-failed'
+                : 'unclassified-transport-error';
+  return SAFE_TRANSPORT_ERROR_HINTS.has(hint) ? hint : 'unclassified-transport-error';
+}
+
 export class MoltbookReadError extends Error {
   constructor(message, {
     status = null,
@@ -122,7 +150,8 @@ export class MoltbookReadError extends Error {
     retryAttempts = 0,
     fallbackHostTried = false,
     transportErrorName = null,
-    transportErrorCode = null
+    transportErrorCode = null,
+    transportErrorHint = null
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -139,6 +168,7 @@ export class MoltbookReadError extends Error {
     this.fallbackHostTried = fallbackHostTried;
     this.transportErrorName = safeTransportErrorName(transportErrorName);
     this.transportErrorCode = safeTransportErrorCode(transportErrorCode);
+    this.transportErrorHint = SAFE_TRANSPORT_ERROR_HINTS.has(transportErrorHint) ? transportErrorHint : null;
   }
 }
 
@@ -231,7 +261,8 @@ export function createMoltbookReadClient({
             retryAttempts,
             fallbackHostTried,
             transportErrorName: safeTransportErrorName(error?.name),
-            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code)
+            transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+            transportErrorHint: classifyTransportErrorHint(error)
           }
         );
       }
