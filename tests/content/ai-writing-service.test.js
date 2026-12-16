@@ -42,6 +42,13 @@ test('writing routes first drafts and repairs to their assigned specialist model
       'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
     }
   });
+  assert.equal(writer.modelForPurpose('community-comment'), '@cf/zai-org/glm-4.7-flash');
+  assert.equal(writer.modelForPurpose('community-comment', 1), '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(writer.reservationEstimateFor({
+    purpose: 'community-comment', maxInputChars: 1_000, maxOutputTokens: 100
+  }), estimateWritingReservation({
+    model: '@cf/zai-org/glm-4.7-flash', maxInputChars: 1_000, maxOutputTokens: 100
+  }));
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
     subject: 'A thread about queue arrival times',
