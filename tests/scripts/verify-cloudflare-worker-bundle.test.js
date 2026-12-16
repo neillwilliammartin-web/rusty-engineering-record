@@ -36,6 +36,32 @@ test('verifies the deployed Worker bundle against the approved SHA-256', async (
   assert.equal(actual, expected);
 });
 
+test('falls back to the script download endpoint when content/v2 returns 404', async () => {
+  const boundary = 'rusty-endpoint-fallback-boundary';
+  const source = 'export default { fetch() { return new Response("approved fallback"); } };\\n';
+  const body = Buffer.from(
+    `--${boundary}\\r\\nContent-Disposition: form-data; name="index.js"\\r\\n\\r\\n${source}\\r\\n--${boundary}--\\r\\n`,
+    'utf8'
+  );
+  const expected = createHash('sha256').update(Buffer.from(source)).digest('hex');
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    if (url.endsWith('/content/v2')) return new Response('not available', { status: 404 });
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }
+    });
+  };
+  const actual = await verifyWorkerBundle({
+    accountId: 'account', apiToken: 'token', workerName: 'rusty-worker', expectedSha256: expected, fetchImpl
+  });
+  assert.equal(actual, expected);
+  assert.equal(urls.length, 2);
+  assert.ok(urls[0].endsWith('/content/v2'));
+  assert.ok(urls[1].endsWith('/workers/scripts/rusty-worker'));
+});
+
 test('canonicalises Cloudflare CRLF content readback without accepting source changes', async () => {
   const boundary = 'rusty-crlf-boundary';
   const approved = 'export default { fetch() { return new Response("approved"); } };\n';
