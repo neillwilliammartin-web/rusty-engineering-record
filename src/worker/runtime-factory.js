@@ -269,7 +269,7 @@ export function createRustyWorkerRuntime(env, {
   });
 
   const aiWriting = env.AI && !draftNotificationReply
-    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512, enforceEditorialScore })
+    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: DEFAULT_WRITING_MODEL, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
