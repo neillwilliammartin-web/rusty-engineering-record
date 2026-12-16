@@ -77,7 +77,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   assert.equal(budget.safetyReserve, 2_998);
   assert.equal(calculateAiDailyBudget().workingLimit, 7_697,
     'the selected specialist mix prices every first-draft and repair lane independently');
-  assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
+  assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
