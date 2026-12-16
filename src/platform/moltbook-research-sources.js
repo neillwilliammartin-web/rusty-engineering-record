@@ -202,6 +202,13 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
+      const sourceDiagnostics = baseFeedResults.map((result, index) => ({
+        source: 'posts:' + ['new', 'hot', 'rising'][index],
+        status: result.status === 'fulfilled' ? 'available' : 'unavailable',
+        itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
+        ...(result.status === 'rejected'
+          ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
+      }));
       // One of the three search slots is dedicated to a rotating agent
       // self-improvement theme. This keeps capability gaps, memory, handoffs,
       // recovery, calibration and security in discovery every research cycle.
@@ -222,12 +229,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? await Promise.all(searchTerms.map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
-            } catch {
-              return { query, response: null };
+            } catch (error) {
+              return { query, response: null, errorCode: error?.code ?? error?.name ?? 'read-failed' };
             }
           }))
         : [];
       const searchResponses = searchResults.map(item => item.response);
+      for (const item of searchResults) {
+        sourceDiagnostics.push({
+          source: 'search:' + item.query.slice(0, 36),
+          status: item.response ? 'available' : 'unavailable',
+          itemCount: postsFrom(item.response).length,
+          ...(item.errorCode ? { errorCode: item.errorCode } : {})
+        });
+      }
       const broadSearchTerms = new Set([broadSearchOne, broadSearchTwo]);
       // Keep the deliberate broad-search provenance separate from the configured
       // interest query. The ranker may admit only fresh, low-crowd broad hits.
@@ -254,11 +269,19 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           // Some Moltbook feed responses omit their community field. Preserve
           // the verified community used for the request so forum rotation can
           // still distinguish these posts during ranking.
-          return { posts: postsFrom(response).map(post => ({
+          const posts = postsFrom(response).map(post => ({
             ...post,
             submolt_name: submoltNameFrom(post) ?? submolt
-          })) };
-        } catch {
+          }));
+          sourceDiagnostics.push({ source: 'submolt:' + submolt, status: 'available', itemCount: posts.length });
+          return { posts };
+        } catch (error) {
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'unavailable',
+            itemCount: 0,
+            errorCode: error?.code ?? error?.name ?? 'read-failed'
+          });
           return { posts: [] };
         }
       }));
@@ -281,7 +304,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ...communityPosts.sort(newestFirst),
         ...globalPosts.sort(newestFirst)
       ].slice(0, candidateLimit);
-      return posts.flatMap(post => {
+      const discovered = posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
@@ -312,6 +335,15 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // Preserve a wider local candidate pool than the number of draft attempts;
       // rankDiscussions uses it to rotate across forums and authors without more API calls.
       }).slice(0, Math.min(150, Math.max(1, Math.floor(limit) * 3)));
+      Object.defineProperty(discovered, 'diagnostics', {
+        enumerable: false,
+        value: {
+          sources: sourceDiagnostics,
+          sourcePostCount: communityPosts.length + globalPosts.length,
+          eligibleDiscussionCount: discovered.length
+        }
+      });
+      return discovered;
     },
 
     getFullPost(postId) {
