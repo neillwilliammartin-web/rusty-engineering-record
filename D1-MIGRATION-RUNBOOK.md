@@ -7,7 +7,7 @@ This is the controlled, separate database-migration procedure for eleven new ind
 - PR #478 targets the dedicated branch `rusty-d1-migration-20261215`, not `rusty-production-release-20261211`. Merging the migration PR must not trigger a Worker deployment.
 - PR #479 is the Worker source candidate. It contains no D1 migration files. Do not merge/promote it until the production indexes are applied and verified.
 - The production release workflow must never apply D1 migrations.
-- Do not run `wrangler d1 migrations apply` against the default `migrations/` directory. Historical migration 0006 is intentionally not part of this index change and must remain unapplied.
+- Do not run `wrangler d1 migrations apply` against the default `migrations/` directory. Migration 0006 was applied separately on 16 December 2026 using its own reviewed, migration-only Wrangler configuration. This runbook remains limited to the 0007/0008 index set; do not reapply 0006 as part of this procedure.
 - No D1 SQL is permitted before `2026-12-16T00:00:00Z`. The 15 December account-wide Free read allowance was exhausted.
 - D1 Free limits are 5,000,000 rows read and 100,000 rows written per UTC day. Preserve at least 25% headroom: keep the day's total below 3,750,000 rows read and 75,000 rows written, including all other D1 databases in the account.
 - The account currently has 10/10 D1 database slots in use. Do not create another database and do not delete or modify any Barry Onions database.
@@ -76,7 +76,7 @@ These hashes identify the reviewed offline files; verify them again immediately 
    `2 × research_records + 7 × runtime_records + usage_reservations + community_action_reservations`.
    This deliberately counts every row for partial indexes too. Cloudflare documents that DDL can consume rows read and/or rows written, so this is a planning upper bound, not a promised billing formula. Require the estimate plus preflight usage and a separate allowance for Rusty's remaining natural work to fit beneath both 75% thresholds. If it does not, do not start production DDL; split the index set across UTC days or revise the reviewed plan.
 6. **Only after that preflight, consider production.** Apply the same exact statements to `rusty-balls-v1-live`, one at a time, recording per-statement metadata and checking account-wide totals after every statement. Stop before the next statement whenever the remaining estimate plus the protected reserve would cross either 75% threshold. If the work cannot fit safely in one UTC day, pause and resume after the next reset.
-7. **Record migration history.** After all statements in each migration file exist with the exact expected definitions, use a temporary Wrangler config whose `migrations_dir` contains only copies of migration 0007 and 0008 (same filenames). Run `wrangler d1 migrations apply <database-name> --remote --config <temporary-config>` to record only those two migrations. Never point this command at the full default directory. Verify that 0007 and 0008 are recorded and 0006 remains unapplied.
+7. **Record migration history.** After all statements in each migration file exist with the exact expected definitions, use a temporary Wrangler config whose `migrations_dir` contains only copies of migration 0007 and 0008 (same filenames). Run `wrangler d1 migrations apply <database-name> --remote --config <temporary-config>` to record only those two migrations. Never point this command at the full default directory. Verify that 0007 and 0008 are recorded. Migration 0006 is separately recorded and applied; it is not part of this 0007/0008 procedure.
 8. **Final verification.** Recheck all eleven indexes, query plans, migration records, and account-wide D1 usage. Save before/after usage, per-index `rows_read`/`rows_written`, and the exact migration-source SHA in the completion register. Do not deploy the Worker as part of this procedure.
 
 ## Stop conditions
@@ -88,7 +88,7 @@ Stop without applying further statements if any of these occurs:
 - Projected or actual daily usage would exceed 75% of either Free allowance.
 - An index name exists with a different SQL definition.
 - A D1 API response omits usage metadata or reports an error.
-- An unexpected migration appears, especially historical 0006.
+- An unexpected migration appears; 0006 is expected to be present and recorded.
 - The isolated query plan does not use the expected index.
 
 Do not drop any index other than the explicitly approved `idx_rusty_research_kind_created` replacement above. Do not reset either database, import a production dump, or change database bindings as a workaround.
@@ -125,6 +125,21 @@ All five DDL requests succeeded and returned usage metadata. The old index defin
 - action history → idx_rusty_runtime_type_created_id
 - open jobs → idx_rusty_runtime_jobs_priority_due
 
-The production table counts at preflight were research 2,366, runtime 8,097, usage reservations 1,055, and community reservations 95. The 0008 conservative index-entry estimate is now 41,635. Do not apply 0008 until a fresh account-wide D1 usage check and remaining-natural-work projection prove both 75% Free-tier thresholds will be respected. The production migration-history table currently remains at 0001–0005; do not record 0007/0008 until the reviewed Wrangler temporary-migrations procedure can record the completed pair. Historical 0006 must remain unapplied.
+The production table counts at preflight were research 2,366, runtime 8,097, usage reservations 1,055, and community reservations 95. The 0008 conservative index-entry estimate is now 41,635. Do not apply 0008 until a fresh account-wide D1 usage check and remaining-natural-work projection prove both 75% Free-tier thresholds will be respected. The production migration history was subsequently verified to contain 0001–0008, including 0006, 0007 and 0008. Wrangler recorded 0006 separately from the 0007/0008 index procedure.
 
 **Important usage accounting:** Cloudflare account-wide Insights has lagged behind the DDL response metadata. Always add the individual DDL metadata above to the latest trustworthy account-wide usage baseline until Insights catches up. Do not treat a lagging dashboard total as zero DDL usage. No Worker deployment is part of this runbook.
+
+
+## 16 December 2026 — migration 0006 separately applied; production release completed
+
+Migration 0006 was subsequently requested as a required production migration and applied separately from the 0007/0008 index procedure.
+
+- Exact reviewed 0006 source SHA-256: `da59e88f4eff2bace0e88a5fba6b6aa6dad5624ee9b38fd88a5ed2a3b44fe063`.
+- It created `rusty_error_classifications`, its heartbeat lookup index, and backfilled 263 eligible historical heartbeat events.
+- Production `PRAGMA foreign_key_check` returned no violations.
+- Wrangler migration-history verification confirms 0006, 0007 and 0008 are all recorded, in order.
+- The 0006 migration-only workflow completed successfully: [run 49685452347](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49685452347).
+- The controlled Worker release then passed exact-source CI, isolated restart/persistence proof, production D1 migration/index gate, account-wide D1 reserve check, exact artifact verification, production binding verification and 100% traffic/Cron verification.
+- Production Worker v207 is live. Deployment run: [49686092468](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49686092468).
+
+The earlier instruction to keep 0006 unapplied is superseded by this recorded 16 December decision and completed migration. The 0007/0008 migration procedure remains separate and must not be broadened to include 0006 again.
