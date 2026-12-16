@@ -1,6 +1,7 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-20b';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
@@ -2329,7 +2330,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
@@ -2367,13 +2368,26 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
-    const r = await ai.run(model, {
+    const solverInput = {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_completion_tokens: 384,
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
-    });
+    };
+    let activeModel = model;
+    let r;
+    try {
+      r = await ai.run(activeModel, solverInput);
+    } catch (error) {
+      const failureCode = String(error?.code ?? error?.message ?? '');
+      // Provider/network failures may use one separately-accounted fallback.
+      // Never spend a second reservation when the actual problem is our own
+      // daily budget or quota lock.
+      if (activeModel === fallbackModel || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      activeModel = fallbackModel;
+      r = await ai.run(activeModel, solverInput);
+    }
     const contentText = value => {
       if (typeof value === 'string') return value.trim();
       if (!Array.isArray(value)) return '';
@@ -2426,11 +2440,19 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // as a valid answer and can never trigger a verification submission.
     const modelReturnedError = modelErrorPresent &&
       !(hasUsableOperands && hasUsableOperator && hasUsableConfidence && hasGroundedEvidence);
+    if (modelReturnedError && activeModel !== fallbackModel) {
+      // Some provider failures arrive as JSON error envelopes instead of
+      // thrown exceptions. Retry once with the accounted fallback model before
+      // classifying the challenge as a failed interpretation.
+      const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: fallbackModel, fallbackModel });
+      return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
+    }
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
+      solverModel: activeModel,
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
       messageParsedType: Array.isArray(message?.parsed) ? 'array' : typeof message?.parsed,
       rawResponseLength: raw.length,
