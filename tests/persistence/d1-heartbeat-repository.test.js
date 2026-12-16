@@ -965,6 +965,16 @@ test('joined conversation records are saved durably in the research history tabl
 });
 
 
+test('research records can be retrieved directly by their durable id', async () => {
+  const { repository } = fixture();
+  const record = { id: 'follow-state:agent-1', kind: 'follow-state', lane: 'moltbook', subjectId: 'agent-1', title: 'agent_one', createdAt: '2026-12-07T12:00:00.000Z', status: 'already-following', evidence: { source: 'moltbook-comment-response', alreadyFollowing: true } };
+  await repository.saveResearchRecord(record);
+  const found = await repository.getResearchRecord(record.id);
+  assert.equal(found.id, record.id);
+  assert.equal(found.status, 'already-following');
+  assert.equal(await repository.getResearchRecord('follow-state:missing-agent'), null);
+});
+
 test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
   const { repository } = fixture();
   const postJob = job('history-post-job', 'post', 1);
