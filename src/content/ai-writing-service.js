@@ -1423,6 +1423,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
                 })) : []
           };
+    if (purpose.startsWith('research-')) {
+      // The three-stage research council has a protected 2,048-character
+      // input reservation. Keep its creative brief within that real envelope;
+      // source evidence and the role-specific task remain in the user message.
+      compactBrief = {
+        ...fitCompactWritingBrief(compactBrief, 720, {
+          instructionLimit: 96,
+          feedbackLimit: 48,
+          feedbackItems: 1,
+          preserveFeedback: true,
+          preserveHistory: false,
+          compactHistory: false
+        }),
+        kind: 'recommendation'
+      };
+    }
     // The compact discussion writer builds its own brief from the caller's
     // source, so attach the derived rolling cooldown after that projection.
     if (recentCommentStyleGuard?.window && (compactDiscussionPrompt || compactNotificationPrompt)) {
