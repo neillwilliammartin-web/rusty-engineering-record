@@ -1,6 +1,7 @@
 name: Apply reviewed Rusty D1 migration history
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - rusty-d1-migration-20261215
