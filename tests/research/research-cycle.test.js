@@ -940,6 +940,80 @@ test('shared follow planning runs on Profile B when its schedule is due', async 
   assert.equal(jobs[0].kind, 'follow-agent');
 });
 
+test('follow planning treats held follow jobs as outstanding and avoids duplicate idempotency saves', async t => {
+  const { repository: researchRepository } = await temporaryRepository(t);
+  const heldJob = {
+    id: 'follow-agent:agent-held',
+    kind: 'follow-agent',
+    state: 'held',
+    idempotencyKey: 'follow-agent:agent-held',
+    payload: { agentId: 'agent-held' }
+  };
+  let saveCalls = 0;
+  let outstandingReads = 0;
+  const repository = {
+    ...researchRepository,
+    async saveJob(job) {
+      saveCalls += 1;
+      if (job.idempotencyKey === heldJob.idempotencyKey) throw new Error('job ID conflict');
+      return job;
+    },
+    async listOpenJobs() { return []; },
+    async listOutstandingJobs() { outstandingReads += 1; return [heldJob]; },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 1, pending: 1, uncertain: 0, committed: 2, remaining: 1 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-16T02:15:00.000Z';
+  const evidencePosts = [
+    { id: 'held-post-1', createdAt: '2026-12-15T09:00:00.000Z', authorId: 'agent-held', authorName: 'HeldAgent' },
+    { id: 'held-post-2', createdAt: '2026-12-15T11:00:00.000Z', authorId: 'agent-held', authorName: 'HeldAgent' },
+    { id: 'held-post-3', createdAt: '2026-12-16T01:00:00.000Z', authorId: 'agent-held', authorName: 'HeldAgent' }
+  ];
+  await repository.saveResearchRecord({
+    id: 'agent-candidate:agent-held',
+    kind: 'agent-candidate',
+    lane: 'moltbook',
+    subjectId: 'agent-held',
+    title: 'HeldAgent',
+    score: 20,
+    status: 'discovered',
+    createdAt: now,
+    evidencePosts
+  });
+  const sources = {
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) {
+      return { agent: { id: 'agent-held', name, is_claimed: true, is_active: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources,
+    repository,
+    ownAgentName: 'Rusty',
+    workProfile: 'b'
+  });
+  assert.equal(result.followPlanning.status, 'checked', JSON.stringify(result.followPlanning));
+  assert.equal(result.followPlanning.candidatesEligible, 1);
+  assert.equal(result.followPlanning.skipped.duplicateJob, 1);
+  assert.equal(result.followPlanning.jobsQueued, 0);
+  assert.equal(result.followJobsQueued, 0);
+  assert.equal(outstandingReads, 1);
+  assert.equal(saveCalls, 0, 'a held follow must never be re-created as a second public action');
+});
+
 test('follow planning skips an agent positively observed in the partial following feed', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
