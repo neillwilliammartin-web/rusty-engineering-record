@@ -482,7 +482,7 @@ function fitCompactWritingBrief(value, maxChars, {
       ? (maxChars <= 300 ? 1 : 4)
       : maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
-      text: briefText(item.text, maxChars <= 400 ? 32 : 52),
+      text: briefText(item.text, maxChars <= 400 ? 32 : compactNotificationPrompt ? 90 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
       jokeMechanism: briefText(item.jokeMechanism, maxChars <= 300 ? 20 : 24),
       openingKey: briefText(item.openingKey, maxChars <= 300 ? 12 : 24)
@@ -492,7 +492,7 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.recentHistory = preserveHistory
       ? compact.recentHistory.slice(0, 10).map((item, index) => ({
           createdAt: briefText(item.createdAt, 24),
-          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : 54),
+          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : compactNotificationPrompt ? 90 : 54),
           category: briefText(item.category, 14),
           premise: briefText(item.premise, 30),
           angleKey: briefText(item.angleKey, 16),
@@ -584,7 +584,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
     compact.recentHistory = preserveHistory
       ? compact.recentHistory.slice(0, 4).map((item, index) => ({
-          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : 48),
+          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : compactNotificationPrompt ? 90 : 48),
           category: briefText(item.category, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
           openingKey: briefText(item.openingKey, 16)
@@ -1466,6 +1466,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           avoidOpenings: briefStrings(guard.avoidOpenings, 3, 24),
           avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 48)
         } } : {}),
+        ...(Array.isArray(compactBrief.recentHistory) && compactBrief.recentHistory.length
+          ? { recentHistory: compactBrief.recentHistory.slice(0, 4).map(item => ({
+              text: briefText(item?.text, 90)
+            })) } : {}),
         ...(repairAttempt > 0 && brief.draftToRepair ? { draftToRepair: briefText(brief.draftToRepair, 48) } : {})
       };
       compactBrief = fitCompactWritingBrief(notificationBrief, 700, {
