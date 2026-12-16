@@ -439,6 +439,67 @@ test('unknown-before-recovery thread participation is reconciled by readback onl
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
 });
 
+test('uncertain public writes preserve safe transport error diagnostics without retrying', async () => {
+  const h = createHarness({ now });
+  const transportError = Object.assign(new Error('raw response text must never be stored'), {
+    name: 'MoltbookCommunityActionError',
+    code: 'SERVER_OUTCOME_UNKNOWN',
+    status: 503,
+    cause: { code: 'ECONNRESET' }
+  });
+  const { ports, repository, calls } = communityPorts(h, {
+    submit: async () => { throw transportError; },
+    readback: async () => ({ available: false, authoritative: false, visible: false })
+  });
+  const result = await runHeartbeat({
+    runId: 'write-error-diagnostics',
+    leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'write-error-diagnostics')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  const outcome = ports.storage.outcomes.at(-1);
+  assert.equal(outcome.transportOutcome, 'unknown-before-recovery');
+  assert.deepEqual(outcome.submissionEvidence.transportError, {
+    name: 'MoltbookCommunityActionError',
+    code: 'SERVER_OUTCOME_UNKNOWN',
+    causeCode: 'ECONNRESET',
+    httpStatus: 503
+  });
+  assert.equal(JSON.stringify(outcome).includes('raw response text'), false);
+  assert.equal(result.job.state, 'held');
+  assert.equal(calls.submits.length, 1, 'uncertain writes are never retried automatically');
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.uncertain, 1);
+});
+
+test('explicit public write timeouts remain distinguishable from other uncertain errors', async () => {
+  const h = createHarness({ now });
+  const timeoutError = Object.assign(new Error('raw timeout text must never be stored'), {
+    name: 'MoltbookCommunityActionError',
+    code: 'TIMEOUT'
+  });
+  const { ports, calls } = communityPorts(h, {
+    submit: async () => { throw timeoutError; },
+    readback: async () => ({ available: false, authoritative: false, visible: false })
+  });
+  const result = await runHeartbeat({
+    runId: 'write-timeout-diagnostics',
+    leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'write-timeout-diagnostics')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  const outcome = ports.storage.outcomes.at(-1);
+  assert.equal(outcome.transportOutcome, 'timeout');
+  assert.deepEqual(outcome.submissionEvidence.transportError, {
+    name: 'MoltbookCommunityActionError',
+    code: 'TIMEOUT'
+  });
+  assert.equal(JSON.stringify(outcome).includes('raw timeout text'), false);
+  assert.equal(result.job.state, 'held');
+  assert.equal(calls.submits.length, 1);
+});
+
 test('ambiguous or non-authoritative readback leaves the reservation charged and holds the job', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { readback: async () => ({ available: true, authoritative: false, visible: false }) });
