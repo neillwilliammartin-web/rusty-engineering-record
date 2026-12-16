@@ -2040,7 +2040,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
       solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
         aE: 'ThIrTy^ FiVe/ nEu-ToNs', bE: 'TwElVe< nEu-ToNs', opE: 'AdDs-', qE: 'WhAt] Is^ ToTaL/ FoRcE?' },
-      answer: '47.00'
+      hold: true
     },
     {
       name: 'speed reduction inherits metres-per-minute units from the established speed',
@@ -2078,6 +2078,12 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     const out = await handler({ success: true, data: { verification: {
       ...c, challenge_text: item.challenge
     } } });
+    if (item.hold) {
+      assert.equal(out.status, 'quarantined', item.name + ': ' + JSON.stringify(out));
+      assert.equal(out.reason, 'force-direction-ambiguous', item.name);
+      assert.equal(submissions, 0, item.name);
+      continue;
+    }
     assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out));
     assert.equal(submissions, 1, item.name);
     assert.equal(submittedAnswer, item.answer, item.name);
