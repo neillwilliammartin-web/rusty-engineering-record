@@ -408,7 +408,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
       available: true, visible: true, remoteId: 'history-comment-1',
       threadPostId: 'history-thread-1', verificationStatus: 'verified',
       readbackAt: '2026-12-14T07:59:10.000Z'
-    }
+    },
+    resolution: { state: 'visible', reason: 'public-readback-confirmed' }
   });
   const savedPublicHistory = await runtime.repository.listPublicActionHistory(40);
   assert.equal(savedPublicHistory[0]?.publicText, 'The printer has joined the union; it still refuses to work weekends.');
