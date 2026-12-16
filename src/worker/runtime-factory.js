@@ -93,6 +93,9 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   // Compatibility alias for budget overrides and older diagnostics.
   verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
+  researchScouts: '@cf/zai-org/glm-4.7-flash',
+  researchSkeptics: '@cf/openai/gpt-oss-20b',
+  researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
   // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
@@ -113,6 +116,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   // Budget fifteen daily challenges: one Gemma evidence read and one independent GPT-OSS solve each.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
+  // plus one owner-project recommendation; all four calls share a protected lane.
+  { bucket: 'aiResearchRecommendations', modelLane: 'researchScouts', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
+  { bucket: 'aiResearchRecommendations', modelLane: 'researchSkeptics', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
+  { bucket: 'aiResearchRecommendations', modelLane: 'researchSynthesizers', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   // At most five scheduled posts and ten first discussion joins receive an independent critique.
   { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_800, maxOutputTokens: 120 }
@@ -332,6 +340,9 @@ export function createRustyWorkerRuntime(env, {
     'notification-reply': AI_MODEL_ASSIGNMENTS.notificationReplies,
     'notification-reply-repair': AI_MODEL_ASSIGNMENTS.notificationReplyRepairs,
     'research-recommendation': AI_MODEL_ASSIGNMENTS.researchRecommendations,
+    'research-scout': AI_MODEL_ASSIGNMENTS.researchScouts,
+    'research-skeptic': AI_MODEL_ASSIGNMENTS.researchSkeptics,
+    'research-synthesizer': AI_MODEL_ASSIGNMENTS.researchSynthesizers,
     'writing-critic': AI_MODEL_ASSIGNMENTS.writingCritic
   });
   const aiWriting = env.AI && !draftNotificationReply
@@ -704,7 +715,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 3_280,
     'initial-discussion-comment': 2_500,
     'notification-reply': 1_800,
-    'research-recommendation': 2_048
+    'research-recommendation': 2_048,
+    'research-scout': 2_048,
+    'research-skeptic': 2_048,
+    'research-synthesizer': 2_048
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
@@ -713,7 +727,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 256,
     'initial-discussion-comment': 256,
     'notification-reply': 256,
-    'research-recommendation': 400
+    'research-recommendation': 400,
+    'research-scout': 120,
+    'research-skeptic': 120,
+    'research-synthesizer': 180
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
@@ -722,7 +739,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const compactCommunityRepair = purpose === 'community-comment-repair';
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' || compactCommunityRepair || compactNotification ||
       purpose === 'conversation-follow-up' ||
-      purpose === 'research-recommendation';
+      purpose.startsWith('research-');
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
       ? precomputedContext
       : await buildSharedWritingMaterials(input, lane, includeSharedBrief
@@ -795,7 +812,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
       repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
-        draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input, purpose: 'research-recommendation' }, 'recommendation', 'research-recommendation')
+        draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input,
+          purpose: ['research-recommendation', 'research-scout', 'research-skeptic', 'research-synthesizer'].includes(input?.purpose)
+            ? input.purpose : 'research-recommendation'
+        }, 'recommendation', 'research-recommendation')
       } : null,
       ownAgentName: agentName
     })
