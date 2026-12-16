@@ -91,7 +91,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_call"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run", "workflow_call"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -216,13 +216,14 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          if set(release_workflow["on"].keys()) != {"workflow_dispatch", "workflow_call"}:
-              raise SystemExit("Production promotion must support owner-authorised manual recovery and one automatic isolated-success reusable hand-off.")
-          if "workflow_run" in release_workflow["on"]:
-              raise SystemExit("A second workflow_run promotion trigger would duplicate the reusable production hand-off.")
+          if set(release_workflow["on"].keys()) != {"workflow_dispatch", "workflow_run", "workflow_call"}:
+              raise SystemExit("Production promotion must support owner-authorised manual recovery and automatic isolated-success hand-off.")
+          upstream = release_workflow["on"]["workflow_run"]
+          if upstream.get("workflows") != ["Rusty isolated runtime deployment"] or upstream.get("types") != ["completed"] or upstream.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit("Automatic production promotion must listen only for completion of the isolated runtime workflow on the exact release branch.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          for required_gate in ["github.event_name == 'workflow_dispatch'", "inputs.release_sha != null", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
+          for required_gate in ["github.event_name == 'workflow_dispatch'", "github.event_name == 'workflow_run'", "github.event.workflow_run.conclusion == 'success'", "github.event.workflow_run.name == 'Rusty isolated runtime deployment'", "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'", "github.event.workflow_run.actor.login == 'neillwilliammartin-web'", "inputs.release_sha != null", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
                   raise SystemExit(f"Production promotion is missing its automatic-release safety gate: {required_gate}")
           reusable_inputs = release_workflow["on"]["workflow_call"]["inputs"]
