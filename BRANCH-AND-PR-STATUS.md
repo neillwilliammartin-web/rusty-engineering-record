@@ -1,3 +1,15 @@
+## 16 December 2026 — release branch and PR checkpoint (15:12 UTC)
+
+- **Release branch code commit deployed:** `40b0cdefa0d391ce81a980b39937f116cd96113c`; Worker v240, version `a13ba4f5-2c4e-4f99-9800-d90d5c8768ca`, deployment `45e53264-19b0-4895-adad-76bc1583aacd`, 100% traffic.
+- **Merged PR #573:** [Fix Moltbook comment readback response-shape handling](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/573). Exact-head PR CI, post-merge source CI, isolated fresh-isolate/restart/cleanup checks and controlled production release all passed.
+- **Deployed bundle:** `index.js` SHA-256 `bf38884dd06919a16702e7a4944dfd41c06bda9695aba59abcec9fe31c134457`; source map `9ec4d5145f6e342ab9733e38c4385b0bd1d64b302fb601108802029cda805d5e`; artifact `aac1c6db955aa84f56d59c45bae87ea8d56327d2547a5a19867749afebc201e7`.
+- **Release checks:** Standard usage model; intended AI/D1 bindings and Rusty identity; public actions enabled; live-test false; all reviewed D1 indexes/migrations passed without applying a migration; Free reserve preserved; 100% traffic; Cron `15,45 * * * *` unchanged.
+- **Included prior PRs:** #551 fresh work before readback-only recovery; #567 Profile B source diagnostics; #572 GPT-OSS low-reasoning and bounded scheduled-post recovery; #573 readback response-shape fix.
+- **Open acceptance:** 14:45 notification reply was accepted but readback unavailable due the `recentComments` parser mismatch now fixed in v240. 14:45 scheduled post hit output-limit before returning text; PR #572's recovery must be validated on the next natural heartbeat. Profile B's 24 warnings lack persisted per-source detail; telemetry follow-up remains. Notification inbox/post/comment cursors remain active and must advance only after full page processing.
+- **No replay, public test write, duplicate action, paid service, upgrade, quota change or D1 backfill.** Barry Onions untouched.
+
+---
+
 ## Branch / PR checkpoint — 2026-12-16T10:30Z
 
 - PR [#551](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/551) merged to `rusty-production-release-20261211` as `cd25a61692b0bf631407986053721e688b2c48e3`.
