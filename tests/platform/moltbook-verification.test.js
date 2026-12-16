@@ -993,13 +993,18 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
     qE: 'What is the new speed?'
   };
   const prompts = [];
+  const models = [];
   const solver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
+    async run(model, request) {
+      models.push(model);
       prompts.push(request.messages[0].content);
-      return {
-        choices: [{ message: { content: [{ type: 'json', json: structured }] }, finish_reason: 'stop' }],
-        usage: { prompt_tokens: 90, completion_tokens: 88 }
-      };
+      if (model === DEFAULT_CHALLENGE_SOLVER_MODEL) {
+        return {
+          choices: [{ message: { content: [{ type: 'json', json: structured }] }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 90, completion_tokens: 88 }
+        };
+      }
+      return { response: JSON.stringify(s), usage: { prompt_tokens: 84, completion_tokens: 72 } };
     }
   });
   const submissions = [];
@@ -1016,7 +1021,8 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(prompts.length, 2, 'both independent parses succeed on the GPT-OSS first pass');
+  assert.equal(prompts.length, 2, 'both independent parses succeed without a fallback retry');
+  assert.deepEqual(models, [DEFAULT_CHALLENGE_SOLVER_MODEL, '@cf/google/gemma-4-26b-a4b-it']);
   assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
