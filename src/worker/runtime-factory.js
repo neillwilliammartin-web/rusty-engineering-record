@@ -89,7 +89,9 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verification: '@cf/openai/gpt-oss-20b',
-  researchRecommendations: '@cf/zai-org/glm-4.7-flash'
+  researchRecommendations: '@cf/zai-org/glm-4.7-flash',
+  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
 // Price first drafts and repairs separately. Several repair attempts share the
@@ -107,7 +109,9 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
   // Budget fifteen daily challenges with two independent parses each.
   { bucket: 'aiVerificationChecks', modelLane: 'verification', calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
+  // At most five scheduled posts and ten first discussion joins receive an independent critique.
+  { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_800, maxOutputTokens: 120 }
 ]);
 
 export function calculateAiDailyBudget(modelAssignments = AI_MODEL_ASSIGNMENTS) {
@@ -154,6 +158,7 @@ function createLimits() {
       emergencyReserve: AI_DAILY_BUDGET.safetyReserve
     },
     aiScheduledPosts: { dailyLimit: AI_DAILY_BUDGET.aiScheduledPosts, parent: 'aiNeurons' },
+    aiWritingCritiques: { dailyLimit: AI_DAILY_BUDGET.aiWritingCritiques, parent: 'aiNeurons' },
     aiCommunityWriting: { dailyLimit: AI_DAILY_BUDGET.aiCommunityWriting, parent: 'aiNeurons' },
     // The child lanes remain separately attributed but draw from one shared
     // ordinary-comment pool so a small lane estimate cannot block safe work.
@@ -314,7 +319,8 @@ export function createRustyWorkerRuntime(env, {
     'initial-discussion-comment-repair': AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs,
     'notification-reply': AI_MODEL_ASSIGNMENTS.notificationReplies,
     'notification-reply-repair': AI_MODEL_ASSIGNMENTS.notificationReplyRepairs,
-    'research-recommendation': AI_MODEL_ASSIGNMENTS.researchRecommendations
+    'research-recommendation': AI_MODEL_ASSIGNMENTS.researchRecommendations,
+    'writing-critic': AI_MODEL_ASSIGNMENTS.writingCritic
   });
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL,
@@ -603,6 +609,19 @@ function actionableWritingLessonReasons(reasons, contentType) {
       rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
       editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
       editorialScores,
+      criticReview: result?.criticReview && typeof result.criticReview === 'object' ? {
+        status: ['completed', 'invalid-response', 'provider-error', 'budget-unavailable'].includes(result.criticReview.status)
+          ? result.criticReview.status : 'unknown',
+        verdict: ['pass', 'revise'].includes(result.criticReview.verdict) ? result.criticReview.verdict : null,
+        model: typeof result.criticReview.model === 'string' ? result.criticReview.model.slice(0, 120) : null,
+        neurons: Number.isFinite(result.criticReview.neurons) ? result.criticReview.neurons : null,
+        usageVerified: result.criticReview.usageVerified === true,
+        categories: Array.isArray(result.criticReview.categories)
+          ? [...new Set(result.criticReview.categories.filter(item =>
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 4)
+          : [],
+        failure: typeof result.criticReview.failure === 'string' ? result.criticReview.failure.slice(0, 80) : null
+      } : null,
       firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
       firstAttemptEditorialScores,
       diagnosticReasons,
