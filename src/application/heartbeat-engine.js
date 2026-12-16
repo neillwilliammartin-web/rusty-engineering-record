@@ -290,7 +290,10 @@ function isVerifiedPostOutcome(job, outcome) {
     evidence.renderedListed !== false &&
     ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
       .includes(evidence.profileReadbackSource) &&
-    evidence.verificationStatus === 'verified';
+    (evidence.verificationStatus === 'verified' ||
+      (evidence.verificationStatus === 'not-required' &&
+        outcome?.submissionEvidence?.verificationRequired === false &&
+        outcome?.submissionEvidence?.verified === true));
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
