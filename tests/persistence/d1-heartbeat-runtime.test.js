@@ -541,7 +541,7 @@ test('scheduled steps recover stale queued public actions before acquiring a new
 
   assert.equal(result.staleRunRecovery.released, true, JSON.stringify(result.staleRunRecovery));
   assert.deepEqual(readbacks, [job.id]);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'deferred');
   assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getCommunityActionReservation(communityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
