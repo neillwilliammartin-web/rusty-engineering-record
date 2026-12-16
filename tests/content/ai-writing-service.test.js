@@ -29,12 +29,13 @@ test('writing reservation uses padded model-specific neuron pricing', () => {
 test('writing routes first drafts and repairs to their assigned specialist models', async () => {
   const repo = repository();
   const models = [];
+  const inputs = [];
   const outputs = [
     { response: 'Not quite yet.' },
     { response: 'Check arrival times first; otherwise the queue gets promoted to management.', usage: { neurons: 19 } }
   ];
   const writer = createAccountedAiWritingService({
-    ai: { async run(model) { models.push(model); return outputs.shift(); } },
+    ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
     repository: repo, clock,
     modelsByPurpose: {
       'community-comment': '@cf/zai-org/glm-4.7-flash',
@@ -59,6 +60,13 @@ test('writing routes first drafts and repairs to their assigned specialist model
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls[0][1], 'aiCommunityComments');
   assert.equal(repo.calls[1][1], 'aiCommunityCommentRepairs');
+  for (let index = 0; index < inputs.length; index += 1) {
+    const inputChars = inputs[index].messages.reduce((total, message) => total + message.content.length, 0);
+    const outputTokens = inputs[index].max_completion_tokens ?? inputs[index].max_tokens;
+    assert.equal(repo.calls[index * 2][2], estimateWritingReservation({
+      model: models[index], maxInputChars: inputChars, maxOutputTokens: outputTokens
+    }), 'each call reserves against the exact model that will run it');
+  }
 });
 
 test('AI writer reads structured model output text and settles measured neurons', async () => {
