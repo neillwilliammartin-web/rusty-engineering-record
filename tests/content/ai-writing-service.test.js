@@ -483,7 +483,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.equal(result.neurons, 30, 'revised draft totals include writer, critic and repair inference');
+  assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
