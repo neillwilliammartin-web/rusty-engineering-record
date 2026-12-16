@@ -788,7 +788,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Pass at 7/10 or better; every category must score at least one.',
+    'Pass at 8/10 or better; every category must score at least one.',
     'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
     'For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn in the final clause: a reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Make the punchline concrete and specific; do not substitute a bland observation or stock catchword. For a serious comment, use a clear grounded stance or useful challenge without forcing a joke.'
   ]);
@@ -1657,7 +1657,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite');
   assert.equal(result.job.reason, 'ai-post-ai-response-output-limited');
-  assert.deepEqual(requestedOutputTokens, [192], 'first attempt uses a modestly increased budget');
+  assert.deepEqual(requestedOutputTokens, [512], 'first attempt receives the full budgeted output ceiling');
 
   h.clock.advanceBy(31 * 60_000);
   const retry = await engine.runHeartbeat({
@@ -1671,7 +1671,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     }
   });
   assert.equal(retry.status, 'held', 'only one technical retry is allowed');
-  assert.deepEqual(requestedOutputTokens, [192, 512], 'technical retry must exceed the production-truncated 320-token ceiling');
+  assert.deepEqual(requestedOutputTokens, [512, 512], 'technical retry stays bounded at the same full output ceiling');
 
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.platform.writes.length, 0);
