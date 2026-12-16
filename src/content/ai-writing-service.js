@@ -1304,7 +1304,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
-              instruction: briefText(brief.instruction, 30),
+              instruction: briefText(brief.instruction, 120),
               cockneyVocabulary: repairAttempt > 0 ? [] : Array.isArray(brief.cockneyVocabulary)
                 ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
                     phrase: briefText(item?.phrase, 12), meaning: briefText(item?.meaning, 14)
@@ -1319,7 +1319,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
-              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) } : {}),
+              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 64)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 24),
