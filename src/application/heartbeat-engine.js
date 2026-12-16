@@ -614,6 +614,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         continue;
       }
       if (expiredIntent) continue;
+      if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
       const expired = createJob({
         ...candidate,
         state: 'held',
