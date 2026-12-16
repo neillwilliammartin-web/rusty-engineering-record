@@ -460,67 +460,38 @@ function replaceAndSave(input, ports, oldJob, newJob) {
 }
 
 function previousLondonDate(value) {
-  const date = new Date(Date.parse(value + 'T12:00:00.000Z'));
+  const date = new Date(`${value}T12:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() - 1);
   return date.toISOString().slice(0, 10);
 }
 
 async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
-  const payload = candidate.payload ?? {};
-  let scheduledLondonDate;
-  try {
-    scheduledLondonDate = getLondonDate(candidate.scheduledAt);
-  } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
-    return false;
-  }
-  if (scheduledLondonDate !== previousLondonDate(todayLondon) ||
-      !payload.postSlotKey ||
-      Number(payload.postDraftAttemptCount ?? 0) > 0 ||
-      typeof payload.text === 'string' || typeof payload.content === 'string' ||
-      typeof payload.postDraftId === 'string') return false;
-
-  const recoveryCount = Number(payload.postSlotRecoveryAttemptCount ?? 0);
-  const alreadyPending = recoveryCount === 1 && payload.postSlotRecoveryPending === true;
-  // The caller only supplies queued/deferred slot jobs. Their internal hold
-  // reason is deliberately not used as a proxy for whether a post was sent:
-  // absence of draft text/ID and the authoritative no-intent read are the
-  // safety boundary. Any such missed slot gets at most one carry-over.
-  if (!alreadyPending && recoveryCount !== 0) return false;
-
-  const nextAttemptMs = candidate.nextAttemptAt ? Date.parse(candidate.nextAttemptAt) : NaN;
-  if (candidate.nextAttemptAt && !Number.isFinite(nextAttemptMs)) return false;
-  const due = !Number.isFinite(nextAttemptMs) || nextAttemptMs <= nowMs;
-  if (!due && getLondonDate(candidate.nextAttemptAt) !== todayLondon) return false;
-
-  if (!alreadyPending) {
-    if (typeof ports.storage.getPublicActionIntent !== 'function') return false;
-    try {
-      const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-      if (savedIntent) return false;
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      // An unreadable intent is not evidence that a public action was never sent.
-      return false;
+  const scheduledLondonDate = getLondonDate(candidate.scheduledAt);
+  if (scheduledLondonDate !== previousLondonDate(todayLondon)) return false;
+  if (!['ai-post-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(candidate.reason) ||
+      !candidate.nextAttemptAt || !isDue(candidate, nowMs)) return false;
+  const payload = candidate.payload && typeof candidate.payload === 'object' && !Array.isArray(candidate.payload)
+    ? candidate.payload : {};
+  const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
+  const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
+  const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+  const hasDraftArtifact = Boolean(payload.postDraftId || payload.text || payload.content);
+  const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+  if (draftAttempts !== 0 || technicalRetries !== 0 || recoveryAttempts !== 0 ||
+      hasDraftArtifact || savedIntent) return false;
+  const queued = transitionJob(candidate, 'queued', {
+    reason: 'scheduled-post-next-day-recovery-ready',
+    nextAttemptAt: null
+  });
+  const recovered = createJob({
+    ...queued,
+    payload: {
+      ...payload,
+      postSlotRecoveryPending: true,
+      postSlotRecoveryReadyAt: now,
+      postSlotRecoveryAttemptCount: 1
     }
-  }
-
-  const recoveredPayload = {
-    ...payload,
-    postSlotRecoveryAttemptCount: 1,
-    postSlotRecoveryPending: true,
-    postSlotRecoveryAttemptedAt: payload.postSlotRecoveryAttemptedAt ?? now
-  };
-  let recovered;
-  if (due && candidate.state === 'deferred') {
-    const queued = transitionJob(candidate, 'queued', {
-      reason: 'scheduled-post-next-day-recovery-ready',
-      nextAttemptAt: null
-    });
-    recovered = createJob({ ...queued, payload: recoveredPayload });
-  } else {
-    recovered = createJob({ ...candidate, payload: recoveredPayload });
-  }
+  });
   await replaceAndSave(input, ports, candidate, recovered);
   return true;
 }
@@ -544,9 +515,6 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
-    // A UTC allowance reset can land exactly on the London date boundary.
-    // Preserve one no-draft/no-intent recovery on the new day; the post still
-    // consumes that day's five-post allowance and keeps its original key.
     if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
@@ -557,10 +525,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // A missed slot may have been held by a quality rejection, a provider error
-  // or day-boundary expiry before any public action was prepared. Allow one
-  // same-day/next-day recovery only when no draft text/ID and no saved intent
-  // exist. The original slot key and daily five-post cap remain authoritative.
+  // Recover a held scheduled post only within its original same-day slot
+  // window. Never backfill a previous day's slot on an ordinary heartbeat:
+  // that would bypass the due-slot schedule or consume tomorrow's allowance.
   if (typeof ports.storage.listHeldJobs !== 'function' ||
       typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs;
@@ -575,8 +542,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
     'ai-post-writing-quality-rejected',
-    'ai-post-draft-failed-validation',
-    'scheduled-post-slot-expired'
+    'ai-post-draft-failed-validation'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     const payload = candidate?.payload ?? {};
@@ -593,8 +559,6 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
         !Number.isInteger(recoveryAttempts) || recoveryAttempts !== 0 ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
-        (candidate.reason === 'scheduled-post-slot-expired' &&
-          (draftAttempts !== 0 || technicalRetries !== 0)) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
     try {
@@ -603,8 +567,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       if (isD1DailyRowReadLimitError(error)) throw error;
       continue;
     }
-    const previousDateRecovery = scheduledLondonDate === previousLondonDate(todayLondon);
-    if (scheduledLondonDate !== todayLondon && !previousDateRecovery) continue;
+    if (scheduledLondonDate !== todayLondon) continue;
+    const scheduledAtMs = Date.parse(candidate.scheduledAt);
+    if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs ||
+        nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
 
     let savedIntent;
     try {
@@ -617,11 +583,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     if (savedIntent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
-    const recoveryReason = previousDateRecovery
-      ? 'scheduled-post-next-day-recovery-ready'
-      : candidate.reason === 'ai-post-ai-provider-error'
-        ? 'scheduled-post-provider-recovery-ready'
-        : 'scheduled-post-quality-recovery-ready';
+    const recoveryReason = candidate.reason === 'ai-post-ai-provider-error'
+      ? 'scheduled-post-provider-recovery-ready'
+      : 'scheduled-post-quality-recovery-ready';
     const transitioned = transitionJob(candidate, 'queued', {
       reason: recoveryReason,
       nextAttemptAt: null
@@ -631,7 +595,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       payload: {
         ...payload,
         postSlotRecoveryAttemptCount: 1,
-        postSlotRecoveryPending: previousDateRecovery,
+        postSlotRecoveryPending: false,
         postSlotRecoveryAttemptedAt: now
       }
     });
@@ -1475,6 +1439,7 @@ export async function runHeartbeat(input, ports) {
           payload: {
             ...job.payload,
             postSlotRecoveryPending: false,
+            postSlotRecoveryAttemptCount: 1,
             postSlotRecoveryStartedAt: now
           }
         });
