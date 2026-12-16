@@ -665,7 +665,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     sourceUrl: 'https://example.invalid/conversation-writing-proof',
     publishedAt: '2001-01-02T01:50:00.000Z', createdAt: now, status: 'new'
   });
-  await runtime.researchRepository.setSchedule('recommendations', '2001-01-02T00:00:00.000Z');
+  await runtime.researchRepository.setSchedule('recommendations', '2001-01-01T00:00:00.000Z');
   const storedRssItems = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 500 });
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
   const summary = await runtime.ports.research.runCycle({ now });
