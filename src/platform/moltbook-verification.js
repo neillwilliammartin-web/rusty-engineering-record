@@ -380,7 +380,8 @@ function normalizedTextWithOffsets(value) {
     { from: 'veloocity', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 8] },
     { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
     { from: 'multipliies', to: 'multiplies', kept: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] },
-    { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] }
+    { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] },
+    { from: 'neutons', to: 'newtons', kept: [0, 1, 2, 3, 4, 5, 6] }
   ];
   for (const correction of corrections) {
     cursor = 0;
@@ -1308,12 +1309,42 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
+  const raw = String(value ?? '');
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
+  const units = [...normalized.matchAll(/newtons?/gu)];
+  if (units.length !== 2) return false;
+  const spans = units.map(match => {
+    const start = offsets[match.index];
+    const last = offsets[match.index + match[0].length - 1];
+    return Number.isInteger(start) && Number.isInteger(last) ? { start, end: last + 1 } : null;
+  });
+  if (spans.some(span => !span) || spans[0].end >= spans[1].start) return false;
+  const hasNumberImmediatelyBeforeUnit = unitStart => {
+    const segment = raw.slice(Math.max(0, unitStart - 60), unitStart);
+    const tokens = segment.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
+    if (/^\d+(?:\.\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
+    for (let index = Math.max(0, tokens.length - 4); index < tokens.length; index += 1) {
+      const match = numberWordMatch(tokens, index);
+      if (match && !match.ambiguous && index + match.size === tokens.length) return true;
+    }
+    return false;
+  };
+  if (!spans.every(span => hasNumberImmediatelyBeforeUnit(span.start))) return false;
+  const gap = raw.slice(spans[0].end, spans[1].start);
+  const operators = [];
+  if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(gap)) operators.push('+');
+  if (/(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(gap)) operators.push('-');
+  return operators.length === 1;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
@@ -1628,7 +1659,8 @@ function deriveGroundedEvidence(value, challengeText) {
   // challenge. It is accepted only with both grounded operands and a force
   // question; a bare request for a total still does not establish direction.
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
+    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) ||
+      (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '-')) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
@@ -1787,7 +1819,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
+    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) ||
+      symbolSupportsOperator) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
     (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
@@ -1925,7 +1958,7 @@ function cleanEvidenceText(value, maxLength = 140) {
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
-  if (symbol === '+') {
+  if (symbol === '+' || symbol === '-') {
     const rawLower = raw.toLocaleLowerCase('en-US');
     const rawA = String(operandAEvidence ?? '');
     const rawB = String(operandBEvidence ?? '');
@@ -1933,7 +1966,10 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
     const rawBStart = rawLower.indexOf(rawB.toLocaleLowerCase('en-US'), rawAStart + rawA.length);
     if (rawAStart >= 0 && rawBStart > rawAStart) {
       const exactBetween = raw.slice(rawAStart + rawA.length, rawBStart);
-      if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(exactBetween)) return true;
+      const explicitAndOperator = symbol === '+'
+        ? /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu
+        : /(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu;
+      if (explicitAndOperator.test(exactBetween)) return true;
     }
   }
   const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
@@ -1978,11 +2014,12 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
           : symbol === '-' ? /[-−–—]/u.test(between)
             : /[+＋]/u.test(between);
       // Moltbook OCR can attach a real arithmetic symbol to a conjunction
-      // ("and+") while inserting unrelated hyphens into nearby words
-      // ("other-"). Accept only the explicit conjunction-plus form here;
+      // ("and+" or "and-") while inserting unrelated hyphens into nearby words
+      // ("other-"). Accept only the explicit conjunction/operator form here;
       // other symbols still need the intervening text to be units only.
-      const conjunctionSymbolMatches = symbol === '+' &&
-        /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between);
+      const conjunctionSymbolMatches = symbol === '+'
+        ? /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between)
+        : symbol === '-' && /(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(between);
       if ((onlyUnits && symbolMatches) || conjunctionSymbolMatches) return true;
     }
   }
@@ -2348,7 +2385,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, modelsByPass = {} } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
@@ -2386,8 +2423,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
-    const selectedModel = modelsByPass[pass] ?? model;
-    const r = await ai.run(selectedModel, {
+    const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       max_completion_tokens: 384,
