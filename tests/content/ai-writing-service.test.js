@@ -965,7 +965,7 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens ?? request.max_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence, max 25, with terminal punctuation/u);
   assert.match(requests[0].messages[0].content, /silently check that it is complete.*does not repeat its opening word/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
@@ -1529,7 +1529,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1562,7 +1562,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1620,7 +1620,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 320);
+  assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
