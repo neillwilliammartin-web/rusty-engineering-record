@@ -60,18 +60,22 @@ jobs:
           UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
           UPSTREAM_ACTOR: ${{ github.event.workflow_run.actor.login }}
           RELEASE_BRANCH: rusty-production-release-20261211
+          RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || github.event_name == 'workflow_run' && 'workflow_run' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$RELEASE_TRIGGER_MODE" == "workflow_dispatch" ]]; then
             [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+          elif [[ "$RELEASE_TRIGGER_MODE" == "workflow_run" ]]; then
             [[ "$UPSTREAM_CONCLUSION" == "success" ]] || { echo "::error::The isolated runtime workflow did not succeed."; exit 1; }
             [[ "$UPSTREAM_NAME" == "Rusty isolated runtime deployment" ]] || { echo "::error::Unexpected upstream workflow."; exit 1; }
             [[ "$UPSTREAM_BRANCH" == "$RELEASE_BRANCH" ]] || { echo "::error::Upstream run was not on the production release branch."; exit 1; }
             [[ "$UPSTREAM_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Release was not initiated by the authorised repository owner."; exit 1; }
+          elif [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
+            [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Reusable release was not called by the authorised repository owner."; exit 1; }
+            [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Reusable release was not called from the production release branch."; exit 1; }
           else
-            echo "::error::Unsupported production release trigger: $GITHUB_EVENT_NAME"
+            echo "::error::Unsupported production release trigger: $RELEASE_TRIGGER_MODE"
             exit 1
           fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
