@@ -4,13 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [rusty-production-release-20261211]
-  workflow_run:
-    workflows:
-      - Rusty source CI
-    types:
-      - completed
-    branches:
-      - rusty-production-release-20261211
     paths:
       - "src/**"
       - "tests/**"
@@ -25,7 +18,13 @@ on:
       - ".github/workflows/deploy-isolated-runtime.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
-
+  workflow_run:
+    workflows:
+      - Rusty source CI
+    types:
+      - completed
+    branches:
+      - rusty-production-release-20261211
 permissions:
   contents: read
   actions: read
