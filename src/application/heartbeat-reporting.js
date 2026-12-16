@@ -374,7 +374,8 @@ export function buildHeartbeatReport({
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    counts.errors > 0 || counts.commentActionsNotVisible > 0 ||
+    counts.errors > 0 || counts.publicActionsAttempted > counts.publicActionsConfirmed ||
+    counts.commentActionsNotVisible > 0 ||
     (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
