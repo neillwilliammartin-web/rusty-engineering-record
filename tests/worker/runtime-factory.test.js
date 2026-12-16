@@ -73,8 +73,8 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const budget = calculateAiDailyBudget(specialistMix);
   assert.equal(budget.workingLimit, 7_107);
   assert.equal(budget.safetyReserve, 2_893);
-  assert.equal(calculateAiDailyBudget().workingLimit, 6_766,
-    'the unbenchmarked default remains the existing all-Gemma full-day allocation');
+  assert.equal(calculateAiDailyBudget().workingLimit, 7_802,
+    'the selected specialist mix prices every first-draft and repair lane independently');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
