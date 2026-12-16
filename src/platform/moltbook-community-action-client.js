@@ -30,7 +30,7 @@ function parseJson(text) {
 
 function commentRows(response) {
   const root = response?.data && typeof response.data === 'object' ? response.data : response;
-  const rows = root?.comments ?? root?.data?.comments;
+  const rows = root?.recentComments ?? root?.comments ?? root?.data?.recentComments ?? root?.data?.comments;
   return Array.isArray(rows) ? rows : null;
 }
 
@@ -523,13 +523,12 @@ export function createMoltbookCommunityActionClient({
         } catch (error) { publicPostPageReadbackError = error; }
       }
 
-      // The public profile Comments endpoint is independently readable without
-      // an agent token. Use it when the authenticated profile route is missing
-      // or unavailable so visible comments can be reconciled without resending.
+      // The documented public agent profile response includes recentComments.
+      // Use it as positive evidence only; an absent comment remains uncertain.
       if (!inspected.match && !inspected.mismatch && ownName &&
-          typeof readClient.getPublicAgentComments === 'function') {
+          typeof readClient.getPublicAgentProfile === 'function') {
         try {
-          const publicProfileResponse = await readClient.getPublicAgentComments(ownName, { limit: 100 });
+          const publicProfileResponse = await readClient.getPublicAgentProfile(ownName);
           const publicProfileRows = commentRows(publicProfileResponse);
           if (publicProfileRows) {
             const publicProfileInspection = inspectCommentRows(publicProfileRows, {
