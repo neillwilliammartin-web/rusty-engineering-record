@@ -989,6 +989,8 @@ test('follow planning treats held follow jobs as outstanding and avoids duplicat
     score: 20,
     status: 'discovered',
     createdAt: now,
+    evidencePostIds: ['held-post-1', 'held-post-2', 'held-post-3'],
+    evidenceDays: ['2026-12-15', '2026-12-16'],
     evidencePosts
   });
   const sources = {
