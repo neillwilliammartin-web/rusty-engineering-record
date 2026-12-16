@@ -567,6 +567,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   const todayLondon = getLondonDate(now);
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
+    'ai-post-ai-response-output-limited',
     'ai-post-writing-quality-rejected',
     'ai-post-draft-failed-validation'
   ]);
