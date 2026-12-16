@@ -89,10 +89,12 @@ test('AI writer reserves before inference and settles measured neurons', async (
 test('writing purpose selects its specialist model and reserves against that model rate', async () => {
   const repo = repository();
   let calledModel;
+  let capturedInput;
   const specialist = '@cf/zai-org/glm-4.7-flash';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calledModel = model;
+      capturedInput = input;
       assert.equal(input.max_tokens, 256);
       return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 17 } };
     } },
@@ -110,7 +112,7 @@ test('writing purpose selects its specialist model and reserves against that mod
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(calledModel, specialist);
   assert.equal(result.model, specialist);
-  const promptChars = repo.calls[0][3];
+  const promptChars = capturedInput.messages.reduce((total, message) => total + message.content.length, 0);
   assert.ok(Number.isInteger(promptChars));
   assert.equal(repo.calls[0][2], estimateWritingReservation({
     model: specialist,
