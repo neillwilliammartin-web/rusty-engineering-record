@@ -468,7 +468,8 @@ function previousLondonDate(value) {
 async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
   const scheduledLondonDate = getLondonDate(candidate.scheduledAt);
   if (scheduledLondonDate !== previousLondonDate(todayLondon)) return false;
-  if (candidate.reason !== 'ai-post-exhausted' || !candidate.nextAttemptAt || !isDue(candidate, nowMs)) return false;
+  if (!['ai-post-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(candidate.reason) ||
+      !candidate.nextAttemptAt || !isDue(candidate, nowMs)) return false;
   const payload = candidate.payload && typeof candidate.payload === 'object' && !Array.isArray(candidate.payload)
     ? candidate.payload : {};
   const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
@@ -511,6 +512,7 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
+    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
     const expired = transitionJob(candidate, 'held', {
       reason: 'scheduled-post-slot-expired',
       nextAttemptAt: null
