@@ -292,7 +292,7 @@ async function planDiscoveredFollowJobs({
     ownAgentId: settings.ownAgentId ?? null,
     followedAgentIds: [...followedIds],
     blockedAgentIds: [...blockedIds],
-    existingIdempotencyKeys: openJobs.map(job => job.idempotencyKey).filter(Boolean),
+    existingIdempotencyKeys: outstandingJobs.map(job => job.idempotencyKey).filter(Boolean),
     maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
     now
   });
