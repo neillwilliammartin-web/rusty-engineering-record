@@ -12,7 +12,7 @@ function sourceContext(recommendation, source) {
     url: source.sourceUrl ?? source.url ?? recommendation.sourceUrl ?? null,
     publishedAt: source.publishedAt ?? recommendation.sourcePublishedAt ?? null,
     sourceKind: source.kind ?? recommendation.sourceKind,
-    sourceSummary: clean(source.summary ?? source.description ?? source.content ?? recommendation.sourceSummary)
+    sourceSummary: clean([source.summary ?? source.description ?? source.content ?? recommendation.sourceSummary, source.threadCommentsSummary ? 'Recent thread replies: ' + source.threadCommentsSummary : ''].filter(Boolean).join(' | '))
   };
 }
 
