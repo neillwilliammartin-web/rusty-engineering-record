@@ -1621,7 +1621,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, forceChangeEvidence) ||
+    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) ||
       (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '+')) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   // "grabs away" is a bounded, source-grounded reduction cue from a live
@@ -1790,7 +1790,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
+    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
@@ -1971,7 +1971,7 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
       // ("other-"). Accept only the explicit conjunction-plus form here;
       // other symbols still need the intervening text to be units only.
       const conjunctionSymbolMatches = symbol === '+' &&
-        /(?:^|[^a-z])and\\s*[+＋](?=$|[^a-z])/iu.test(between);
+        /(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(between);
       if ((onlyUnits && symbolMatches) || conjunctionSymbolMatches) return true;
     }
   }
