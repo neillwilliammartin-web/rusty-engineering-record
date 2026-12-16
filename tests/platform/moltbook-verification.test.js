@@ -1373,7 +1373,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
- assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
+ assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are exact short source snippets (aE/bE up to 4 words, opE up to 3, qE up to 6). No reasoning, wrappers, error keys or prose; keep the whole JSON under 100 tokens.'));
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -3318,8 +3318,8 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
     { pass: 1 }
   );
   assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
-  assert.match(prompt, /Numeric fields are bare numbers; evidence fields are plain strings/u);
-  assert.match(prompt, /No wrappers, error keys or prose/u);
+  assert.match(prompt, /Numeric fields are bare numbers; evidence fields are exact short source snippets/u);
+  assert.match(prompt, /No reasoning, wrappers, error keys or prose/u);
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
 });
