@@ -301,9 +301,9 @@ test('D1 requeues uncertain standard public actions for delayed readback without
   await runtime.repository.saveJob(job);
 
   const first = await runtime.run({ runId: 'delayed-readback-first', leaseMs: 60000 });
-  assert.equal(first.status, 'processed', JSON.stringify(first)); // Safe readback-only hold; the heartbeat report remains PASS.
+  assert.equal(first.status, 'deferred', JSON.stringify(first)); // Accepted write remains background readback work, not a held job.
   assert.equal(first.resolution.state, 'uncertain');
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'deferred');
   assert.equal((await runtime.repository.getJob(job.id)).nextAttemptAt, '2026-12-12T12:30:00.000Z');
   assert.equal(platform.writes.length, 1);
 
@@ -1670,7 +1670,7 @@ test('a notification is not acknowledged when the real-shaped public reply readb
     logicalHeartbeatId: 'logical-notification-17-15',
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'deferred');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
