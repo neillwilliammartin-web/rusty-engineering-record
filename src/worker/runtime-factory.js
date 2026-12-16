@@ -36,7 +36,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-few-words': 'Write at least four complete words.',
   'line-break': 'Write a single clean paragraph without line breaks.',
   'sentence-count-out-of-range': 'Write exactly one complete sentence.',
-  'too-many-words': 'Keep the reply to no more than 25 words.',
+  'too-many-words': 'Keep the reply to 8–20 words in exactly one complete sentence.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
@@ -914,6 +914,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         successfulExamples: creativeContext.successfulReplyExamples,
         recentHistory: (creativeContext.recentHistory ?? []).slice(0, 40),
         instruction: [
+          'Write exactly one complete sentence of 8–20 words. Answer this exact comment directly with one useful observation, reason or fair question; no greeting, setup or meta-commentary.',
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
         ].filter(Boolean).join(' '),
