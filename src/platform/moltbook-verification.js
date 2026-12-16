@@ -2454,7 +2454,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
-      !hasUsableOperands || !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
+      !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
     if (!usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, malformed operands, missing confidence or ungrounded
