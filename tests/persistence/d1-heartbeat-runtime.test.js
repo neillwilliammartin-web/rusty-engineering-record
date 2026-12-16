@@ -1670,7 +1670,7 @@ test('a notification is not acknowledged when the real-shaped public reply readb
     logicalHeartbeatId: 'logical-notification-17-15',
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
-  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.state, 'held');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
