@@ -2408,7 +2408,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
-      'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
+      'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are exact short source snippets (aE/bE up to 4 words, opE up to 3, qE up to 6). No reasoning, wrappers, error keys or prose; keep the whole JSON under 100 tokens.',
       'After rejection, parse independently; never reuse an answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
