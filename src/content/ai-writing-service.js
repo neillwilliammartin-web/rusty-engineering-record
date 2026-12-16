@@ -1322,7 +1322,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
               ...(Array.isArray(compactBriefSource.writingFeedbackRules) ? { writingFeedbackRules: compactBriefSource.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 64)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
-              recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(compactBriefSource.recentHistory ?? brief.recentHistory, 4).map(item => ({
+              recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory ?? compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 120),
                 category: briefText(item?.category ?? item?.topicKey, 16),
                 jokeMechanism: briefText(item?.jokeMechanism, 16)
@@ -1341,7 +1341,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+              recentHistory: selectRecentWritingHistory(brief.recentHistory ?? compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 110),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
