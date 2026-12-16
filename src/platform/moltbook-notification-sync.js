@@ -1693,11 +1693,11 @@ export function createMoltbookNotificationSynchronizer({
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {
-        const nextPageCursor = notificationPagesRemaining ? nextPageCursor : null;
+        const checkpointPageCursor = notificationPagesRemaining ? nextPageCursor : null;
         if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
           try {
             const saved = await repository.setNotificationContinuationCheckpoint({
-              pageCursor: nextPageCursor,
+              pageCursor: checkpointPageCursor,
               scanCursor: null
             });
             if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
@@ -1713,7 +1713,7 @@ export function createMoltbookNotificationSynchronizer({
           let pageCursorPersisted = true;
           if (typeof repository.setNotificationPageCursor === 'function') {
             try {
-              await repository.setNotificationPageCursor(nextPageCursor);
+              await repository.setNotificationPageCursor(checkpointPageCursor);
             } catch (error) {
               if (isD1DailyRowReadLimitError(error)) throw error;
               pageCursorPersisted = false;
