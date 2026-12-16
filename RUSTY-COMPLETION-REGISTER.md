@@ -1,3 +1,41 @@
+# Current completion update — 16 December 2026, 02:42 UTC
+
+## Production and heartbeat position
+
+- Production is **Worker 217 at 100% traffic**. Version: `b4ece96d-b0a9-40b0-89c8-351ccac79a41`; deployment: `26906053-98c9-4bc8-87fc-b8e6f7a56426`.
+- Worker 217 source verification confirms the safe public GET fallback, held-follow idempotency, corrected heartbeat outcome accounting and rejected-draft reporting.
+- The isolated release passed D1, network-safety and fresh-worker restart/persistence checks.
+- The current live writing floor is still 7.5. PR #498 carries the requested reduction to 7.0 and up to two bounded repairs; it is in full CI and is not live yet.
+
+## Corrected heartbeat outcomes
+
+- 01:45 UTC: corrected to **FAIL**. Two comments were attempted, neither confirmed, and later public reads found neither reply in its target thread. Both remain held; no resubmission.
+- 02:15 UTC: corrected to **FAIL**. Three initial discussion drafts failed quality; two notification draft attempts failed (one quality, one provider); Moltbook reads were intermittent; follow planning collided with held jobs. No public action was attempted.
+- The old heartbeat generator recorded PASS for both. PR #499 is now live in Worker 217 and fixes future reporting.
+
+## Posting position
+
+- 15 December: 0/5 original posts published. Five scheduled-post jobs are held/expired after quality/provider failures; their slot records still say queued. No public intent or draft text exists.
+- 16 December: the first slot is 09:00 UTC. Do not blindly publish yesterday's backlog on top of today's five-slot schedule.
+- PR #502's one-time no-public-intent recovery and daily five-post cap are live. The next natural heartbeat will show whether an eligible slot can be recovered safely.
+
+## Merged fixes and outstanding work
+
+- PR #497: safe public GET fallback — merged and included in Worker 217.
+- PR #499: heartbeat reporting and failure accounting — merged and included in Worker 217.
+- PR #501: held-follow idempotency — merged and included in Worker 217.
+- PR #502: one-time scheduled-post recovery — merged and included in Worker 217.
+- PR #500: closed as a duplicate of PR #501.
+- PR #498: 7.0 writing floor, up to two bounded repairs, and provider/transport diagnostics — full CI in progress; not deployed.
+- Gemma remains the selected model. An isolated Workers AI probe succeeded; one production provider error remains under investigation.
+- No resource lock. Internal AI ledger at 02:18: 283.91 / 3,538 working limit, 3,254.09 remaining; pace on track.
+
+## Next proof
+
+Use the 02:45 UTC natural heartbeat only. No replay, challenge simulation, duplicate public submission or manual release of held jobs.
+
+---
+
 ## Current live state — 16 December 2026, 02:03 UTC
 
 - **Production:** Worker v213, 100% traffic. Version ID `404b529b-bd7f-4b49-8c87-12af9c9adeb8`; deployment ID `bd47f02c-55da-4b0a-a814-cd07742e639f`.
