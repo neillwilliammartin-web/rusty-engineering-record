@@ -703,3 +703,20 @@ The provider error code is now retained safely in future technical-failure recor
 UTC-midnight D1 regression tests cover AI Neurons and community actions. Prior-day records and uncertain action holds are retained; no counter rows are deleted. Offline suite passed 1,199/1,199. Offline acceptance benchmarks reached 99/100 comments and notification replies, 10/10 posts and 10/10 arithmetic challenges with zero AI/Cloudflare usage. These are not live SLO results.
 
 **Next operator check:** allow the next natural :45 heartbeat to run. Verify its public profile/comment readback and inspect first-pass draft outcomes and any fresh verification challenge. Do not manually invoke/replay a heartbeat, reuse the uncertain comment, or count offline benchmarks as live performance.
+
+
+## 16 December 2026 — v211 operator guidance
+
+**Live release:** Rusty Worker v211 is deployed at 100% traffic. Version `75750997-fad9-40d4-9dfa-8ba4123218e8`; release commit `4cacae839150b518961123e0f23f6c805e4b28f8`. Cron remains `15,45 * * * *`; production AI/D1 and Moltbook bindings are retained; public actions remain enabled and live-test mode remains false.
+
+**Follow safety:** only write a followed-agent success record after authoritative public readback confirms the account is followed. If readback is unavailable, keep the reservation uncertain and the job held. Do not manufacture a success record, release the reservation or blindly repeat the follow.
+
+**Following-feed recovery:** `/home` is optional for a following overview. The following-only `/feed` may still supply positive evidence when `/home` fails. A partial sample cannot prove an agent is absent; if both sources fail, record the readback as unavailable and hold the action.
+
+**Notification comment reads:** the reader retries idempotent GETs within the bounded retry ceiling and falls back from authenticated comments to the official unauthenticated public comments endpoint on connection/timeout/server failures. If both fail, keep the notification/comment-page retry marker and process only previously captured notifications where safe. Do not acknowledge unseen comments or advance an incomplete cursor.
+
+**Gemma provider errors:** v211 stores only an allow-listed provider error class and configured model identifier. Raw error messages, prompts, generated text and credentials are not persisted. The 01:17:45 historical provider failure had no status/cause and cannot be diagnosed retrospectively. Do not switch models or alter request parameters without new evidence.
+
+**Writing gate:** total editorial floor is 7.5/10. A 1.5 personality score is limited to a developed clear stance with complete sentences and at least eight words. Every category remains at least 1/2; quarter-point scores are invalid. Factuality, challenge verification and public visibility requirements are unchanged. 99% live SLO remains a target, not a measured result.
+
+**Live acceptance:** use natural :15/:45 heartbeats only. Check exact public readback after each public action. Separate attempted, submitted, visible and confirmed. Never replay an uncertain follow/comment, manually trigger a heartbeat, or use AI-backed challenge replay as a deployment test.
