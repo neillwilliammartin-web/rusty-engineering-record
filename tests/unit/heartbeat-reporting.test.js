@@ -724,7 +724,7 @@ test('an attempted comment without public visibility confirmation reports FAIL',
   assert.equal(report.outcome, 'FAIL');
 });
 
-test('an attempted comment with unavailable readback stays NOT VERIFIED without a false FAIL', () => {
+test('an attempted public comment with unavailable readback reports FAIL and retains NOT VERIFIED evidence', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-comment-readback-unavailable',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -740,7 +740,7 @@ test('an attempted comment with unavailable readback stays NOT VERIFIED without 
       }
     })]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentActionsUnconfirmed, 1);
   assert.equal(report.counts.commentActionsNotVisible, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
