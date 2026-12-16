@@ -1536,8 +1536,8 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
   assert.equal(outcome.reservationDiagnostics.bucket, 'aiConversationReturns');
   assert.equal(outcome.reservationDiagnostics.providerInvoked, false);
 });
-test('a due 12:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
-  const now = '2026-12-15T12:50:00.000Z';
+test('a 12:00 scheduled post held after a pre-text provider error recovers within its same-day slot window', async () => {
+  const now = '2026-12-15T12:15:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1552,7 +1552,7 @@ test('a due 12:00 scheduled post held after a pre-text provider error is recover
     priority: 1,
     state: 'held',
     reason: 'ai-post-ai-provider-error',
-    nextAttemptAt: '2026-12-15T12:46:02.361Z',
+    nextAttemptAt: '2026-12-15T12:15:00.000Z',
     kind: 'post',
     sourceId: slot.key,
     payload: {
@@ -1595,8 +1595,8 @@ test('a due 12:00 scheduled post held after a pre-text provider error is recover
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a due 09:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
-  const now = '2026-12-15T12:50:00.000Z';
+test('a 09:00 scheduled post held after a pre-text provider error recovers within its same-day slot window', async () => {
+  const now = '2026-12-15T09:15:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1611,7 +1611,7 @@ test('a due 09:00 scheduled post held after a pre-text provider error is recover
     priority: 1,
     state: 'held',
     reason: 'ai-post-ai-provider-error',
-    nextAttemptAt: '2026-12-15T09:45:54.793Z',
+    nextAttemptAt: '2026-12-15T09:15:00.000Z',
     kind: 'post',
     sourceId: slot.key,
     payload: {
@@ -1654,7 +1654,7 @@ test('a due 09:00 scheduled post held after a pre-text provider error is recover
   assert.equal(h.platform.writes[0].id, job.id);
 });
 
-test('a missed previous-London-day post with no draft or public intent is recovered once on the new day', async () => {
+test('a previous-London-day post deferred by Neuron exhaustion is recovered once after the UTC reset', async () => {
   const now = '2026-12-16T00:15:00.000Z';
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
