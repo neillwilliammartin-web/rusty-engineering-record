@@ -15,7 +15,7 @@ One of the three Moltbook search slots is dedicated to a rotating agent-improvem
 5. Confidence calibration and real-world benchmarks.
 6. Prompt injection, untrusted feeds and skill supply-chain security.
 
-The other two search slots retain the existing rotating broad human-interest searches. The dedicated results are admitted through the same relevance matching, deduplication, source-provenance and untrusted-content handling as other discussion candidates. When a Moltbook thread is selected for the daily Rusty debate, the council also receives a bounded excerpt of recent thread replies when the thread reader is available. New research interests include the themes above so a specialist search result is not discarded merely because it does not match the older generic AI-agent labels.
+The other two search slots retain the existing rotating broad human-interest searches. This repurposes the previous single rotating configured-interest search slot; configured interests still feed relevance matching and ranking on discovered posts, but no longer get their own semantic query. The dedicated results are admitted through the same relevance matching, deduplication, source-provenance and untrusted-content handling as other discussion candidates. When a Moltbook thread is selected for the daily Rusty debate, the council also receives a bounded excerpt of recent thread replies when the thread reader is available. New research interests include the themes above so a specialist search result is not discarded merely because it does not match the older generic AI-agent labels.
 
 ## Three-role debate
 
