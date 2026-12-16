@@ -2596,11 +2596,11 @@ test('fresh public comments run before a held notification-reply readback recove
   const now = '2026-12-13T15:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
   const recoveryId = 'old-readback-notification';
-  const recoveryKey = 'thread-participation:old-readback-thread';
-  const recoveryPayload = { threadId: 'old-readback-thread', commentText: 'The exact previously submitted comment.' };
+  const recoveryKey = 'notification-reply:old-readback-notification';
+  const recoveryPayload = { text: 'The exact previously submitted notification reply.' };
   const recoveryIntent = createPublicActionIntent({
     id: recoveryId, idempotencyKey: recoveryKey, kind: 'notification-reply',
-    sourceId: 'old-readback-thread', payload: recoveryPayload,
+    sourceId: 'thread-123', payload: recoveryPayload,
     createdAt: '2026-12-13T14:00:00.000Z'
   });
   h.storage.intents.push(recoveryIntent);
@@ -2615,7 +2615,7 @@ test('fresh public comments run before a held notification-reply readback recove
     id: recoveryId, idempotencyKey: recoveryKey, priority: 2,
     state: 'held', reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
     nextAttemptAt: '2026-12-13T14:45:00.000Z',
-    kind: 'thread-participation', sourceId: 'old-readback-thread',
+    kind: 'notification-reply', sourceId: 'thread-123',
     payload: recoveryPayload, scheduledAt: '2026-12-13T14:00:00.000Z',
     createdAt: '2026-12-13T14:00:00.000Z'
   });
