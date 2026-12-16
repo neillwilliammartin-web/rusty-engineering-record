@@ -1340,6 +1340,73 @@ test('AI writer distinguishes empty or truncated provider responses in safe diag
 });
 
 
+test('scheduled-post output-limit gets one bounded retry on its assigned repair model', async () => {
+  const repo = repository();
+  const models = [];
+  const inputs = [];
+  const outputs = [
+    { response: 'The kettle has promoted the calendar', finish_reason: 'length', usage: { neurons: 8, output_tokens: 512 } },
+    { response: 'The kettle now runs the calendar; at least tea breaks arrive when promised.',
+      finish_reason: 'stop', usage: { neurons: 11, output_tokens: 14 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, maxOutputTokens: 512,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post',
+    subject: 'A kettle replacing the calendar',
+    context: 'The approved premise is that tea breaks arrive more reliably than meetings.',
+    writingBrief: {
+      kind: 'post',
+      instruction: 'Write one original post about a kettle replacing the calendar because tea breaks happen reliably.'
+    },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_299
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.deepEqual(models, [
+    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  assert.equal(inputs[0].reasoning_effort, 'low');
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('scheduled-post output-limit repair is strictly one-shot', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      return { response: 'The kettle has promoted', finish_reason: 'length', usage: { neurons: 8 } };
+    } },
+    repository: repo, clock, maxOutputTokens: 512,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', subject: 'A kettle replacing the calendar',
+    context: 'The approved premise is that tea breaks arrive more reliably than meetings.',
+    writingBrief: { kind: 'post', instruction: 'Write one original post about the approved kettle premise.' },
+    compactPrompt: 'scheduled-post', maxInputChars: 4_299
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-response-output-limited');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(calls, 2);
+});
+
 test('AI response classifier separates refusal, output limit, malformed output and empty output', async () => {
   const cases = [
     { name: 'refusal', result: { refusal: 'cannot comply' }, reason: 'ai-response-refused', failureClass: 'refusal' },
