@@ -302,6 +302,7 @@ test('profile-feed absence is not proof and thread readback errors retain redact
         retryAttempts: 2,
         transportErrorName: 'TypeError',
         transportErrorCode: 'ECONNRESET',
+        transportErrorMessageClass: 'connection-reset',
         platformError: 'Bearer secret-token rejected',
         platformHint: 'check api_key=super-secret',
         responseBodyKind: 'json',
@@ -323,6 +324,7 @@ test('profile-feed absence is not proof and thread readback errors retain redact
   assert.equal(result.primaryReadbackError.retryAttempts, 2);
   assert.equal(result.primaryReadbackError.transportErrorName, 'TypeError');
   assert.equal(result.primaryReadbackError.transportErrorCode, 'ECONNRESET');
+  assert.equal(result.primaryReadbackError.transportErrorMessageClass, 'connection-reset');
   assert.match(result.primaryReadbackError.platformError, /Bearer \[redacted\]/u);
   assert.doesNotMatch(JSON.stringify(result), /secret-token|super-secret|do-not-store/u);
 });
@@ -376,6 +378,20 @@ test('server errors and timeouts are marked uncertain, never as definitely unsen
   const timeout = fakeFetch([Object.assign(new Error('timed out'), { name: 'TimeoutError' })]);
   const timeoutClient = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: timeout.fetchImpl });
   await assert.rejects(() => timeoutClient.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' })), error => error.code === 'TIMEOUT');
+
+  const network = fakeFetch([Object.assign(new TypeError('fetch failed: connection reset'), {
+    cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+  })]);
+  const networkClient = createMoltbookCommunityActionClient({ apiKey: 'secret-key', readClient: readClient(), fetchImpl: network.fetchImpl });
+  await assert.rejects(() => networkClient.submit(intent('follow-agent', { agentId: 'id', agentName: 'Agent' })), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.transportErrorName, 'typeerror');
+    assert.equal(error.transportErrorCode, 'ECONNRESET');
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
+    assert.match(error.transportErrorFingerprint, /^[0-9a-f]{8}$/u);
+    assert.doesNotMatch(error.message, /socket hang up|secret-key/u);
+    return true;
+  });
 });
 
 test('HTTP 429 and authentication errors are returned as explicit rejections, not retried', async () => {

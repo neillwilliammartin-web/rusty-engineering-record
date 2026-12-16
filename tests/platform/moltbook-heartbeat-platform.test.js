@@ -286,6 +286,7 @@ test('post uses only the official www /posts route and returns the remote post I
   assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
   assert.equal(fake.calls[0].options.method, 'POST');
   assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret-key');
+  assert.equal(fake.calls[0].options.headers['User-Agent'], 'RustyMoltbookAgent/1.0');
   assert.deepEqual(JSON.parse(fake.calls[0].options.body), {
     submolt_name: 'general', title: 'A proper Rusty post', content: 'A proper Rusty post.'
   });
@@ -559,6 +560,9 @@ test('network failure is treated as unknown and the API key is not included in e
     sourceId: 'slot', payload: { text: 'Unclear result.' }
   }), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.transportErrorName, 'error');
+    assert.equal(error.transportErrorMessageClass, 'network-failure');
+    assert.match(error.transportErrorFingerprint, /^[0-9a-f]{8}$/u);
     assert.equal(error.message.includes('secret-key'), false);
     return true;
   });
@@ -1447,6 +1451,7 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
     status: 403,
     failureCategory: 'forbidden',
     endpoint: '/api/v1/agents/profile',
+    transportErrorMessageClass: 'dns-resolution',
     platformError: 'Profile read forbidden',
     platformHint: 'This endpoint is not available to this account.'
   });
@@ -1460,6 +1465,7 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
   assert.equal(result.errorStatus, 403);
   assert.equal(result.failureCategory, 'forbidden');
   assert.equal(result.errorEndpoint, '/api/v1/agents/profile');
+  assert.equal(result.transportErrorMessageClass, 'dns-resolution');
   assert.equal(result.platformError, 'Profile read forbidden');
   assert.equal(result.platformHint, 'This endpoint is not available to this account.');
   assert.equal(result.agentStatus.status, 'claimed');

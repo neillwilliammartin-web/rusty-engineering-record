@@ -1,4 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { safeTransportErrorName, safeTransportErrorCode, safeTransportErrorMessageClass, safeTransportErrorFingerprint } from './moltbook-read-client.js';
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 import { isMoltbookVerificationRequired } from './moltbook-verification.js';
 const API_ORIGIN = 'https://www.moltbook.com';
@@ -111,6 +112,7 @@ function readbackErrorDetails(error) {
     fallbackHostTried: error?.fallbackHostTried === true,
     transportErrorName: safeReadbackDiagnostic(error?.transportErrorName, 48),
     transportErrorCode: safeReadbackDiagnostic(error?.transportErrorCode, 48),
+    transportErrorMessageClass: safeReadbackDiagnostic(error?.transportErrorMessageClass, 48),
     platformError: safeReadbackDiagnostic(error?.platformError, 160),
     platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
     responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
@@ -168,11 +170,15 @@ function inspectCommentRows(rows, {
 }
 
 export class MoltbookCommunityActionError extends Error {
-  constructor(message, { status = null, code = 'WRITE_FAILED' } = {}) {
+  constructor(message, { status = null, code = 'WRITE_FAILED', transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null } = {}) {
     super(message);
     this.name = 'MoltbookCommunityActionError';
     this.status = status;
     this.code = code;
+    this.transportErrorName = transportErrorName;
+    this.transportErrorCode = transportErrorCode;
+    this.transportErrorMessageClass = transportErrorMessageClass;
+    this.transportErrorFingerprint = transportErrorFingerprint;
   }
 }
 
@@ -232,7 +238,11 @@ export function createMoltbookCommunityActionClient({
       if (error?.code === 'REDIRECT_REJECTED') throw new MoltbookCommunityActionError('Moltbook redirected a write; its outcome is unknown and it will not be retried automatically.', { code: 'REDIRECT_REJECTED' });
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       throw new MoltbookCommunityActionError(timeout ? 'Moltbook write timed out; outcome is unknown.' : 'Moltbook write connection failed; outcome is unknown.', {
-        code: timeout ? 'TIMEOUT' : 'CONNECTION_FAILED'
+        code: timeout ? 'TIMEOUT' : 'CONNECTION_FAILED',
+        transportErrorName: safeTransportErrorName(error?.name ?? error?.cause?.name),
+        transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
+        transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(Boolean).join('|')),
+        transportErrorFingerprint: safeTransportErrorFingerprint(error, key)
       });
     }
 
