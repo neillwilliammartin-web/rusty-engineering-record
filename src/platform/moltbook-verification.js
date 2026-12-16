@@ -1338,7 +1338,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const rawChallenge = String(challengeText ?? '');
   // A plus glyph between two separately named claws is vector addition, not
   // proof that the forces share a direction, even when OCR mangles the units.
-  if (/and\\s*[+＋]/iu.test(rawChallenge) &&
+  if (/and\s*[+＋]/iu.test(rawChallenge) &&
       (rawChallenge.match(/claw/giu) ?? []).length >= 2) return true;
   // A total made from two separately stated claw forces is vector addition or
   // subtraction. "Adds", "minus", and an OCR symbol do not establish whether
