@@ -100,3 +100,31 @@ Do not drop any index other than the explicitly approved `idx_rusty_research_kin
 - Cloudflare D1 pricing and row accounting: https://developers.cloudflare.com/d1/platform/pricing/
 
 The current CI proves the SQL and query plans against the offline SQLite test database. It does **not** prove remote isolated or production D1 application. Those are separate post-reset gates.
+
+
+## 16 December 2026 — production 0007 checkpoint
+
+Production preflight and isolated proof are complete. The exact source CI and isolated runtime workflow passed on release SHA 3aa7bae1040f2b48a36f981548cdce48e1c19e6f. The isolated runtime proved D1 persistence across a new Worker isolate and blocked outbound network; public actions remained disabled and the temporary test hostname/token were cleaned up.
+
+The production controlled-release workflow correctly failed closed because only the old research index matched the required eleven-index set. The production Worker was not promoted.
+
+The four CREATE statements and one approved DROP from 0007 were then applied individually to production database rusty-balls-v1-live. Exact per-statement D1 metadata:
+
+| Statement | Rows read | Rows written |
+|---|---:|---:|
+| idx_rusty_research_created_id | 4,847 | 2,367 |
+| idx_rusty_research_kind_created_id | 4,868 | 2,367 |
+| DROP idx_rusty_research_kind_created | 81 | 1 |
+| idx_rusty_runtime_type_created_id | 16,707 | 8,098 |
+| idx_rusty_runtime_jobs_priority_due | 8,364 | 258 |
+| **0007 total** | **34,867** | **13,091** |
+
+All five DDL requests succeeded and returned usage metadata. The old index definition exactly matched migration 0001 before its approved removal. Read-only production EXPLAIN QUERY PLAN checks confirmed:
+- recent research → idx_rusty_research_created_id
+- kind-filtered research → idx_rusty_research_kind_created_id
+- action history → idx_rusty_runtime_type_created_id
+- open jobs → idx_rusty_runtime_jobs_priority_due
+
+The production table counts at preflight were research 2,366, runtime 8,097, usage reservations 1,055, and community reservations 95. The 0008 conservative index-entry estimate is now 41,635. Do not apply 0008 until a fresh account-wide D1 usage check and remaining-natural-work projection prove both 75% Free-tier thresholds will be respected. The production migration-history table currently remains at 0001–0005; do not record 0007/0008 until the reviewed Wrangler temporary-migrations procedure can record the completed pair. Historical 0006 must remain unapplied.
+
+**Important usage accounting:** Cloudflare account-wide Insights has lagged behind the DDL response metadata. Always add the individual DDL metadata above to the latest trustworthy account-wide usage baseline until Insights catches up. Do not treat a lagging dashboard total as zero DDL usage. No Worker deployment is part of this runbook.
