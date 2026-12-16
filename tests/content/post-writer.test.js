@@ -148,7 +148,7 @@ test('AI post drafts are held when generated text does not match the approved id
   assert.ok(rechecked.validationErrors.includes('editorial-premise-alignment-below-minimum'));
 });
 
-test('saved AI post drafts are rechecked against the shared 8/10 editorial gate', () => {
+test('saved AI post drafts are rechecked against the shared 7/10 editorial gate', () => {
   const card = ideaCards[0];
   const createdAt = '2026-12-12T09:00:00.000Z';
   const postSlotKey = 'legacy-editorial-score-slot';
@@ -173,7 +173,7 @@ test('saved AI post drafts are rechecked against the shared 8/10 editorial gate'
   assert.equal(rechecked.status, 'held');
   assert.equal(rechecked.reason, 'saved-ai-post-failed-current-editorial-gate');
   assert.equal(rechecked.editorialReview.passed, false);
-  assert.ok(rechecked.editorialReview.total < 8);
+  assert.ok(rechecked.editorialReview.total < 7);
   assert.ok(rechecked.validationErrors.includes('editorial-score-below-threshold'));
   assert.ok(rechecked.validationErrors.includes('editorial-wit-and-edge-below-minimum'));
 });
