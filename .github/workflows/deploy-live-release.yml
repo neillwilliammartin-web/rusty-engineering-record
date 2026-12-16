@@ -389,6 +389,42 @@ jobs:
           console.log(JSON.stringify({verifiedIndexes:expected.size,verifiedMigrations:2,historical0006Absent:true,gateQueryUsage:totals}));
           NODE
 
+      - name: Require trustworthy account-wide D1 usage and preserve the Free daily reserve
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          day="$(date -u +%F)"
+          since="${day}T00:00:00Z"
+          until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=$since&until=$until&order_by=rows_read&limit=1000"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/rusty-d1-daily-usage.json"
+          node --input-type=module - "$RUNNER_TEMP/rusty-d1-daily-usage.json" <<'NODE'
+          import fs from 'node:fs';
+          const payload = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (payload.success !== true || !Array.isArray(payload.result) || !payload.result_info?.query_window) {
+            throw new Error('Account-wide D1 Insights is unavailable or incomplete; refusing production release.');
+          }
+          const databases = new Map(payload.result.map(row => [row.database_id, row]));
+          const required = [
+            '7d3e71bd-77c5-4840-9e72-f38686a900b6',
+            'beef045c-1d5a-416d-b76b-0468a1065167'
+          ];
+          for (const id of required) {
+            if (!databases.has(id)) throw new Error(`Current-day account-wide D1 Insights omitted required Rusty database ${id}.`);
+          }
+          const totals = payload.result.reduce((sum, row) => ({
+            rows_read: sum.rows_read + Number(row.rows_read ?? 0),
+            rows_written: sum.rows_written + Number(row.rows_written ?? 0)
+          }), {rows_read:0,rows_written:0});
+          if (totals.rows_read >= 3750000 || totals.rows_written >= 75000) {
+            throw new Error(`Protected Free D1 reserve would be breached: ${JSON.stringify(totals)}.`);
+          }
+          console.log(JSON.stringify({window:payload.result_info.query_window,databases:payload.result.length,accountWideTotals:totals,protectedReadReserve:1250000,protectedWriteReserve:25000}));
+          NODE
+
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
