@@ -13,10 +13,9 @@ import { createMoltbookResearchSources } from '../platform/moltbook-research-sou
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
-import { DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -145,10 +144,10 @@ function createLimits(aiDailyBudget) {
     aiNeurons: {
       dailyLimit: AI_FREE_DAILY_LIMIT,
       workingLimit: aiDailyBudget.workingLimit,
-      emergencyReserve: AI_DAILY_BUDGET.safetyReserve
+      emergencyReserve: aiDailyBudget.safetyReserve
     },
-    aiScheduledPosts: { dailyLimit: AI_DAILY_BUDGET.aiScheduledPosts, parent: 'aiNeurons' },
-    aiCommunityWriting: { dailyLimit: AI_DAILY_BUDGET.aiCommunityWriting, parent: 'aiNeurons' },
+    aiScheduledPosts: { dailyLimit: aiDailyBudget.aiScheduledPosts, parent: 'aiNeurons' },
+    aiCommunityWriting: { dailyLimit: aiDailyBudget.aiCommunityWriting, parent: 'aiNeurons' },
     // The child lanes remain separately attributed but draw from one shared
     // ordinary-comment pool so a small lane estimate cannot block safe work.
     aiCommunityComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
@@ -156,11 +155,11 @@ function createLimits(aiDailyBudget) {
     aiConversationReturns: { dailyLimit: null, parent: 'aiCommunityWriting' },
     aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
     // Notification replies keep their own protected reservation.
-    aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
-    aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
+    aiNotificationReplies: { dailyLimit: aiDailyBudget.aiNotificationReplies, parent: 'aiNeurons' },
+    aiVerificationChecks: { dailyLimit: aiDailyBudget.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
     // beneath the tested shared Neuron working ceiling.
-    aiResearchRecommendations: { dailyLimit: AI_DAILY_BUDGET.aiResearchRecommendations, parent: 'aiNeurons' },
+    aiResearchRecommendations: { dailyLimit: aiDailyBudget.aiResearchRecommendations, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY, parent: 'commentReplyAttempts' },
