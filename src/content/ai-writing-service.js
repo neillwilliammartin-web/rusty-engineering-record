@@ -193,7 +193,7 @@ function summarizeAiResponse(result, text) {
     providerErrorName,
     providerHttpStatus,
     providerCauseCode,
-    providerMessageClass: safeProviderMessageClass(providerErrorObject?.message),
+    ...(providerErrorObject ? { providerMessageClass: safeProviderMessageClass(providerErrorObject?.message) } : {}),
     finishReason,
     incompleteReason,
     status,
