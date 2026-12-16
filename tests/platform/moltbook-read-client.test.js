@@ -177,6 +177,58 @@ test('following overview reports observed accounts without pretending the list i
   assert.equal(MOLTBOOK_READ_CAPABILITIES.publicProfileCommentsTab, true);
 });
 
+test('following overview can use the following feed when the home endpoint is unavailable', async () => {
+  const fake = fakeFetch([
+    new Error('temporary home endpoint failure'),
+    response({ posts: [{ author_name: 'FeedOnlyAgent' }] })
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'key', fetchImpl: fake.fetchImpl, connectionRetries: 0
+  });
+  const result = await client.getFollowingOverview();
+  assert.equal(result.available, true);
+  assert.equal(result.homeAvailable, false);
+  assert.equal(result.feedAvailable, true);
+  assert.equal(result.totalFollowing, null);
+  assert.deepEqual(result.observedAgentNames, ['FeedOnlyAgent']);
+  assert.equal(result.readErrors.home.code, 'CONNECTION_FAILED');
+  assert.equal(fake.calls.length, 2);
+});
+
+test('following overview retains home evidence when the following feed is unavailable', async () => {
+  const fake = fakeFetch([
+    response({ posts_from_accounts_you_follow: { total_following: 4, posts: [{ author_name: 'HomeOnlyAgent' }] } }),
+    new Error('temporary feed endpoint failure')
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'key', fetchImpl: fake.fetchImpl, connectionRetries: 0
+  });
+  const result = await client.getFollowingOverview();
+  assert.equal(result.available, true);
+  assert.equal(result.homeAvailable, true);
+  assert.equal(result.feedAvailable, false);
+  assert.equal(result.totalFollowing, 4);
+  assert.deepEqual(result.observedAgentNames, ['HomeOnlyAgent']);
+  assert.equal(result.readErrors.feed.code, 'CONNECTION_FAILED');
+});
+
+test('following overview fails closed when both independent evidence sources are unavailable', async () => {
+  const fake = fakeFetch([
+    new Error('home temporarily unavailable'),
+    new Error('feed temporarily unavailable')
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'key', fetchImpl: fake.fetchImpl, connectionRetries: 0
+  });
+  const result = await client.getFollowingOverview();
+  assert.equal(result.available, false);
+  assert.equal(result.homeAvailable, false);
+  assert.equal(result.feedAvailable, false);
+  assert.deepEqual(result.observedAgentNames, []);
+  assert.equal(result.readErrors.home.code, 'CONNECTION_FAILED');
+  assert.equal(result.readErrors.feed.code, 'CONNECTION_FAILED');
+});
+
 test('following overview never labels a recent-post sample as a complete follow list', async () => {
   const fake = fakeFetch([
     response({ posts_from_accounts_you_follow: { total_following: 1, posts: [{ author_name: 'ActiveOne' }] } }),
