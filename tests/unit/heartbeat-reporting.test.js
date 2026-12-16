@@ -776,3 +776,22 @@ test('a failed challenge does not fail the heartbeat when another comment is vis
   });
   assert.equal(report.outcome, 'PASS');
 });
+
+
+test('draft failures are reported as heartbeat failures while preserving their counts', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'heartbeat-draft-failure',
+    startedAt: '2026-12-16T02:15:00.000Z',
+    updatedAt: '2026-12-16T02:18:00.000Z',
+    finishedAt: '2026-12-16T02:18:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftFailures: 3 } } },
+      { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
+    ]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.initialCommentsDraftFailures, 3);
+  assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
+});
