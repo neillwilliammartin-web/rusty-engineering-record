@@ -55,6 +55,36 @@ test('research source failures are recorded as warnings and do not stop other so
   assert.equal(await repository.getSchedule('agents'), '2026-12-07T10:15:00.000Z');
 });
 
+test('research source diagnostics and warning details survive as one durable per-profile record', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussions = [];
+  const diagnostics = {
+    sources: [
+      { source: 'posts:new', status: 'unavailable', itemCount: 0, errorCode: 'ECONNRESET' },
+      { source: 'posts:hot', status: 'available', itemCount: 0 },
+      { source: 'search:rotating-topic', status: 'unavailable', itemCount: 0, errorCode: 'timeout' }
+    ],
+    sourcePostCount: 0,
+    eligibleDiscussionCount: 0
+  };
+  Object.defineProperty(discussions, 'diagnostics', { enumerable: false, value: diagnostics });
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-16T14:45:00.000Z',
+    workProfile: 'b',
+    settings: { interests: [] },
+    sources: { async listDiscussions() { return discussions; } },
+    repository
+  });
+  const records = await repository.listResearchRecords({ kind: 'research-cycle-diagnostics' });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].subjectId, 'b');
+  assert.equal(records[0].status, 'completed-with-warnings');
+  assert.deepEqual(records[0].evidence.discussionSourceDiagnostics, diagnostics);
+  assert.deepEqual(records[0].evidence.warnings, result.warnings);
+  assert.ok(result.warnings.some(warning => warning.includes('posts:new')));
+  assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
+});
+
 test('unverified public outcomes cannot teach the learning system', async t => {
   const { repository } = await temporaryRepository(t);
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });

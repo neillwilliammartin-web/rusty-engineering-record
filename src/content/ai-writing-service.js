@@ -1647,7 +1647,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit);
       const repaired = kind === 'comment' && !(text && containsMoltbookSecret(text))
         ? await retryCommentOnce({ reasons: ['output-limit'] }, 'ai-response-output-limited', repairOutputTokens, text)
-        : null;
+        : kind === 'post' && purpose === 'scheduled-post' && compactScheduledPostPrompt && repairAttempt === 0
+          ? await retryPostOnce({ reasons: ['output-limit'] }, 'ai-response-output-limited')
+          : null;
       if (repaired) return repaired;
       return { accepted: false, reason: 'ai-response-output-limited', neurons: settled,
         responseDiagnostics, repairAttempts: repairAttempt };
