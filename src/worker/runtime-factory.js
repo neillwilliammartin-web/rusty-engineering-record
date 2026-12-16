@@ -75,18 +75,21 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // results prove which specialist wins each task. The budget below prices every
 // first-draft and repair lane separately, so no model switch can under-reserve it.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  scheduledPosts: AI_BUDGET_MODEL,
-  scheduledPostRepairs: AI_BUDGET_MODEL,
-  communityComments: AI_BUDGET_MODEL,
-  communityCommentRepairs: AI_BUDGET_MODEL,
-  conversationFollowUps: AI_BUDGET_MODEL,
-  conversationFollowUpRepairs: AI_BUDGET_MODEL,
-  initialDiscussionComments: AI_BUDGET_MODEL,
-  initialDiscussionCommentRepairs: AI_BUDGET_MODEL,
-  notificationReplies: AI_BUDGET_MODEL,
-  notificationReplyRepairs: AI_BUDGET_MODEL,
-  verification: DEFAULT_VERIFICATION_MODEL,
-  researchRecommendations: AI_BUDGET_MODEL
+  // GPT-OSS handles high-value original posts, first-time discussion joins and
+  // verification; GLM handles routine high-volume replies; Gemma is the repair
+  // specialist. This mix is performance-led and keeps a 2,198-Neuron reserve.
+  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  communityComments: '@cf/zai-org/glm-4.7-flash',
+  communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
+  conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  notificationReplies: '@cf/zai-org/glm-4.7-flash',
+  notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
+  verification: '@cf/openai/gpt-oss-20b',
+  researchRecommendations: '@cf/zai-org/glm-4.7-flash'
 });
 
 // Price first drafts and repairs separately. Several repair attempts share the
