@@ -114,6 +114,12 @@ async function readPublicPostsAfterTransientFailure(client, options) {
     return await client.getPosts(options);
   } catch (error) {
     if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
+    // Keep one first attempt available for each of the seven independent
+    // discussion sources. A fallback host is useful only when it cannot
+    // starve the remaining feeds in the same Worker invocation.
+    const budget = typeof client.getBudgetSnapshot === 'function'
+      ? client.getBudgetSnapshot() : null;
+    if (budget && Number.isFinite(budget.remaining) && budget.remaining <= 7) throw error;
     return client.getPublicPosts(options);
   }
 }
@@ -125,6 +131,10 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
   }
 
   return Object.freeze({
+    getBudgetSnapshot() {
+      return typeof client.getBudgetSnapshot === 'function'
+        ? client.getBudgetSnapshot() : null;
+    },
     async listAgents({ limit = 50 } = {}) {
       // A hot-only scan repeatedly rediscovers the same popular authors.
       // Mix newest, hot and rising posts so follow discovery sees fresh agents
