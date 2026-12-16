@@ -13,7 +13,6 @@ const source = {
   id: 'example',
   title: 'Agents need better recovery',
   summary: 'A'.repeat(500),
-  threadCommentsSummary: 'ThreadMember: retries should stop',
   url: recommendation.sourceUrl,
   publishedAt: recommendation.sourcePublishedAt,
   kind: 'discussion-candidate',
