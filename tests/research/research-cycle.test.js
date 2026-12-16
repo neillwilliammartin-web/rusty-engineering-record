@@ -1410,6 +1410,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
   });
   assert.equal(draftCalls, 2);
   assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(result.initialCommentsDraftFailures, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'thread-second');

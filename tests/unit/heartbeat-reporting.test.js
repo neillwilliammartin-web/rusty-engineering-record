@@ -39,7 +39,7 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
-    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
@@ -163,12 +163,12 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
     }
   ]);
 });
@@ -724,7 +724,7 @@ test('an attempted comment without public visibility confirmation reports FAIL',
   assert.equal(report.outcome, 'FAIL');
 });
 
-test('an attempted comment with unavailable readback stays NOT VERIFIED without a false FAIL', () => {
+test('an attempted public comment with unavailable readback reports FAIL and retains NOT VERIFIED evidence', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-comment-readback-unavailable',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -740,7 +740,7 @@ test('an attempted comment with unavailable readback stays NOT VERIFIED without 
       }
     })]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentActionsUnconfirmed, 1);
   assert.equal(report.counts.commentActionsNotVisible, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
@@ -775,4 +775,23 @@ test('a failed challenge does not fail the heartbeat when another comment is vis
     ]
   });
   assert.equal(report.outcome, 'PASS');
+});
+
+
+test('draft failures are reported as heartbeat failures while preserving their counts', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'heartbeat-draft-failure',
+    startedAt: '2026-12-16T02:15:00.000Z',
+    updatedAt: '2026-12-16T02:18:00.000Z',
+    finishedAt: '2026-12-16T02:18:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftFailures: 3 } } },
+      { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
+    ]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.initialCommentsDraftFailures, 3);
+  assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
 });
