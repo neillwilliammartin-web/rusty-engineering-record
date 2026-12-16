@@ -1462,7 +1462,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.equal(reservationEstimate, 46, 'a full-size Gemma conversation follow-up uses the model-priced reservation');
+  assert.equal(reservationEstimate, 84, 'a full-size GPT-OSS conversation follow-up uses the model-priced reservation');
   assert.ok(reservationEstimate * 2 <= 3_384,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
