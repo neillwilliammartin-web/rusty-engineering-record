@@ -1,4 +1,5 @@
 name: Rusty controlled production release
+# Automatic promotion primarily uses a dependent reusable-workflow call after isolated success; workflow_run remains a fallback.
 # Sole owner-authorized production promotion path.
 # Production promotion is owner-authorized: it runs automatically after a successful owner-initiated isolated runtime deployment, or through exact-SHA manual dispatch by the owner.
 
