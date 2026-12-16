@@ -540,6 +540,8 @@ export function createMoltbookNotificationSynchronizer({
           retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
             ? error.retryAttempts : null,
           fallbackHostTried: error?.fallbackHostTried === true,
+          transportErrorName: typeof error?.transportErrorName === 'string' ? error.transportErrorName : null,
+          transportErrorCode: typeof error?.transportErrorCode === 'string' ? error.transportErrorCode : null,
           message: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
           status: Number.isInteger(error?.status) ? error.status : null,
           failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
@@ -654,6 +656,8 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        notificationInboxTransportErrorName: notificationInboxReadError?.transportErrorName ?? null,
+        notificationInboxTransportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
         reason: notificationInboxReadFailed
           ? (notificationInboxReadError?.message === 'Moltbook notifications response had no valid list.'
             ? 'moltbook-notifications-response-had-no-valid-list'
@@ -665,6 +669,8 @@ export function createMoltbookNotificationSynchronizer({
         errorStatus: notificationInboxReadError?.status ?? null,
         failureCategory: notificationInboxReadError?.failureCategory ?? null,
         errorEndpoint: notificationInboxReadError?.endpoint ?? null,
+        transportErrorName: notificationInboxReadError?.transportErrorName ?? null,
+        transportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
         platformError: notificationInboxReadError?.platformError ?? null,
         platformHint: notificationInboxReadError?.platformHint ?? null,
         responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
@@ -988,6 +994,8 @@ export function createMoltbookNotificationSynchronizer({
                 Number.isInteger(readError?.status) ? 'http=' + readError.status : null,
                 readError?.platformError ? 'platformError=' + readError.platformError : null,
                 readError?.platformHint ? 'platformHint=' + readError.platformHint : null,
+                readError?.transportErrorName ? 'transport=' + readError.transportErrorName : null,
+                readError?.transportErrorCode ? 'transportCode=' + readError.transportErrorCode : null,
                 Number.isInteger(readError?.retryAttempts) ? 'retries=' + readError.retryAttempts : null
               ].filter(Boolean).join('; ');
               summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
