@@ -312,7 +312,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
   assert.equal(postDraft.accepted, true);
-  assert.equal(postDraft.neurons, 18.5);
+  assert.equal(postDraft.neurons, 37, 'scheduled-post drafting includes its own inference and independent editorial critic');
   assert.equal(aiCalls.length, 2);
   for (const call of aiCalls) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
