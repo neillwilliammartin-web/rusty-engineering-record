@@ -19,7 +19,7 @@ The other two search slots retain the existing rotating broad human-interest sea
 
 ## Three-role debate
 
-Only a Rusty-self improvement recommendation enters the council. Owner-project recommendations keep their existing single-call path.
+Only a Rusty-self improvement recommendation enters the council. A relevant Moltbook discussion thread is preferred over a newer generic RSS item when one is available; RSS remains the fallback when no suitable thread exists. Owner-project recommendations keep their existing single-call path.
 
 | Stage | Model | Job |
 |---|---|---|
