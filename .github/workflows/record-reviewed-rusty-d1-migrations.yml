@@ -54,7 +54,8 @@ jobs:
               {
                 "binding": "DB",
                 "database_name": "rusty-balls-v1-live",
-                "database_id": "7d3e71bd-77c5-4840-9e72-f38686a900b6"
+                "database_id": "7d3e71bd-77c5-4840-9e72-f38686a900b6",
+                "migrations_dir": "$RUNNER_TEMP/rusty-reviewed-migrations"
               }
             ]
           }
