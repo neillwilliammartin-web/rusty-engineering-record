@@ -1,0 +1,122 @@
+name: Rusty isolated D1 migration bookkeeping
+
+on:
+  push:
+    branches:
+      - fix/rusty-d1-read-indexes-current-20261215
+    paths:
+      - ".github/workflows/apply-rusty-isolated-d1-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-isolated-d1-migration-bookkeeping
+  cancel-in-progress: false
+
+jobs:
+  record-reviewed-migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+      ISOLATED_DATABASE_ID: "beef045c-1d5a-416d-b76b-0468a1065167"
+      ISOLATED_DATABASE_NAME: "rusty-isolated-clean-test-20261210"
+      PRODUCTION_DATABASE_ID: "7d3e71bd-77c5-4840-9e72-f38686a900b6"
+    steps:
+      - name: Check out exact migration source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked Wrangler
+        run: npm ci
+
+      - name: Verify exact reviewed migration hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "5aa5ace1abdc35222b90858999d062d2d3acf02ff7f7ba5d21597f91ddda4dcf  migrations/0007_daily_read_efficiency.sql" | sha256sum --check
+          echo "cb6de3e451f5f2c8d1ab89ebdc9d343c3a81f61c8b9fd2cc421141d79c7f835c  migrations/0008_remaining_heartbeat_read_paths.sql" | sha256sum --check
+
+      - name: Require trustworthy current-day account-wide D1 headroom
+        shell: bash
+        run: |
+          set -euo pipefail
+          day="$(date -u +%F)"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=${day}T00:00:00Z&until=$(date -u +%Y-%m-%dT%H:%M:%SZ)&order_by=rows_read&limit=1000"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/d1-usage.json"
+          node --input-type=module - "$RUNNER_TEMP/d1-usage.json" "$ISOLATED_DATABASE_ID" "$PRODUCTION_DATABASE_ID" <<'NODE'
+          import fs from 'node:fs';
+          const payload = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (payload.success !== true || !Array.isArray(payload.result) || !payload.result_info?.query_window) {
+            throw new Error('Account-wide D1 Insights is unavailable or incomplete.');
+          }
+          const ids = new Set(payload.result.map(row => row.database_id));
+          for (const id of process.argv.slice(3)) if (!ids.has(id)) throw new Error(`Missing Rusty database in account-wide D1 Insights: ${id}`);
+          const totals = payload.result.reduce((a, x) => ({read:a.read+Number(x.rows_read??0),written:a.written+Number(x.rows_written??0)}),{read:0,written:0});
+          if (totals.read >= 3750000 || totals.written >= 75000) throw new Error(`Protected Free-tier headroom would be breached: ${JSON.stringify(totals)}`);
+          console.log(JSON.stringify({window:payload.result_info.query_window,totals,protectedReadReserve:1250000,protectedWriteReserve:25000}));
+          NODE
+
+      - name: Verify isolated database migration baseline and exact target
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/baseline.sql" <<'SQL'
+          SELECT name FROM d1_migrations ORDER BY name;
+          SQL
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary "$(node -e 'process.stdout.write(JSON.stringify({sql:require("fs").readFileSync(process.argv[1],"utf8")}))' "$RUNNER_TEMP/baseline.sql")" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$ISOLATED_DATABASE_ID/query" > "$RUNNER_TEMP/baseline.json"
+          node --input-type=module - "$RUNNER_TEMP/baseline.json" <<'NODE'
+          import fs from 'node:fs';
+          const p=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if(p.success!==true || p.result?.[0]?.success!==true) throw new Error('Could not read isolated migration history.');
+          const names=new Set((p.result[0].results??[]).map(x=>x.name));
+          for(const n of ['0001_research_history.sql','0002_community_action_budgets.sql','0003_persistent_heartbeat_runtime.sql','0004_ai_usage_source.sql','0005_post_slot_day_index.sql']) if(!names.has(n)) throw new Error(`Missing expected baseline migration ${n}`);
+          for(const n of ['0006_error_event_classifications.sql','0007_daily_read_efficiency.sql','0008_remaining_heartbeat_read_paths.sql']) if(names.has(n)) throw new Error(`Unexpected migration already recorded: ${n}`);
+          NODE
+
+      - name: Record only 0007 and 0008 through a temporary Wrangler migrations directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          migration_dir="$RUNNER_TEMP/rusty-reviewed-migrations"
+          mkdir -p "$migration_dir"
+          cp migrations/0007_daily_read_efficiency.sql "$migration_dir/"
+          cp migrations/0008_remaining_heartbeat_read_paths.sql "$migration_dir/"
+          node --input-type=module - "$RUNNER_TEMP/wrangler-isolated.jsonc" "$migration_dir" "$CLOUDFLARE_ACCOUNT_ID" "$ISOLATED_DATABASE_NAME" "$ISOLATED_DATABASE_ID" <<'NODE'
+          import fs from 'node:fs';
+          const [config,dir,account,name,id]=process.argv.slice(2);
+          fs.writeFileSync(config,JSON.stringify({name:'rusty-isolated-migration-bookkeeping',account_id:account,compatibility_date:'2026-12-09',d1_databases:[{binding:'DB',database_name:name,database_id:id,migrations_dir:dir}]}));
+          NODE
+          npx wrangler d1 migrations apply "$ISOLATED_DATABASE_NAME" --remote --config "$RUNNER_TEMP/wrangler-isolated.jsonc"
+
+      - name: Verify migration records and exact isolated indexes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const payload={sql:"SELECT name FROM d1_migrations ORDER BY name; SELECT name,sql FROM sqlite_master WHERE type='index' AND name IN ('idx_rusty_research_created_id','idx_rusty_research_kind_created_id','idx_rusty_runtime_type_created_id','idx_rusty_runtime_jobs_priority_due','idx_rusty_runtime_heartbeat_parent_created','idx_rusty_runtime_action_parent_created','idx_rusty_runtime_jobs_state_created','idx_rusty_runtime_pending_notifications','idx_rusty_runtime_notification_retry_cursor','idx_rusty_usage_pending_created','idx_rusty_community_pending_created','idx_rusty_research_kind_created') ORDER BY name"};
+          const r=await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.ISOLATED_DATABASE_ID}/query`,{method:'POST',headers:{Authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+          if(!r.ok) throw new Error(`D1 verification HTTP ${r.status}`);
+          const p=await r.json();
+          if(p.success!==true || p.result?.length!==2 || p.result.some(x=>x.success!==true)) throw new Error('D1 verification query failed.');
+          const migrations=new Set(p.result[0].results.map(x=>x.name));
+          for(const n of ['0007_daily_read_efficiency.sql','0008_remaining_heartbeat_read_paths.sql']) if(!migrations.has(n)) throw new Error(`Migration record missing: ${n}`);
+          if(migrations.has('0006_error_event_classifications.sql')) throw new Error('Historical migration 0006 must remain unapplied.');
+          const indexes=new Set(p.result[1].results.map(x=>x.name));
+          for(const n of ['idx_rusty_research_created_id','idx_rusty_research_kind_created_id','idx_rusty_runtime_type_created_id','idx_rusty_runtime_jobs_priority_due','idx_rusty_runtime_heartbeat_parent_created','idx_rusty_runtime_action_parent_created','idx_rusty_runtime_jobs_state_created','idx_rusty_runtime_pending_notifications','idx_rusty_runtime_notification_retry_cursor','idx_rusty_usage_pending_created','idx_rusty_community_pending_created']) if(!indexes.has(n)) throw new Error(`Isolated index missing: ${n}`);
+          if(indexes.has('idx_rusty_research_kind_created')) throw new Error('Redundant index remains.');
+          console.log('Isolated D1 migration history and all eleven exact index names verified; 0006 remains absent.');
+          NODE
