@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { buildWritingLessonInstruction } from '../../src/content/writing-quality-spec.js';
 
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
@@ -22,7 +22,9 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
+  assert.equal(estimate, 289, 'the 12,000-character default reservation uses GPT-OSS token-density pricing');
+  assert.equal(estimateWritingReservation({ model: '@cf/google/gemma-4-26b-a4b-it' }), 151,
+    'the Gemma fallback is independently reserved at its own published rate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -70,7 +72,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, '@cf/openai/gpt-oss-20b');
     assert.equal(input.max_completion_tokens, 256);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
@@ -194,13 +196,14 @@ test('AI writer times out a stalled Workers AI call and settles its reservation 
     repository: repo, clock, aiTimeoutMs: 5
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2, 'a stalled primary provider gets one bounded fallback call');
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'ai-provider-timeout');
   assert.equal(result.responseDiagnostics.providerCode, 'timeout');
-  assert.equal(repo.calls[1][0], 'settle');
-  assert.equal(repo.calls[1][2], repo.calls[0][2]);
-  assert.deepEqual(repo.calls[1][3], { usageSource: 'estimated' });
+  const settlements = repo.calls.filter(call => call[0] === 'settle');
+  assert.equal(settlements.length, 2);
+  assert.ok(settlements.every(call => call[3]?.usageSource === 'estimated'));
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
 test('daily Workers AI free-quota exhaustion is diagnosed without retaining provider text', async () => {
@@ -252,7 +255,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
       calls += 1;
       return { status: 'error', error: { code: 4006 } };
     } },
-    repository: repo, clock: testClock, model: DEFAULT_WRITING_MODEL
+    repository: repo, clock: testClock
   });
 
   const first = await exhaustedWriter.draft({ kind: 'comment', subject: 'A thread' });
@@ -264,7 +267,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
     lockedAt: now,
     resetAt: '2026-12-09T00:00:00.000Z',
     reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: '@cf/google/gemma-4-26b-a4b-it'
+    model: '@cf/openai/gpt-oss-20b'
   });
 
   const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
@@ -328,12 +331,44 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
-test('Gemma TypeError failures are classified safely without retaining provider messages', async () => {
+test('transient primary GPT-OSS writing-provider failures fall back once to accounted Gemma', async () => {
+  const repo = repository();
+  const calls = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) {
+        throw Object.assign(new TypeError('upstream connection reset'), { code: 'ECONNRESET' });
+      }
+      return {
+        response: "That queue's applied for witness protection; log arrivals before the next meeting.",
+        usage: { neurons: 19 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A thread about queue delays',
+    context: 'The queue keeps backing up because no one tracks arrival times.',
+    sourceText: 'The queue keeps backing up because no one tracks arrival times.',
+    maxOutputTokens: 160, maxInputChars: 1_800, compactPrompt: true
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls.length, 2, 'fallback is bounded to one additional provider call');
+  assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('GPT-OSS TypeError failures are classified safely without retaining provider messages', async () => {
   const repo = repository();
   const sensitiveMessage = 'Cannot read properties of undefined while processing a private provider response';
   const writer = createAccountedAiWritingService({
     ai: { async run() { throw new TypeError(sensitiveMessage); } },
-    repository: repo, clock, model: DEFAULT_WRITING_MODEL
+    repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.reason, 'ai-provider-error');
@@ -343,10 +378,10 @@ test('Gemma TypeError failures are classified safely without retaining provider 
   assert.match(result.responseDiagnostics.providerMessageFingerprint, /^[a-f0-9]{16}$/u);
   assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(sensitiveMessage), false);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('Gemma provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
+test('Writing provider diagnostics classify transient capacity and network failures without storing raw messages', async () => {
   for (const [message, expectedClass] of [
     ['Capacity temporarily exceeded; try again later.', 'capacity'],
     ['socket connection reset by peer', 'network'],
@@ -930,8 +965,9 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens ?? request.max_tokens), [256, 320, 320]);
+  assert.match(requests[0].messages[0].content, /one complete 8–18-word sentence, max 25, with terminal punctuation/u);
+  assert.match(requests[0].messages[0].content, /silently check that it is complete.*does not repeat its opening word/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
@@ -1020,6 +1056,7 @@ for (const scenario of [
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+    if (scenario.purpose === 'notification-reply') assert.equal(brief.instruction, 'Answer the actual point in one useful sentence.');
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
@@ -1492,7 +1529,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1525,7 +1562,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1583,7 +1620,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 320);
+  assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
@@ -2048,5 +2085,9 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userData = JSON.parse(userPrompt);
     assert.ok(userData.sourceText.includes('SOURCE_DETAIL_45'), 'the actual source comment must survive compaction');
     assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
+    assert.ok(systemPrompt.includes('specific useful point'),
+      'the notification task instruction must not be truncated to an unusable fragment');
+    assert.ok(systemPrompt.includes('Make the point useful and natural'),
+      'the editorial feedback lesson must survive notification prompt compaction');
   }
 });
