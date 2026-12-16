@@ -415,6 +415,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
+  const submissionWasVerified = previousOutcome.submissionEvidence?.verificationStatus === 'not-required' ||
+    (previousOutcome.submissionEvidence?.verified === true &&
+      previousOutcome.submissionEvidence?.verificationStatus === 'verified');
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
@@ -1992,6 +1995,10 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  const acceptedAndVerified = transportOutcome === 'accepted' &&
+    submissionResult?.accepted === true &&
+    (submissionResult?.verificationStatus === 'not-required' ||
+      (submissionResult?.verified === true && submissionResult?.verificationStatus === 'verified'));
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
   await ports.storage.recordOutcome({
     actionId: intent.id,
@@ -2102,9 +2109,13 @@ export async function runHeartbeat(input, ports) {
   } else if (resolution.state === 'uncertain') {
     // Do not retry the write. Schedule a later read-only verification pass.
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
+    // Accepted plus verified is enough to finish submission; visibility stays unconfirmed.
+    if (acceptedAndVerified) state = 'deferred';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
-    reason: captureDeferredJob ? captureDeferredJob.reason : resolution.reason,
+    reason: captureDeferredJob ? captureDeferredJob.reason :
+      (state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
+        ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
