@@ -606,8 +606,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const requestsAvailableForConversations = researchBudget &&
         Number.isFinite(researchBudget.remaining)
         ? Math.max(0, researchBudget.remaining - discussionRequestReserve)
-        : 1;
-      const profileConversationCap = workProfile === 'b' ? 1 : 2;
+        : configuredConversationChecks;
+      const profileConversationCap = workProfile === 'b' ? 1 : 100;
       const maxConversationChecksPerCycle = Math.max(0, Math.min(
         100, configuredConversationChecks, profileConversationCap,
         requestsAvailableForConversations
