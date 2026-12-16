@@ -819,7 +819,10 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
-  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [completedSlot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [
+    { ...linkedSlot, state: 'held' },
+    completedSlot
+  ]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-08'), [nextDaySlot]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-09'), []);
 });
