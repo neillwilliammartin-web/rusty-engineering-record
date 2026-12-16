@@ -16,7 +16,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -309,7 +309,7 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
+test('a seven-point draft fails and receives targeted 7.5/10 repair guidance', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
   assert.equal(review.passed, false);
