@@ -116,10 +116,10 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 384 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
   // plus one owner-project recommendation; all four calls share a protected lane.
   { bucket: 'aiResearchRecommendations', modelLane: 'researchScouts', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
@@ -292,7 +292,7 @@ export function createRustyWorkerRuntime(env, {
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    maxInputChars: 2_200, maxOutputTokens: 384
+    maxInputChars: 2_200, maxOutputTokens: 512
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
