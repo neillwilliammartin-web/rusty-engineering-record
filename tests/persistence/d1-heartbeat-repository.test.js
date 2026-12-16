@@ -30,6 +30,18 @@ function sqliteD1() {
           return { meta: { changes: Number(result.changes) } };
         }
       };
+    },
+    async batch(statements) {
+      database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
   };
 }
@@ -1322,4 +1334,28 @@ test('AI Neuron reservations start a fresh UTC-day allowance at midnight and ret
     ['2026-12-14', 'settled'],
     ['2026-12-15', 'pending']
   ]);
+});
+
+
+test('notification page and post cursors commit as one durable checkpoint across repository restart', async () => {
+  const f = fixture();
+  await f.repository.setNotificationPageCursor('page-before');
+  await f.repository.setNotificationScanCursor('post-before');
+
+  const saved = await f.repository.setNotificationContinuationCheckpoint({
+    pageCursor: 'page-after',
+    scanCursor: null
+  });
+  assert.deepEqual(saved, {
+    pageCursor: 'page-after',
+    scanCursor: null,
+    updatedAt: '2026-12-07T12:00:00.000Z'
+  });
+
+  const reopened = createD1HeartbeatRepository(f, {
+    limits: f.limits,
+    clock: () => '2026-12-07T12:00:00.000Z'
+  });
+  assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
+  assert.equal((await reopened.getNotificationScanCursor()).postId, null);
 });
