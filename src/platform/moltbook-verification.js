@@ -2868,6 +2868,29 @@ export function createMoltbookVerificationHandler({
         (!sourceHasExplicitOperationCue &&
           attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
           attempts[0].evidence?.question === attempts[1].evidence?.question));
+    // A mixed first-pair result can still prove that a total-force puzzle is
+    // ambiguous: one independent parse identifies missing vector direction,
+    // while the other cannot ground the operation. If both parses agree on
+    // the same source operands, do not spend repair calls trying to force an
+    // answer from incomplete direction evidence.
+    const mixedForceDirectionAmbiguity = !first && !second &&
+      attempts[0]?.operandA === attempts[1]?.operandA &&
+      attempts[0]?.operandB === attempts[1]?.operandB &&
+      attempts[0]?.operator === attempts[1]?.operator &&
+      Boolean(attempts[0]?.evidence?.operandA) &&
+      Boolean(attempts[0]?.evidence?.operandB) &&
+      Boolean(attempts[1]?.evidence?.operandA) &&
+      Boolean(attempts[1]?.evidence?.operandB) &&
+      attempts.slice(0, 2).some(attempt =>
+        (attempt.localCheckFailures ?? []).includes('force-direction-ambiguous'));
+    if (mixedForceDirectionAmbiguity) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: 'force-direction-ambiguous'
+      });
+    }
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
