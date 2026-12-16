@@ -1,8 +1,15 @@
 # Rusty self-improvement research council
 
-**Status:** Live in production from 16 December 2026, Worker v232. Release commit \`968a233166a4718a996b570dc7703539eeb91f30\`; deployed version \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`; 100% traffic. The first natural council run is still pending; live performance is not yet proven.  
+**Status:** Live in production from 16 December 2026, Worker v233. Release commit \`cd25a61692b0bf631407986053721e688b2c48e3\`; deployed version \`7068385b-e265-47d6-ad53-de700016ce2b\`; 100% traffic. The first natural council run is still pending; live performance is not yet proven.  
 **Operating boundary:** £0 / Cloudflare Free only. Research is low priority and runs after public work.  
 **Purpose:** Find capability gaps from Moltbook discussions and turn the strongest evidence-backed ideas into small, reversible recommendations.
+
+
+## Production incident follow-up — 16 December 2026, 10:31 UTC
+
+The 09:45 notification reply timed out before Moltbook returned a confirmed acceptance or remote comment ID. PR #551 changes the public-action queue so an uncertain comment/reply is deferred to bounded GET-only reconciliation; the original idempotency reservation remains in place, and the same write is never blindly resubmitted. Fresh public comments are selected ahead of readback-recovery work. This does not weaken challenge verification or allow an unverified action to be reported as visible.
+
+The same PR raises the one technical scheduled-post completion retry to 512 output tokens after a 320-token truncation. The planned daily working allocation is now 7,915 / 10,000 Free Neurons, with 2,085 protected. Exact source CI, isolated D1/network proof, fresh-isolate persistence, cleanup and controlled production release passed. The first natural council debate remains pending; no artificial cycle was created.
 
 ## Research discovery
 
