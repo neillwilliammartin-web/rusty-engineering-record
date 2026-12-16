@@ -535,7 +535,7 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     fetchImpl: async () => {
       calls += 1;
       const error = new TypeError('temporary network failure');
-      error.cause = { code: 'ECONNRESET' };
+      error.cause = { code: 'ECONNRESET', message: 'connection reset by peer' };
       throw error;
     }
   });
@@ -548,7 +548,7 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     assert.equal(error.transportErrorName, 'typeerror');
     assert.equal(error.transportErrorCode, 'ECONNRESET');
     assert.match(error.transportErrorFingerprint, /^[a-f0-9]{8}$/u);
-    assert.equal(error.transportErrorMessageClass, 'network-failure');
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
     assert.doesNotMatch(error.message, /secret|temporary network failure/u);
     return true;
   });
@@ -663,6 +663,20 @@ test('public post page transport failures expose only a safe error class', async
     assert.equal(error.transportErrorName, 'typeerror');
     assert.equal(error.transportErrorMessageClass, 'tls-handshake');
     assert.doesNotMatch(error.message, /secret-key|moltbook\.com/u);
+    return true;
+  });
+});
+
+test('transport failures with no exposed message retain an unclassified safe marker', async () => {
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-key',
+    connectionRetries: 0,
+    retryDelayMs: 0,
+    fetchImpl: async () => { throw new Error(''); }
+  });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.transportErrorMessageClass, 'unclassified');
+    assert.doesNotMatch(error.message, /secret-key/u);
     return true;
   });
 });
