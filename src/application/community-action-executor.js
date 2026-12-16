@@ -202,10 +202,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
-  } else updated = transitionJob(running, 'held', {
-    reason: resolution.reason,
-    nextAttemptAt: nextRecoveryCheck(now)
-  });
+  } else updated = defer(running, resolution.reason, nextRecoveryCheck(now));
   await saveJob(updated, storage, jobs);
   if (!conversationSaved) {
     return { status: 'partial', job: updated, resolution, publicReadback: state, publicReadbackEvidence: communityCommentReadbackEvidence(readback), publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
@@ -560,6 +557,11 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
+  } else if (resolution.state === 'uncertain' && budgetSaved && outcomeSaved) {
+    // Unknown transport or unavailable readback is reconciled later with GETs only.
+    // The protected idempotency reservation prevents a duplicate POST, while
+    // deferral keeps this one unresolved item out of the active comment queue.
+    updated = defer(running, resolution.reason, nextRecoveryCheck(observedAt));
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
       : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
