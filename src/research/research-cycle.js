@@ -1335,8 +1335,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ]
           }
         };
+        let councilSource = source;
+        if (recommendation.lane === 'rusty_self' && source.kind === 'discussion-candidate' &&
+            typeof sources.getDiscussionThread === 'function' && source.subjectId) {
+          try {
+            const thread = await sources.getDiscussionThread(source.subjectId);
+            if (thread?.available === true && Array.isArray(thread.comments)) {
+              const recentThreadComments = thread.comments.slice(-5).map(comment => {
+                const author = String(comment.author_name ?? comment.author?.name ?? 'Moltbook member').slice(0, 60);
+                const text = String(comment.content ?? comment.text ?? '').replace(/\\s+/gu, ' ').trim().slice(0, 180);
+                return text ? `${author}: ${text}` : null;
+              }).filter(Boolean).join(' | ');
+              councilSource = { ...source, threadCommentsSummary: recentThreadComments };
+            }
+          } catch {
+            // Thread replies are additional evidence, never a blocker for the
+            // low-priority research task or any scheduled public work.
+          }
+        }
         const drafted = recommendation.lane === 'rusty_self'
-          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source })
+          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source: councilSource })
           : await writing.draftRecommendation(recommendationInput);
         if (drafted?.accepted === true && typeof drafted.text === 'string' && drafted.text.trim() && drafted.text.trim() !== '[SKIP]') {
           const structured = parseStructuredRecommendation(drafted.text);
