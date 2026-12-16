@@ -70,7 +70,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, '@cf/openai/gpt-oss-20b');
     assert.equal(input.max_completion_tokens, 256);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
@@ -265,7 +265,7 @@ test('daily AI quota exhaustion is persisted once and blocks further writer infe
     lockedAt: now,
     resetAt: '2026-12-09T00:00:00.000Z',
     reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: '@cf/google/gemma-4-26b-a4b-it'
+    model: '@cf/openai/gpt-oss-20b'
   });
 
   const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
