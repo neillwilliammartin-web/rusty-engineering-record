@@ -216,7 +216,8 @@ export function scoreMoltbookEditorialDraft(text, {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
-      ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+      ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
+        : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
@@ -268,7 +269,8 @@ export function sanitiseWritingExampleReview(result) {
   if (!review || review.passed !== true || !['gold', 'silver'].includes(review.tier) ||
       !review.scores || typeof review.scores !== 'object') return null;
   const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
-    .filter(category => Number.isInteger(review.scores[category]) &&
+    .filter(category => Number.isFinite(review.scores[category]) &&
+      Number.isInteger(review.scores[category] * 2) &&
       review.scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory &&
       review.scores[category] <= 2)
     .map(category => [category, review.scores[category]]));
@@ -317,7 +319,8 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
         typeof evidence.evidence !== 'string' || !evidence.evidence.trim()) return false;
     const scoreKeys = EDITORIAL_SCORE_CATEGORIES;
     const scores = item.scores;
-    if (!scores || !scoreKeys.every(category => Number.isInteger(scores[category]) &&
+    if (!scores || !scoreKeys.every(category => Number.isFinite(scores[category]) &&
+        Number.isInteger(scores[category] * 2) &&
         scores[category] >= EDITORIAL_SCORE_RULES.minimumPerCategory && scores[category] <= 2)) return false;
     const total = scoreKeys.reduce((sum, category) => sum + scores[category], 0);
     if (total < EDITORIAL_SCORE_RULES.minimumTotal || total > EDITORIAL_SCORE_RULES.maximumTotal ||

@@ -475,7 +475,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 8/10.'
+    'LESSON_SCORE: aim for 7.5/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -660,7 +660,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
+test('scheduled-post first pass gets a concrete five-category 7.5/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -1314,7 +1314,7 @@ test('verified post example and comedian technique survive scheduled-post compac
         profileReadbackSource: 'public-profile-api-only-fallback',
         verificationStatus: 'not-required'
       }],
-      writingFeedbackRules: ['Pass the 8/10 independent editorial gate.'],
+      writingFeedbackRules: ['Pass the 7.5/10 independent editorial gate.'],
       recentHistory: [{ text: 'An older post about a kettle and a calendar', openingKey: 'opening-old' }]
     }
   });
@@ -1603,7 +1603,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 8/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 7.5/10 editorial gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1620,7 +1620,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 7.5/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1630,7 +1630,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 8/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7.5/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1661,7 +1661,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Choose a distinctive observation or fair cheeky challenge only when it grows naturally from the thread; humour is optional on serious topics and no stock contrast is required.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 7.5/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
