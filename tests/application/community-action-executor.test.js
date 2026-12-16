@@ -309,7 +309,7 @@ test('uncertain follow with unavailable readback stays held without a false loca
 
 test('accepted and explicitly verified thread comment defers only readback, not the comment queue', async () => {
   const now = '2026-12-16T10:00:00.000Z';
-  const job = createJob({
+  const job = {
     id: 'notification-reply-accepted-readback-pending',
     idempotencyKey: 'notification-reply-accepted-readback-pending',
     priority: 3,
@@ -320,7 +320,8 @@ test('accepted and explicitly verified thread comment defers only readback, not 
     payload: { threadId: 'thread-verified-1', commentText: 'A useful, verified reply.' },
     scheduledAt: now,
     createdAt: now
-  });
+  };
+  assert.equal(job.kind, 'thread-participation');
   const outcomes = [];
   const updatedJobs = [];
   const uncertainReservations = [];
