@@ -1137,38 +1137,47 @@ function deriveExplicitSingleClawForceMultiplier(challengeText) {
       physicalDimension(challengeText) !== 'force' ||
       unitSignature(challengeText) !== '*newton') return null;
 
-  // Require one explicit force magnitude followed by an explicit scalar
-  // multiplication phrase. Do not infer multiplication from "total" alone.
-  const forceIndex = source.indexOf('forceis');
-  if (forceIndex < 0 || source.indexOf('forceis', forceIndex + 1) >= 0) return null;
-  const afterForce = source.slice(forceIndex + 'forceis'.length);
+  // Read the force magnitude and multiplier from the same normalised source.
+  // Do not depend on token boundaries: Moltbook OCR sometimes inserts
+  // punctuation inside words, and token-only matching can lose the operation.
+  const forceMatches = [...source.matchAll(/forceis/gu)];
+  if (forceMatches.length !== 1) return null;
+  const afterForce = source.slice(forceMatches[0].index + 'forceis'.length);
   const magnitude = matchLeadingChallengeNumber(afterForce);
   if (!magnitude || magnitude.number <= 0) return null;
   const afterMagnitude = afterForce.slice(magnitude.phrase.length);
-  const unit = afterMagnitude.match(/^newtons?/u);
-  if (!unit) return null;
+  if (!/^newtons?/u.test(afterMagnitude)) return null;
 
-  const multiplier = deriveExplicitScalarMultiplier(challengeText);
-  const operation = findOperationCue(OPERATOR_INFERENCE_CUES['*'], challengeText);
+  const multiplierCues = ['multipliedby', 'multiplyby', 'multipliesby'];
+  const cueMatches = multiplierCues
+    .map(cue => ({ cue, index: source.indexOf(cue) }))
+    .filter(item => item.index >= 0);
+  if (cueMatches.length !== 1) return null;
+  const cue = cueMatches[0];
+  const multiplier = matchLeadingChallengeNumber(source.slice(cue.index + cue.cue.length));
+  if (!multiplier || multiplier.number <= 1) return null;
+
+  // Reject competing arithmetic instructions. The explicit multiplier cue
+  // is the only permitted operation in this narrow grammar.
   const operations = Object.entries(OPERATOR_INFERENCE_CUES)
-    .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
+    .filter(([, pattern]) => pattern.test(source))
     .map(([operator]) => operator);
-  if (!multiplier || !Number.isFinite(multiplier.value) || multiplier.value <= 1 ||
-      !operation || operations.length !== 1 || operations[0] !== '*' ||
-      !containsNoisyTerm(question + ' ' + challengeText, ['force'])) return null;
+  if (operations.length !== 1 || operations[0] !== '*') return null;
 
   const aE = magnitude.display + ' newtons';
-  const bE = multiplier.evidence;
+  const bE = multiplier.display;
+  const opE = cue.cue === 'multipliedby' ? 'multiplied by'
+    : cue.cue === 'multiplyby' ? 'multiply by' : 'multiplies by';
   if (!evidenceOccursInSource(challengeText, aE) ||
       !evidenceOccursInSource(challengeText, bE) ||
-      !evidenceOccursInSource(challengeText, operation) ||
+      !evidenceOccursInSource(challengeText, opE) ||
       !evidenceOccursInSource(challengeText, question)) return null;
   return {
     operandA: magnitude.number,
-    operandB: multiplier.value,
+    operandB: multiplier.number,
     operator: '*',
     confidence: 0.99,
-    aE, bE, opE: operation, qE: question,
+    aE, bE, opE, qE: question,
     _evidenceDerivedFromSource: true
   };
 }
