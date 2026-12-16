@@ -1175,8 +1175,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
             joinDraftedAt: observedAt, joinDraftText: commentText,
-            lastDraftReason: null, draftQaAttemptCount: priorQaAttemptCount,
-            draftQaFeedback: priorQaFeedback,
+            lastDraftReason: null, draftQaAttemptCount: 0,
+            draftQaFeedback: null,
             nextAttemptAt: null, skipUntil: null
           });
           summary.initialCommentsQueued += 1;
