@@ -1768,7 +1768,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               model: criticModel, neurons: criticMeasured ?? criticReservationEstimate,
               usageVerified: criticMeasured !== null };
           } else {
-            criticReview = { status: 'invalid-response', model: criticModel };
+            criticReview = { status: 'invalid-response', model: criticModel,
+              neurons: criticMeasured ?? criticReservationEstimate, usageVerified: criticMeasured !== null };
           }
         } catch (error) {
           await settleReservedUsage(heldCritic.id, criticReservationEstimate, { usageSource: 'estimated' });
@@ -1777,6 +1778,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             await persistDailyAiQuotaLock(repository, clock.now(), criticModel);
           }
           criticReview = { status: 'provider-error', model: criticModel,
+            neurons: criticReservationEstimate, usageVerified: false,
             failure: classified.responseDiagnostics.providerCode };
         }
       } else {
@@ -1798,13 +1800,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const repaired = kind === 'comment'
           ? await retryCommentOnce(criticDiagnostics, 'independent-critic-requested-revision', undefined, text)
           : await retryPostOnce(criticDiagnostics, 'independent-critic-requested-revision');
-        if (repaired) return { ...repaired, criticReview };
-        return { accepted: false, reason: 'writing-critic-rejected', neurons: settled,
+        if (repaired) return { ...repaired,
+          neurons: (Number(repaired.neurons) || 0) + settled + (Number(criticReview.neurons) || 0), criticReview };
+        return { accepted: false, reason: 'writing-critic-rejected', neurons: settled + (Number(criticReview.neurons) || 0),
           wordCount, editorialReview, criticReview, responseDiagnostics: markContentRejected(responseDiagnostics),
           repairAttempts: repairAttempt };
       }
     }
-    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model: resolvedModel,
+    return { accepted: true, text, neurons: settled + (Number(criticReview?.neurons) || 0), usageVerified: measured !== null, model: resolvedModel,
       ...(editorialReview ? { editorialReview } : {}),
       ...(criticReview ? { criticReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
