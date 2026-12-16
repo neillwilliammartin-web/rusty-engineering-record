@@ -242,10 +242,10 @@ export function createRustyWorkerRuntime(env, {
   // and authoritative public readback (6). The remaining two are headroom.
   // No read lane can consume the requests reserved for confirming a public write.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
-  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 12, name: 'notifications' });
+  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
   const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 13, name: 'research' });
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
-  const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'authoritative-readback' });
+  const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'authoritative-readback' });
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -957,7 +957,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     clock,
     // Process a small rotating batch. The persistent cursor carries the rest
     // of a large inbox into later scheduled wakes without repeating replies.
-    maxPosts: 4,
+    maxPosts: 3,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block
