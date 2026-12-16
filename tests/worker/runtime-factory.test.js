@@ -85,10 +85,10 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 7/10 threshold', () => {
+test('notification editorial-score feedback matches the 8/10 threshold', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules.some(rule => rule.includes('7/10')));
+  assert.ok(rules.some(rule => rule.includes('8/10')));
   assert.equal(rules[0].includes('8/10'), false);
 });
 
