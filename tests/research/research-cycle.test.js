@@ -1471,6 +1471,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
     terminalSkip: true,
     lastDraftReason: 'writing-quality-rejected',
     lastDraftAttemptAt: '2026-12-16T14:17:00.000Z',
+    createdAt: '2026-12-16T14:10:00.000Z',
     draftAttemptCount: 1,
     draftQaAttemptCount: 1,
     draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum'] },
