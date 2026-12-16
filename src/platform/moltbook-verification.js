@@ -1312,7 +1312,7 @@ function deriveQuestionEvidence(challengeText) {
 function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   const raw = String(value ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const units = [...normalized.matchAll(/newtons?/gu)];
+  const units = [...normalized.matchAll(/(?:newtons?|newotons?|neutons?|neutoons?)/gu)];
   if (units.length !== 2) return false;
   const spans = units.map(match => {
     const start = offsets[match.index];
