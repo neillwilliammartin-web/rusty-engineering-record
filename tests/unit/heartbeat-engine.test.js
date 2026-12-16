@@ -1265,7 +1265,7 @@ test('a recent community comment never delays a due original post', async () => 
   assert.equal(h.platform.writes.length, 1);
 });
 
-test('a public post visible with verification pending remains held for readback and is never resubmitted', async () => {
+test('a public post visible with verification pending is deferred for readback and never resubmitted', async () => {
   const now = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now });
   h.ports.platform.submit = async intent => ({
@@ -1285,7 +1285,7 @@ test('a public post visible with verification pending remains held for readback 
     utcDateCount: 0,
     logicalHeartbeatId: 'heartbeat-visible-unverified'
   }, h.ports);
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'deferred');
   assert.equal(result.job.reason, 'post-visible-verification-pending');
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.reason, 'post-visible-verification-pending');
