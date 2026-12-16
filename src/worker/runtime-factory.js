@@ -13,7 +13,7 @@ import { createMoltbookResearchSources } from '../platform/moltbook-research-sou
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, FALLBACK_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, FALLBACK_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
