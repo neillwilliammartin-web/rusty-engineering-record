@@ -290,7 +290,10 @@ function isVerifiedPostOutcome(job, outcome) {
     evidence.renderedListed !== false &&
     ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
       .includes(evidence.profileReadbackSource) &&
-    ['verified', 'not-required'].includes(evidence.verificationStatus);
+    (evidence.verificationStatus === 'verified' ||
+      (evidence.verificationStatus === 'not-required' &&
+        outcome?.submissionEvidence?.verificationRequired === false &&
+        outcome?.submissionEvidence?.verified === true));
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
@@ -415,11 +418,23 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
+  const submissionWasVerified = previousOutcome.submissionEvidence?.verified === true &&
+    previousOutcome.submissionEvidence?.verificationStatus === 'verified';
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else if (outcomeSaved && submissionWasVerified && resolution.state !== 'visible') {
+    // Reconcile accepted, verified writes with read-only checks; never hold them for GET failures.
+    updated = recreateJob(running, {
+      state: hasMoreChecks ? 'deferred' : 'completed',
+      reason: hasMoreChecks
+        ? 'submission-accepted-verification-passed-readback-pending'
+        : 'submission-accepted-public-visibility-unconfirmed',
+      nextAttemptAt: hasMoreChecks ? nextAttemptAt : null,
+      payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
+    });
   } else {
     const reason = hasMoreChecks
       ? (publicReadback === 'visible-unverified'
@@ -1992,6 +2007,10 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  const acceptedAndVerified = transportOutcome === 'accepted' &&
+    submissionResult?.accepted === true &&
+    submissionResult?.verified === true &&
+    submissionResult?.verificationStatus === 'verified';
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
   await ports.storage.recordOutcome({
     actionId: intent.id,
@@ -2102,9 +2121,13 @@ export async function runHeartbeat(input, ports) {
   } else if (resolution.state === 'uncertain') {
     // Do not retry the write. Schedule a later read-only verification pass.
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
+    // Accepted plus verified is enough to finish submission; visibility stays unconfirmed.
+    if (acceptedAndVerified) state = 'deferred';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
-    reason: captureDeferredJob ? captureDeferredJob.reason : resolution.reason,
+    reason: captureDeferredJob ? captureDeferredJob.reason :
+      (state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
+        ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
