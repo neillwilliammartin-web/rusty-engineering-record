@@ -85,10 +85,10 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 7/10 threshold', () => {
+test('notification editorial-score feedback matches the 8/10 threshold', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules.some(rule => rule.includes('7/10')));
+  assert.ok(rules.some(rule => rule.includes('8/10')));
   assert.equal(rules[0].includes('8/10'), false);
 });
 
@@ -239,7 +239,7 @@ test('notification reply repair translates editorial rejection reasons into acti
   ]);
   assert.equal(rules.length, 7);
   assert.match(rules[0], /thread-specific reversal/u);
-  assert.match(rules[1], /at least 7\/10/u);
+  assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
   assert.match(rules[4], /natural cheeky/u);
@@ -458,17 +458,17 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
   assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 7);
+  assert.equal(firstRecord?.sloVersion, 8);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.sloPass, true);
-  assert.equal(firstRecord?.sloTargetPercent, 99);
+  assert.equal(firstRecord?.sloTargetPercent, 100);
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
   assert.equal(firstRecord?.editorialScoreEnforced, true);
   assert.equal(firstRecord?.editorialReviewPresent, true);
   assert.equal(firstRecord?.editorialScorePassed, true);
-  assert.ok(firstRecord?.editorialTotal >= 7);
+  assert.ok(firstRecord?.editorialTotal >= 8);
   assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
@@ -488,14 +488,14 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
-  assert.equal(latestRecord?.sloTargetPercent, 99);
+  assert.equal(latestRecord?.sloTargetPercent, 100);
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
   assert.equal(latestRecord?.editorialScoreEnforced, true);
   assert.equal(latestRecord?.editorialReviewPresent, true);
   assert.equal(latestRecord?.editorialScorePassed, true);
-  assert.ok(latestRecord?.editorialTotal >= 7);
+  assert.ok(latestRecord?.editorialTotal >= 8);
   assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
