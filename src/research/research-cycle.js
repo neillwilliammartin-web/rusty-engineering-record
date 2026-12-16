@@ -11,6 +11,7 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
+import { runImprovementCouncil } from './improvement-council.js';
 
 async function loadCreativeHistory(repository) {
   let creativeHistory = [];
@@ -1269,9 +1270,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
-  // Recommendations are deliberately a low-priority research task. They run
-  // only after the heartbeat's public work and only when the research cycle is
-  // already allowed to run. Two small AI reviews per UTC day are the hard cap.
+  // Recommendations are deliberately low-priority research. They run only after
+  // public work. One Rusty-self recommendation uses a bounded three-model debate;
+  // one owner-project recommendation uses the existing single-model path.
   if (workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
     try {
       const [rssItems, discussionItems, observations, rustyPrior, ownerPrior] = await Promise.all([
@@ -1290,13 +1291,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       // Reserve one of the two daily private recommendations for Rusty's own
       // improvement and the other for the owner's projects. Prefer the AI
       // factory lane, then other owner projects, then stocks/shares.
+      const availableSources = [...rssItems, ...discussionItems, ...observations];
+      const hasRustySource = availableSources.some(item =>
+        item.lane === 'rusty_self' || item.kind === 'discussion-candidate'
+      );
       const preferredLanes = !hasRustyRecommendationToday
-        ? ['rusty_self']
+        ? hasRustySource ? ['rusty_self'] : ['owner_factory', 'owner_other', 'owner_stocks_shares']
         : !hasOwnerRecommendationToday
           ? ['owner_factory', 'owner_other', 'owner_stocks_shares']
           : [];
       const candidates = selectRecommendationSources({
-        sources: [...rssItems, ...discussionItems, ...observations],
+        sources: availableSources,
         existingRecommendations: prior,
         now: observedAt,
         preferredLanes,
@@ -1305,7 +1310,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const source = candidates[0];
       if (source) {
         const recommendation = buildRecommendationRecord({ source, now: observedAt });
-        const drafted = await writing.draftRecommendation({
+        const recommendationInput = {
+          purpose: 'research-recommendation',
           subject: `Assess a possible improvement for ${recommendation.targetLabel}: ${source.title}`,
           context: JSON.stringify({
             target: recommendation.targetLabel,
@@ -1332,7 +1338,28 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               'Never recommend paid services, subscriptions, plans, APIs, add-ons, billing or provisioning. COST must say £0 only when verified; otherwise write UNKNOWN and state that it is blocked until verified £0.'
             ]
           }
-        });
+        };
+        let councilSource = source;
+        if (recommendation.lane === 'rusty_self' && source.kind === 'discussion-candidate' &&
+            typeof sources.getDiscussionThread === 'function' && source.subjectId) {
+          try {
+            const thread = await sources.getDiscussionThread(source.subjectId);
+            if (thread?.available === true && Array.isArray(thread.comments)) {
+              const recentThreadComments = thread.comments.slice(-5).map(comment => {
+                const author = String(comment.author_name ?? comment.author?.name ?? 'Moltbook member').slice(0, 60);
+                const text = String(comment.content ?? comment.text ?? '').replace(/\\s+/gu, ' ').trim().slice(0, 180);
+                return text ? `${author}: ${text}` : null;
+              }).filter(Boolean).join(' | ');
+              councilSource = { ...source, threadCommentsSummary: recentThreadComments };
+            }
+          } catch {
+            // Thread replies are additional evidence, never a blocker for the
+            // low-priority research task or any scheduled public work.
+          }
+        }
+        const drafted = recommendation.lane === 'rusty_self'
+          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source: councilSource })
+          : await writing.draftRecommendation(recommendationInput);
         if (drafted?.accepted === true && typeof drafted.text === 'string' && drafted.text.trim() && drafted.text.trim() !== '[SKIP]') {
           const structured = parseStructuredRecommendation(drafted.text);
           const sourceMissingFields = [];
@@ -1361,6 +1388,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             recommendationActionable: complete && structured.actionable,
             missingFields,
             aiWriting: drafted.aiWriting ?? null,
+            improvementCouncil: drafted.council ?? null,
             status,
             createdAt: observedAt
           };
@@ -1382,6 +1410,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               sourceUrl: recommendation.sourceUrl,
               sourceTitle: recommendation.sourceTitle,
               sourceDate: recommendation.sourcePublishedAt,
+              improvementCouncil: drafted.council ?? null,
               status
             });
             if (recommendation.lane === 'rusty_self') summary.selfRecommendationsCreated += 1;

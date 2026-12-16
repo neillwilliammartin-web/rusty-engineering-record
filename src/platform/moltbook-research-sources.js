@@ -46,6 +46,15 @@ const INTEREST_ALIASES = Object.freeze({
   'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading']
 });
 
+const AGENT_SELF_IMPROVEMENT_SEARCH_TERMS = Object.freeze([
+  'AI agent self-improvement capability gaps measurable evaluation',
+  'agent memory continuity context loss learning from failures',
+  'multi-agent collaboration handoffs debate independent critique',
+  'agent reliability recovery rollback retry idempotency',
+  'AI agent confidence calibration benchmarks real outcomes',
+  'prompt injection untrusted feeds skill supply chain security'
+]);
+
 const BROAD_DISCUSSION_SEARCH_TERMS = Object.freeze([
   'funny everyday life observations, absurd moments and small frustrations',
   'human stories about work, family, hobbies, food and daily life',
@@ -193,29 +202,22 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
-      const interestsText = interests.join(' ').toLowerCase();
-      const availableSearchTerms = [
-        /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
-        /\b(automation|software|technology|developer|coding)\b/u.test(interestsText) ? 'automation software developer tools' : null,
-        /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
-        /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
-      ].filter(Boolean);
-      // Keep three semantic searches per cycle: two broad human-interest topics
-      // plus one rotating interest query. Technical interests can no longer crowd
-      // humour, everyday life, culture, pets, food or open-ended discussion out.
+      // One of the three search slots is dedicated to a rotating agent
+      // self-improvement theme. This keeps capability gaps, memory, handoffs,
+      // recovery, calibration and security in discovery every research cycle.
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
       const searchWindow = Number.isFinite(searchTimeMs)
         ? Math.floor(searchTimeMs / (15 * 60_000)) : 0;
+      const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
+        ((searchWindow % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+      ];
       const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
         ((searchWindow % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
       const broadSearchTwo = BROAD_DISCUSSION_SEARCH_TERMS[
         ((searchWindow + 3) % BROAD_DISCUSSION_SEARCH_TERMS.length + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
-      const interestSearch = availableSearchTerms.length
-        ? availableSearchTerms[((searchWindow % availableSearchTerms.length) + availableSearchTerms.length) % availableSearchTerms.length]
-        : BROAD_DISCUSSION_SEARCH_TERMS[(searchWindow + 1) % BROAD_DISCUSSION_SEARCH_TERMS.length];
-      const searchTerms = [...new Set([broadSearchOne, interestSearch, broadSearchTwo])].slice(0, 3);
+      const searchTerms = [...new Set([broadSearchOne, agentImprovementSearch, broadSearchTwo])].slice(0, 3);
       const searchResults = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try {

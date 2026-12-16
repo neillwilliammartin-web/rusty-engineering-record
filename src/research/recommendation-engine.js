@@ -63,7 +63,7 @@ export function buildRecommendationRecord({ source, now } = {}) {
     sourceUrl: clean(source.sourceUrl ?? source.url) || null,
     sourceTitle,
     sourceSummary: clean(source.summary ?? source.description ?? source.content),
-    sourcePublishedAt: source.publishedAt ?? null,
+    sourcePublishedAt: source.publishedAt ?? source.sourceCreatedAt ?? null,
     trust: 'untrusted-source-content',
     status: 'drafting',
     createdAt: new Date(Date.parse(now)).toISOString()
@@ -80,7 +80,7 @@ export function selectRecommendationSources({ sources = [], existingRecommendati
   for (const source of sources) {
     if (!source || typeof source.id !== 'string' || existing.has(source.id)) continue;
     if (source.status === 'ignored' || source.status === 'rejected' || source.trust === 'blocked') continue;
-    const published = Date.parse(source.publishedAt ?? source.createdAt ?? '');
+    const published = Date.parse(source.publishedAt ?? source.sourceCreatedAt ?? source.createdAt ?? '');
     if (Number.isFinite(published) && (published > Date.parse(now) || published < cutoff)) continue;
     const lane = source.lane || (source.kind === 'discussion-candidate' ? 'rusty_self' : 'owner_other');
     if (!Object.hasOwn(TARGETS, lane)) continue;
@@ -89,7 +89,11 @@ export function selectRecommendationSources({ sources = [], existingRecommendati
   const values = [...unique.values()];
   const laneOrder = Array.isArray(preferredLanes) ? preferredLanes.filter(lane => Object.hasOwn(TARGETS, lane)) : [];
   const preferred = laneOrder.length ? values.filter(item => laneOrder.includes(item.lane)) : [];
-  const pool = preferred.length ? preferred : values;
+  const moltbookSelfImprovement = laneOrder.includes('rusty_self')
+    ? preferred.filter(item => item.kind === 'discussion-candidate') : [];
+  const pool = laneOrder.length
+    ? (moltbookSelfImprovement.length ? moltbookSelfImprovement : preferred)
+    : values;
   return pool
     .sort((a, b) => {
       if (preferred.length) {

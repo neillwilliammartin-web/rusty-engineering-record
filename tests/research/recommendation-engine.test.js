@@ -113,6 +113,9 @@ test('research cycle creates a sourced Rusty self-improvement recommendation usi
 
 test('research cycle saves owner-project recommendations separately and never edits the project', async () => {
   const records = [{
+    id: 'recommendation:rusty-self-prior', kind: 'rusty-recommendation', lane: 'rusty_self',
+    sourceRecordId: 'thread:prior', createdAt: now, status: 'pending-owner-review'
+  }, {
     id: 'feed:factory-1', kind: 'rss-item', lane: 'owner_factory', title: 'Free workflow automation',
     summary: 'A public article about workflow automation.', sourceUrl: 'https://example.org/automation',
     publishedAt: '2026-12-08T10:00:00Z', createdAt: now
@@ -216,6 +219,72 @@ test('blocked incomplete and unknown-cost recommendations are not regenerated ev
       { sourceRecordId: 'source:blocked-cost', status: 'blocked-unverified-cost' }
     ],
     limit: 2
+  });
+  assert.deepEqual(selected, []);
+});
+
+
+test('Moltbook recommendation evidence preserves the original post date, not discovery time', () => {
+  const source = {
+    id: 'discussion-candidate:thread-1',
+    kind: 'discussion-candidate',
+    subjectId: 'thread-1',
+    title: 'A useful agent discussion',
+    sourceUrl: 'https://www.moltbook.com/post/thread-1',
+    sourceCreatedAt: '2026-12-08T10:00:00.000Z',
+    createdAt: now
+  };
+  const [selected] = selectRecommendationSources({ now, sources: [source] });
+  assert.ok(selected);
+  const record = buildRecommendationRecord({ now, source: selected });
+  assert.equal(record.sourcePublishedAt, source.sourceCreatedAt);
+});
+
+test('old Moltbook threads are filtered using the original post date', () => {
+  const selected = selectRecommendationSources({
+    now,
+    sources: [{
+      id: 'discussion-candidate:old-thread',
+      kind: 'discussion-candidate',
+      sourceCreatedAt: '2026-10-01T10:00:00.000Z',
+      createdAt: now
+    }]
+  });
+  assert.deepEqual(selected, []);
+});
+
+
+test('Rusty self-improvement prefers a Moltbook thread over a newer generic RSS item', () => {
+  const [selected] = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'rss-newer', kind: 'rss-item', lane: 'rusty_self', title: 'Newer general agent article', publishedAt: '2026-12-08T11:59:00Z' },
+      { id: 'moltbook-thread', kind: 'discussion-candidate', subjectId: 'thread-1', title: 'A useful Moltbook agent discussion', sourceCreatedAt: '2026-12-08T10:00:00Z', createdAt: now }
+    ]
+  });
+  assert.equal(selected.id, 'moltbook-thread');
+});
+
+test('Rusty self-improvement falls back to RSS when no suitable Moltbook thread exists', () => {
+  const [selected] = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'rss-fallback', kind: 'rss-item', lane: 'rusty_self', title: 'Agent memory article', publishedAt: '2026-12-08T10:00:00Z' }
+    ]
+  });
+  assert.equal(selected.id, 'rss-fallback');
+});
+
+
+test('a Rusty-only recommendation slot never falls through to an owner project source', () => {
+  const selected = selectRecommendationSources({
+    now,
+    preferredLanes: ['rusty_self'],
+    sources: [
+      { id: 'owner-only', kind: 'rss-item', lane: 'owner_factory', title: 'Factory automation', publishedAt: '2026-12-08T11:00:00Z' }
+    ]
   });
   assert.deepEqual(selected, []);
 });

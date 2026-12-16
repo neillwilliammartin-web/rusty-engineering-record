@@ -209,7 +209,7 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
-test('discussion discovery rotates broad topics and configured interests within the three-search ceiling', async () => {
+test('discussion discovery rotates broad topics and all six agent-improvement themes within the three-search ceiling', async () => {
   const searches = [];
   const communityCalls = [];
   const client = {
@@ -226,7 +226,7 @@ test('discussion discovery rotates broad topics and configured interests within 
     client,
     interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
   });
-  for (let window = 0; window < 4; window += 1) {
+  for (let window = 0; window < 6; window += 1) {
     const now = new Date(Date.parse('2026-12-14T10:00:00.000Z') + window * 15 * 60_000).toISOString();
     const before = searches.length;
     await sources.listDiscussions({ limit: 50, now });
@@ -234,11 +234,13 @@ test('discussion discovery rotates broad topics and configured interests within 
     assert.equal(windowSearches.length, 3);
     assert.ok(windowSearches.filter(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)).length >= 2);
   }
-  assert.ok(searches.some(query => query.includes('AI agents')));
-  assert.ok(searches.some(query => query.includes('automation')));
-  assert.ok(searches.some(query => query.includes('AI agent humour')));
-  assert.ok(searches.some(query => query.includes('HVAC')));
-  assert.equal(communityCalls.length, 8);
+  assert.ok(searches.some(query => /self-improvement|capability gaps/u.test(query)));
+  assert.ok(searches.some(query => /memory continuity|context loss/u.test(query)));
+  assert.ok(searches.some(query => /multi-agent collaboration|independent critique/u.test(query)));
+  assert.ok(searches.some(query => /agent reliability recovery|rollback retry/u.test(query)));
+  assert.ok(searches.some(query => /prompt injection|supply chain security/u.test(query)));
+  assert.ok(searches.some(query => /confidence calibration|real outcomes/u.test(query)));
+  assert.equal(communityCalls.length, 12);
   for (let index = 0; index < communityCalls.length; index += 2) {
     assert.notEqual(communityCalls[index], communityCalls[index + 1]);
   }
@@ -579,3 +581,25 @@ test('profile reads fall back to the public API only after transient authenticat
   assert.deepEqual(calls, [], 'HTTP and authentication errors must not trigger an unauthenticated fallback');
 });
 
+
+
+test('discussion discovery rotates a dedicated agent self-improvement search every research cycle', async () => {
+  const queries = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async search(query) { queries.push(query); return { posts: [] }; },
+    async getFollowingOverview() { return { observedAgentNames: [] }; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:00:00.000Z' });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:15:00.000Z' });
+  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:30:00.000Z' });
+  const specialistQueries = queries.filter(query =>
+    /self-improvement|memory continuity|multi-agent collaboration|recovery rollback|confidence calibration|prompt injection/iu.test(query));
+  assert.equal(specialistQueries.length, 3);
+  assert.notEqual(specialistQueries[0], specialistQueries[1]);
+  assert.notEqual(specialistQueries[1], specialistQueries[2]);
+  assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
+});
