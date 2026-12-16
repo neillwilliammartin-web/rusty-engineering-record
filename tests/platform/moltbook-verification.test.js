@@ -803,6 +803,7 @@ test('verification parses use distinct A/B providers and switch provider for cor
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
+  await solver(c.challenge_text, { pass: 5 });
   assert.match(calls[0].prompt, /Independent parse A:/u);
   assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
   assert.match(calls[1].prompt, /Independent parse B:/u);
@@ -816,6 +817,8 @@ test('verification parses use distinct A/B providers and switch provider for cor
     'the independent second parse uses the other free provider');
   assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
     'a corrected first parse switches away from its failed primary provider');
+  assert.equal(calls[3].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a transient retry also switches away from the failed primary provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
