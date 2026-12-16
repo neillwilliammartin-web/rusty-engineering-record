@@ -90,7 +90,7 @@ test('AI writer reads structured model output text and settles measured neurons'
     };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A brew', context: 'A private test' });
-  assert.equal(result.accepted, true, JSON.stringify({ result, prompt: modelInput?.messages?.[0]?.content?.slice(0, 2600) }));
+  assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.text, 'A proper Cockney reply, mate.');
   assert.equal(result.neurons, 18.25);
   assert.equal(result.usageVerified, true);
