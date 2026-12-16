@@ -151,14 +151,39 @@ test('missing usage settles the full reservation conservatively', async () => {
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
-test('failed AI request keeps the reservation charged rather than releasing uncertain usage', async () => {
+test('failed AI inference retains safe error-stage diagnostics and charges the reservation', async () => {
   const repo = repository();
-  const writer = createAccountedAiWritingService({ ai: { async run() { throw Object.assign(new Error('lost response'), { code: 'TIMEOUT' }); } }, repository: repo, clock });
+  const writer = createAccountedAiWritingService({ ai: { async run() {
+    const error = Object.assign(new TypeError('lost response'), { code: 'TIMEOUT' });
+    error.cause = { code: 'ECONNRESET' };
+    throw error;
+  } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'ai-provider-timeout');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.failureStage, 'workers-ai-inference');
+  assert.equal(result.responseDiagnostics.providerInvoked, true);
+  assert.equal(result.responseDiagnostics.providerErrorName, 'typeerror');
+  assert.equal(result.responseDiagnostics.providerCauseCode, 'ECONNRESET');
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'message'), false);
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
+});
+
+test('AI usage settlement faults are tagged separately from provider inference', async () => {
+  const repo = repository();
+  repo.settleUsage = async () => { throw new TypeError('database settlement failed'); };
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { response: 'A complete reply.', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  await assert.rejects(writer.draft({ kind: 'comment', subject: 'A thread' }), error => {
+    assert.equal(error.name, 'AiUsageSettlementError');
+    assert.equal(error.code, 'AI_USAGE_SETTLEMENT_FAILED');
+    assert.equal(error.stage, 'usage-settlement');
+    assert.doesNotMatch(error.message, /database settlement failed/u);
+    return true;
+  });
 });
 
 test('AI writer times out a stalled Workers AI call and settles its reservation conservatively', async () => {
