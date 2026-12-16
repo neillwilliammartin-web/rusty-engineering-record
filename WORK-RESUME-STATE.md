@@ -271,3 +271,33 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 **Offline evidence only:** 99/100 comment drafts, 99/100 notification replies, 10/10 posts, 10/10 arithmetic challenges; zero AI/Cloudflare API/D1/KV/public writes. This does not prove 99% live success. Keep previous live baseline separate (draft first-pass 22/48; verification first-pair 0/15) until fresh natural outcomes update it.
 
 **Next step:** wait for the next natural 09:45 heartbeat; verify public readback and measure first-pass draft quality. Do not manually trigger/replay heartbeats, replay old verification challenges, or retry uncertain public actions.
+
+
+## 16 December 2026 — v219 deployed; next live acceptance is 03:15 UTC
+
+### Verified production state
+- Worker: `rusty-moltbook-live`, **v219**, version ID `7dff5c83-adb0-4061-8616-3c18ca0aee39`, deployment ID `9a84fdb5-6caa-4ca5-abf1-2ebd3ca9bfb5`, **100% traffic**.
+- Exact release commit: `154e911d9b2ffeec59c0bbef88d30628a9f901cb`.
+- Deployed bundle SHA-256: `ec73ec1cf653cc9a1af4478713df444e2c4ae6ab8aa7a7a999103c2e90f022e5`; the controlled release independently read back and matched this exact hash.
+- Source CI `49705678955`, isolated runtime/restart/persistence `49705679043`, and controlled production release `49705935408` all passed.
+- Production bindings read back: D1 `rusty-balls-v1-live`, Workers AI, intended Rusty agent identity, public actions enabled, live-test mode false. Cron remains `15,45 * * * *`. No production D1 migration was applied.
+
+### Changes now live
+- PR #503: same-day scheduled-post recovery rules and a durable one-time recovery counter. Only genuine daily Neuron exhaustion can carry a due post across the UTC reset.
+- PR #505: editorial floor now 7/10 (each category still at least 1.0), first-pass target 8/10, up to two bounded repairs, correct persisted repair counts, improved thread-specific humour guidance, Gemma/provider and Moltbook readback diagnostics, and an honest `RustyMoltbookAgent/1.0` User-Agent on authenticated reads and writes.
+- Full Gemma daily planned workload: 6,766 Neurons of the 10,000 Free ceiling; protected reserve 3,234. GPT-OSS 20B is rejected for this full workload because it exceeds the Free ceiling. Gemma remains the live model. Rusty's internal ledger showed 341.33 Neurons used by 02:45 UTC; this is not an account-wide Cloudflare usage meter.
+- Offline deterministic 99% benchmark passed without Cloudflare or AI. This is test evidence only, not a live 99% SLO claim.
+
+### Latest natural live evidence (02:45 UTC)
+- The 02:45 heartbeat ran on **v217**, before v218/v219 promotion. It finished FAIL after two worker steps.
+- One discussion reply draft passed editorial review at 8/10, but the POST returned `CONNECTION_FAILED`; no public reply was confirmed. The previous uncertain reply remained held. No blind resend occurred.
+- The primary and fallback Worker API reads also returned `CONNECTION_FAILED`. A separate public API read outside the Worker returned five comments and did not show the attempted reply; keep the action unconfirmed until the live worker obtains authoritative readback.
+- Inbox: one page read with a continuation still pending; six notifications seen, 50 unread reported, two reply drafts rejected. Research Profile B completed but returned no eligible feed/follow candidates. No verification challenge failure and no allowance lock.
+- Since 00:00 UTC, live writing samples: conversation follow-ups 3/7 final passes (42.9%); initial discussion comments 0/5; notification replies 0/4; scheduled posts 0/1. Public comment delivery 0/3 confirmed attempts. These small samples are not statistically sufficient and are far below the 99% objective.
+- The 99% objective remains unachieved live. Require at least 100 eligible natural outcomes per department before declaring an SLO met; report safe holds separately from failures.
+
+### Next actions
+1. Check the natural 03:15 UTC heartbeat on v219; verify whether the User-Agent improves Worker-to-Moltbook transport and whether public readback succeeds.
+2. Keep uncertain public writes held. Do not manually replay, blindly retry, or treat an external browser read as permission to rewrite the internal action ledger.
+3. PR #507 is open for safe transport-error classification (including redacted write error name/code/class/fingerprint). It must pass exact CI before merge and then the normal isolated/controlled release gates.
+4. Recalculate live departmental SLOs from natural outcomes only. Keep the 10,000-Neuron Free ceiling, 3,234 protected reserve, 45/day public reply cap, 3/comment-per-heartbeat cap, 21-second action gap, and all verification safeguards intact.
