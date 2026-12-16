@@ -85,6 +85,43 @@ test('research source diagnostics and warning details survive as one durable per
   assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
 });
 
+test('Profile B limits joined-thread reads to preserve seven requests for fresh discussion discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-16T16:00:00.000Z';
+  for (let index = 0; index < 5; index += 1) {
+    await repository.saveResearchRecord({
+      id: 'conversation:budget-' + index, kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: 'budget-' + index, threadId: 'budget-' + index,
+      joinedAt: '2026-12-16T10:00:00.000Z', createdAt: '2026-12-16T10:00:00.000Z',
+      lastCheckedAt: '2026-12-16T10:00:00.000Z', lastCommentCount: 0,
+      status: 'active', nextCheckAt: '2026-12-16T15:00:00.000Z'
+    });
+  }
+  let remaining = 8;
+  let conversationReads = 0;
+  let discussionReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now, workProfile: 'b', settings: { interests: [] },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research', limit: 13, used: 13 - remaining, remaining }),
+      async getDiscussionThread(id) {
+        conversationReads += 1;
+        remaining -= 1;
+        return { available: true, post: { id }, comments: [] };
+      },
+      async listDiscussions() {
+        discussionReads += 1;
+        assert.equal(remaining, 7, 'one joined-thread read must leave the seven-source discovery reserve untouched');
+        return [];
+      }
+    },
+    repository
+  });
+  assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
+  assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
+  assert.equal(result.conversationsChecked, 1);
+});
+
 test('unverified public outcomes cannot teach the learning system', async t => {
   const { repository } = await temporaryRepository(t);
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });
