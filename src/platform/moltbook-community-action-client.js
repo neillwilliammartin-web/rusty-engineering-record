@@ -399,6 +399,13 @@ export function createMoltbookCommunityActionClient({
           };
         }
         const overview = await readClient.getFollowingOverview({ limit: 50 });
+        if (overview?.available === false) {
+          return {
+            available: false, authoritative: false, visible: false,
+            evidence: 'following-overview-unavailable',
+            ...(overview.readErrors ? { readErrors: overview.readErrors } : {})
+          };
+        }
         const observed = Array.isArray(overview?.observedAgentNames) ? overview.observedAgentNames : [];
         const visible = observed.some(name => typeof name === 'string' && name.toLowerCase() === String(intent.payload?.agentName ?? '').toLowerCase());
         // A positive match proves the follow; absence never proves it did not happen.
