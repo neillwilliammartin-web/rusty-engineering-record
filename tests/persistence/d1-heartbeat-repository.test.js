@@ -783,8 +783,11 @@ test('post slots, notifications and acknowledgement survive restart', async () =
     state: 'queued'
   };
   await f.repository.upsertPostSlot(linkedSlot);
-  const postJob = job('scheduled-post:2026-12-07:provocative-opinion', 'post', 1);
-  postJob.payload.postSlotKey = linkedSlot.key;
+  const postJobBase = job('scheduled-post:2026-12-07:provocative-opinion', 'post', 1);
+  const postJob = {
+    ...postJobBase,
+    payload: { ...postJobBase.payload, postSlotKey: linkedSlot.key }
+  };
   await f.repository.saveJob(postJob);
   const heldPostJob = { ...postJob, state: 'held', reason: 'ai-post-ai-provider-error' };
   assert.equal(await f.repository.updateJob(heldPostJob), true);
