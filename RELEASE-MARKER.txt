@@ -14,3 +14,4 @@ Production hand-off reliability release reviewed: the isolated runtime workflow 
 Default-branch workflow parity has now been restored for the controlled reusable release hand-off. The next exact release candidate must rerun source CI and isolated runtime validation against the synchronized workflow set before any production promotion.
 
 2026-12-16 release hand-off retry: workflow parity has been verified byte-for-byte against main after the reusable hand-off and isolated-job success assertion were synchronized. Re-run exact source CI and isolated runtime validation on the current release head; production remains gated by successful isolated job evidence and the complete controlled release checks.
+Final reusable release validation candidate: source CI and isolated runtime will be rerun against the exact current release-branch head after workflow parity and isolated-job proof corrections.
