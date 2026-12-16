@@ -981,7 +981,8 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
+      assert.match(firstPrompt, /one fresh, thread-specific mechanism the editorial gate recognises/i);
+      assert.match(firstPrompt, /personify a concrete object with a bureaucratic action/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair once/i);
@@ -1691,9 +1692,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
-  assert.match(prompt, /on serious topics, be useful and do not force humour/i);
+  assert.match(prompt, /one fresh, thread-specific mechanism the editorial gate recognises/i);
+  assert.match(prompt, /personify a concrete object with a bureaucratic action/i);
+  assert.match(prompt, /On serious topics, use a clear grounded stance or useful challenge without forcing humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category must score at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
