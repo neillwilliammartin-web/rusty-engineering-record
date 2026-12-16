@@ -166,6 +166,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     return clone(entry);
   }
 
+  async function getResearchRecord(id) {
+    const key = text(id, 'researchRecordId');
+    return parse(await first('SELECT payload_json FROM rusty_research_records WHERE id=? LIMIT 1', key));
+  }
+
   async function saveResearchRecord(record) {
     if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
     const updatedAt = now();
@@ -183,6 +188,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
 
   return Object.freeze({
     saveResearchRecord,
+    getResearchRecord,
     saveJob,
     async getJob(id) { return get('job',text(id,'jobId')); },
     async listJobsByIds(ids) {
