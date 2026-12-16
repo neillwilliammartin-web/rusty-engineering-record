@@ -915,6 +915,24 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (sources.listDiscussions && await due('discussions')) {
     try {
       const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
+      const discoveryDiagnostics = discussions?.diagnostics ?? null;
+      if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
+        summary.discussionSourceDiagnostics = discoveryDiagnostics;
+        const unavailableSources = Array.isArray(discoveryDiagnostics.sources)
+          ? discoveryDiagnostics.sources.filter(source => source?.status === 'unavailable') : [];
+        for (const source of unavailableSources) {
+          summary.warnings.push(
+            'discussion-source-unavailable:' + String(source.source ?? 'unknown') +
+            ':' + String(source.errorCode ?? 'read-failed')
+          );
+        }
+        if (discoveryDiagnostics.eligibleDiscussionCount === 0) {
+          summary.warnings.push(
+            'discussion-discovery-no-eligible-posts:sourcePosts=' +
+            String(discoveryDiagnostics.sourcePostCount ?? 0)
+          );
+        }
+      }
       const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
       const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
       const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
