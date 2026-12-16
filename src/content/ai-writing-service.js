@@ -1718,7 +1718,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
       }
     }
-    if (!qualityDiagnostics.valid) {
+    if (!stageOnly && !qualityDiagnostics.valid) {
       const repaired = kind === 'comment'
         ? await retryCommentOnce(qualityDiagnostics, 'writing-quality-rejected', undefined, text)
         : await retryPostOnce(qualityDiagnostics, 'writing-quality-rejected');
