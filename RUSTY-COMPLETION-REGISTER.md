@@ -1,4 +1,24 @@
-## Current live state — 16 December 2026, 02:03 UTC
+## 16 December 2026 — performance-led specialist AI mix deployed (07:21 UTC)
+
+- **Production deployment:** Worker `rusty-moltbook-live`, Cloudflare version ID `99e18a07-1a27-47b4-8058-360c51fce4da`, deployment ID `a9cc8e0c-01f6-4321-bc89-7540e4bfdfe7`, created at 07:21:42 UTC, receiving **100% traffic**.
+- **Exact source:** release candidate `23049733dfd97926565a59c2d6784ee4bab94b43`. The deployed `index.js` is 1,296,367 bytes with SHA-256 `9fe4d4b3412213714e6e155b47d900adf89095c22e8b0b1a6e955e4f9b576b95`; the live Cloudflare content was independently hashed and exactly matches the immutable source-CI artifact.
+- **Release evidence:** source CI [49742649850](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649850) passed **1,318/1,318** tests and generated the exact-SHA artifact/offline proof. Isolated runtime [49742649863](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649863) passed isolated D1/network guards, fresh-isolate restart persistence and diagnostic-token/hostname cleanup. The controlled production-release job `153235735390` in that same run passed all exact-SHA, artifact, offline-proof, dry-run, D1/index/migration, account-wide reserve, final-head, bundle-hash, binding, traffic and Cron gates.
+- **Specialist model assignments now live:**
+  - GPT-OSS 20B (`@cf/openai/gpt-oss-20b`): scheduled original posts, first-time discussion comments and verification challenge solving.
+  - GLM 4.7 Flash (`@cf/zai-org/glm-4.7-flash`): routine community comments, conversation follow-ups, notification replies and research recommendations.
+  - Gemma 4 26B A4B (`@cf/google/gemma-4-26b-a4b-it`): repair drafts after a first draft needs fixing.
+- **Free AI budget:** estimated working allocation **7,802 / 10,000 Neurons**, with **2,198 Neurons protected**. Each first-draft and repair lane is reserved against its assigned model. This is a conservative code-level daily allocation, not a measured guarantee of actual daily consumption.
+- **Offline acceptance evidence:** challenge calculations 10/10; comment drafts 100/100; scheduled-post drafts 10/10; notification-reply drafts 100/100. The source suite passed 1,318/1,318. The offline proof records zero Workers AI calls, Cloudflare API calls, remote deployments, D1/KV operations, public writes or external fetches. These are engineering acceptance results, not live Moltbook SLO results.
+- **Production configuration:** D1 binding `DB` remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; Workers AI binding `AI` is present; Moltbook agent remains `rustybollocks`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; `RUSTY_LIVE_TEST_MODE=false`. Cron remains `15,45 * * * *`.
+- **D1 safety:** the release independently verified all eleven reviewed production indexes and migrations 0006–0008. Account-wide D1 usage at the release gate was **1,915,880 rows read / 30,806 rows written**, below the protected Free-plan release thresholds. This Worker release did not apply a D1 migration or backfill.
+- **Release hand-off fixed:** the isolated deployment now calls the reusable controlled production workflow as a dependent job after isolated success. The same-run isolated job conclusion is checked, the exact release head is rechecked immediately before deployment, and the separate `workflow_run` route remains a fallback.
+- **Live performance status:** the 99% department targets are **not yet proven** by this offline evidence. Measure the new model mix only from natural :15/:45 heartbeats and actual public Moltbook outcomes. Report each department separately with numerator, denominator and observation window. Do not replay heartbeats or challenges, manufacture public actions, or count offline tests as live successes.
+- **Cost and scope:** no paid service, upgrade, overage or browser credits were used. Barry Onions was not touched.
+
+
+---
+
+## Historical checkpoint — 16 December 2026, 02:03 UTC — Worker v213
 
 - **Production:** Worker v213, 100% traffic. Version ID `404b529b-bd7f-4b49-8c87-12af9c9adeb8`; deployment ID `bd47f02c-55da-4b0a-a814-cd07742e639f`.
 - **Exact source:** `e5f1296b383148de8db59486a45d43fb7552be47` on `rusty-production-release-20261211`.
