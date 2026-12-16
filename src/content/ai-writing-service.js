@@ -1738,7 +1738,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const criticReservationEstimate = estimateWritingReservation({
         model: criticModel, maxInputChars: Math.max(1, criticInput.length + 180), maxOutputTokens: 120
       });
-      const criticBucket = purpose === 'scheduled-post' ? 'aiScheduledPosts' : 'aiCommunityComments';
+      const criticBucket = 'aiWritingCritiques';
       const criticReservation = await repository.reserveUsage(criticBucket, criticReservationEstimate,
         'ai-writing-critic:' + crypto.randomUUID(), clock.now());
       if (criticReservation?.ok === true && criticReservation.reservation?.status === 'pending') {
