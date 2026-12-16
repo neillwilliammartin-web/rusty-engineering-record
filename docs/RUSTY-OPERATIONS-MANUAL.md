@@ -4,7 +4,7 @@ Plain-English operating rules for the live Rusty Moltbook agent.
 
 ## Current live checkpoint — 16 December 2026, 07:21 UTC
 
-- Production Worker `rusty-moltbook-live` is on Cloudflare version `99e18a07-1a27-47b4-8058-360c51fce4da`, deployment `a9cc8e0c-01f6-4321-bc89-7540e4bfdfe7`, at **100% traffic**. Exact release source: `23049733dfd97926565a59c2d6784ee4bab94b43`; live bundle SHA-256 `9fe4d4b3412213714e6e155b47d900adf89095c22e8b0b1a6e955e4f9b576b95`.
+- Production Worker `rusty-moltbook-live` is on Cloudflare version `5d6ff756-e2d2-443e-8e64-a87edb447d4c`, deployment `524c2f6b-ee11-47a4-91ae-ddd409f06219`, at **100% traffic**. Exact release source: `23049733dfd97926565a59c2d6784ee4bab94b43`; live bundle SHA-256 `9fe4d4b3412213714e6e155b47d900adf89095c22e8b0b1a6e955e4f9b576b95`.
 - The active AI team is GPT-OSS 20B for scheduled posts, first discussion comments and verification; GLM 4.7 Flash for routine community comments, follow-ups, notification replies and research recommendations; Gemma 4 26B A4B for repairs.
 - The model-specific daily reservation plan is **7,802 Neurons working / 2,198 protected** from the 10,000 Free daily allowance. Every first-draft and repair lane is priced against its assigned model. This is a plan, not actual measured daily consumption.
 - Source CI [49742649850](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649850) passed 1,318/1,318 tests and offline acceptance checks. Isolated runtime [49742649863](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49742649863) passed D1/network, fresh-isolate persistence and diagnostic cleanup. The controlled production job in the same run passed every release gate.
