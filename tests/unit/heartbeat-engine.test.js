@@ -2730,7 +2730,9 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
         failureCategory: 'network',
         endpoint: '/api/v1/notifications',
         retryAttempts: 2,
-        fallbackHostTried: true
+        fallbackHostTried: true,
+        transportErrorName: 'typeerror',
+        transportErrorCode: 'ECONNRESET'
       });
     }
   };
@@ -2746,8 +2748,12 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
   const inboxEvent = h.storage.heartbeatEvents.find(item => item.type === 'notification-inbox-unavailable');
   assert.equal(inboxEvent.details.retryAttempts, 2);
   assert.equal(inboxEvent.details.fallbackHostTried, true);
+  assert.equal(inboxEvent.details.transportErrorName, 'typeerror');
+  assert.equal(inboxEvent.details.transportErrorCode, 'ECONNRESET');
   assert.equal(result.notificationSync.retryAttempts, 2);
   assert.equal(result.notificationSync.fallbackHostTried, true);
+  assert.equal(result.notificationSync.transportErrorName, 'typeerror');
+  assert.equal(result.notificationSync.transportErrorCode, 'ECONNRESET');
 });
 
 test('heartbeat persists typed Moltbook profile and notification access diagnostics without going offline', async () => {
