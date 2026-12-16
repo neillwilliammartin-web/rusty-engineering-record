@@ -653,12 +653,22 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons, kind)).slice(0, 6);
+    // Keep the in-isolate accepted-draft ring explicit in the prompt history.
+    // It is updated after every accepted draft and must not disappear when a
+    // shared-materials snapshot was built before the latest draft was saved.
+    const mergedRecentCommentHistory = kind === 'comment'
+      ? [
+          ...sharedRecentAcceptedComments,
+          ...(sharedCreativeContext.recentHistory ?? [])
+        ].filter((item, index, all) => typeof item?.text === 'string' && item.text.trim() &&
+          all.findIndex(other => other?.text === item.text) === index)
+      : sharedCreativeContext.recentHistory;
     const recentCommentHistoryForPrompt = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
-      : sharedCreativeContext.recentHistory;
+      ? mergedRecentCommentHistory.slice(0, 4)
+      : mergedRecentCommentHistory;
     const recentCommentHistoryForQuality = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 40)
-      : sharedCreativeContext.recentHistory;
+      ? mergedRecentCommentHistory.slice(0, 40)
+      : mergedRecentCommentHistory;
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
       : sharedCreativeContext;
