@@ -76,7 +76,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     context: JSON.stringify({
       evidence,
       scoutProposal: clean(scout.text).slice(0, 320),
-      task: 'You are the independent devil’s advocate. Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful.'
+      task: "You are the independent devil's advocate. Challenge the scout. Identify the strongest counterargument, an alternative explanation, hidden cost/risk, and the smallest falsification test. Do not agree just to be helpful."
     }),
     writingBrief: {
       ...base.writingBrief,
