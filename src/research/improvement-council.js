@@ -79,7 +79,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     writingBrief: {
       ...base.writingBrief,
       rules: [...base.writingBrief.rules,
-        'Act as the independent devil’s advocate. Assume the proposal may be wrong.',
+        'Act as the independent devil's advocate. Assume the proposal may be wrong.',
         'Return three short labelled lines: OBJECTION, RISK, FALSIFICATION TEST. Return [SKIP] if the source does not support a useful challenge.'
       ]
     }
@@ -98,7 +98,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
     maxOutputTokens: 180,
     context: JSON.stringify({
       evidence,
-      scoutProposal: clean(scout.text).slice(0, 600),
+      scoutProposal: clean(scout.text).slice(0, 320),
       skepticChallenge: clean(skeptic.text).slice(0, 320),
       task: 'Chair the debate. Keep the idea only if it survives the objection. Convert it into one small, reversible, measurable improvement recommendation for Rusty. If it does not survive, return exactly [SKIP].'
     }),
