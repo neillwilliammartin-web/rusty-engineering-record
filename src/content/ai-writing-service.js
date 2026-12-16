@@ -126,6 +126,14 @@ function safeProviderMessageClass(value) {
   return 'unclassified';
 }
 
+async function safeProviderMessageFingerprint(value) {
+  const message = String(value ?? '').trim().replace(/\\s+/gu, ' ').slice(0, 512);
+  if (!message) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
+  return [...new Uint8Array(digest).slice(0, 8)]
+    .map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 // Keep provider diagnostics useful without retaining prompts, raw output or secrets.
 function summarizeAiResponse(result, text) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
@@ -209,7 +217,7 @@ function markContentRejected(diagnostics) {
   return { ...diagnostics, failureClass: 'content-rejected', completionState: 'text-returned' };
 }
 
-function classifyProviderError(error, model = null) {
+async function classifyProviderError(error, model = null) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const message = String(error?.message ?? '').toLowerCase();
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
@@ -246,6 +254,7 @@ function classifyProviderError(error, model = null) {
       providerHttpStatus,
       providerCauseCode,
       providerMessageClass: safeProviderMessageClass(error?.message),
+      providerMessageFingerprint: await safeProviderMessageFingerprint(error?.message),
       providerModel: typeof model === 'string' ? model.slice(0, 120) : null,
       textReturned: false,
       textCharacters: 0,
@@ -1550,7 +1559,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         chat_template_kwargs: { enable_thinking: false }
       }, aiTimeoutMs);
     } catch (error) {
-      const classified = classifyProviderError(error, model);
+      const classified = await classifyProviderError(error, model);
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
         await persistDailyAiQuotaLock(repository, clock.now(), model);
       }
@@ -1664,8 +1673,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
         draftDiagnostics: diagnostics, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
     }
+    let editorialReview = null;
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
+      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
       if (!editorialReview.passed) {
         // A score of 1 is valid but below target; name that category so the repair knows exactly what to strengthen.
         const editorialReasons = buildEditorialLessonReasons(editorialReview);
@@ -1688,6 +1698,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
     }
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+      ...(editorialReview ? { editorialReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
       aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
@@ -1736,7 +1747,7 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
       try {
         result = await runAiWithTimeout(ai, resolvedModel, providerInput, aiTimeoutMs);
       } catch (error) {
-        if (classifyProviderError(error).responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
+        if ((await classifyProviderError(error)).responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
           await persistDailyAiQuotaLock(repository, clock.now(), requestedModel || model);
         }
         // The provider may have used compute even when the response was lost.

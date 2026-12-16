@@ -562,6 +562,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ? result.responseDiagnostics.providerCauseCode : null,
         providerMessageClass: ['missing', 'capacity', 'timeout', 'network', 'rate-limit', 'access', 'model', 'invalid-request', 'upstream', 'unclassified'].includes(result.responseDiagnostics.providerMessageClass)
           ? result.responseDiagnostics.providerMessageClass : null,
+        providerMessageFingerprint: typeof result.responseDiagnostics.providerMessageFingerprint === 'string' &&
+          /^[a-f0-9]{16}$/iu.test(result.responseDiagnostics.providerMessageFingerprint)
+          ? result.responseDiagnostics.providerMessageFingerprint.toLowerCase() : null,
         providerModel: typeof result.responseDiagnostics.providerModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(result.responseDiagnostics.providerModel)
           ? result.responseDiagnostics.providerModel : null,
         pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string'

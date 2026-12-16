@@ -354,6 +354,7 @@ test('runtime persists a safe provider failure category without storing the raw 
   const outcome = records.find(record => record.purpose === 'community-comment');
   assert.ok(outcome, 'the failed attempt is recorded');
   assert.equal(outcome.responseDiagnostics.providerCode, 'upstream-unavailable');
+  assert.match(outcome.responseDiagnostics.providerMessageFingerprint, /^[a-f0-9]{16}$/u);
   assert.equal(JSON.stringify(outcome).includes('private provider trace'), false,
     'raw provider messages must not be persisted');
 });
@@ -375,7 +376,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     } }
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
-    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+    clock: { now: () => '2026-12-14T08:00:00.000Z' },
+    enforceEditorialScore: true
   });
   await runtime.repository.saveJob({
     id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
@@ -419,6 +421,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.sloFirstPass, true);
   assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
+  assert.ok(firstRecord?.editorialTotal >= 7.5);
+  assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
 
@@ -441,6 +445,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
+  assert.ok(latestRecord?.editorialTotal >= 7.5);
+  assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
   assert.equal(latestRecord?.repairAttempts, 0);
