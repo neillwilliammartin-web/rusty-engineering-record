@@ -704,7 +704,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
-  assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted');
+  assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted: ' + JSON.stringify(aiCalls.map(call => ({ model: call.model, promptStart: call.input.messages?.[1]?.content?.slice(0, 160) }))))
   assert.deepEqual(aiCalls.map(call => call.model), [
     '@cf/zai-org/glm-4.7-flash',
     '@cf/zai-org/glm-4.7-flash',
