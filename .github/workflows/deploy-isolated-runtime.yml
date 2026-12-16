@@ -21,6 +21,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: rusty-isolated-runtime-deployment-v2
@@ -353,3 +354,12 @@ jobs:
             exit 1
           fi
           echo "Temporary workers.dev exposure disabled and diagnostic token removed."
+
+  promote-production:
+    name: Promote exact isolated candidate to production
+    needs: deploy-isolated-runtime
+    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    uses: ./.github/workflows/deploy-live-release.yml
+    with:
+      release_sha: ${{ github.sha }}
+    secrets: inherit
