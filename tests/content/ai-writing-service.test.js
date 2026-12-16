@@ -194,13 +194,13 @@ test('AI writer times out a stalled Workers AI call and settles its reservation 
     repository: repo, clock, aiTimeoutMs: 5
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
-  assert.equal(calls, 1, 'a stalled provider is timed out once without a duplicate long-running call');
+  assert.equal(calls, 2, 'a stalled primary provider gets one bounded fallback call');
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'ai-provider-timeout');
   assert.equal(result.responseDiagnostics.providerCode, 'timeout');
   const settlements = repo.calls.filter(call => call[0] === 'settle');
-  assert.equal(settlements.length, 1);
-  assert.equal(settlements[0][3]?.usageSource, 'estimated');
+  assert.equal(settlements.length, 2);
+  assert.ok(settlements.every(call => call[3]?.usageSource === 'estimated'));
   assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
