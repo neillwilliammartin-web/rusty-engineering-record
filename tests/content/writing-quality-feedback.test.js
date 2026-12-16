@@ -11,7 +11,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
   ]);
   assert.equal(rules.length, 3);
   assert.match(rules[0], /thread-specific observation/u);
-  assert.match(rules[1], /at least 8\/10/u);
+  assert.match(rules[1], /7\.5\/10 acceptance floor/u);
   assert.match(rules[2], /concrete detail/u);
 });
 
