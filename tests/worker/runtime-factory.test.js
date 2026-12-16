@@ -488,14 +488,14 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.sloPass, true);
-  assert.equal(latestRecord?.sloTargetPercent, 99);
+  assert.equal(latestRecord?.sloTargetPercent, 100);
   assert.equal(latestRecord?.sloFirstPass, true);
   assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
   assert.equal(latestRecord?.editorialScoreEnforced, true);
   assert.equal(latestRecord?.editorialReviewPresent, true);
   assert.equal(latestRecord?.editorialScorePassed, true);
-  assert.ok(latestRecord?.editorialTotal >= 7);
+  assert.ok(latestRecord?.editorialTotal >= 8);
   assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
