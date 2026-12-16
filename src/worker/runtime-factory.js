@@ -111,7 +111,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiVerificationChecks', modelLane: 'verification', calls: 30, maxInputChars: 2_200, maxOutputTokens: 384 },
   { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   // At most five scheduled posts and ten first discussion joins receive an independent critique.
-  { bucket: 'aiCommunityComments', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_500, maxOutputTokens: 120 }
+  { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_800, maxOutputTokens: 120 }
 ]);
 
 export function calculateAiDailyBudget(modelAssignments = AI_MODEL_ASSIGNMENTS) {
@@ -158,6 +158,7 @@ function createLimits() {
       emergencyReserve: AI_DAILY_BUDGET.safetyReserve
     },
     aiScheduledPosts: { dailyLimit: AI_DAILY_BUDGET.aiScheduledPosts, parent: 'aiNeurons' },
+    aiWritingCritiques: { dailyLimit: AI_DAILY_BUDGET.aiWritingCritiques, parent: 'aiNeurons' },
     aiCommunityWriting: { dailyLimit: AI_DAILY_BUDGET.aiCommunityWriting, parent: 'aiNeurons' },
     // The child lanes remain separately attributed but draw from one shared
     // ordinary-comment pool so a small lane estimate cannot block safe work.
