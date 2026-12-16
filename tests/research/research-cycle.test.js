@@ -130,7 +130,7 @@ test('Profile B discovery uses its own budget even when optional research is exh
     workProfile: 'b',
     settings: {},
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 6, used: 6, remaining: 0 }),
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5, remaining: 0 }),
       getDiscussionDiscoveryBudgetSnapshot: () => ({
         name: 'research-discovery', limit: 7, used: 0, remaining: 7
       }),
