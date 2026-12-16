@@ -3175,7 +3175,7 @@ test('accepts a grounded and-plus symbol between noisy separate force operands',
 });
 
 test('accepts a grounded and-minus symbol between noisy separate force operands', async () => {
-  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const interpretation = {
     operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
     aE: 'thIrT y FivE {nEu-T[oNs]',
