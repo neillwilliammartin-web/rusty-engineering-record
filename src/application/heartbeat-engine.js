@@ -415,11 +415,21 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
+  const submissionWasVerified = previousOutcome.submissionEvidence?.verified === true &&
+    ['verified', 'not-required'].includes(previousOutcome.submissionEvidence?.verificationStatus);
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else if (outcomeSaved && publicReadback === 'unavailable' && submissionWasVerified) {
+    // Keep an accepted, challenge-passed submission complete while readback
+    // is unavailable. Future heartbeats may reconcile visibility, but never
+    // turn a read-only outage into a block on unrelated public actions.
+    updated = transitionJob(running, 'completed', {
+      reason: 'submission-accepted-verification-passed-readback-pending',
+      nextAttemptAt
+    });
   } else {
     const reason = hasMoreChecks
       ? (publicReadback === 'visible-unverified'
@@ -1992,6 +2002,10 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  const acceptedAndVerified = transportOutcome === 'accepted' &&
+    submissionResult?.accepted === true &&
+    submissionResult?.verified === true &&
+    ['verified', 'not-required'].includes(submissionResult?.verificationStatus);
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
   await ports.storage.recordOutcome({
     actionId: intent.id,
@@ -2102,9 +2116,16 @@ export async function runHeartbeat(input, ports) {
   } else if (resolution.state === 'uncertain') {
     // Do not retry the write. Schedule a later read-only verification pass.
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
+    // An authoritative accepted response plus a passed first-time challenge is
+    // enough to finish the submission job. Keep public visibility explicitly
+    // unconfirmed and reconcile it read-only; a failed profile/thread GET must
+    // not park this post/comment or block unrelated public work.
+    if (publicReadback === 'unavailable' && acceptedAndVerified) state = 'completed';
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
-    reason: captureDeferredJob ? captureDeferredJob.reason : resolution.reason,
+    reason: captureDeferredJob ? captureDeferredJob.reason :
+      (state === 'completed' && resolution.state === 'uncertain'
+        ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
