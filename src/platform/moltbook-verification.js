@@ -2375,7 +2375,15 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
     };
-    let activeModel = model;
+    // Use both free providers for the two independent first-pass parses.
+    // A correction pass switches to the other provider for that same parse,
+    // so a valid-but-wrong-shaped first interpretation gets a genuinely
+    // independent model rather than the same model repeating itself.
+    const parseB = pass % 2 === 0;
+    let activeModel = repairAttempt > 0
+      ? (parseB ? model : fallbackModel)
+      : (parseB ? fallbackModel : model);
+    const alternateModel = activeModel === model ? fallbackModel : model;
     let r;
     try {
       r = await ai.run(activeModel, solverInput);
@@ -2384,8 +2392,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       // Provider/network failures may use one separately-accounted fallback.
       // Never spend a second reservation when the actual problem is our own
       // daily budget or quota lock.
-      if (activeModel === fallbackModel || /budget|quota|reservation/iu.test(failureCode)) throw error;
-      activeModel = fallbackModel;
+      if (activeModel === alternateModel || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      activeModel = alternateModel;
       r = await ai.run(activeModel, solverInput);
     }
     const contentText = value => {
@@ -2443,13 +2451,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence);
-    if (activeModel !== fallbackModel &&
+    if (activeModel !== alternateModel &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, missing confidence and provider error envelopes are
       // retried once with the separately-accounted fallback. Missing source
       // operands can still be recovered locally from exact quoted evidence;
       // ambiguous but well-formed interpretations remain fail-closed.
-      const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: fallbackModel, fallbackModel });
+      const fallbackSolver = createWorkersAiChallengeSolver(ai, { model: alternateModel, fallbackModel: activeModel });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
     const usage = obj(r?.usage) ?? {};
