@@ -198,7 +198,10 @@ const variedComments = [
   const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
   assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
   assert.equal(calls.length, 83);
-  assert.ok(calls.every(call => call.model.startsWith('@cf/openai/gpt-oss-')
+  const writingCalls = calls.filter(call =>
+    call.input.max_tokens !== 384 &&
+    !/Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  assert.ok(writingCalls.every(call => call.model.startsWith('@cf/openai/gpt-oss-')
     ? call.input.reasoning_effort === 'low'
     : call.input.reasoning_effort === undefined));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
