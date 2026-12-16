@@ -3010,8 +3010,9 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
     utcDateCount: 0
   }, { ...h.ports, writing });
   assert.equal(draftCalls, 0);
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'scheduled-post-slot-expired');
+  const expired = h.storage.jobs.find(job => job.id === queued.id);
+  assert.equal(expired.state, 'held');
+  assert.equal(expired.reason, 'scheduled-post-slot-expired');
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
