@@ -182,6 +182,16 @@ function classifyProviderError(error) {
                   : status >= 500 && status < 600 ? 'upstream-unavailable'
                     : safeResponseLabel(raw, 'provider');
   const code = providerCode;
+  const safeNames = new Set(['Error', 'TypeError', 'RangeError', 'AbortError', 'TimeoutError', 'AiError', 'NetworkError']);
+  const errorName = safeNames.has(error?.name) ? error.name : 'OtherError';
+  const cause = error?.cause && typeof error.cause === 'object' ? error.cause : null;
+  const safeTransportCodes = new Set([
+    'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED',
+    'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT',
+    'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'ABORT_ERR'
+  ]);
+  const rawCauseCode = String(cause?.code ?? error?.cause?.code ?? '').toUpperCase();
+  const causeCode = safeTransportCodes.has(rawCauseCode) ? rawCauseCode : null;
   return {
     reason: dailyQuotaExhausted ? 'ai-daily-neuron-quota-exhausted'
       : timeout ? 'ai-provider-timeout' : 'ai-provider-error',
@@ -189,6 +199,10 @@ function classifyProviderError(error) {
       responseShape: 'none',
       failureClass: 'provider-error',
       providerCode: code,
+      errorName,
+      causeName: cause && safeNames.has(cause.name) ? cause.name : cause ? 'OtherError' : null,
+      causeCode,
+      httpStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
       textReturned: false,
       textCharacters: 0,
       inputTokens: null,
