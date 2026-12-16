@@ -869,7 +869,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
 
   const writing = aiWriting ? Object.freeze({
     model: aiWriting.model,
+    modelsByPurpose: aiWriting.modelsByPurpose,
+    modelForPurpose: aiWriting.modelForPurpose,
     reservationEstimate: aiWriting.reservationEstimate,
+    reservationEstimateFor: aiWriting.reservationEstimateFor,
     draftPost: (input) => draftWithSharedWritingMaterials(input, 'post', 'scheduled-post'),
     draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
