@@ -337,7 +337,7 @@ test('rejects mixed metre and Newton operands even when both numeric phrases are
 });
 
 
-test('preflights a noisy total-force challenge with no direction before any Gemma call', async () => {
+test('preflights a noisy total-force challenge with no direction before any model call', async () => {
   const challengeText = 'A] lO-bS tEr] ClA^w FoRcE iS tW/eNtY fIvE nEw-OtOnS , uM lOoOobsStEr {hAs} tH/rIrTy tW<o> nEu-ToOns ~ HoW+ mUcH ToTaL fOrCe?';
   let solverCalls = 0;
   let submissions = 0;
@@ -792,25 +792,33 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('verification parses use distinct A and B instructions and scope correction to repair attempts', async () => {
-  const prompts = [];
+test('verification parses use distinct A/B providers and switch provider for correction passes', async () => {
+  const calls = [];
   const solver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
-      prompts.push(request.messages[0].content);
+    async run(model, request) {
+      calls.push({ model, prompt: request.messages[0].content });
       return { response: JSON.stringify(s) };
     }
   });
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
-  assert.match(prompts[0], /Independent parse A:/u);
-  assert.doesNotMatch(prompts[0], /Independent parse B:/u);
-  assert.match(prompts[1], /Independent parse B:/u);
-  assert.doesNotMatch(prompts[1], /Independent parse A:/u);
-  assert.match(prompts[2], /Independent parse A:/u);
-  assert.match(prompts[2], /One controlled correction pass: Correct once from source; return fresh JSON/u);
-  assert.doesNotMatch(prompts[0], /One controlled correction pass/u);
-  assert.doesNotMatch(prompts[1], /One controlled correction pass/u);
+  await solver(c.challenge_text, { pass: 5 });
+  assert.match(calls[0].prompt, /Independent parse A:/u);
+  assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
+  assert.match(calls[1].prompt, /Independent parse B:/u);
+  assert.doesNotMatch(calls[1].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /Independent parse A:/u);
+  assert.match(calls[2].prompt, /One controlled correction pass: Correct once from source; return fresh JSON/u);
+  assert.doesNotMatch(calls[0].prompt, /One controlled correction pass/u);
+  assert.doesNotMatch(calls[1].prompt, /One controlled correction pass/u);
+  assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it',
+    'the independent second parse uses the other free provider');
+  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a corrected first parse switches away from its failed primary provider');
+  assert.equal(calls[3].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a transient retry also switches away from the failed primary provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
@@ -985,13 +993,18 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
     qE: 'What is the new speed?'
   };
   const prompts = [];
+  const models = [];
   const solver = createWorkersAiChallengeSolver({
-    async run(_model, request) {
+    async run(model, request) {
+      models.push(model);
       prompts.push(request.messages[0].content);
-      return {
-        choices: [{ message: { content: [{ type: 'json', json: structured }] }, finish_reason: 'stop' }],
-        usage: { prompt_tokens: 90, completion_tokens: 88 }
-      };
+      if (model === DEFAULT_CHALLENGE_SOLVER_MODEL) {
+        return {
+          choices: [{ message: { content: [{ type: 'json', json: structured }] }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 90, completion_tokens: 88 }
+        };
+      }
+      return { response: JSON.stringify(s), usage: { prompt_tokens: 84, completion_tokens: 72 } };
     }
   });
   const submissions = [];
@@ -1008,7 +1021,8 @@ test('accepts exact evidence from a bounded GPT-OSS JSON content array without i
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(prompts.length, 2, 'both independent parses remain mandatory');
+  assert.equal(prompts.length, 2, 'both independent parses succeed without a fallback retry');
+  assert.deepEqual(models, [DEFAULT_CHALLENGE_SOLVER_MODEL, '@cf/google/gemma-4-26b-a4b-it']);
   assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
@@ -1890,7 +1904,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
   assert.equal(captured.input.max_completion_tokens, 384);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
@@ -1899,6 +1913,62 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands from complete source phrases; aE/bE quote numbers, units and counted nouns.'));
+});
+
+test('challenge solver uses one accounted Gemma fallback after a transient GPT-OSS provider error', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) throw Object.assign(new TypeError('upstream reset'), { code: 'ECONNRESET' });
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2, 'provider fallback is bounded to one additional call');
+  assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
+});
+
+test('challenge solver falls back once when the primary model truncates its JSON response', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      if (calls.length === 1) {
+        return { response: '{"operandA":20,"operandB":5', finish_reason: 'length' };
+      }
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result._responseDiagnostics.finishReason, null, 'the fallback provider omitted finish_reason');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
+});
+
+test('challenge solver uses one independent fallback for malformed operands and ungrounded evidence', async () => {
+  const calls = [];
+  const malformed = { ...s, operandA: null, confidence: null, aE: '', bE: '' };
+  const solver = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      calls.push({ model, input });
+      return { response: JSON.stringify(calls.length === 1 ? malformed : s) };
+    }
+  });
+  const result = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(calls.length, 2, 'only one fallback is permitted');
+  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -3132,6 +3202,42 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.deepEqual(passes, []);
   assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
+});
+
+test('grounds OCR-split newton units on a same-direction force challenge on the first pair', async () => {
+  const challengeText = 'A lobster claw exerts twenty five new-otons and the second claw pushes in the same direction with thirty two neu-tons. How much total force?';
+  const interpretation = {
+    operandA: 25, operandB: 32, operator: '+', confidence: 0.99,
+    aE: 'twenty five new-otons',
+    bE: 'thirty two neu-tons',
+    opE: 'same direction',
+    qE: 'How much total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-newton-ocr-same-direction',
+    clock: () => Date.parse('2026-12-16T03:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '57.00');
+      return response({ success: true, content_type: 'comment', content_id: 'newton-ocr-same-direction' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_newton_ocr_same_direction',
+      challenge_text: challengeText,
+      expires_at: '2026-12-16T04:00:00.000Z'
+    }
+  } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+  assert.equal(result.verificationAttempts[0].acceptedByLocalChecks, true);
+  assert.equal(submissions, 1);
 });
 
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
