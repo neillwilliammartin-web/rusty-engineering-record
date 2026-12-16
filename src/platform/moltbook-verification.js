@@ -1354,7 +1354,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // A plus glyph between two separately named claw forces is vector addition,
   // not proof that the forces share a direction.
-  if (/and\\s*[+＋]/iu.test(String(challengeText ?? '')) &&
+  if (/and\s*[+＋]/iu.test(String(challengeText ?? '')) &&
       (source.match(/claw/gu) ?? []).length >= 2) return true;
   // An OCR-grounded plus/minus between two separate Newton operands still does
   // not establish whether two claw-force vectors share a direction.
