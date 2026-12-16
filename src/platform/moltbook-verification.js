@@ -1337,6 +1337,10 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !source.includes('totalforce') || !/(?:what|howmuch)/u.test(source)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  const rawChallenge = String(challengeText ?? '');
+  if (/\\badds?\\b|\\badded\\b|\\badding\\b|\\bgrabs?\\s+away\\b/iu.test(rawChallenge)) return false;
+  if (/and\\s*[+＋]/iu.test(rawChallenge) &&
+      (rawChallenge.match(/claw/giu) ?? []).length >= 2) return true;
   // Explicit scalar-change wording (not a bare conjunction or plus glyph)
   // is sufficient to distinguish a gain/loss from an unsigned vector sum.
   if (operationCueMatches(/(?:adds?|added|adding|grabs?away|subtracts?|subtracted|subtracting|reduces?|reduced|decreases?|decreased|increases?|increased|gains?|gained|loses?|lost)/u, challengeText)) return false;
