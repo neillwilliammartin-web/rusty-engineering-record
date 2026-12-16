@@ -2991,11 +2991,11 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
     idempotencyKey: 'post-slot:' + slot.key,
     priority: 1,
     state: 'queued',
-    reason: 'scheduled-post-due',
+    reason: 'ai-post-writing-quality-rejected',
     nextAttemptAt: null,
     kind: 'post',
     sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });
@@ -3049,6 +3049,41 @@ test('same-day scheduled-post recovery does not run after the bounded slot windo
   assert.equal(draftCalls, 0);
   assert.equal(held.state, 'held');
   assert.equal(h.storage.jobs.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+});
+
+
+test('previous-day held quality and provider failures are not recovered on an ordinary heartbeat', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T02:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-15')[0];
+  const held = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'ai-post-writing-quality-rejected',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  h.storage.listHeldJobs = async () => [held];
+  let draftCalls = 0;
+  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
+  await engine.runHeartbeat({
+    runId: 'previous-day-held-post-no-backfill',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, { ...h.ports, writing });
+  assert.equal(draftCalls, 0);
+  assert.equal(held.state, 'held');
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 });
