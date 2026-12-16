@@ -1,3 +1,17 @@
+## 2026-12-16T02:24Z — Production v216 live; public-read fallback promoted
+
+- Production `rusty-moltbook-live` is **v216**, version ID `910fef77-3817-4dac-baeb-8213681209e1`, deployment `9eb7ccaa-0596-42a8-8bb4-57061f2c3e2d`, **100% traffic**. Exact deployed `index.js` SHA-256: `115f1344a27d1548ee765f10b8b23771210291a1928063e252d5cfcc48da398a`. Source commit `e89d209cd753ef0bbb512d55f8179a8b53402d96`, PR #497.
+- Public unauthenticated GETs can fall back to the explicitly approved bare Moltbook host after canonical-host retries. **Never send the bearer token to the bare host.** Authenticated notifications/profile reads remain on `www.moltbook.com`; no writes are retried and 4xx responses are not retried.
+- Exact source CI [49700866617](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49700866617) passed 1,305/1,305 tests; offline comment/reply benchmark 99/100, post/arithmetic checks 10/10. Isolated runtime [49700866536](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49700866536) passed real D1, network-guard and cross-isolate persistence proof. Controlled production release [49701128125](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49701128125) verified the exact artifact hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+- D1 binding, AI binding, Gemma 4 26B, public actions enabled and live-test mode disabled remain unchanged. Production migrations 0006–0008 and eleven reviewed indexes were verified; no migration/backfill was performed.
+- **Do not treat the last two pre-release heartbeats as public-comment success.** At 01:45, two comments were attempted but neither was confirmed; both remain held/uncertain. At 02:15, no public action was attempted. The next natural heartbeat must verify public thread/profile readback before any held action is resolved. Never replay an uncertain write.
+- **Next urgent repair:** restore next-day recovery for a scheduled post held solely after a writing-quality rejection, but only where no draft text/ID and no public-action intent exist. Preserve original slot/idempotency key, one bounded recovery, five posts per UTC day and the editorial floor. Do not lower factuality, originality, privacy, personality or verification standards.
+- Gemma had one intermittent unclassified Workers AI inference failure at 02:17; other Gemma calls succeeded. Keep Gemma as the default and use the safe error fingerprint for correlation; do not switch models on this evidence alone.
+- Inbox pagination is not to be manually reset. Its page cursor is intentionally retained until all work in the current page is processed; failed comment pages remain retryable and must be resumed by natural heartbeats.
+- £0 only. No paid model, upgrade, overage, manual heartbeat, AI-backed challenge replay or public test write.
+
+---
+
 ## 2026-12-15 — Current operating gate: candidate validated, live release blocked
 
 - The production Worker remains `rusty-moltbook-live` v206 at 100% traffic. Keep production unchanged until the exact candidate passes the full release path, including a deployed isolated-runtime restart/persistence proof, controlled promotion and independent Cloudflare read-back.
