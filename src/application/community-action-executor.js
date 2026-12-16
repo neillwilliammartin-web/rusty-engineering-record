@@ -524,10 +524,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // "processed" means this work step was durably handled, not that the
     // public action was confirmed. The job/resolution fields carry held and
     // uncertain states until authoritative readback completes recovery.
-    status: budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved
-      ? 'processed'
-      : updated.state === 'held' ? 'held'
-        : updated.state === 'deferred' ? 'deferred' : 'partial',
+    status: updated.state === 'held' ? 'held'
+      : updated.state === 'deferred' ? 'deferred'
+        : budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
