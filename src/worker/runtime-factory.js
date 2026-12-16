@@ -247,13 +247,13 @@ export function createRustyWorkerRuntime(env, {
     solveChallenge: challengeSolver,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
-      if (typeof researchRepository?.listResearchRecords !== 'function') return [];
-      return researchRepository.listResearchRecords({
+      if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
+      return runtime.researchRepository.listResearchRecords({
         kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
       });
     },
     saveAttempt: async record => {
-      if (typeof researchRepository?.saveResearchRecord !== 'function') return false;
+      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
       if (typeof recordKey !== 'string' || !recordKey) return false;
       const saved = await saveResearchRecordWithTransientRetry(runtime.researchRepository, {
@@ -323,8 +323,8 @@ export function createRustyWorkerRuntime(env, {
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 28 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ limit: 28 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -335,8 +335,8 @@ export function createRustyWorkerRuntime(env, {
     // newer RSS/community records before the next isolate starts.
     sharedWritingLessonsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -345,8 +345,8 @@ export function createRustyWorkerRuntime(env, {
 
     sharedCommentHistoryPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
@@ -372,8 +372,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'post') {
       sharedWritingPostExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           return [];
@@ -385,8 +385,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'comment') {
       sharedWritingReplyExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           return [];
@@ -480,7 +480,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
-    if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!diagnosticReasons.length || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const createdAt = clock.now();
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
@@ -499,7 +499,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
-    if (!['comment', 'post'].includes(kind) || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!['comment', 'post'].includes(kind) || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const reasons = [
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
@@ -633,7 +633,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
       /* Metrics must never block a safe draft or public-action checks. */
