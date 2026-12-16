@@ -1335,18 +1335,9 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  // A clearly worded scalar change (for example, "the other claw adds 24 N")
-  // is different from a bare vector sum. Check that wording before interpreting
-  // OCR punctuation attached to "and" as a mathematical plus/minus symbol.
-  const explicitForceChange = operationCueMatches(
-    /(?:gain|gains|gained|increasedby|increaseby|(?:add(?:s|ed|ing)?|ad(?:s|ed|ing)?)|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
-    challengeText
-  );
-  if (explicitForceChange) return false;
-  const explicitConjunctionOperator = hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText);
-  // A bare arithmetic symbol between two claw-force operands still cannot
-  // establish their vector direction. Keep both plus and minus cases held.
-  if (explicitConjunctionOperator === '+' || explicitConjunctionOperator === '-') return true;
+  // A total made from two separately stated claw forces is vector addition or
+  // subtraction. "Adds", "minus", and an OCR symbol do not establish whether
+  // the forces share or oppose a direction. Hold until the challenge states it.
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
   return !explicitTorque && (source.match(/newtons?/gu) ?? []).length >= 2;
