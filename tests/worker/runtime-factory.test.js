@@ -719,7 +719,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
-  assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted: ' + JSON.stringify(aiCalls.map(call => ({ model: call.model, promptStart: call.input.messages?.[1]?.content?.slice(0, 160) }))));
+  const researchBudgetAfter = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', now); const communityBudgetAfter = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now); assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted: ' + JSON.stringify({ calls: aiCalls.map(call => ({ model: call.model, inputChars: call.input.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0), promptStart: call.input.messages?.[1]?.content?.slice(0, 120) })), researchBudgetAfter, communityBudgetAfter, summary }));;
   assert.ok(aiCalls.every(call => call.input.messages.reduce((total, message) =>
     total + (typeof message.content === 'string' ? message.content.length : 0), 0) <= 2_048),
   'each accounted writing call must fit its reserved input-character ceiling');
