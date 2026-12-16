@@ -1233,7 +1233,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 1_800 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
-        repairAttempt: repairAttempt + 1, modelOverride: activeModel });
+        repairAttempt: repairAttempt + 1, modelOverride: FALLBACK_WRITING_MODEL });
       return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
@@ -1268,7 +1268,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: repairBrief,
         maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-        compactPrompt, repairAttempt: repairAttempt + 1, modelOverride: activeModel
+        compactPrompt, repairAttempt: repairAttempt + 1, modelOverride: FALLBACK_WRITING_MODEL
       });
       return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason,
         firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
