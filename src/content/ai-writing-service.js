@@ -1583,7 +1583,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-      await persistDailyAiQuotaLock(repository, clock.now(), model);
+      await persistDailyAiQuotaLock(repository, clock.now(), activeModel);
     }
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     if (responseDiagnostics.failureClass === 'provider-error') {
@@ -1719,7 +1719,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model: activeModel,
       ...(editorialReview ? { editorialReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
+      aiWriting: createAiWritingProof({ model: activeModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
   return Object.freeze({ draft, reservationEstimate, model });
