@@ -58,17 +58,21 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const specialistMix = {
     ...AI_MODEL_ASSIGNMENTS,
     scheduledPosts: '@cf/zai-org/glm-4.7-flash',
+    scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
     communityComments: '@cf/zai-org/glm-4.7-flash',
     communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
     conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
+    conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
     initialDiscussionComments: '@cf/zai-org/glm-4.7-flash',
+    initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
     notificationReplies: '@cf/zai-org/glm-4.7-flash',
+    notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
     verification: '@cf/openai/gpt-oss-20b',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 6_589);
-  assert.equal(budget.safetyReserve, 3_411);
+  assert.equal(budget.workingLimit, 7_107);
+  assert.equal(budget.safetyReserve, 2_893);
   assert.equal(calculateAiDailyBudget().workingLimit, 6_766,
     'the unbenchmarked default remains the existing all-Gemma full-day allocation');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verification: 'unpriced-model' }),
