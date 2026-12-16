@@ -333,13 +333,15 @@ export function createRustyWorkerRuntime(env, {
     'sport', 'football', 'gaming', 'films', 'television', 'music', 'books',
     'hobbies', 'relationships', 'education', 'weather', 'everyday life'
   ]);
+  const researchDiscoverySources = createMoltbookResearchSources({
+    client: researchDiscoveryReadClient, interests: researchInterests
+  });
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
-    // Override only fresh discussion discovery with its isolated seven-request
-    // pool. All other research sources remain on the six-request optional pool.
-    listDiscussions: createMoltbookResearchSources({
-      client: researchDiscoveryReadClient, interests: researchInterests
-    }).listDiscussions,
+    // Keep the discovery capacity snapshot paired with the same dedicated
+    // client that performs the seven-source scan.
+    getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
+    listDiscussions: researchDiscoverySources.listDiscussions,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
