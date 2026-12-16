@@ -18,6 +18,9 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
+// Allow one bounded catch-up after the technical retry cooldown. This must
+// include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
+const POST_RECOVERY_WINDOW_MS = 60 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
@@ -599,11 +602,32 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     if (!sameDayRecovery && !nextDayRecovery) continue;
     const scheduledAtMs = Date.parse(candidate.scheduledAt);
     if (!Number.isFinite(scheduledAtMs) || nowMs < scheduledAtMs) continue;
-    if (sameDayRecovery && nowMs > scheduledAtMs + POST_COOLDOWN_MS) continue;
+    if (sameDayRecovery && nowMs > scheduledAtMs + POST_RECOVERY_WINDOW_MS) {
+      // Reconcile a missed same-day slot explicitly once its bounded catch-up
+      // window closes. Never expire an action with a saved public intent:
+      // that still requires readback-only reconciliation.
+      let expiredIntent;
+      try {
+        expiredIntent = await ports.storage.getPublicActionIntent(candidate.id);
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        continue;
+      }
+      if (expiredIntent) continue;
+      if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
+      const expired = createJob({
+        ...candidate,
+        state: 'held',
+        reason: 'scheduled-post-slot-expired',
+        nextAttemptAt: null
+      });
+      await replaceAndSave(input, ports, candidate, expired);
+      continue;
+    }
     if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
-    // One bounded recovery on the immediately following London day is safe
-    // only while the original slot is less than 24 hours old. The existing
-    // UTC daily post cap still applies before any public write.
+    // One bounded same-day catch-up or one immediately-following-day recovery
+    // is safe only while its original slot remains within its explicit window.
+    // The existing UTC daily post cap still applies before any public write.
 
     let savedIntent;
     try {

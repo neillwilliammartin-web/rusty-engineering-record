@@ -29,6 +29,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
     let slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
+    let confirmedNotSentRetry = false;
     if (typeof repository.getPublicActionIntent === 'function') {
       // The durable intent is authoritative even if a stale job row is absent
       // or the calendar slot was only partly updated by an earlier invocation.
@@ -48,6 +49,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           outcome?.publicReadback === 'visible') && (!verificationPending || verificationPassed);
         const confirmedNotVisibleRetryable = outcome?.transportOutcome === 'not-sent' &&
           outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
+        confirmedNotSentRetry = confirmedNotVisibleRetryable;
         let protectedJob = existingJob;
         if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
           // Repair legacy completion rows from releases that counted a pending
@@ -98,6 +100,18 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         slot = protectedSlot;
         if (!confirmedNotVisibleRetryable) continue;
       }
+    }
+    if (existingJob?.state === 'held' && existingJob.reason === 'scheduled-post-slot-expired' &&
+        ['queued', 'deferred'].includes(slot.state)) {
+      // Keep the durable calendar view aligned with a held no-draft job. Do
+      // not reset its recovery count, reservation or original idempotency key.
+      const heldSlot = { ...slot, state: 'held' };
+      if (typeof repository.updatePostSlot !== 'function' ||
+          await repository.updatePostSlot(heldSlot) !== true) {
+        throw new Error('held scheduled post could not reconcile its calendar slot');
+      }
+      slot = heldSlot;
+      continue;
     }
     if (!['queued', 'deferred'].includes(slot.state)) {
       if (existingJob && ['queued', 'deferred'].includes(existingJob.state)) {

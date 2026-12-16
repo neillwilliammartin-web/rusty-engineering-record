@@ -535,7 +535,7 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     fetchImpl: async () => {
       calls += 1;
       const error = new TypeError('temporary network failure');
-      error.cause = { code: 'ECONNRESET' };
+      error.cause = { code: 'ECONNRESET', message: 'connection reset by peer' };
       throw error;
     }
   });
@@ -548,7 +548,7 @@ test('preserves endpoint and retry count when canonical-host read attempts fail'
     assert.equal(error.transportErrorName, 'typeerror');
     assert.equal(error.transportErrorCode, 'ECONNRESET');
     assert.match(error.transportErrorFingerprint, /^[a-f0-9]{8}$/u);
-    assert.equal(error.transportErrorMessageClass, 'network-failure');
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
     assert.doesNotMatch(error.message, /secret|temporary network failure/u);
     return true;
   });
@@ -667,6 +667,20 @@ test('public post page transport failures expose only a safe error class', async
   });
 });
 
+test('transport failures with no exposed message retain an unclassified safe marker', async () => {
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-key',
+    connectionRetries: 0,
+    retryDelayMs: 0,
+    fetchImpl: async () => { throw new Error(''); }
+  });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.transportErrorMessageClass, 'unclassified');
+    assert.doesNotMatch(error.message, /secret-key/u);
+    return true;
+  });
+});
+
 test('public agent comments endpoint works without an agent token', async () => {
   const fake = fakeFetch([response({ success: true, comments: [] })]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
@@ -720,4 +734,60 @@ test('authenticated reads never fall back to the bare host or send credentials t
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url.origin, 'https://www.moltbook.com');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer secret-token');
+});
+
+
+test('authenticated notification reads never send the bearer key to the public fallback host', async () => {
+  const failures = Array.from({ length: 3 }, () => {
+    const error = new TypeError('fetch failed');
+    error.cause = { code: 'ECONNRESET', message: 'connection reset by peer' };
+    return error;
+  });
+  const fake = fakeFetch(failures);
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-notification-token',
+    connectionRetries: 2,
+    retryDelayMs: 0,
+    fetchImpl: fake.fetchImpl
+  });
+
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.fallbackHostTried, false);
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
+    return true;
+  });
+  assert.equal(fake.calls.length, 3);
+  assert.ok(fake.calls.every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.ok(fake.calls.every(call =>
+    call.options.headers.Authorization === 'Bearer secret-notification-token'));
+});
+
+test('public comment reads use the fallback host only without authentication', async () => {
+  const failures = Array.from({ length: 4 }, () => {
+    const error = new TypeError('fetch failed');
+    error.cause = { code: 'ECONNRESET', message: 'connection reset by peer' };
+    return error;
+  });
+  const fake = fakeFetch(failures);
+  const client = createMoltbookReadClient({
+    apiKey: 'must-not-be-sent-to-public-host',
+    connectionRetries: 1,
+    retryDelayMs: 0,
+    fetchImpl: fake.fetchImpl
+  });
+
+  await assert.rejects(client.getPublicPostComments('post_123'), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.fallbackHostTried, true);
+    assert.equal(error.transportErrorMessageClass, 'connection-reset');
+    return true;
+  });
+  assert.deepEqual(fake.calls.map(call => call.url.origin), [
+    'https://www.moltbook.com',
+    'https://www.moltbook.com',
+    'https://moltbook.com',
+    'https://moltbook.com'
+  ]);
+  assert.ok(fake.calls.every(call => call.options.headers.Authorization === undefined));
 });

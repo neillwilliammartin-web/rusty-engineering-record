@@ -676,8 +676,23 @@ test('runtime wires due conversation returns through live thread reads and the N
     throw new Error(`unexpected fake read: ${value}`);
   };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    const callIndex = aiCalls.length;
     aiCalls.push({ model, input });
-    return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
+    const scout = [
+      'OPPORTUNITY: The retry records do not distinguish repeated causes.',
+      'EVIDENCE: Independent read endpoints share the same safe transport fingerprint.',
+      'MEASURABLE TEST: Compare labelled causes against offline nested-error fixtures.'
+    ].join('\n');
+    const skeptic = [
+      'OBJECTION: A shared fingerprint can still hide distinct upstream failures.',
+      'RISK: Wrong labels could drive unnecessary retries.',
+      'FALSIFICATION TEST: Compare every label with explicit source exception codes.'
+    ].join('\n');
+    const response = callIndex === 1 ? scout
+      : callIndex === 2 ? skeptic
+        : callIndex === 3 ? '[SKIP]'
+          : 'That is fair, but there is another side to it.';
+    return { response, usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
@@ -704,7 +719,10 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
-  assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted');
+  const researchBudgetAfter = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', now); const communityBudgetAfter = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now); assert.equal(aiCalls.length, 4, 'one conversation follow-up plus scout, skeptic and synthesizer calls are drafted: ' + JSON.stringify({ calls: aiCalls.map(call => ({ model: call.model, inputChars: call.input.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0), promptStart: call.input.messages?.[1]?.content?.slice(0, 120) })), researchBudgetAfter, communityBudgetAfter, summary }));;
+  assert.ok(aiCalls.every(call => call.input.messages.reduce((total, message) =>
+    total + (typeof message.content === 'string' ? message.content.length : 0), 0) <= 2_048),
+  'each accounted writing call must fit its reserved input-character ceiling');
   assert.deepEqual(aiCalls.map(call => call.model), [
     '@cf/zai-org/glm-4.7-flash',
     '@cf/zai-org/glm-4.7-flash',

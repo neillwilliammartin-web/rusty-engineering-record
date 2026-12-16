@@ -242,7 +242,7 @@ test('the captured live noisy centimetres-per-second challenge preserves matchin
   assert.equal(submissions[0].answer, '30.00');
 });
 
-test('the captured live two-claw force total remains quarantined without direction or a supported operation cue', async () => {
+test('the captured live two-claw force total rejects a solver that contradicts its explicit and-minus cue', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wHaT] Is^ tHe/ ToTaL- FoR|cE?';
   const parse = {
     operandA: 35,
@@ -268,13 +268,12 @@ test('the captured live two-claw force total remains quarantined without directi
     expires_at: '2026-12-12T17:00:00.000Z'
   } } });
 
-  // Identical independent parses with no source operation cue are deterministic;
-  // stop after two and quarantine without redundant correction calls.
-  assert.equal(solverCalls, 0, 'ambiguous force direction is rejected before model inference');
+  // The source contains one grounded minus symbol between the two quoted operands.
+  // The model's proposed plus contradicts it, so the independent parses must not publish.
+  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer is considered');
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(submissions, 0);
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0, 'contradictory addition must never be submitted');
 });
 
 test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
