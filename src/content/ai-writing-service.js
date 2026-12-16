@@ -1448,7 +1448,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         kind: 'comment',
         instruction: briefText(rawBrief.instruction, 60),
         voice: Array.isArray(rawBrief.voice) ? rawBrief.voice.slice(0, 1).map(item => briefText(item, 60)) : [],
-        cockneyVocabulary: briefStrings(compactBrief.cockneyVocabulary, 3, 16),
+        cockneyVocabulary: Array.isArray(compactBrief.cockneyVocabulary)
+          ? compactBrief.cockneyVocabulary.slice(0, 3).map(item => ({
+              phrase: briefText(item?.phrase, 16), meaning: briefText(item?.meaning, 20)
+            })).filter(item => item.phrase || item.meaning)
+          : [],
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 60)),
         ...(researchItems.length
           ? { research: researchItems.slice(0, 1).map(item => ({
