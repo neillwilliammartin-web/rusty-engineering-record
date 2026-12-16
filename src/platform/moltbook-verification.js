@@ -2443,7 +2443,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const parsed = modelReturnedError ? null : normalizeWorkersAiInterpretation(rawParsed);
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     if (activeModel !== fallbackModel &&
-        (modelReturnedError || !parsed || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
+        (modelReturnedError || !parsed || !hasUsableOperands || !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, invalid scalar/schema output and provider error
       // envelopes are retried once with the separately-accounted GPT-OSS
       // fallback. Ambiguous but well-formed interpretations still go through
