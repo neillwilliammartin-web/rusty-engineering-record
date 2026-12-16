@@ -43,6 +43,7 @@ test('follow uses only the documented POST route on the pinned www host with bea
   assert.equal(fake.calls[0].options.method, 'POST');
   assert.equal(fake.calls[0].options.redirect, 'manual');
   assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer fake-secret');
+  assert.equal(fake.calls[0].options.headers['User-Agent'], 'RustyMoltbookAgent/1.0');
   assert.equal(fake.calls[0].options.body, undefined);
 });
 
