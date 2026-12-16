@@ -1215,7 +1215,7 @@ export async function runHeartbeat(input, ports) {
 
   if (job.kind === 'follow-agent' || job.kind === 'thread-participation') {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-    const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs });
+    const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs, heartbeatId: logicalHeartbeatId });
     if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
     if (job.kind === 'thread-participation' &&
