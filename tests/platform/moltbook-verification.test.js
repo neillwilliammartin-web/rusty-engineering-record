@@ -1892,6 +1892,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_completion_tokens, 512);
+  assert.match(captured.input.messages[0].content, /keep the whole JSON under 100 tokens/u);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, undefined);
