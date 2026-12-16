@@ -91,7 +91,9 @@ export function selectRecommendationSources({ sources = [], existingRecommendati
   const preferred = laneOrder.length ? values.filter(item => laneOrder.includes(item.lane)) : [];
   const moltbookSelfImprovement = laneOrder.includes('rusty_self')
     ? preferred.filter(item => item.kind === 'discussion-candidate') : [];
-  const pool = moltbookSelfImprovement.length ? moltbookSelfImprovement : preferred.length ? preferred : values;
+  const pool = laneOrder.length
+    ? (moltbookSelfImprovement.length ? moltbookSelfImprovement : preferred)
+    : values;
   return pool
     .sort((a, b) => {
       if (preferred.length) {
