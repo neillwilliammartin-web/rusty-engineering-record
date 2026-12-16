@@ -483,7 +483,6 @@ test('the live editorial policy applies to original posts and allows one bounded
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.equal(result.neurons, 30, 'revised draft totals include writer, critic and repair inference');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2155,7 +2154,7 @@ test('independent critic can request one bounded repair from the specialist mode
   const outputs = [
     { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
     { response: '{"verdict":"revise","categories":["specificity","readerValue"]}', usage: { neurons: 4 } },
-    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 12 } }
+    { response: "The kettle outranks the work calendar: it schedules tea breaks before another bloody meeting nicks everyone's afternoon.", usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
@@ -2177,6 +2176,7 @@ test('independent critic can request one bounded repair from the specialist mode
   });
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(result.repairAttempts, 1);
+  assert.equal(result.neurons, 30, 'revised draft totals include writer, critic and repair inference');
   assert.equal(result.criticReview.verdict, 'revise');
   assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue']);
   assert.deepEqual(calls.map(call => call.model), [
