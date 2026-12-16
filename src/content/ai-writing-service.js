@@ -488,9 +488,9 @@ function fitCompactWritingBrief(value, maxChars, {
   } else if (JSON.stringify(compact).length > maxChars &&
       Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
     compact.recentHistory = preserveHistory
-      ? compact.recentHistory.slice(0, 10).map(item => ({
+      ? compact.recentHistory.slice(0, 10).map((item, index) => ({
           createdAt: briefText(item.createdAt, 24),
-          text: briefText(item.text, 54),
+          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : 54),
           category: briefText(item.category, 14),
           premise: briefText(item.premise, 30),
           angleKey: briefText(item.angleKey, 16),
@@ -581,8 +581,8 @@ function fitCompactWritingBrief(value, maxChars, {
   }
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
     compact.recentHistory = preserveHistory
-      ? compact.recentHistory.slice(0, 4).map(item => ({
-          text: briefText(item.text, 48),
+      ? compact.recentHistory.slice(0, 4).map((item, index) => ({
+          text: briefText(item.text, compactDiscussionPrompt && index === 0 ? 110 : 48),
           category: briefText(item.category, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
           openingKey: briefText(item.openingKey, 16)
@@ -1341,7 +1341,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 1).map(item => ({
+              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 110),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
