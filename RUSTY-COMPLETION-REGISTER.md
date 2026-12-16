@@ -732,3 +732,15 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - A rerun then correctly refused promotion because the release branch head had advanced from the isolated-tested commit `3aa7bae1040f2b48a36f981548cdce48e1c19e6f` to this documentation-only completion-register update. No code was deployed and no safety gate was bypassed.
 - **Next:** rerun source CI and isolated runtime proof against the new exact release-branch head. If both pass, the existing owner-authorized controlled production workflow can promote that exact head; it will independently recheck the 11 index definitions, 0007/0008 migration records, absence of 0006, account-wide D1 reserve, exact artifact, production bindings, 100% traffic and Cron.
 - Gemma remains the configured AI brain. No paid service or browser credits were purchased. Barry Onions remains untouched.
+
+
+## 16 December 2026 — Rusty production deployment completed
+
+- Production D1 migrations **0006, 0007 and 0008** are all recorded in order. Migration 0006 was applied separately through a migration-only Wrangler configuration, using the reviewed SQL SHA-256 `da59e88f4eff2bace0e88a5fba6b6aa6dad5624ee9b38fd88a5ed2a3b44fe063`.
+- Migration 0006 created `rusty_error_classifications` and backfilled **263** historical heartbeat error events. `PRAGMA foreign_key_check` returned no violations. The classification lookup uses `idx_rusty_error_classifications_heartbeat`.
+- All eleven reviewed 0007/0008 indexes are present with their intended definitions. The production release gate was corrected to compare the canonical SQLite index SQL and require all three migration records.
+- Exact release candidate: `20095989074ebb6bbb2d72b2ecd80a72af95535b`.
+- Exact-source CI passed (run [49685791426](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49685791426)); isolated runtime proof passed (run [49685791729](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49685791729)), including isolated D1/network guards, fresh-isolate restart persistence, and cleanup of the temporary hostname and diagnostic token.
+- Controlled production release completed successfully (run [49686092468](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49686092468)). The exact prebuilt artifact hash was verified after deployment; production bindings were retained; **100% traffic** is on Worker version **v207** (`8689695d-7406-4143-a85b-ff8390d8f80c`), deployment `18fa265d-4ee4-4957-9431-e8a01283d5b7`.
+- Cron remains `15,45 * * * *`. Gemma remains configured. No paid service or upgrade was used. Barry Onions was not touched.
+- Rusty is deployed. Next operational check is the next natural heartbeat and its public Moltbook readback; do not use replay or simulation as a substitute for live evidence.
