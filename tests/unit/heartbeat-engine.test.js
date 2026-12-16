@@ -472,7 +472,7 @@ test('reconciles an uncertain public write by readback only and never resubmits 
     runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
-  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.state, 'deferred');
 
   h.clock.set('2026-12-07T12:30:00.000Z');
   h.platform.readbacks.push('comment-uncertain');
