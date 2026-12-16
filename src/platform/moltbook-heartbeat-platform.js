@@ -362,6 +362,7 @@ export function createMoltbookHeartbeatPlatform({
   agentId = null,
   defaultSubmolt,
   readClient,
+  readbackClient = readClient,
   verificationHandler = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -761,14 +762,14 @@ export function createMoltbookHeartbeatPlatform({
     let response;
     let readbackSource = 'authenticated-individual-post-api';
     try {
-      response = await readClient.getPost(postId);
+      response = await readbackClient.getPost(postId);
     } catch (primaryError) {
-      if (typeof readClient.getPublicPost !== 'function') {
+      if (typeof readbackClient.getPublicPost !== 'function') {
         return { available: false, visible: false, evidence: 'individual-post-read-failed',
           primaryReadbackError: platformErrorDiagnostics(primaryError) };
       }
       try {
-        response = await readClient.getPublicPost(postId);
+        response = await readbackClient.getPublicPost(postId);
         readbackSource = 'public-individual-post-api-fallback';
       } catch (fallbackError) {
         return { available: false, visible: false, evidence: 'individual-post-read-failed',
@@ -788,13 +789,13 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readProfileRecentPosts() {
-    if (typeof readClient.getAgentProfile !== 'function' ||
-        typeof readClient.getPosts !== 'function') {
+    if (typeof readbackClient.getAgentProfile !== 'function' ||
+        typeof readbackClient.getPosts !== 'function') {
       return { available: false, posts: null, evidence: 'public-profile-read-capabilities-incomplete' };
     }
     const [response, listResponse] = await Promise.all([
-      readClient.getAgentProfile(expectedAgent),
-      readClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 })
+      readbackClient.getAgentProfile(expectedAgent),
+      readbackClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 })
     ]);
     const root = rootData(response);
     const profileAgent = object(root?.agent) ?? object(root?.profile) ?? root;
@@ -808,9 +809,9 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     let renderedProfile = null;
-    if (typeof readClient.getPublicAgentProfilePage === 'function') {
+    if (typeof readbackClient.getPublicAgentProfilePage === 'function') {
       try {
-        const page = await readClient.getPublicAgentProfilePage(expectedAgent);
+        const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
         if (candidate.available) renderedProfile = candidate;
       } catch {
@@ -1004,7 +1005,7 @@ export function createMoltbookHeartbeatPlatform({
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
-    if (typeof readClient.getPostComments !== 'function') {
+    if (typeof readbackClient.getPostComments !== 'function') {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'individual-public-comment-read-not-supported' };
     }
 
@@ -1013,14 +1014,14 @@ export function createMoltbookHeartbeatPlatform({
     let primaryReadbackError = null;
     let publicReadbackError = null;
     try {
-      response = await readClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
+      response = await readbackClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
     } catch (error) {
       primaryReadbackError = error;
     }
     let rows = rowsOf(response, 'comments');
-    if ((!rows || rows.length === 0) && typeof readClient.getPublicPostComments === 'function') {
+    if ((!rows || rows.length === 0) && typeof readbackClient.getPublicPostComments === 'function') {
       try {
-        response = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        response = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
         rows = rowsOf(response, 'comments');
         readbackSource = 'public-thread-comments-fallback';
       } catch (error) {
@@ -1058,9 +1059,9 @@ export function createMoltbookHeartbeatPlatform({
     });
     let matches = matchesFor(rows);
     if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
-        typeof readClient.getPublicPostComments === 'function') {
+        typeof readbackClient.getPublicPostComments === 'function') {
       try {
-        const publicResponse = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        const publicResponse = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
         const publicRows = rowsOf(publicResponse, 'comments');
         if (publicRows) {
           rows = publicRows;

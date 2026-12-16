@@ -144,7 +144,7 @@ function concreteTokens(text) {
   return [...tokenSet(text)].filter(word => !STOP_WORDS.has(word) && word.length >= 4);
 }
 
-const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe').split(' '));
+const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe post slot ingredient write original seed ordinary comment actual discussion useful point reply first join only rusty thread respond real').split(' '));
 
 function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   const candidateTokens = [...new Set([

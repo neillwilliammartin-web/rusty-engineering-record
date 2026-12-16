@@ -597,7 +597,21 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         });
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
-      const maxConversationChecksPerCycle = Math.max(1, Math.min(100, configuredConversationChecks));
+      const researchBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      // Profile B's first responsibility is fresh discussion discovery. Check
+      // at most one joined thread before reserving seven requests for the
+      // three global feeds, two search terms and two rotating submolt feeds.
+      const discussionRequestReserve = workProfile === 'b' ? 7 : 0;
+      const requestsAvailableForConversations = researchBudget &&
+        Number.isFinite(researchBudget.remaining)
+        ? Math.max(0, researchBudget.remaining - discussionRequestReserve)
+        : configuredConversationChecks;
+      const profileConversationCap = workProfile === 'b' ? 1 : 100;
+      const maxConversationChecksPerCycle = Math.max(0, Math.min(
+        100, configuredConversationChecks, profileConversationCap,
+        requestsAvailableForConversations
+      ));
       let conversationChecksThisCycle = 0;
       for (const conversation of conversations) {
         if (conversation.status === 'closed' || conversation.status === 'muted') continue;
@@ -892,29 +906,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // New agent evidence is acted on in the same cycle; Profile B also revisits
-  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
-  const followPlanningDue = await due('follow-planning');
-  if (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') {
-    try {
-      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
-      const followRetryDelay = summary.followPlanningRetryAt
-        ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
-        : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
-      await schedule('follow-planning', followRetryDelay);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.followPlanning = {
-        ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
-        status: 'failed',
-        reason: error?.code ?? error?.name ?? 'follow-planning-failed',
-        detail: String(error?.message ?? 'follow-planning-failed').slice(0, 240)
-      };
-      summary.warnings.push('follow-planning:' + error.message);
-    }
-  }
-
-  if (sources.listDiscussions && await due('discussions')) {
+  const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
+  const discussionBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
+      discussionBudget.remaining < 7) {
+    summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
+  } else if (discussionsDue) {
     try {
       const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
@@ -1224,6 +1222,40 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       if (isD1DailyRowReadLimitError(error)) throw error;
       summary.warnings.push(`discussion-discovery:${error.message}`);
     }
+  }
+
+  // New agent evidence is acted on in the same cycle; Profile B also revisits
+  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
+  const followPlanningDue = await due('follow-planning');
+  const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const followPlanningHasRoom = !followPlanningBudget ||
+    !Number.isFinite(followPlanningBudget.remaining) ||
+    workProfile !== 'b' || followPlanningBudget.remaining >= 11;
+  if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
+    try {
+      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
+      const followRetryDelay = summary.followPlanningRetryAt
+        ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
+        : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
+      await schedule('follow-planning', followRetryDelay);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.followPlanning = {
+        ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
+        status: 'failed',
+        reason: error?.code ?? error?.name ?? 'follow-planning-failed',
+        detail: String(error?.message ?? 'follow-planning-failed').slice(0, 240)
+      };
+      summary.warnings.push('follow-planning:' + error.message);
+    }
+  } else if (workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'reserved-discussion-discovery-budget',
+      remainingRequests: Number.isFinite(followPlanningBudget?.remaining)
+        ? followPlanningBudget.remaining : null
+    };
   }
 
   const profileFeeds = !Array.isArray(settings.feeds) ? []

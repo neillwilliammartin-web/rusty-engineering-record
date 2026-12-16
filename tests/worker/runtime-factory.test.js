@@ -10,6 +10,13 @@ import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
+function createTestRuntime(env, options = {}) {
+  // Most runtime-factory tests exercise wiring, persistence and accounting,
+  // not editorial scoring. Production release explicitly enables the gate;
+  // quality-specific tests opt in below with enforceEditorialScore: true.
+  return createRustyWorkerRuntime(env, { enforceEditorialScore: false, ...options });
+}
+
 function createD1() {
   const database = new DatabaseSync(':memory:');
   for (const file of [
@@ -46,9 +53,9 @@ function env(overrides = {}) {
 }
 
 test('public-action availability does not make a comment mandatory for heartbeat completion', () => {
-  const live = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
+  const live = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
   assert.equal(live.ports.platform.submit instanceof Function, true);
-  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
+  const disabled = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
   assert.equal(disabled.ports.platform.submit instanceof Function, true);
   assert.equal(disabled.ports.communityActions, undefined);
   assert.equal(Object.hasOwn(live.ports, 'commentRequirementEnabled'), false);
@@ -82,7 +89,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
-  assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
+  assert.throws(() => createTestRuntime({}), /D1 binding DB is required/);
 });
 
 test('notification editorial-score feedback matches the 8/10 threshold', () => {
@@ -93,15 +100,15 @@ test('notification editorial-score feedback matches the 8/10 threshold', () => {
 });
 
 test('runtime builder requires the Moltbook key and account identity', () => {
-  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_API_KEY: '' })), /MOLTBOOK_API_KEY is required/);
-  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_NAME: '' })), /MOLTBOOK_AGENT_NAME is required/);
-  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_ID: '' })), /MOLTBOOK_AGENT_ID is required/);
-  assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_DEFAULT_SUBMOLT: '' })), /MOLTBOOK_DEFAULT_SUBMOLT is required/);
+  assert.throws(() => createTestRuntime(env({ MOLTBOOK_API_KEY: '' })), /MOLTBOOK_API_KEY is required/);
+  assert.throws(() => createTestRuntime(env({ MOLTBOOK_AGENT_NAME: '' })), /MOLTBOOK_AGENT_NAME is required/);
+  assert.throws(() => createTestRuntime(env({ MOLTBOOK_AGENT_ID: '' })), /MOLTBOOK_AGENT_ID is required/);
+  assert.throws(() => createTestRuntime(env({ MOLTBOOK_DEFAULT_SUBMOLT: '' })), /MOLTBOOK_DEFAULT_SUBMOLT is required/);
 });
 
 test('production runtime research adapter forwards the shared public-action throttle state', async () => {
   const calls = [];
-  const runtime = createRustyWorkerRuntime(env(), {
+  const runtime = createTestRuntime(env(), {
     researchCycle: async input => {
       calls.push(input);
       return { warnings: [], votesAttempted: 0 };
@@ -127,7 +134,7 @@ test('production runtime research adapter forwards the shared public-action thro
 
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
   let requests = 0;
-  const runtime = createRustyWorkerRuntime(env(), {
+  const runtime = createTestRuntime(env(), {
     fetchImpl: async () => { requests += 1; throw new Error('network must not be called during construction'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
@@ -168,7 +175,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
 
 test('community writing lanes share one capped pool without borrowing notification or verification reserves', async () => {
   const now = '2026-12-15T08:17:00.000Z';
-  const runtime = createRustyWorkerRuntime(env(), { clock: { now: () => now } });
+  const runtime = createTestRuntime(env(), { clock: { now: () => now } });
 
   // Reproduce a specialist-priced day where community work has used most of its
   // shared pool and a conversation return settles above its reservation.
@@ -211,14 +218,14 @@ test('community writing lanes share one capped pool without borrowing notificati
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
-  const blocked = createRustyWorkerRuntime(env(), { fetchImpl: async () => { throw new Error('must not send'); } });
+  const blocked = createTestRuntime(env(), { fetchImpl: async () => { throw new Error('must not send'); } });
   assert.equal(blocked.ports.communityActions ?? null, null);
   assert.equal(blocked.publicWritesEnabled, false);
   await assert.rejects(blocked.ports.platform.submit({}), error =>
     error.code === 'PUBLIC_ACTIONS_DISABLED' && error.notSent === true
   );
 
-  const enabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+  const enabled = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
     fetchImpl: async () => { throw new Error('not called just by constructing the runtime'); }
   });
   assert.equal(enabled.publicWritesEnabled, true);
@@ -249,7 +256,7 @@ test('notification reply repair translates editorial rejection reasons into acti
 
 test('runtime connects live Moltbook discovery and guarded default RSS research without fetching at build time', () => {
   let requests = 0;
-  const runtime = createRustyWorkerRuntime(env(), {
+  const runtime = createTestRuntime(env(), {
     fetchImpl: async () => { requests += 1; throw new Error('network must not be called during construction'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
@@ -277,12 +284,12 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
 
 test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comments', async () => {
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
     const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
-    return { response: isPost ? "The kettle now chairs calendar meetings, but its only policy is tea breaks." : "That stale note is doing laps, mate, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
+    return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
+  } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
   assert.equal(typeof runtime.writing.draftComment, 'function');
@@ -296,18 +303,18 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     publishedAt: '2026-12-08T01:55:00.000Z', createdAt: '2026-12-08T02:00:00.000Z', status: 'new'
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
-  assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
-  assert.equal(drafted.neurons, 18.5);
+  assert.equal(drafted.accepted, true, JSON.stringify({ reason: drafted.reason, diagnostics: drafted.draftDiagnostics ?? drafted.editorialReview ?? drafted.reservationDiagnostics }));
+  assert.equal(drafted.text, 'The inbox appointed itself judge, but who checked the latest reply before trusting it?');
+  assert.equal(drafted.neurons, 18.5, JSON.stringify({ firstAttemptDiagnostics: drafted.firstAttemptDiagnostics, draftDiagnostics: drafted.draftDiagnostics, editorialReview: drafted.editorialReview, repairAttempts: drafted.repairAttempts }));
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
   assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
-  const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
+  const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
   assert.equal(postDraft.accepted, true);
-  assert.equal(postDraft.neurons, 18.5);
-  assert.equal(aiCalls.length, 2);
-  for (const call of aiCalls) {
+  assert.equal(postDraft.neurons, 37, 'scheduled-post drafting includes its own inference and independent editorial critic');
+  assert.equal(aiCalls.length, 3, 'one comment inference, one post inference and one independent post critic');
+  for (const call of aiCalls.slice(0, 2)) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
     assert.match(prompt, /Fresh RSS marker for every common writing route/u);
     assert.match(prompt, /comedian-technique|comedy-technique/u);
@@ -318,9 +325,15 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(postPrompt, /Choose one fresh comic mechanism and land a fair, dry payoff tied to the premise/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
+  const postOutcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(item => item.contentType === 'post');
+  assert.equal(postOutcome.editorialScoreEnforced, true);
+  assert.equal(postOutcome.editorialScorePassed, true);
+  assert.ok(postOutcome.editorialTotal >= 8);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
-  assert.equal(usage.calls, 2);
-  assert.equal(usage.measured, 37);
+  assert.equal(usage.calls, 3, 'comment, post and independent editorial critic are all accounted');
+  assert.equal(usage.measured, 55.5);
 });
 
 
@@ -331,7 +344,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
     'Why has the office kettle been promoted to chief fire marshal before anyone checks the wiring?'
   ];
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return { response: outputs.shift(), usage: { neurons: 12 } };
@@ -369,7 +382,7 @@ test('runtime persists post-repair lessons outside the legacy notification allow
 });
 
 test('runtime persists a safe provider failure category without storing the raw provider message', async () => {
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run() {
       throw Object.assign(new Error('private provider trace must not be persisted'), { status: 503 });
     } }
@@ -413,7 +426,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'Why does the team trust an old permission list without checking who still needs access?'
   ];
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return { response: outputs.shift(), usage: { neurons: 12 } };
@@ -567,7 +580,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
 test('live community writer keeps first drafts at 256 tokens and uses one reserved 512-token repair', async () => {
   const aiCalls = [];
   let attempt = 0;
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return attempt++ === 0
       ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
@@ -595,7 +608,7 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
 
 test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     assert.equal(model, '@cf/openai/gpt-oss-20b');
     assert.ok(Array.isArray(input.messages));
     return {
@@ -620,7 +633,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
   const aiCalls = [];
   const fetchCalls = [];
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
@@ -675,7 +688,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     } }), { status: 200, headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fake read: ${value}`);
   };
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     const callIndex = aiCalls.length;
     aiCalls.push({ model, input });
     const scout = [
@@ -747,7 +760,7 @@ test('runtime wires due conversation returns through live thread reads and the N
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     const response = makePremiseAlignedPost(input);
     aiCalls.push({ model, input, response });
     return { response, usage: { neurons: 23 } };
@@ -849,7 +862,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 test('scheduled-post technical retries align to the next official heartbeat after a late Worker start', async () => {
   const now = '2026-12-08T09:15:30.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     const error = new Error('temporary Workers AI provider failure');
     error.code = 'AI_PROVIDER_BUSY';
@@ -912,7 +925,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: h.clock
   };
-  const runtimeBeforeReset = createRustyWorkerRuntime(env({ DB: db, AI, RUSTY_ISOLATED_NO_NETWORK: 'true' }), options);
+  const runtimeBeforeReset = createTestRuntime(env({ DB: db, AI, RUSTY_ISOLATED_NO_NETWORK: 'true' }), options);
   const slot = createDailyPostSlots('2026-12-08')[0];
   const job = createJob({
     id: 'post-retry-after-reset',
@@ -962,7 +975,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-09T00:15:01.000Z');
-  const runtimeAfterReset = createRustyWorkerRuntime(env({ DB: db, AI }), options);
+  const runtimeAfterReset = createTestRuntime(env({ DB: db, AI }), options);
   const recoveredJob = await runtimeAfterReset.repository.getJob(job.id);
   assert.equal(recoveredJob.state, 'deferred');
   assert.equal(recoveredJob.idempotencyKey, job.idempotencyKey);
@@ -997,7 +1010,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   assert.equal(afterResetState.postCountByUtcDate['2026-12-09'], 1,
     'the recovered post consumes the new UTC day five-post allowance');
 
-  const runtimeAfterRestart = createRustyWorkerRuntime(env({ DB: db, AI }), options);
+  const runtimeAfterRestart = createTestRuntime(env({ DB: db, AI }), options);
   const recoveredAfterRestart = await runtimeAfterRestart.repository.getJob(job.id);
   assert.equal(recoveredAfterRestart.state, 'completed');
   assert.equal(recoveredAfterRestart.idempotencyKey, job.idempotencyKey);
@@ -1026,7 +1039,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
 test('new discussion drafts reserve and measure AI Neurons before a first-comment job is queued', async () => {
   const now = '2026-12-08T04:00:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A lasting memory needs the latest thread change, mate; saving only the first post is yesterday’s kettle.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
@@ -1074,7 +1087,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
 test('notification reply writing uses the shared current research and Rusty creative context', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return {
@@ -1143,7 +1156,7 @@ test('notification reply writing uses the shared current research and Rusty crea
 test('notification reply prompts use comment lessons and exclude post-only feedback', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return {
@@ -1201,7 +1214,7 @@ test('notification reply prompts use comment lessons and exclude post-only feedb
 
 test('notification writer preserves the real reason when a generated draft is incomplete', async () => {
   const now = '2026-12-08T12:05:00.000Z';
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run() {
       return { response: 'That sounds like', usage: { neurons: 23 } };
     } }
@@ -1242,7 +1255,7 @@ test('notification writer preserves the real reason when a generated draft is in
 test('notification output-limit repair gets a larger token budget and can save a complete reply', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       if (aiCalls.length === 1) {
@@ -1314,7 +1327,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
     runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
   };
-  const firstRuntime = createRustyWorkerRuntime(env({ DB: db, AI: ai }), {
+  const firstRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
   });
   attachOfflinePorts(firstRuntime);
@@ -1331,7 +1344,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   // A fresh runtime instance uses the same persisted D1 state, just like a
   // stateless Worker starting on the next natural Cron wake.
   currentTime = '2026-12-09T09:15:00.000Z';
-  const restartedRuntime = createRustyWorkerRuntime(env({ DB: db, AI: ai }), {
+  const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
   });
   attachOfflinePorts(restartedRuntime);
@@ -1357,7 +1370,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
 
 test('isolated no-network mode blocks every runtime outbound reader before fetch is reached', async () => {
   let injectedFetchCalls = 0;
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
     RUSTY_ISOLATED_NO_NETWORK: 'true'
   }), {
@@ -1382,7 +1395,7 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
 });
 
 test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
-  const runtime = createRustyWorkerRuntime(env(), {
+  const runtime = createTestRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
@@ -1429,7 +1442,7 @@ test('two private research recommendations cannot consume the reserved capacity 
 test('runtime latches Workers AI quota exhaustion without globally pausing read-only work', async () => {
   let aiCalls = 0;
   const clock = { now: () => '2026-12-12T12:00:00.000Z' };
-  const runtime = createRustyWorkerRuntime(env({
+  const runtime = createTestRuntime(env({
     AI: { async run() {
       aiCalls += 1;
       return { status: 'error', error: { code: 4006 } };
@@ -1483,7 +1496,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
       '2026-12-13', 'settled', now, now
     ).run();
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return {
       response: "Blimey, trusting a vendor's graph blindly is like handing the pub landlord your house keys; what would you verify first?",
@@ -1565,7 +1578,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
         '2026-12-08', 'settled', now, now
       ).run();
   }
-  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
@@ -1594,7 +1607,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
 test('a due 12:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
   const now = '2026-12-15T12:20:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
@@ -1653,7 +1666,7 @@ test('a due 12:00 scheduled post held after a pre-text provider error is recover
 test('a due 09:00 scheduled post held after a pre-text provider error is recovered once with its original idempotency key', async () => {
   const now = '2026-12-15T09:20:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
@@ -1712,7 +1725,7 @@ test('a due 09:00 scheduled post held after a pre-text provider error is recover
 test('a missed previous-London-day post with no draft or public intent is recovered once on the new day', async () => {
   const now = '2026-12-16T00:15:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
@@ -1773,7 +1786,7 @@ test('a missed previous-London-day post with no draft or public intent is recove
 test('a held scheduled post can receive one additional safe recovery within six hours', async () => {
   const now = '2026-12-15T12:50:00.000Z';
   const aiCalls = [];
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: makePremiseAlignedPost(input), usage: { neurons: 23 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });

@@ -36,7 +36,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-few-words': 'Write at least four complete words.',
   'line-break': 'Write a single clean paragraph without line breaks.',
   'sentence-count-out-of-range': 'Write exactly one complete sentence.',
-  'too-many-words': 'Keep the reply to no more than 25 words.',
+  'too-many-words': 'Keep the reply to 8–20 words in exactly one complete sentence.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
@@ -222,7 +222,7 @@ export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
-  enforceEditorialScore = false,
+  enforceEditorialScore = true,
   researchCycle = runAutonomousResearchCycle
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
@@ -236,12 +236,16 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
-  // Workers Free permits 50 external subrequests per invocation. Keep separate
-  // hard budgets so research cannot consume the allowance reserved for public
-  // actions, and read retries cannot starve the scheduled writer.
-  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 20, name: 'core-reads' });
-  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 17, name: 'research' });
+  // Workers Free permits 50 external subrequests per invocation. Split the
+  // 48-request working allowance into explicit lanes: core/profile reads (6),
+  // notifications (12), research (13), public writes/challenge submission (11),
+  // and authoritative public readback (6). The remaining two are headroom.
+  // No read lane can consume the requests reserved for confirming a public write.
+  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
+  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
+  const researchFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 13, name: 'research' });
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
+  const readbackFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 7, name: 'authoritative-readback' });
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -253,20 +257,34 @@ export function createRustyWorkerRuntime(env, {
 
   const readClient = createMoltbookReadClient({
     apiKey, fetchImpl: coreReadFetch,
-    // Isolated no-network proofs must fail immediately rather than spend the
-    // production GET retry budget against a deliberately blocked fetch.
-    connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 3
+    // Core profile reads get one transient retry, but cannot consume the
+    // separately reserved public-readback or notification pools.
+    connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 1
+  });
+  const notificationReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: notificationFetch,
+    // Notification pages are resumable; fail fast and continue next wake
+    // rather than spending several subrequests retrying one page.
+    connectionRetries: 0
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchFetch,
-    connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 2
+    // Research discovery is resumable too. One failed source must not consume
+    // the requests reserved for the remaining independent discovery sources.
+    connectionRetries: 0
+  });
+  const readbackClient = createMoltbookReadClient({
+    apiKey, fetchImpl: readbackFetch,
+    // Readback is read-only and will retry on a later wake if unavailable.
+    connectionRetries: 0
   });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
-    apiKey, agentName, agentId, defaultSubmolt, readClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
+    apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient,
+    fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const platform = Object.freeze({
@@ -281,7 +299,7 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
     : null;
 
   const researchInterests = Object.freeze([
@@ -896,6 +914,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         successfulExamples: creativeContext.successfulReplyExamples,
         recentHistory: (creativeContext.recentHistory ?? []).slice(0, 40),
         instruction: [
+          'Write exactly one complete sentence of 8–20 words. Answer this exact comment directly with one useful observation, reason or fair question; no greeting, setup or meta-commentary.',
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
         ].filter(Boolean).join(' '),
@@ -931,7 +950,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // inference and settle from usage.neurons; missing usage is charged at the
   // full reservation. Without AI, replies remain safely held.
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({
-    readClient,
+    readClient: notificationReadClient,
     repository: runtime.repository,
     agentName,
     agentId,
@@ -939,7 +958,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     clock,
     // Process a small rotating batch. The persistent cursor carries the rest
     // of a large inbox into later scheduled wakes without repeating replies.
-    maxPosts: 5,
+    maxPosts: 3,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block

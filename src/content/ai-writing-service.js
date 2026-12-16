@@ -1527,7 +1527,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.05 : 0.08;
-    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
+    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
     // Context wrappers can carry creative history and research that are already
     // supplied separately in the writing brief. Keep only the actual task
     // context so an older opening cannot override the newest accepted history.
@@ -1706,7 +1706,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
           : [])
       : [];
-    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts, sourceContext: `${cleanSubject} ${cleanSource}` });
+    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts, sourceContext: `${cleanSubject} ${cleanContext} ${cleanSource}` });
     // Credentials always take precedence over task-specific diagnostics.
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
@@ -1751,7 +1751,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     let editorialReview = null;
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
+      editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: `${cleanSubject} ${cleanContext}`, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
       if (!editorialReview.passed) {
         // A score of 1 is valid but below target; name that category so the repair knows exactly what to strengthen.
         const editorialReasons = buildEditorialLessonReasons(editorialReview);

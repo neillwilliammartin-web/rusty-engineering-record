@@ -1902,7 +1902,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_completion_tokens, 512);
   assert.equal(captured.input.max_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
-  assert.equal(captured.input.reasoning_effort, undefined);
+  assert.equal(captured.input.reasoning_effort, 'low',
+    'GPT-OSS must keep hidden reasoning from consuming the short structured-answer allowance');
   assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
   assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
@@ -1926,6 +1927,11 @@ test('challenge solver uses one accounted Gemma fallback after a transient GPT-O
   assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
+  assert.equal(calls[0].input.max_completion_tokens, 512);
+  assert.equal(calls[0].input.max_tokens, undefined);
+  assert.equal(calls[1].input.max_tokens, 512,
+    'Gemma must receive its supported output-limit field rather than silently using its 384-token default');
+  assert.equal(calls[1].input.max_completion_tokens, undefined);
   assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
@@ -3343,4 +3349,35 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
   assert.match(prompt, /No wrappers, error keys or prose/u);
   assert.equal(result.operandA, 50);
   assert.equal(result.operandB, 25);
+});
+
+test('deterministic source parser verifies the exact live force-multiplied-by-four challenge without model calls', async () => {
+  const challengeText = String.raw`A] lOoObSsTtEeR] cLlAaWw FfOoRrCcEe Is] tW/eNnTtYy fIiVVe] nEu-WwTtOoNs ^*^ fOoRrCe\\ mUlTiPlIiEeD] bY] fOoUr, wHaT] iIs] tHe] tOoTaLl? ~lOo.bSsTtEr hUh um`;
+  const solver = createWorkersAiChallengeSolver(null);
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-16T16:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'deterministic-force-proof' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_deterministic_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-16T17:00:00.000Z'
+    } }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_deterministic_force',
+    answer: '100.00'
+  }]);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.responseDiagnostics?.solverMethod === 'deterministic-source-parser'));
 });
