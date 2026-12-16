@@ -559,6 +559,9 @@ test('network failure is treated as unknown and the API key is not included in e
     sourceId: 'slot', payload: { text: 'Unclear result.' }
   }), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.transportErrorName, 'error');
+    assert.equal(error.transportErrorMessageClass, 'network-failure');
+    assert.match(error.transportErrorFingerprint, /^[0-9a-f]{8}$/u);
     assert.equal(error.message.includes('secret-key'), false);
     return true;
   });
