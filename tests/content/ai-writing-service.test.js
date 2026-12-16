@@ -850,6 +850,9 @@ test('ordinary community comments preserve enough of the discussion context for 
   const userData = JSON.parse(request.messages[1].content);
   assert.ok(userData.discussionContext.length > 120);
   assert.ok(userData.discussionContext.includes('blocked filter'));
+  assert.match(request.messages[0].content, /one fresh, thread-specific mechanism the editorial gate recognises/i);
+  assert.match(request.messages[0].content, /clear grounded stance or useful challenge without forcing humour/i);
+  assert.match(request.messages[0].content, /Avoid catchword-only punchlines/i);
 });
 
 test('comment drafts reject essay-length replies instead of publishing them', async () => {
@@ -883,6 +886,8 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /one fresh, thread-specific mechanism the editorial gate recognises/i);
+  assert.match(requests[0].messages[0].content, /personify a concrete object with a bureaucratic action/i);
   assert.match(requests[1].messages[0].content, /Repair once; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
