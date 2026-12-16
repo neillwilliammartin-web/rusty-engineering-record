@@ -626,7 +626,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 3_280,
     'initial-discussion-comment': 2_500,
     'notification-reply': 1_800,
-    'research-recommendation': 2_048
+    'research-recommendation': 1_024
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
@@ -635,7 +635,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'conversation-follow-up': 256,
     'initial-discussion-comment': 256,
     'notification-reply': 256,
-    'research-recommendation': 400
+    'research-recommendation': 256
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
