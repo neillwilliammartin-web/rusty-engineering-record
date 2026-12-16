@@ -11,7 +11,7 @@ import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
@@ -39,10 +39,15 @@ export function postDraftQaInstruction(feedback) {
 }
 
 function postRepairAccounting(job, generated) {
-  const priorRepairs = Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0;
-  const currentRepairs = Number(generated?.repairAttempts ?? 0) > 0 ? 1 : 0;
+  const limit = EDITORIAL_SCORE_RULES.rewriteLimit;
+  const boundedCount = value => {
+    const count = Number(value ?? 0);
+    return Number.isFinite(count) ? Math.max(0, Math.min(limit, Math.trunc(count))) : 0;
+  };
+  const priorRepairs = boundedCount(job.payload?.postDraftAttemptCount);
+  const currentRepairs = boundedCount(generated?.repairAttempts);
   return {
-    repairsUsed: Math.min(1, priorRepairs + currentRepairs),
+    repairsUsed: Math.min(limit, priorRepairs + currentRepairs),
     draftAttemptCount: 1 + priorRepairs + currentRepairs
   };
 }
@@ -1457,7 +1462,7 @@ export async function runHeartbeat(input, ports) {
           maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
-          repairAttempt: Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0,
+          repairAttempt: Math.max(0, Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))),
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
@@ -1560,7 +1565,7 @@ export async function runHeartbeat(input, ports) {
             responseDiagnostics, editorialReview: generated?.editorialReview
           });
         }
-        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < 1) {
+        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < EDITORIAL_SCORE_RULES.rewriteLimit) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
