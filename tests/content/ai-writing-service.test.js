@@ -1826,7 +1826,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /land a clear thread-specific comic turn/i);
   assert.match(prompt, /When humour fits, land a clear thread-specific comic turn/i);
-  assert.match(prompt, /on serious topics, do not force humour/i);
+  assert.match(prompt, /never force it on serious topics/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
