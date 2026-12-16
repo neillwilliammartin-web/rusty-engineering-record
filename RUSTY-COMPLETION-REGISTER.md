@@ -869,3 +869,36 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - No writing threshold, challenge verification, public-readback requirement, action cap or resource safeguard was weakened. Gemma 4 26B remains selected. No paid service, manual heartbeat, AI replay, challenge replay or public test action was used.
 - **Follow-up:** first natural post-v209 heartbeat must confirm whether provider and Moltbook read failures now expose a specific cause. The 00:45 pre-release heartbeat had two quality rejections (6/10 and 7/10) and repeated read/provider errors; these are not to be hidden by changing the acceptance threshold.
 - **99% reliability target:** track each department separately with numerator, denominator and time window. Do not claim a live 99% SLO until each department has at least 100 eligible outcomes; safe holds are reported separately. Targets and measurement definitions are in the Operations Manual.
+
+## 2026-12-16 23:15 UTC — heartbeat findings and consolidated reliability candidate
+
+- Natural production heartbeat: `rusty-online-20261216231500000`, 23:15:47–23:16:59 UTC. Result: FAIL / completed with holds.
+- The heartbeat attempted one new discussion reply. Moltbook accepted the submission, but authoritative readback hit the Worker subrequest ceiling. The action remains held and must not be resent until public visibility is established.
+- A prior uncertain reply was also being reconciled in the same heartbeat. That recovery work could consume the same seven-request readback lane needed to confirm a fresh public action. This was the confirmed root cause behind the readback starvation.
+- Notification synchronisation checked two pages, saw eight notifications, checked six posts and 237 comments, and retained eleven pending items. One comment read hit the hard Worker budget. The current page and post cursor were retained for continuation.
+- Profile A completed and discovered five discussions; three initial threads were checked and two draft attempts were rejected by the existing editorial gate. No quality or challenge threshold was weakened.
+- Public profile readback was available (20 posts, 10 recent comments); four of the ten listed comments carried verified status.
+
+### Consolidated candidate: PR #578
+
+Branch: `rusty-protected-research-and-cursor-20261216`
+Head at this entry: `597089ebbc8a090a4ec4dc2d6ecf14dcb50e59b2`
+PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/578
+
+Included changes:
+- Seven-request Profile B discussion discovery is isolated from five-request optional research.
+- The discovery scheduler reads the dedicated discovery-pool snapshot.
+- Notification comment reads preflight their own request lane and defer safely when it is exhausted.
+- Inbox-page and post-scan cursors are committed together through one atomic D1 batch.
+- Immediate public readback has seven protected requests; held-action reconciliation has a separate two-request pool. One Worker request remains as headroom.
+- Hard Worker budget exhaustion stops the readback fallback chain. Transient public GET recovery remains separately tested; authenticated credentials are never forwarded to an unapproved host.
+- Reused action reservations use the recovery-only readback pool. Fresh public actions retain the immediate confirmation pool.
+
+Validation at head `597089ebbc8a090a4ec4dc2d6ecf14dcb50e59b2`:
+- Exact-source full offline suite: passed.
+- Fast targeted PR feedback: passed.
+- Offline verification regression checks: passed.
+- Reproducible production build and exact prebuilt upload dry-run: passed.
+- Isolated build and isolated D1/KV runtime dry-runs: passed.
+
+Production has not been changed. Promotion remains blocked until a fresh account-wide D1 reserve check passes after the UTC allowance reset.
