@@ -70,9 +70,10 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
 const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
-// Keep the default assignment unchanged until the specialist benchmark has
-// proved which model wins each task. The routing and budget code below already
-// supports independent choices without silently under-reserving any lane.
+// Choose models by measured task performance, not lowest price. Keep the
+// current assignment unchanged until real public outcomes and natural challenge
+// results prove which specialist wins each task. The budget below prices every
+// first-draft and repair lane separately, so no model switch can under-reserve it.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   scheduledPosts: AI_BUDGET_MODEL,
   scheduledPostRepairs: AI_BUDGET_MODEL,
