@@ -454,7 +454,7 @@ function fitCompactWritingBrief(value, maxChars, {
     ).filter(item => item.premise || item.category) : [],
     recentHistory: Array.isArray(source.recentHistory) ? selectRecentWritingHistory(source.recentHistory,
       compactHistory ? (maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4) :
-        source.kind === 'comment' ? (maxChars <= 600 ? 2 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
+        source.kind === 'comment' ? (maxChars <= 600 ? 4 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
     ).map(item => ({
       createdAt: briefText(item?.createdAt, 32),
       text: briefText(item?.text, maxChars <= 600 ? 90 : 110),
