@@ -305,3 +305,62 @@ test('uncertain follow with unavailable readback stays held without a false loca
   assert.equal(result.followsSent, 1);
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
+
+
+test('accepted and explicitly verified comment defers only readback, not the comment queue', async () => {
+  const now = '2026-12-16T10:00:00.000Z';
+  const job = createJob({
+    id: 'notification-reply-accepted-readback-pending',
+    idempotencyKey: 'notification-reply-accepted-readback-pending',
+    priority: 3,
+    state: 'queued',
+    reason: 'reply to a notification',
+    kind: 'notification-reply',
+    sourceId: 'thread-verified-1',
+    payload: { text: 'A useful, verified reply.' },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const outcomes = [];
+  const updatedJobs = [];
+  const uncertainReservations = [];
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction({ idempotencyKey }) { return { ok: true, reservation: { idempotencyKey } }; },
+    async markCommunityActionUncertain(key) { uncertainReservations.push(key); return true; },
+    async settleCommunityAction() { throw new Error('readback-pending writes must not be marked publicly visible'); },
+    async releaseCommunityAction() { throw new Error('accepted writes must not be released for resubmission'); }
+  };
+  const communityActions = {
+    async submit() {
+      return {
+        accepted: true,
+        verificationRequired: true,
+        verificationStatus: 'verified',
+        verified: true,
+        result: { data: { comment: { id: 'comment-verified-1' } } }
+      };
+    },
+    async readback() {
+      return { available: false, authoritative: false, visible: false, evidence: 'public-readback-failed' };
+    }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.publicReadback, 'unavailable');
+  assert.deepEqual(result.resolution, {
+    state: 'accepted', retryable: false, reason: 'submission-accepted-and-verified-readback-pending'
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'submission-accepted-and-verified-readback-pending');
+  assert.equal(result.publicWrites, 1);
+  assert.equal(uncertainReservations.length, 1, 'retain the idempotency reservation to prevent a duplicate');
+  assert.equal(outcomes[0].submissionEvidence.verified, true);
+  assert.equal(outcomes[0].publicReadback, 'unavailable');
+  assert.equal(updatedJobs.at(-1).state, 'deferred');
+});
