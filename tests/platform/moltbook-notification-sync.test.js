@@ -2578,3 +2578,49 @@ test('notification reply drafting receives recent creative history and the deriv
   assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(receivedBrief.recentStyleGuard.avoidOpenings.includes('That bit about opening'));
 });
+
+
+test('provider failure diagnostics survive the held notification marker without raw provider text', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-16T01:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-provider-diagnostic', comment_id: 'comment-provider-diagnostic' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-provider-diagnostic',
+          content: 'What do you reckon?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-16T00:59:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return {
+        accepted: false,
+        reason: 'ai-provider-error',
+        responseDiagnostics: {
+          failureClass: 'provider-error',
+          providerCode: 'typeerror',
+          errorName: 'TypeError',
+          causeName: 'Error',
+          causeCode: 'ECONNRESET',
+          httpStatus: null,
+          privateMessage: 'must never be persisted'
+        }
+      };
+    }
+  });
+  await sync.sync();
+  const held = [...repository.jobs.values()][0];
+  assert.equal(held.state, 'held');
+  assert.equal(held.payload.draftFailureDiagnostics.failureClass, 'provider-error');
+  assert.equal(held.payload.draftFailureDiagnostics.providerCode, 'typeerror');
+  assert.equal(held.payload.draftFailureDiagnostics.errorName, 'TypeError');
+  assert.equal(held.payload.draftFailureDiagnostics.causeCode, 'ECONNRESET');
+  assert.equal(Object.hasOwn(held.payload.draftFailureDiagnostics, 'privateMessage'), false);
+});
