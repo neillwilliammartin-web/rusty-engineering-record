@@ -121,3 +121,13 @@
 4. Preserve the four comment-read retry markers and the uncertain notification reply until exact evidence resolves them.
 5. Confirm operation mode remains ONLINE and distinguish internal D1 usage from account-wide AI allowance.
 6. Wait for suitable live examples before claiming editorial or verification improvements are proven.
+
+## 16 December 2026 — latest production release
+
+- **Release branch:** `rusty-production-release-20261211` at `4cacae839150b518961123e0f23f6c805e4b28f8`.
+- **Production:** Worker v211, version `75750997-fad9-40d4-9dfa-8ba4123218e8`, 100% traffic; deployed 01:41:38 UTC. Cron `15,45 * * * *` unchanged.
+- **PR #489:** merged as `98baa527b22cd1fd53e151adfba9f684ec86e6c7`; later exact-release commit `4cacae8` adds half-point personality scoring so 7.5 is a real passing score. The first promotion for 98baa was safely blocked when the release branch advanced; only 4cacae was promoted after its own Source CI and isolated proof passed.
+- **Proof:** Source CI [49694580898](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580898), isolated runtime [49694580802](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694580802), controlled production release [49694891252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49694891252) all passed.
+- **Live changes:** follow/readback reason corrected; following-only feed remains usable if /home fails; safe Gemma provider failure class/model diagnostics; editorial floor 7.5 with 1.5 personality scoring only for developed clear stance; all category floors remain 1.
+- **No migration/usage exception:** 0006–0008 and eleven reviewed indexes verified; account-wide Free reserve passed. No paid spend, overage or quota increase.
+- **99% SLO:** target only, not achieved. Next acceptance is a natural heartbeat with public readback.
