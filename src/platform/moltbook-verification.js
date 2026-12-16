@@ -2380,7 +2380,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // so a valid-but-wrong-shaped first interpretation gets a genuinely
     // independent model rather than the same model repeating itself.
     const parseB = pass % 2 === 0;
-    let activeModel = providerModel || (repairAttempt > 0
+    const correctionPass = repairAttempt > 0 || pass >= 3;
+    let activeModel = providerModel || (correctionPass
       ? (parseB ? model : fallbackModel)
       : (parseB ? fallbackModel : model));
     const alternateModel = activeModel === model ? fallbackModel : model;
