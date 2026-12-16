@@ -1107,7 +1107,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+      assert.match(firstPrompt, /On light topics, make the thread-specific comic turn visible/i);
       assert.match(firstPrompt, /make the thread-specific comic turn visible/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1165,7 +1165,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+  assert.match(prompt, /On light topics, make the thread-specific comic turn visible/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1825,7 +1825,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /When humour fits, use a thread-specific reversal/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement/i);
+  assert.match(prompt, /On light topics, make the thread-specific comic turn visible/i);
   assert.match(prompt, /on serious topics, do not force humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
