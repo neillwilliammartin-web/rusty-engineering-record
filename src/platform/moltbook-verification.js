@@ -1352,23 +1352,21 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  // A plus glyph between two separately named claw forces is vector addition,
-  // not proof that the forces share a direction.
-  if (/and\s*[+＋]/iu.test(String(challengeText ?? '')) &&
-      (source.match(/claw/gu) ?? []).length >= 2) return true;
-  // An OCR-grounded plus/minus between two separate Newton operands still does
-  // not establish whether two claw-force vectors share a direction.
+  // A clearly worded scalar change (for example, "the other claw adds 24 N")
+  // is different from a bare vector sum. Check that wording before interpreting
+  // OCR punctuation attached to "and" as a mathematical plus/minus symbol.
+  const explicitForceChange = operationCueMatches(
+    /(?:gain|gains|gained|increasedby|increaseby|(?:add(?:s|ed|ing)?|ad(?:s|ed|ing)?)|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
+    challengeText
+  );
+  if (explicitForceChange) return false;
   const explicitConjunctionOperator = hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText);
-  if (explicitConjunctionOperator === '+') return true;
-  if (explicitConjunctionOperator === '-') return false;
-  // A verb such as “adds” does not establish that two claw-force vectors
-  // share a direction. Separate force magnitudes remain ambiguous unless the
-  // source explicitly states their common/opposite direction.
+  // A bare arithmetic symbol between two claw-force operands still cannot
+  // establish their vector direction. Keep both plus and minus cases held.
+  if (explicitConjunctionOperator === '+' || explicitConjunctionOperator === '-') return true;
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
-  return !explicitForceChange && !explicitTorque &&
-    (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText) ||
-      (source.match(/newtons?/gu) ?? []).length >= 2);
+  return !explicitTorque && (source.match(/newtons?/gu) ?? []).length >= 2;
 }
 
 function normalizeChallengeSolverOutput(value) {
