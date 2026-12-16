@@ -498,11 +498,7 @@ export function createMoltbookReadClient({
     return { url: profileUrl.href, html };
   }
 
-  return Object.freeze({
-    getBudgetSnapshot() {
-      return typeof fetchImpl.getBudgetSnapshot === 'function'
-        ? fetchImpl.getBudgetSnapshot() : null;
-    },
+  const client = {
     getOwnProfile() {
       return get('/agents/me');
     },
@@ -651,7 +647,17 @@ export function createMoltbookReadClient({
         raw: response
       };
     }
+  };
+  // Internal scheduling metadata is intentionally non-enumerable so the
+  // public read allowlist remains limited to documented Moltbook read routes.
+  Object.defineProperty(client, 'getBudgetSnapshot', {
+    enumerable: false,
+    value() {
+      return typeof fetchImpl.getBudgetSnapshot === 'function'
+        ? fetchImpl.getBudgetSnapshot() : null;
+    }
   });
+  return Object.freeze(client);
 }
 
 export const MOLTBOOK_READ_CAPABILITIES = Object.freeze({
