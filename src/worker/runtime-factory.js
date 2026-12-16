@@ -107,6 +107,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
 ]);
 
 export function calculateAiDailyBudget(modelAssignments = AI_MODEL_ASSIGNMENTS) {
+  if (typeof modelAssignments === 'string' && modelAssignments.trim()) {
+    modelAssignments = Object.fromEntries(
+      Object.keys(AI_MODEL_ASSIGNMENTS).map(lane => [lane, modelAssignments])
+    );
+  }
   if (!modelAssignments || typeof modelAssignments !== 'object' || Array.isArray(modelAssignments)) {
     throw new TypeError('AI model assignments are required');
   }
