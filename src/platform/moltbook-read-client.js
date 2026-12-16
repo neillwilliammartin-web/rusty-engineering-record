@@ -494,24 +494,46 @@ export function createMoltbookReadClient({
       return get('/search', { q, type, limit: boundedInteger(limit, 20, 1, 50, 'limit'), cursor });
     },
     async getFollowingOverview({ limit = 25 } = {}) {
-      const home = await get('/home');
-      const feed = await get('/feed', {
-        filter: 'following',
-        sort: 'new',
-        limit: boundedInteger(limit, 25, 1, 50, 'limit')
-      });
-      const homeSection = home.posts_from_accounts_you_follow ?? {};
+      // These are independent evidence sources. A transient /home failure must
+      // not prevent a healthy following-only /feed response from being used.
+      const [homeResult, feedResult] = await Promise.allSettled([
+        get('/home'),
+        get('/feed', {
+          filter: 'following',
+          sort: 'new',
+          limit: boundedInteger(limit, 25, 1, 50, 'limit')
+        })
+      ]);
+      const homeAvailable = homeResult.status === 'fulfilled';
+      const feedAvailable = feedResult.status === 'fulfilled';
+      const home = homeAvailable ? homeResult.value : null;
+      const feed = feedAvailable ? feedResult.value : null;
+      const homeSection = home?.posts_from_accounts_you_follow ?? {};
       const posts = [
         ...(Array.isArray(homeSection.posts) ? homeSection.posts : []),
-        ...(Array.isArray(feed.posts) ? feed.posts : Array.isArray(feed.data?.posts) ? feed.data.posts : [])
+        ...(Array.isArray(feed?.posts) ? feed.posts : Array.isArray(feed?.data?.posts) ? feed.data.posts : [])
       ];
       const names = [...new Set(posts.map(post => post.author_name ?? post.author?.name).filter(name => typeof name === 'string' && name.trim()))];
       const totalFollowing = Number.isInteger(homeSection.total_following) ? homeSection.total_following : null;
+      const readErrors = {
+        ...(!homeAvailable ? { home: {
+          code: typeof homeResult.reason?.code === 'string' ? homeResult.reason.code : 'READ_FAILED',
+          status: Number.isInteger(homeResult.reason?.status) ? homeResult.reason.status : null
+        } } : {}),
+        ...(!feedAvailable ? { feed: {
+          code: typeof feedResult.reason?.code === 'string' ? feedResult.reason.code : 'READ_FAILED',
+          status: Number.isInteger(feedResult.reason?.status) ? feedResult.reason.status : null
+        } } : {})
+      };
       return {
+        available: homeAvailable || feedAvailable,
+        homeAvailable,
+        feedAvailable,
         totalFollowing,
         observedAgentNames: names,
         complete: false,
-        note: 'Moltbook exposes a following-only feed and a home summary here; neither guarantees a complete list of followed accounts.'
+        readErrors,
+        note: 'Moltbook exposes a following-only feed and a home summary; either may be unavailable, and neither guarantees a complete list of followed accounts.'
       };
     },
     async getPostPerformance(postId) {
