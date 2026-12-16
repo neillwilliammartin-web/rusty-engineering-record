@@ -2417,8 +2417,8 @@ test('rejects a solver that contradicts the explicit and-minus force symbol', as
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer can be considered');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0, 'ambiguous force direction is rejected before model calls');
   assert.equal(submissions, 0, 'the solver proposed addition despite the source-grounded minus symbol');
 });
 
@@ -3133,7 +3133,7 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(submissions, 0);
 });
 
-test('accepts a grounded and-plus symbol between noisy separate force operands', async () => {
+test('quarantines a grounded and-plus symbol between separate force operands without direction evidence', async () => {
   const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
   const interpretation = {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
@@ -3165,15 +3165,14 @@ test('accepts a grounded and-plus symbol between noisy separate force operands',
     challenge_text: challengeText,
     expires_at: '2026-12-16T07:30:00.000Z'
   } } }, { actionId: 'offline-grounded-and-plus-force', kind: 'notification-reply' });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
-  assert.equal(submissions.length, 1);
-  assert.equal(submissions[0].answer, '46.00');
-  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(submissions.length, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
 });
 
-test('accepts a grounded and-minus symbol between noisy separate force operands', async () => {
+test('quarantines a grounded and-minus symbol between separate force operands without direction evidence', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const interpretation = {
     operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
@@ -3205,12 +3204,11 @@ test('accepts a grounded and-minus symbol between noisy separate force operands'
     challenge_text: challengeText,
     expires_at: '2026-12-16T08:00:00.000Z'
   } } }, { actionId: 'offline-grounded-and-minus-force', kind: 'notification-reply' });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes.sort((a, b) => a - b), [1, 2]);
-  assert.equal(submissions.length, 1);
-  assert.equal(submissions[0].answer, '23.00');
-  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(submissions.length, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
 });
 
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
