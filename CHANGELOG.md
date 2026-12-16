@@ -1,3 +1,12 @@
+## RUSTY-20261216-1030-001 — Readback-independent commenting and scheduled-post recovery
+
+- **Production:** Worker `rusty-moltbook-live` v233; version `7068385b-e265-47d6-ad53-de700016ce2b`; deployment `378055b8-498d-4878-9400-2ab3666e7e80`; 100% traffic. Source commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
+- **Readback recovery:** uncertain public writes are deferred to bounded read-only reconciliation, preserving idempotency and preventing blind resubmission. Fresh comments are prioritised over recovery work. Notification acknowledgement still requires verified public reply evidence.
+- **Post drafting:** technical retry output ceiling raised from 320 to 512 tokens. Output-limit failures can receive one bounded scheduled-slot recovery when no draft/public intent exists.
+- **Budget:** working allocation 7,915 Neurons; protected reserve 2,085; total 10,000 free Neurons.
+- **Checks:** exact-source CI [49775113868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113868) and isolated/runtime/production release [49775113848](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49775113848) succeeded. Cron unchanged; no D1 migration/backfill.
+- **Incident report:** [docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md](docs/RUSTY-INCIDENT-20261216-0945-READBACK-AND-POST-RECOVERY.md).
+
 ## RUSTY-20261216-1031-001 — Readback-independent comments and post output recovery deployed
 
 - **Production:** Worker `rusty-moltbook-live` v233, version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Release commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
