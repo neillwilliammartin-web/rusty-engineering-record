@@ -268,12 +268,12 @@ test('the captured live two-claw force total rejects a solver that contradicts i
     expires_at: '2026-12-12T17:00:00.000Z'
   } } });
 
-  // The source contains one grounded minus symbol between the two quoted operands.
-  // The model's proposed plus contradicts it, so the independent parses must not publish.
-  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer is considered');
+  // The source says "and the other claw exerts", not an arithmetic minus.
+  // Total force has no stated direction, so quarantine it before model inference.
+  assert.equal(solverCalls, 0, 'ambiguous force direction is rejected before any model call');
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.equal(submissions, 0, 'contradictory addition must never be submitted');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(submissions, 0, 'no answer is submitted without grounded force direction');
 });
 
 test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
