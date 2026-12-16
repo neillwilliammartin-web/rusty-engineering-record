@@ -658,6 +658,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
         notificationInboxTransportErrorName: notificationInboxReadError?.transportErrorName ?? null,
         notificationInboxTransportErrorCode: notificationInboxReadError?.transportErrorCode ?? null,
+        notificationInboxTransportErrorHint: notificationInboxReadError?.transportErrorHint ?? null,
         reason: notificationInboxReadFailed
           ? (notificationInboxReadError?.message === 'Moltbook notifications response had no valid list.'
             ? 'moltbook-notifications-response-had-no-valid-list'
@@ -962,7 +963,7 @@ export function createMoltbookNotificationSynchronizer({
             try {
               commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
               summary.publicCommentFallbacks += 1;
-              summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
+              summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed (transportHint=${error?.transportErrorHint ?? 'unclassified-transport-error'}); the same public page was recovered without authentication.`);
             } catch (publicError) {
           if (isD1DailyRowReadLimitError(publicError)) throw publicError;
               readError = publicError;
@@ -996,6 +997,7 @@ export function createMoltbookNotificationSynchronizer({
                 readError?.platformHint ? 'platformHint=' + readError.platformHint : null,
                 readError?.transportErrorName ? 'transport=' + readError.transportErrorName : null,
                 readError?.transportErrorCode ? 'transportCode=' + readError.transportErrorCode : null,
+                readError?.transportErrorHint ? 'transportHint=' + readError.transportErrorHint : null,
                 Number.isInteger(readError?.retryAttempts) ? 'retries=' + readError.retryAttempts : null
               ].filter(Boolean).join('; ');
               summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
