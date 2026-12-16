@@ -166,6 +166,8 @@ test('failed AI inference retains safe error-stage diagnostics and charges the r
   assert.equal(result.responseDiagnostics.providerInvoked, true);
   assert.equal(result.responseDiagnostics.providerErrorName, 'typeerror');
   assert.equal(result.responseDiagnostics.providerCauseCode, 'ECONNRESET');
+  assert.equal(result.responseDiagnostics.providerErrorHint, 'timeout');
+  assert.equal(result.responseDiagnostics.providerErrorMessagePresent, true);
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'message'), false);
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
@@ -1186,6 +1188,8 @@ test('AI writer records safe completion metadata without retaining provider outp
     providerErrorName: null,
     providerHttpStatus: null,
     providerCauseCode: null,
+    providerErrorHint: null,
+    providerErrorMessagePresent: false,
     finishReason: 'stop',
     incompleteReason: null,
     status: 'completed',
@@ -1255,6 +1259,8 @@ test('explicit provider error responses are not classified as empty or poor-qual
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'ai-provider-error');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.providerErrorHint, 'upstream-unavailable');
+  assert.equal(result.responseDiagnostics.providerErrorMessagePresent, false);
 });
 
 test('successful response diagnostics retain provider usage metadata but never raw output', async () => {
