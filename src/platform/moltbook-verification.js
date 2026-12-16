@@ -1309,16 +1309,44 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
+  const raw = String(value ?? '');
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
+  const units = [...normalized.matchAll(/newtons?/gu)];
+  if (units.length !== 2) return false;
+  const spans = units.map(match => {
+    const start = offsets[match.index];
+    const last = offsets[match.index + match[0].length - 1];
+    return Number.isInteger(start) && Number.isInteger(last) ? { start, end: last + 1 } : null;
+  });
+  if (spans.some(span => !span) || spans[0].end >= spans[1].start) return false;
+  const hasNumberImmediatelyBeforeUnit = unitStart => {
+    const segment = raw.slice(Math.max(0, unitStart - 60), unitStart);
+    const tokens = segment.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+/gu) ?? [];
+    if (/^\d+(?:\.\d+)?$/u.test(tokens.at(-1) ?? '')) return true;
+    for (let index = Math.max(0, tokens.length - 4); index < tokens.length; index += 1) {
+      const match = numberWordMatch(tokens, index);
+      if (match && !match.ambiguous && index + match.size === tokens.length) return true;
+    }
+    return false;
+  };
+  if (!spans.every(span => hasNumberImmediatelyBeforeUnit(span.start))) return false;
+  const gap = raw.slice(spans[0].end, spans[1].start);
+  const operators = [];
+  if (/(?:^|[^a-z])and\s*[+＋](?=$|[^a-z])/iu.test(gap)) operators.push('+');
+  if (/(?:^|[^a-z])and\s*[-−–—](?=$|[^a-z])/iu.test(gap)) operators.push('-');
+  return operators.length === 1;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  // An arithmetic plus sign between two force magnitudes still does not
-  // establish their physical direction. Only explicit same/opposite direction
-  // evidence (checked above) can make a total-force vector question answerable.
+  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
+  // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
     /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
