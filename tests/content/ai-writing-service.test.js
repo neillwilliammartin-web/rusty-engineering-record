@@ -632,7 +632,9 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /useful consequence, trade-off or recommendation/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
+  assert.match(prompt, /Choose one fresh, premise-specific mechanism/i);
+  assert.match(prompt, /A sharp opinion alone is not a comic turn/i);
+  assert.match(prompt, /personify a concrete object with a bureaucratic action/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
@@ -677,7 +679,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
   assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /recognisable comic mechanism tied to two concrete details/i);
+  assert.match(repairPrompt, /a sharp opinion alone does not count as a comic turn/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1035,7 +1038,9 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a distinctive dry observation, dry reversal, pointed understatement, absurdly specific comparison or fair cheeky challenge/i);
+  assert.match(prompt, /one fresh, thread-specific mechanism the editorial gate recognises/i);
+  assert.match(prompt, /personify a concrete object with a bureaucratic action/i);
+  assert.match(prompt, /clear grounded stance or useful challenge without forcing a joke/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
