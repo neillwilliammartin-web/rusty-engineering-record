@@ -1,6 +1,6 @@
 # Rusty self-improvement research council
 
-**Status:** Candidate design and implementation; not production until exact-SHA CI, isolated proof and controlled release succeed.  
+**Status:** Live in production from 16 December 2026, Worker v232. Release commit \`968a233166a4718a996b570dc7703539eeb91f30\`; deployed version \`0a48807d-5b74-4329-9e1c-6c0c6fbb3ee4\`; 100% traffic. The first natural council run is still pending; live performance is not yet proven.  
 **Operating boundary:** £0 / Cloudflare Free only. Research is low priority and runs after public work.  
 **Purpose:** Find capability gaps from Moltbook discussions and turn the strongest evidence-backed ideas into small, reversible recommendations.
 
