@@ -1344,7 +1344,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' ||
       !question || !normalizeEvidence(question).includes('totalforce')) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  if (hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText)) return false;
+  const explicitConjunctionOperator = hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(challengeText);
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
@@ -1353,8 +1353,9 @@ function isUnanswerableTotalForceDirection(challengeText) {
   );
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
+  const forceUnitMentions = source.match(/(?:newtons?|newotons?|neutons?|neutoons?|neeutons?|nootons?|neowotons?)/gu) ?? [];
   return !explicitForceChange && !explicitTorque &&
-    (source.match(/newtons?/gu) ?? []).length >= 2;
+    (explicitConjunctionOperator || forceUnitMentions.length >= 2);
 }
 
 function normalizeChallengeSolverOutput(value) {
@@ -2868,29 +2869,6 @@ export function createMoltbookVerificationHandler({
         (!sourceHasExplicitOperationCue &&
           attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
           attempts[0].evidence?.question === attempts[1].evidence?.question));
-    // A mixed first-pair result can still prove that a total-force puzzle is
-    // ambiguous: one independent parse identifies missing vector direction,
-    // while the other cannot ground the operation. If both parses agree on
-    // the same source operands, do not spend repair calls trying to force an
-    // answer from incomplete direction evidence.
-    const mixedForceDirectionAmbiguity = !first && !second &&
-      attempts[0]?.operandA === attempts[1]?.operandA &&
-      attempts[0]?.operandB === attempts[1]?.operandB &&
-      attempts[0]?.operator === attempts[1]?.operator &&
-      Boolean(attempts[0]?.evidence?.operandA) &&
-      Boolean(attempts[0]?.evidence?.operandB) &&
-      Boolean(attempts[1]?.evidence?.operandA) &&
-      Boolean(attempts[1]?.evidence?.operandB) &&
-      attempts.slice(0, 2).some(attempt =>
-        (attempt.localCheckFailures ?? []).includes('force-direction-ambiguous'));
-    if (mixedForceDirectionAmbiguity) {
-      return finish({
-        status: 'quarantined',
-        verified: false,
-        decision: 'must-remain-held',
-        reason: 'force-direction-ambiguous'
-      });
-    }
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
