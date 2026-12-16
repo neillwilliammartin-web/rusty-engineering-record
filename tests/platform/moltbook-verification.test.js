@@ -2381,7 +2381,7 @@ test('accepts uniquely wrapped unknown numeric leaves only when the captured spe
   assert.equal(submissions[0].answer, '28.00');
 });
 
-test('uniquely wrapped values do not bypass the ambiguous live force-direction hold', async () => {
+test('rejects a solver that contradicts the explicit and-minus force symbol', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
   const structured = {
     operandA: { parsed_magnitude: '35', unit: 'newtons' },
@@ -2417,10 +2417,9 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(solverCalls, 0, 'ambiguous direction is rejected before wrapped model output is examined');
-  assert.equal(submissions, 0);
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.ok(solverCalls >= 2, 'two independent parses are required before any answer can be considered');
+  assert.equal(submissions, 0, 'the solver proposed addition despite the source-grounded minus symbol');
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
