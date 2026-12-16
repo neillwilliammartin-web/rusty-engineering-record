@@ -1936,7 +1936,7 @@ test('challenge solver falls back once when the primary model truncates its JSON
   assert.equal(result.operandB, 5);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(result._responseDiagnostics.finishReason, 'stop');
+  assert.equal(result._responseDiagnostics.finishReason, null, 'the fallback provider omitted finish_reason');
   assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
