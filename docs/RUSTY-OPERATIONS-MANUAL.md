@@ -907,3 +907,14 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - For uncertain public writes, use readback-only recovery. Do not resubmit until authoritative evidence proves no public action occurred.
 - Notification API page cursor advancement is atomic: complete all posts and comment-page continuations in the current API page before advancing it. Durable reply jobs are processed independently so they do not pin the page cursor. Old expired notifications are closed; eligible v3/v4 writing-policy failures may receive one v5 recovery; uncertain writes remain readback-only.
 - Profile A is scheduled on :15; Profile B on :45. Continue to use natural live heartbeats as proof. Do not use heartbeat replay or AI-backed challenge replay as evidence.
+
+
+## 2026-12-17 — v4 scorer-aligned first-pass discussion writing
+
+- Initial discussion drafts must include an exact detail from the current thread, at least one concrete source word, a first-person stance after the detail, and a useful consequence.
+- For serious or technical threads, the stance must pair with a scorer-recognised edge cue: explicit contrast (but/however/instead/whereas/although/yet/otherwise), a fair why/evidence/unless/except challenge, or a pointed question. A practical “so” consequence alone does not satisfy wit/edge.
+- For light topics, use a visible thread-specific dry comic turn or fair challenge when natural. Cockney expressions are optional and occasional; never force a gag. If no worthwhile safe contribution fits, return [SKIP] instead of publishing filler.
+- Keep the existing 8/10 acceptance floor and the minimum for every editorial category. Do not lower the checker to make drafts pass. The first-pass prompt must agree with the checker; repair guidance and saved feedback must use the same recognised cues.
+- The compact prompt is deliberately short enough to preserve the actual post and latest relevant replies inside the 2,500-character input reservation. Do not expand it with unrelated RSS, research history or generic examples; keep recent-style avoidance as a compact structured guard.
+- The v4 prompt is merged in release-branch commit bf5f1daf127747682ced0a866a785c54ae57c1c9 (PR #668). Exact PR-head first-pass regression, offline verification, fast PR feedback and full source CI passed. The merged release head still requires its own exact-SHA source CI, isolated runtime/network-guard proof, fresh-isolate persistence proof and controlled production release gates.
+- Production remains on Worker v259 at 100% traffic until those gates pass. The prior controlled release was stopped by the account-wide D1 Free-reserve check; never bypass it, consume protected reserves, run broad D1 scans or pay for more capacity. The 00:05 UTC 18 December one-time release automation checks the current merged release head and refuses the older candidate if PR #668 is not included.
