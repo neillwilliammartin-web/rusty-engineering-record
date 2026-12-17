@@ -1091,7 +1091,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
-      : /Respect recentStyleGuard for style patterns only/i);
+      : /Obey recentStyleGuard for style patterns only, never as topic material/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
@@ -1112,13 +1112,13 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /Respect recentStyleGuard for style patterns only/i
+      ? /Obey recentStyleGuard for style patterns only, never as topic material/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-      assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
-      assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
+      assert.match(firstPrompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
+      assert.match(firstPrompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1169,17 +1169,17 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /Obey recentStyleGuard for style patterns only, never as topic material/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
+  assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
+  assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1900,24 +1900,24 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently check for a fresh angle and exact source detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape; change the thought, angle and sentence shape/i);
-  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
+  assert.match(prompt, /Vary the opening, angle and sentence shape; change the thought and angle/i);
+  assert.match(prompt, /Obey recentStyleGuard for style patterns only, never as topic material/i);
+  assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
+  assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
+  assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(prompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -1974,10 +1974,10 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
-  assert.match(systemPrompt, /one precise detail from the thread and one useful implication or consequence/i);
-  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(systemPrompt, /one precise thread detail, one exact concrete word from sourceText, a first-person stance and one useful implication or consequence/i);
+  assert.match(systemPrompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
+  assert.match(systemPrompt, /On lighter topics, add one visible, thread-specific dry turn when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
@@ -2258,7 +2258,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
+    assert.match(repairPrompt, /Use one precise thread detail, one clear stance and one useful implication or consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons and respect recentStyleGuard for style patterns only/u);
