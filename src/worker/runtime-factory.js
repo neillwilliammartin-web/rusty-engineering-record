@@ -462,8 +462,19 @@ export function createRustyWorkerRuntime(env, {
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 28 }) : [];
+        if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
+        const [mixedRecords, rssRecords] = await Promise.all([
+          runtime.researchRepository.listResearchRecords({ limit: 28 }),
+          runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 })
+        ]);
+        const seen = new Set();
+        return [...(Array.isArray(rssRecords) ? rssRecords : []), ...(Array.isArray(mixedRecords) ? mixedRecords : [])]
+          .filter(record => {
+            const key = record?.id ?? record?.sourceUrl ?? (String(record?.kind ?? '') + ':' + String(record?.title ?? ''));
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }).slice(0, 40);
       } catch (error) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         return [];
