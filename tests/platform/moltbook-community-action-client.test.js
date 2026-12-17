@@ -1135,8 +1135,8 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
     agentId: 'rusty-id',
     agentName: 'Rusty',
     readClient: readClient({
-      async getPostComments() { calls.push('thread'); throw exhausted; },
-      async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
+      async getPostComments() { calls.push('legacy-authenticated-thread'); throw exhausted; },
+      async getPublicPostComments() { calls.push('public-thread'); throw exhausted; },
       async getAgentComments() { calls.push('profile-comments'); return { comments: [] }; },
       async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
       async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
@@ -1153,5 +1153,5 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
 
   assert.equal(result.available, false);
   assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-  assert.deepEqual(calls, ['thread']);
+  assert.deepEqual(calls, ['public-thread']);
 });
