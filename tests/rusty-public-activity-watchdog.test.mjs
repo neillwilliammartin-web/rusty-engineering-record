@@ -95,14 +95,6 @@ test('missing activity fields produce a partial report, never a false PASS', asy
 });
 
 
-test('a missing previous checkpoint is reported as partial history, not hidden', async () => {
-  const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'unavailable', fetchImpl: async () => response(FIXTURE) });
-  assert.equal(report.status, 'partial');
-  assert.equal(report.history.status, 'unavailable');
-  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE.code));
-});
-
-
 test('missing previous checkpoint is surfaced as partial history, not hidden', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'unavailable',
     fetchImpl: async () => response(FIXTURE) });
