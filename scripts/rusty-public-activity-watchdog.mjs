@@ -227,9 +227,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
   const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
-  const observedItems = merged.items.filter(item => item.currentlyVisible !== false);
-  const dailyTotals = summarizeDailyActivity(observedItems);
-  const lastPublicActivity = timeline.at(-1)?.createdAt ?? null;
+  const dailyTotals = summarizeDailyActivity(merged.items);
+  const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
   const errors = [];
   const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
