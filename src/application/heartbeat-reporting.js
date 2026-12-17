@@ -244,6 +244,17 @@ function isGenuineErrorEvent(type, details) {
   return type === 'worker-step-finished' && ['ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error'].includes(details.reason);
 }
 
+function affectedTaskForError(type, details) {
+  const supplied = cleanLine(details.affectedTask ?? details.task ?? details.jobKind ?? details.actionKind);
+  if (supplied) return supplied.replace(/[-_]+/gu, ' ');
+  if (type.startsWith('research-profile')) return 'research task';
+  if (type === 'notification-inbox-unavailable') return 'notification inbox';
+  if (type === 'profile-check-unavailable') return 'public profile check';
+  if (type === 'worker-step-failed') return 'heartbeat work';
+  if (type === 'error-detected') return 'the task that failed';
+  return type.replace(/[-_]+/gu, ' ');
+}
+
 function nextStepForErrorCategory(category) {
   if (category === 'resource') return 'Rusty will wait until that limit resets.';
   if (category === 'storage') return 'Rusty will stop this step until his saved work can be read or saved.';
@@ -280,12 +291,12 @@ export function classifyErrorDetails(type, details) {
     ...details,
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
     sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
-    errorDescription: known?.errorDescription ?? cleanLine(details.errorDescription) ??
-      'A failure occurred, but the available evidence does not identify its exact cause.',
+    errorDescription: known?.errorDescription ??
+      'Something went wrong, but we do not know why yet.',
     errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
     severity: details.severity ?? (known?.errorCategory === 'platform-access' || known?.errorCategory === 'resource' ? 'warning' : 'error'),
     retryable: details.retryable === true,
-    affectedTask: cleanLine(details.affectedTask ?? details.task ?? details.jobKind ?? details.actionKind) ?? type,
+    affectedTask: affectedTaskForError(type, details),
     nextStep: cleanLine(details.nextStep) ?? known?.nextStep ?? nextStepForErrorCategory(known?.errorCategory ?? details.errorCategory ?? 'unknown'),
     resolutionStatus: ['open', 'recovering', 'resolved', 'unresolved'].includes(details.resolutionStatus)
       ? details.resolutionStatus : 'open'
@@ -539,7 +550,7 @@ export function buildHeartbeatReport({
         errorCategory: event.details?.errorCategory ?? 'unknown',
         severity: event.details?.severity ?? 'error',
         retryable: event.details?.retryable === true,
-        affectedTask: event.details?.affectedTask ?? event.details?.task ?? event.details?.jobKind ?? event.details?.actionKind ?? event.type,
+        affectedTask: event.details?.affectedTask ?? affectedTaskForError(event.type, event.details ?? {}),
         nextStep: event.details?.nextStep ?? nextStepForErrorCategory(event.details?.errorCategory ?? 'unknown'),
         resolutionStatus: event.details?.resolutionStatus ?? 'open',
         ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {})
