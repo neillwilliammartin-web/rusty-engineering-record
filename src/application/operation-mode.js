@@ -79,7 +79,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
       ? new Date(storedResetMs).toISOString()
       : new Date(nextUtcMidnight(at)).toISOString();
   // Historical Workers AI exhaustion also used the generic allowance-exhausted
-  // mode flag. Only an explicit account-wide D1 row-read identity may now stop
+  // mode flag. Only an explicit account-wide D1 row-read or row-write identity may now stop
   // the whole Worker; Neuron exhaustion remains protected by the AI-lane lock.
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
     isAccountWideD1ResourceLock(state.resource) && Date.parse(resetAt) > nowMs;
