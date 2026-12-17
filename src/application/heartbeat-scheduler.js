@@ -379,6 +379,8 @@ export async function runScheduledHeartbeatStep({
       ran: false,
       logicalHeartbeatId: heartbeat.id,
       operationMode: 'online',
+      heartbeatStatus: 'failed',
+      status: 'failed',
       reason: 'worker-step-failed',
       errorName,
       ...classified
