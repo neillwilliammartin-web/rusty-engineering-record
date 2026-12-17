@@ -37,7 +37,9 @@ Every error event must record:
 - `severity`: `warning`, `error`, or `critical`.
 - `retryable`: true only where the existing bounded retry policy permits another attempt.
 - `occurredAt`, `heartbeatId`, `eventId`, and the affected task/profile/endpoint where safe.
-- `resolutionStatus`: `open`, `recovering`, `resolved`, or `unresolved`.\n- `affectedTask`: the work that was stopped or delayed.\n- `nextStep`: what Rusty will do next, in simple words.
+- `resolutionStatus`: `open`, `recovering`, `resolved`, or `unresolved`.
+- `affectedTask`: the work that was stopped or delayed.
+- `nextStep`: what Rusty will do next, in simple words.
 
 Do not store credentials, tokens, raw prompts, full provider exception messages, or sensitive response bodies. Preserve allow-listed provider codes only.
 
@@ -72,7 +74,7 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-CFG-002 | The profile name did not match the Rusty account. | configuration |
 | RST-CFG-003 | The public profile did not belong to the expected Rusty account. | configuration |
 | RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |
-| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |
+| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |
 | RST-UNK-001 | A failure happened, but the available evidence does not show why yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
@@ -111,7 +113,11 @@ A safe hold can coexist with a separate error. For example, if the readback requ
 
 ## 7. Historical backfill status
 
-A D1 migration (`0006_error_event_classifications.sql`) creates a separate linked classification table for evidenced historical fault events. It leaves original event payloads untouched, preserves their IDs, timestamps, descriptions and retry counts, and leaves normal outcomes and safe holds unclassified. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established receive `RST-UNK-001` only when the original event is clearly a genuine error.\n\nThe production database inventory contained 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 8. Future reporting
+A D1 migration (`0006_error_event_classifications.sql`) creates a separate linked classification table for evidenced historical fault events. It leaves original event payloads untouched, preserves their IDs, timestamps, descriptions and retry counts, and leaves normal outcomes and safe holds unclassified. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established receive `RST-UNK-001` only when the original event is clearly a genuine error.
+
+The production database inventory contained 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.
+
+## 8. Future reporting
 
 Every new genuine error must be recorded with all required fields in the durable event history. The same event must appear consistently in:
 1. the detailed historical event record;
