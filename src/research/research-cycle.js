@@ -961,8 +961,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const recentDraftHistory = [];
       const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
       const initialThreadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      // A useful thread inspection costs two optional reads (post + comments).
+      // Reserve as many complete inspections as the pool can afford before
+      // optional agent discovery and follow planning run later in this cycle.
       const maxInitialThreadReads = Number.isFinite(initialThreadBudget?.remaining)
-        ? (initialThreadBudget.remaining >= 2 ? 1 : 0)
+        ? Math.min(maxDraftAttempts, Math.floor(Math.max(0, initialThreadBudget.remaining) / 2))
         : maxDraftAttempts;
       let initialThreadReadsAttempted = 0;
       for (const item of ranked) {
