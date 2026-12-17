@@ -494,7 +494,10 @@ export function createMoltbookCommunityActionClient({
                 ownId, ownName, submittedAt
               })
             : {};
-          if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
+          if (inspected.match) {
+            threadReadbackSource = 'authenticated-thread-comments';
+            readbackSource = threadReadbackSource;
+          }
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
           threadReadbackError = error;
