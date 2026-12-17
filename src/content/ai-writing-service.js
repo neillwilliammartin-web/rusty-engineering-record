@@ -1360,10 +1360,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: briefText(brief.instruction, 60),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
-              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
-              research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
+              inspiration: repairAttempt > 0 ? [] : inspirationItems.slice(0, 1).map(item => ({
+                kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 70)
+              })).filter(item => item.kind || item.guidance),
+              research: researchItems.slice(0, 2).map(item => ({
                 title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
-              })).filter(item => item.title || item.summary) : [],
+              })).filter(item => item.title || item.summary),
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
@@ -1380,12 +1382,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactDiscussionPrompt
           ? {
               instruction: briefText(brief.instruction, 240),
-              research: Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
+              research: researchItems.slice(0, 2).map(item => ({
                 title: briefText(item?.title, 60), summary: briefText(item?.summary, 48)
-              })).filter(item => item.title || item.summary) : [],
-              inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
+              })).filter(item => item.title || item.summary),
+              inspiration: inspirationItems.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
-              })).filter(item => item.kind || item.guidance) : [],
+              })).filter(item => item.kind || item.guidance),
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
                 phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
               })).filter(item => item.phrase || item.meaning) : [],
