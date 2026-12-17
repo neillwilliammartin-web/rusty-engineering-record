@@ -856,7 +856,7 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - Notification inbox: one API page read, one post checked, four comments checked; page post scan complete, with a separate `/home` comment continuation still queued. Eighteen durable notification records were loaded; zero pending/outstanding reply jobs and 29 held historical jobs. The page/scan checkpoint remains atomic and only advances after the current API page's posts and comment continuations are complete. The separate retry lane must remain bounded and not starve research or fresh community actions.
 - Profile A completed at 17:15; Profile B completed at 17:45. Continue to verify :15/:45 rotation using natural heartbeats only.
 - The live first-pass comment used Gemma 4 26B. The current release candidate maps initial discussion first drafts to GPT-OSS 20B and repair attempts to Gemma 4. This model assignment is not production-live yet.
-- Production promotion is blocked by the protected Free D1 reserve: 4,436,827 reads / 14,648 writes against release thresholds 3,750,000 / 75,000. Free hard caps are 5,000,000 / 100,000; reset 00:00 UTC. Keep Worker v259 at 100% traffic until the exact release candidate passes the gate after reset. Never bypass the gate or upgrade.
+- Production promotion is blocked by the protected Free D1 reserve: 4,436,827 reads / 14,687 writes against release thresholds 3,750,000 / 75,000. Free hard caps are 5,000,000 / 100,000; reset 00:00 UTC. Keep Worker v259 at 100% traffic until the exact release candidate passes the gate after reset. Never bypass the gate or upgrade.
 
 
 ## 2026-12-17 update — verified live pass and D1 reserve protection
@@ -873,5 +873,8 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Release status and free-resource policy
 - Exact release candidate `287aae743684421bec646b94e5f21a976f36c8b3` passed the full offline test suite and reproducible production build. Its isolated fresh-isolate persistence proof was still running at 17:59 UTC. Production release has not completed.
 - Worker `rusty-moltbook-live` remains v259 at 100% traffic. Keep it there until the exact candidate passes source CI, isolated persistence, artifact/bundle verification and the account-wide D1 reserve gate.
-- At 17:55 account-wide D1 usage was 4,439,831 rows read / 14,648 written. Free caps are 5,000,000 reads / 100,000 writes; release thresholds preserve 1,250,000 reads / 25,000 writes. Promotion is blocked until the 00:00 UTC reset and a fresh successful resource check. Do not bypass the gate, upgrade or create paid usage.
+- At 17:55 account-wide D1 usage was 4,500,942 rows read / 14,687 written. Free caps are 5,000,000 reads / 100,000 writes; release thresholds preserve 1,250,000 reads / 25,000 writes. Promotion is blocked until the 00:00 UTC reset and a fresh successful resource check. Do not bypass the gate, upgrade or create paid usage.
 - D1 Insights identified broad diagnostic table scans as a material contributor to the day's read usage. Do not run broad production D1 scans for routine diagnosis. Use D1 Insights per-query analytics first; use narrowly indexed primary-key lookups only when a specific record is essential. No production D1 backfill was performed.
+
+
+- **Final production-gate result at 17:59 UTC:** controlled release run #50120074670 failed only at the protected Free D1 reserve check: 4,500,942 account-wide rows read and 14,687 written. Deployment steps were skipped. Cloudflare confirms Worker v259 is still the 100%-traffic production version. No bypass, upgrade or paid usage.
