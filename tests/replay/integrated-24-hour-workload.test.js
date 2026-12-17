@@ -448,7 +448,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
-    lastApprovedPostSource,
+    lastApprovedPostPrompt,
     recentAiCalls: aiCalls.slice(-12).map(call => ({
       model: call.model,
       user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
