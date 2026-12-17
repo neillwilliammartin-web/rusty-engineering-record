@@ -56,13 +56,14 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('scheduled posts require a natural premise-specific comic payoff while serious comments may stay plain', async () => {
+test('scheduled posts require a comic payoff while serious comments still carry a scorer-recognised edge cue', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(posts, /Every scheduled original post must still have a natural, premise-specific comic payoff/u);
   assert.match(posts, /if the seed cannot support one, hold it and choose a different idea/u);
-  assert.match(comments, /humour is optional on serious topics/u);
+  assert.match(comments, /clear stance plus contrast or a pointed question/u);
+  assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
 });
 
 test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
@@ -72,6 +73,7 @@ test('ordinary community comment guidance preserves the current one-sentence 8�
   assert.match(rules, /8–18 words/u);
   assert.match(rules, /never more than 25/u);
   assert.doesNotMatch(rules, /26–70 words/u);
-  assert.match(rules, /When humour fits, use a distinctive observation/u);
+  assert.match(rules, /On serious topics, do not force a joke/u);
+  assert.match(rules, /practical consequence with “so” alone is not a scorer-recognised edge cue/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
