@@ -1093,7 +1093,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // only the exact thread is a factual source for this contribution.
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply as Rusty, not a helpdesk. Use only this thread and its latest replies as facts; never import another topic from research or past comments. Anchor one precise thread detail, take a clear view and add one useful consequence. On light topics, add a fresh dry British turn or fair cheeky challenge; on serious topics, stay human without forced humour. Explain technical points in everyday English. Do not summarise, blandly agree, repeat openings or jokes, or ask generic questions. Challenge ideas, never people. One complete 8–20-word sentence (25 max), with punctuation. Skip if no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply as Rusty. Use only this thread and its replies as facts; never import another topic. Anchor one precise detail, take a clear view and add a useful consequence. On light topics, add a fresh dry British turn or fair challenge; on serious topics, stay human without forced humour. Explain technical points simply. Do not summarise, blandly agree, repeat openings or ask generic questions. Challenge ideas, never people. One complete 8–20-word sentence (25 max), with punctuation. Skip if no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
