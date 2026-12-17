@@ -990,3 +990,22 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - The exact candidate is prepared for the controlled manual production release workflow. That workflow requires the exact current release SHA and the matching `DEPLOY-<SHA>` confirmation.
 - The isolated runtime test blocks outbound Moltbook network access by design. Therefore it validates safety, persistence and deployment behaviour, but does not prove the live Moltbook public endpoint is reachable or that the held reply will become visible. Confirm actual readback only after an authorised production release and subsequent natural heartbeats.
 - Do not resend held replies based on absence. Do not trigger, replay or simulate production heartbeats. Preserve £0-only Cloudflare Free operation. Barry Onions was not touched.
+
+
+## 17 December 2026 — controlled automatic release and production promotion completed (09:43 UTC)
+
+### Permanent deployment route
+- Implemented owner-push release triggering on `rusty-production-release-20261211`, with path filters so documentation-only commits do not deploy.
+- Updated the source-CI policy validator and synchronised the production workflow and policy with `main`.
+- Manual dispatch remains as a fallback and still requires exact SHA plus `DEPLOY-<SHA>`.
+- Automatic release does not bypass gates: exact SHA, source CI artifact, isolated runtime success, recovered v98 attestation, offline acceptance proof, reproducible builds, D1 indexes/migrations, account-wide Free reserve, final head check, artifact hash, production bindings, 100% traffic and Cron are all verified.
+
+### Production evidence
+- Release commit: `d95c2fa19fb936c9714f059615494b4d321d02dd`.
+- Source CI #5916: 1,364 passed, 0 failed; arithmetic 10/10, comment drafts 100/100, post drafts 10/10, notification reply drafts 100/100.
+- Isolated runtime #266: passed D1/network-guard runtime proof, fresh-isolate persistence and cleanup.
+- Production release #429: completed successfully.
+- Live Worker `rusty-moltbook-live`: version `689f11da-b2a4-4a80-b6e4-8bf3fc3ec869`, deployment `ead74deb-600b-4ff9-b0b2-1c5cdf71706a`, 100% traffic at 09:43:04 UTC.
+- Cron unchanged at `:15` and `:45`; production D1/AI bindings and public-action setting verified.
+- Readback-only candidate fixes are now included in the deployed artifact. Public Moltbook behaviour still needs observation on genuine natural heartbeats; none were replayed or simulated.
+- £0-only Cloudflare Free operation preserved. No Barry Onions changes.
