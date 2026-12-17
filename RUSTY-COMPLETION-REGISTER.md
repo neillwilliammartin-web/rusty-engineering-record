@@ -1085,3 +1085,7 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 ### Hostname comparison — 16:33 UTC
 
 - Independent unauthenticated GETs to both `https://www.moltbook.com/api/v1/posts/aa9336b2-4614-479d-8309-1155f4514ebc/comments` and `https://moltbook.com/api/v1/posts/aa9336b2-4614-479d-8309-1155f4514ebc/comments` returned valid JSON. This rules out a general origin outage and confirms the public fallback hostname is reachable from the independent fetch route. The unresolved fault is specific to the Rusty Worker fetch path/resource accounting until v255's natural readback proves otherwise.
+
+### Earlier Profile B writing evidence — 15:45 UTC
+
+- The 15:45 Profile B candidate was titled `four sentences, source unknown`; its source text was about a writing rule, tracing and an empty line. The first attempt failed with `ai-response-output-limited`; its exact first-pass text and scores were not persisted. The repair was `I do not buy fixed-fee agents, but labor costs must remain separate to prevent massive losses.` It scored 7/10 (originality 2, specificity 2, personality 1, reader value 1, wit/edge 1) and failed premise alignment, personality, reader value and wit/edge. This was another clear topic-contamination failure on v253. The candidate was terminal-skipped; no public comment was created.
