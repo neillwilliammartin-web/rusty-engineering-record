@@ -80,6 +80,21 @@ export function extractPublicActivity(payload, observedAt) {
   };
 }
 
+
+function candidateHeartbeatSlot(createdAt) {
+  if (!createdAt) return null;
+  const date = new Date(createdAt);
+  if (!Number.isFinite(date.getTime())) return null;
+  const minute = date.getUTCMinutes();
+  const slot = new Date(date);
+  if (minute >= 45) slot.setUTCMinutes(45, 0, 0);
+  else if (minute >= 15 && minute < 30) slot.setUTCMinutes(15, 0, 0);
+  else if (minute < 15) { slot.setUTCHours(slot.getUTCHours() - 1); slot.setUTCMinutes(45, 0, 0); }
+  else return null;
+  if (date.getTime() - slot.getTime() > 15 * 60_000) return null;
+  return slot.toISOString();
+}
+
 export function mergeHistory(currentItems, previousState = {}, observedAt) {
   const previous = new Map((previousState.items ?? []).filter(item => item?.id).map(item => [item.type + ':' + item.id, item]));
   const items = [], changes = [];
@@ -133,7 +148,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' } };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
-  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
   const errors = [];
   if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' });
@@ -168,7 +183,7 @@ export function formatSummary(report) {
   if (report.timeline?.length) {
     lines.push('## Public activity timeline (UTC)');
     for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
-      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
     lines.push('');
   }
   if (report.changes?.length) { lines.push('## Changes since previous observation'); for (const change of report.changes) lines.push('- ' + change.type + ': ' + (change.itemType ?? '') + ' ' + (change.id ?? '') + ' ' + (change.reason ?? '')); lines.push(''); }
