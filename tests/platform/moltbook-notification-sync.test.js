@@ -1344,6 +1344,34 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
+test('a failed read of a current-page post keeps the inbox page cursor unchanged', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 3,
+    clock: { now: () => '2026-12-17T17:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return {
+          notifications: [{ post_id: 'current-page-post', created_at: '2026-12-17T16:59:00.000Z' }],
+          has_more: true,
+          next_cursor: 'next-page'
+        };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { throw new Error('temporary public comment read failure'); }
+    },
+    async draftReply() { throw new Error('no draft should be attempted without a comment read'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.postScanBlocked, true);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(await repository.getNotificationPageCursor(), null,
+    'a failed current-page post read must not advance to the next inbox page');
+});
+
 test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];
