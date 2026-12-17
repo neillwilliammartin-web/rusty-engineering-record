@@ -764,7 +764,9 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
-  assert.match(prompt, /natural Rusty personality/i);
+  assert.match(prompt, /sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /one understated, dry, cheeky British turn tied directly to that exact source detail/i);
+  assert.match(prompt, /A plain contrast or pointed question alone is not wit/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-specific comic turn/i);
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
