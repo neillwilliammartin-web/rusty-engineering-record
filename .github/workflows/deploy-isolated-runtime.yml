@@ -211,7 +211,13 @@ jobs:
             route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
             echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
             [[ "$route_status" == "405" ]] && break
-            if [[ "$route_status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-route.json"; then
+            # During workers.dev propagation an older version may still answer
+            # this side-effect-free GET with the Worker's deliberate token-gated
+            # "Not found". Retry that bounded preflight just like a Cloudflare
+            # 1042 edge miss; a genuinely absent route still fails after 18 tries.
+            if [[ "$route_status" == "404" ]] &&
+              { grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-route.json" ||
+                grep -qx 'Not found' "$RUNNER_TEMP/isolated-route.json"; }; then
               sleep 5
               continue
             fi
