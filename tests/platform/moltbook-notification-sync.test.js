@@ -2509,7 +2509,7 @@ test('saved notification posts behind the inbox cursor resume independently with
     },
     async draftReply() {
       return {
-        text: "That's a fair point, mate; I'd start with the missing proof.",
+        text: 'Fair point, mate; I would start with the bit that keeps failing.',
         aiWriting: {
           provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
           neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
