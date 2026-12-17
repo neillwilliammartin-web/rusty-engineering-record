@@ -262,8 +262,10 @@ export function formatSummary(report) {
     '**Endpoint:** ' + (report.endpoint?.method ?? 'GET') + ' ' + (report.endpoint?.url ?? PROFILE_ENDPOINT),
     '**Authentication:** ' + (report.endpoint?.authenticated === false ? 'None (public read only)' : 'Unknown'),
     '**HTTP status:** ' + (report.endpoint?.httpStatus ?? 'not available'),
+    '**Started:** ' + (report.startedAt ?? 'unknown') + '; **finished:** ' + (report.finishedAt ?? report.checkedAt ?? 'unknown') + '; **duration:** ' + (report.durationMs ?? 'not measured') + ' ms',
     '**Response time:** ' + (report.endpoint?.responseMs ?? 'not measured') + ' ms',
     '**Records received:** ' + (report.endpoint?.recordsReceived ?? 'not available') + '; pages requested: ' + (report.endpoint?.pagesRequested ?? 'not available'),
+    '**Rate limit:** ' + (report.endpoint?.rateLimit?.remaining ?? 'remaining unknown') + ' remaining of ' + (report.endpoint?.rateLimit?.limit ?? 'limit unknown') + '; reset: ' + (report.endpoint?.rateLimit?.reset ?? 'not supplied') + '; retry-after: ' + (report.endpoint?.rateLimit?.retryAfter ?? 'not supplied'),
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available'), ''];
   if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
     '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
@@ -274,7 +276,7 @@ export function formatSummary(report) {
   lines.push('**Items in latest profile window:** ' + (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
     ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
   lines.push('**Coverage:** ' + (report.coverage?.complete ? 'complete for fields returned by this endpoint' : 'partial or unavailable') +
-    '; ' + (report.coverage?.coverageNote ?? report.coverage?.reason ?? 'See endpoint and schema evidence.'), '');
+    '; posts field: ' + (report.coverage?.postsFieldExposed ? 'present' : 'not exposed') + '; comments field: ' + (report.coverage?.commentsFieldExposed ? 'present' : 'not exposed') + '; truncated: ' + (report.coverage?.truncated ? 'yes' : 'no') + '; ' + (report.coverage?.coverageNote ?? report.coverage?.reason ?? 'See endpoint and schema evidence.'), '');
   if (report.scheduledPostSlots?.length) {
     lines.push('## Scheduled original-post slots (Europe/London)');
     for (const slot of report.scheduledPostSlots) lines.push('- ' + slot.localDate + ' ' + slot.localTime + ' London (' + slot.slotUtc + ' UTC) — **' + slot.status + '** — ' + (slot.matchedPostId ?? 'no public match') + '. ' + slot.interpretation);
