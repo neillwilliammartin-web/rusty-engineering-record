@@ -751,7 +751,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /Preserve the approved premise and include at least two distinctive concrete details from the premise or seed in the actual sentence/i);
+  assert.match(prompt, /Put at least two distinctive concrete details from the premise or seed in the actual sentence/i);
   assert.match(prompt, /State a useful consequence with a reader cue: so, otherwise, prevents, saves/i);
   assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
   assert.match(prompt, /Fresh angle; no forced device or stock catchwords/i);
@@ -805,7 +805,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Keep the approved premise and include two distinctive details in the sentence/i);
+  assert.match(repairPrompt, /Preserve the approved premise; include two distinctive premise details/i);
   assert.match(repairPrompt, /Add a useful consequence with so\/otherwise/i);
   assert.match(repairPrompt, /Land a recognised turn/i);
   assert.match(repairPrompt, /Target 8\/10/i);
@@ -1091,7 +1091,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: sharp, funny British bloke/i);
+    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /recentStyleGuard/);
     if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /avoidTerms/);
     if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /avoidFrames/);
@@ -1161,7 +1161,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard; vary the opening and angle/i);
+  assert.match(prompt, /Obey recentStyleGuard and inspiration IDs/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1886,7 +1886,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: sharp, funny British bloke/i);
+  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke/i);
   assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one exact thread detail/i);
