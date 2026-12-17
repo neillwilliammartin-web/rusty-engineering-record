@@ -176,20 +176,26 @@ jobs:
           }
 
           health_status=""
-          for attempt in $(seq 1 6); do
+          health_confirmed=false
+          # A successful HTTP 200 can still come from the previous Worker version
+          # while the secret-created version is propagating across workers.dev.
+          # Keep this preflight read-only and wait for the authenticated secret
+          # confirmation itself, not merely for the old health route to answer.
+          for attempt in $(seq 1 18); do
             health_status="$(curl -sS -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/health")"
-            [[ "$health_status" == "200" ]] && break
+            if [[ "$health_status" == "200" ]] && jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null 2>&1; then
+              health_confirmed=true
+              break
+            fi
+            echo "Authenticated isolated health attempt $attempt: HTTP $health_status; waiting for the secret-bearing version."
             sleep 5
           done
-          echo "Health endpoint HTTP $health_status"
+          echo "Health endpoint HTTP $health_status; authenticated secret confirmed: $health_confirmed"
           show_summary "$RUNNER_TEMP/isolated-health.json"
-          if [[ "$health_status" != "200" ]]; then
-            echo "::error::Isolated workers.dev health route did not become available."
+          if [[ "$health_status" != "200" || "$health_confirmed" != "true" ]]; then
+            echo "::error::Isolated health route did not confirm the secret-bearing Worker version after bounded propagation retries."
             cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
-            exit 1
-          fi
-          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
-            echo "::error::Isolated health response did not confirm the deployed diagnostic secret."
+            cat "$RUNNER_TEMP/isolated-health.json" || true
             exit 1
           fi
 
