@@ -1005,3 +1005,16 @@ Before enabling the scheduled monitor, create a dedicated Cloudflare API token:
 7. Keep the existing production deployment token separate; never reuse it for the watchdog.
 
 The owner confirmed the secret was configured and PR #678 was squash-merged into `main` on 17 December 2026 (merge commit `b922f009ee6f1292e0e2c8813cd3e3b7451faf65`). The :00 and :30 UTC schedule is now active. The first scheduled run must succeed to confirm the secret is accepted. Manual dispatch runs offline tests only and cannot trigger a live query.
+
+
+## 18 December 2026 — Public Activity Watchdog candidate
+
+- A separate read-only public activity watchdog has been added on feature branch `feat/rusty-public-activity-watchdog-20261218`; it is not merged or active yet.
+- It is separate from the existing Cron wake watchdog, which remains unchanged.
+- The candidate runs on the quarter-hour (:00, :15, :30, :45 UTC). The :00/:30 checks are post-heartbeat readbacks and pre-checks for the next slot; :15/:45 checks refresh public evidence at the heartbeat boundary. GitHub Actions can delay scheduled runs, so every report must show its actual evidence-current timestamp.
+- Initial implementation makes one unauthenticated GET to the public agent profile endpoint and reads recent posts/comments if both are exposed. It sends no Moltbook credentials and makes no writes.
+- The anonymous endpoint and exact response schema are not yet proven live. The first scheduled run after merge must verify that it returns HTTP success and both recent activity fields. A 401/403, 404, 429, timeout or schema mismatch is an endpoint/readback warning or failure, never proof that Rusty did not publish.
+- Each item retains full returned text, ID, author, public URL where supplied, source-created timestamp, observed timestamp, explicit verification status where supplied, parent/community fields and available counters.
+- A compact history checkpoint is bounded to 500 records and 14-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; only scheduled runs may contact Moltbook.
+- Public timestamp proximity cannot prove which heartbeat caused an item. Without an internal action-intent receipt, the watchdog must not claim per-action causation or recommend a resend.
+- **Not yet complete:** exact-head offline CI, first live anonymous GET/schema confirmation, and verification of the scheduled artifact restore/save path. No production Worker, D1, KV, Workers AI or Moltbook write allowance has been used.
