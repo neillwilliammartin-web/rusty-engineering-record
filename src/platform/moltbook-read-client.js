@@ -586,11 +586,10 @@ export function createMoltbookReadClient({
       return get('/search', { q, type, limit: boundedInteger(limit, 20, 1, 50, 'limit'), cursor });
     },
     async getFollowingOverview({ limit = 25 } = {}) {
-      // Either source can provide positive evidence of a follow. Do not make
-      // the optional /home summary a prerequisite for reading the following feed.
-      let home = null;
+      // The following feed is the primary positive-evidence source. A healthy
+      // feed is sufficient for this partial sample; do not spend a second
+      // optional request on /home unless the feed fails or has an unusable shape.
       let feed = null;
-      let homeError = null;
       let feedError = null;
       try {
         feed = await get('/feed', {
@@ -601,28 +600,33 @@ export function createMoltbookReadClient({
       } catch (error) {
         feedError = error;
       }
+      const feedPosts = Array.isArray(feed?.posts) ? feed.posts
+        : Array.isArray(feed?.data?.posts) ? feed.data.posts : null;
+      if (feedPosts) {
+        return {
+          totalFollowing: null,
+          observedAgentNames: [...new Set(feedPosts.map(post => post.author_name ?? post.author?.name)
+            .filter(name => typeof name === 'string' && name.trim()))],
+          complete: false,
+          readWarnings: [],
+          note: 'The following-only feed is a partial positive-match sample, not a complete list of followed accounts.'
+        };
+      }
+      let home;
       try {
         home = await get('/home');
-      } catch (error) {
-        homeError = error;
+      } catch (homeError) {
+        throw feedError ?? homeError ?? new Error('Moltbook following overview is unavailable');
       }
-      if (!feed && !home) throw feedError ?? homeError ?? new Error('Moltbook following overview is unavailable');
       const homeSection = home?.posts_from_accounts_you_follow ?? {};
-      const posts = [
-        ...(Array.isArray(homeSection.posts) ? homeSection.posts : []),
-        ...(Array.isArray(feed?.posts) ? feed.posts : Array.isArray(feed?.data?.posts) ? feed.data.posts : [])
-      ];
-      const names = [...new Set(posts.map(post => post.author_name ?? post.author?.name).filter(name => typeof name === 'string' && name.trim()))];
-      const totalFollowing = Number.isInteger(homeSection.total_following) ? homeSection.total_following : null;
+      const posts = Array.isArray(homeSection.posts) ? homeSection.posts : [];
       return {
-        totalFollowing,
-        observedAgentNames: names,
+        totalFollowing: Number.isInteger(homeSection.total_following) ? homeSection.total_following : null,
+        observedAgentNames: [...new Set(posts.map(post => post.author_name ?? post.author?.name)
+          .filter(name => typeof name === 'string' && name.trim()))],
         complete: false,
-        readWarnings: [
-          ...(feedError ? ['following-feed-read-unavailable'] : []),
-          ...(homeError ? ['home-read-unavailable'] : [])
-        ],
-        note: 'Moltbook exposes a following-only feed and a home summary here; neither guarantees a complete list of followed accounts.'
+        readWarnings: feedError ? ['following-feed-read-unavailable'] : [],
+        note: 'The home summary is a partial positive-match sample, not a complete list of followed accounts.'
       };
     },
     async getPostPerformance(postId) {
