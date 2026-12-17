@@ -44,13 +44,16 @@ test('one full day of writing and reserved verification capacity fits the Neuron
   const calls = [];
   const repairSubjects = new Set(['Ordinary comment 1', 'Ordinary comment 2', 'Ordinary comment 3']);
   const repairFirstAttempts = new Set();
+  let writerCallNumber = 0;
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    const callNumber = calls.length;
-    const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
-    const isCritic = /independent editorial critic/i.test(String(input.messages?.[0]?.content ?? ''));
-    const systemText = String(input.messages?.[0]?.content ?? '');
+    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(systemText);
+    const isCritic = /independent editorial critic/i.test(systemText);
     const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
+    if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
+    if (isCritic) return { response: '{"verdict":"pass","categories":[]}', usage: { neurons: measuredNeurons(input, model) } };
+    const sceneIndex = writerCallNumber++;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
