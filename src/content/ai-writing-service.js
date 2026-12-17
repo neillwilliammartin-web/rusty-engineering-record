@@ -1142,14 +1142,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 320 : 360 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
-        preserveHistory: compactScheduledPostPrompt || compactDiscussionPrompt || compactNotificationPrompt,
-        compactHistory: compactDiscussionPrompt || compactNotificationPrompt,
+        preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
+        compactHistory: compactNotificationPrompt,
         compactNotificationPrompt,
         compactDiscussionPrompt,
         compactScheduledPostPrompt
@@ -1463,9 +1463,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 640 : 900;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 900 : 1_200;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
-        instructionLimit: inputLimit <= 2_500 ? 320 : 360,
+        instructionLimit: inputLimit <= 2_500 ? 520 : 520,
         feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
