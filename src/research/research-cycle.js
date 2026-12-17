@@ -1099,11 +1099,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
             maxOutputTokens: 384,
-            maxInputChars: 2_500,
+            maxInputChars: 3_000,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
             // Keep metadata compact; full post and latest replies are in sourceText.
-            context: JSON.stringify({ threadId: item.id, sourceUrl: item.url ?? null, matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true }),
+            context: '',
             sourceText: [postTitle, postBody, ...sourceComments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
             writingBrief
           }); } catch (error) {
