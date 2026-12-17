@@ -984,11 +984,14 @@ test('reused-reservation recovery uses one public thread read and absence remain
         author: { id: 'rusty-id', name: 'Rusty' }
       }] };
     },
-    async getPublicPostComments() {
+    async getPublicPostComments(postId, options) {
       calls.push('public-thread');
+      assert.equal(postId, 'post-recovery');
+      assert.equal(options.sort, 'new');
+      assert.equal(options.limit, 100);
       return { comments: [] };
     },
-    async getAgentComments() { calls.push('profile'); return { comments: [] }; },
+    async getAgentComments() { calls.push('authenticated-profile'); return { comments: [] }; },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
   });
@@ -1016,7 +1019,7 @@ test('reused-reservation recovery uses one public thread read and absence remain
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
   assert.equal(result.readbackSource, 'public-thread-comments');
   assert.deepEqual(calls, ['public-thread'],
-    'one unauthenticated public read is used per held action; absence never authorises a resend');
+    'one unauthenticated public thread read is used per held action; absence never authorises a resend');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
