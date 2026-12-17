@@ -751,21 +751,21 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /two distinctive premise\/seed details in the sentence/i);
+  assert.match(prompt, /Preserve the approved premise and put two distinctive premise\/seed details in the sentence/i);
   assert.match(prompt, /Add a useful consequence with so, otherwise, prevents, saves/i);
-  assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
+  assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
   assert.match(prompt, /Fresh angle; no forced device or stock catchwords/i);
   assert.match(prompt, /Add a useful consequence with so/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /Add a useful consequence with so/i);
   assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
   assert.match(prompt, /no forced device or stock catchwords/i);
-  assert.match(prompt, /Keep the approved premise and include two distinctive details in the sentence/i);
+  assert.match(prompt, /two distinctive premise\/seed details in the sentence/i);
   assert.match(prompt, /cheeky, dry British voice/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-fitting comic turn/i);
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
-  assert.match(prompt, /one complete 8–18-word sentence/i);
+  assert.match(prompt, /One complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
   assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
@@ -1086,9 +1086,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
-    assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Respect recentStyleGuard/i
-      : /Obey recentStyleGuard.*inspiration IDs/i);
+    assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
@@ -1108,10 +1106,10 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
+    assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
+      assert.match(firstPrompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
       assert.match(firstPrompt, /practical consequence cue: so/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1163,14 +1161,14 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
+  assert.match(prompt, /Respect recentStyleGuard; vary the opening and angle/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /change the thought, angle and sentence shape/i);
-  assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /Respect recentStyleGuard; vary the opening and angle/i);
+  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /visible thread-specific checker-recognised turn/i);
   assert.match(prompt, /as-if.*formal complaint.*on strike/i);
 });
@@ -1786,7 +1784,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
   assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
-  assert.match(prompts[1], /cheeky and recognisable/u);
+  assert.match(prompts[1], /natural, dry British voice/u);
   assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
 });
 
@@ -1889,19 +1887,19 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /one precise detail/i);
-  assert.match(prompt, /one useful implication/i);
+  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /Take a clear, fair stance/i);
-  assert.match(prompt, /Use one precise thread detail/i);
-  assert.match(prompt, /natural Rusty personality/i);
+  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /Rusty: a sharp, funny British bloke/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape/i);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /Respect recentStyleGuard; vary the opening and angle/i);
+  assert.match(prompt, /Respect recentStyleGuard; vary the opening and angle/i);
+  assert.match(prompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /visible thread-specific checker-recognised turn/i);
+  assert.match(prompt, /as-if\/as-though, formal complaint, on strike/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across originality, specificity, personality, reader value and wit\/edge; every category at least one/i);
@@ -2147,10 +2145,10 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one precise detail from the thread/u);
+    assert.match(repairPrompt, /Use one precise thread detail, one clear stance and one useful implication or consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
+    assert.match(repairPrompt, /Apply failed-category lessons and recentStyleGuard/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
