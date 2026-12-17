@@ -9,6 +9,7 @@ export const WATCHDOG_ERRORS = Object.freeze({
   RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
   UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
   MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
+  CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." },
   CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." }
 });
 const REQUEST_TIMEOUT_MS = 8000;
@@ -164,6 +165,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
     posts, comments, timeline, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
+    history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
       coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
     errors, nextState: { version: 1, checkedAt, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
@@ -180,6 +182,7 @@ export function formatSummary(report) {
   if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
     '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
     '; totals: ' + (report.profile.postsCount ?? 'not exposed') + ' posts / ' + (report.profile.commentsCount ?? 'not exposed') + ' comments.', '');
+  lines.push('**History checkpoint:** ' + (report.history?.status ?? 'not available') + '; previous records: ' + (report.history?.previousItemsAvailable ? 'restored' : 'none') + '.');
   lines.push('**History checkpoint:** ' + (report.history?.status ?? 'not available') + '; previous records: ' + (report.history?.previousItemsAvailable ? 'restored' : 'none') + '.');
   lines.push('**Items in latest profile window:** ' + (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
     ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
