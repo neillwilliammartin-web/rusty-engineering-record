@@ -222,7 +222,8 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'heartbeat-event-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
   'heartbeat-report-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
   'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
-  'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource' },
+  'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
+  '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: 'Moltbook said Rusty’s verification answer was wrong.', errorCategory: 'verification' },
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
@@ -283,7 +284,7 @@ export function classifyErrorDetails(type, details) {
     severity: details.severity ?? (known?.errorCategory === 'platform-access' || known?.errorCategory === 'resource' ? 'warning' : 'error'),
     retryable: details.retryable === true,
     affectedTask: cleanLine(details.affectedTask ?? details.task ?? details.jobKind ?? details.actionKind) ?? type,
-    nextStep: cleanLine(details.nextStep) ?? nextStepForErrorCategory(known?.errorCategory ?? details.errorCategory ?? 'unknown'),
+    nextStep: cleanLine(details.nextStep) ?? known?.nextStep ?? nextStepForErrorCategory(known?.errorCategory ?? details.errorCategory ?? 'unknown'),
     resolutionStatus: ['open', 'recovering', 'resolved', 'unresolved'].includes(details.resolutionStatus)
       ? details.resolutionStatus : 'open'
   };
