@@ -1251,6 +1251,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               title: feed.name ?? feed.id,
               status: 'deferred',
               reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+              createdAt: diagnostic.createdAt,
               deferredAt: diagnostic.createdAt,
               nextAttemptAt: new Date(deferredAt + 15 * 60_000).toISOString(),
               updatedAt: observedAt
@@ -1275,6 +1276,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         title: feed.name ?? feed.id,
         status: 'deferred',
         reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+        createdAt: observedAt,
         deferredAt: observedAt,
         nextAttemptAt: new Date(Date.parse(observedAt) + 15 * 60_000).toISOString(),
         updatedAt: observedAt
@@ -1289,6 +1291,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           title: feed.name ?? feed.id,
           status: 'cleared',
           reason: 'retry-completed',
+          createdAt: deferredFeedRecords.find(record => record.subjectId === feed.id)?.createdAt ?? observedAt,
           deferredAt: deferredFeedRecords.find(record => record.subjectId === feed.id)?.deferredAt ?? null,
           clearedAt: observedAt,
           updatedAt: observedAt
@@ -1413,7 +1416,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
-  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 3 : 1;
+  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 2 : 1;
   const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
     !Number.isFinite(agentDiscoveryBudget.remaining) ||
     agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
