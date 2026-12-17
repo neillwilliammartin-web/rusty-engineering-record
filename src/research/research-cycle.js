@@ -1098,7 +1098,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
-            maxOutputTokens: 256,
+            maxOutputTokens: 384,
             maxInputChars: 2_500,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
@@ -1156,7 +1156,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             };
             await repository.saveResearchRecord(updated);
             summary.initialCommentsSkipped += 1;
-            summary.initialCommentsDraftFailures += 1;
+            // An intentional [SKIP] is a valid editorial decision, not a failed
+            // draft. Keep genuine provider, format and quality failures visible.
+            const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
+            if (!intentionalNoWorthySkip) summary.initialCommentsDraftFailures += 1;
             if (aiBudgetUnavailable) break;
             continue;
           }
