@@ -762,7 +762,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
-  assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
+  assert.match(prompt, /Before writing, check that two premise details/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-specific comic turn/i);
@@ -808,7 +808,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence using so, otherwise, prevents, saves/i);
+  assert.match(repairPrompt, /useful consequence, trade-off or recommendation using so, otherwise, prevents, saves/i);
   assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
@@ -1092,7 +1092,7 @@ for (const scenario of [
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.match(firstPrompt, /Cockney optional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
@@ -1892,7 +1892,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /Write as Rusty: sharp, funny British bloke; natural dry British voice/i);
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail/i);
