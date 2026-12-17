@@ -1413,24 +1413,26 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactDiscussionPrompt
           ? {
               instruction: briefText(brief.instruction, 700),
-              // Keep one relevant RSS cue and one comedy technique; unrelated material yields.
-              research: researchItems.slice(0, 1).map(item => ({
+              // Keep one relevant RSS cue and one comedy technique; repairs use the exact thread only.
+              research: repairAttempt > 0 ? [] : researchItems.slice(0, 1).map(item => ({
                 title: briefText(item?.title, 56), summary: briefText(item?.summary, 56)
               })).filter(item => item.title || item.summary),
-              inspiration: inspirationItems.slice(0, 1).map(item => ({
+              inspiration: repairAttempt > 0 ? [] : inspirationItems.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
               })).filter(item => item.kind || item.guidance),
-              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
+              cockneyVocabulary: repairAttempt > 0 ? [] : Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
                 phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
               })).filter(item => item.phrase || item.meaning) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
+                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 48)) : [],
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
+                .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               // Retain style fingerprints only; prior comment wording can leak unrelated topics.
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
-                category: briefText(item?.category ?? item?.topicKey, 28),
-                jokeMechanism: briefText(item?.jokeMechanism, 32),
-                structureKey: briefText(item?.structureKey ?? item?.structure, 24),
-                openingKey: briefText(item?.openingKey, 24)
+              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, inputLimit <= 2_500 ? 2 : 4).map(item => ({
+                category: briefText(item?.category ?? item?.topicKey, 24),
+                jokeMechanism: briefText(item?.jokeMechanism, 24),
+                structureKey: briefText(item?.structureKey ?? item?.structure, 20),
+                openingKey: briefText(item?.openingKey, 20)
               }))
             }
         : {
@@ -1525,7 +1527,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 1_100 : 1_200;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 1_200 : 1_200;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
         instructionLimit: inputLimit <= 2_500 ? 700 : 700,
         feedbackLimit: 60, feedbackItems: 4,
