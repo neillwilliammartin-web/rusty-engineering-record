@@ -226,6 +226,10 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
+  const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
+  const observedItems = merged.items.filter(item => item.currentlyVisible !== false);
+  const dailyTotals = summarizeDailyActivity(observedItems);
+  const lastPublicActivity = timeline.at(-1)?.createdAt ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
   const errors = [];
   const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
@@ -238,7 +242,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const checkedAt = new Date().toISOString();
   return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
-    posts, comments, timeline, scheduledPostSlots, changes: merged.changes,
+    posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: { ...extracted.coverage, windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
       complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
