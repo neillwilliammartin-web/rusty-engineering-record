@@ -33,7 +33,12 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 48 na
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified'
+    verificationStatus: 'verified',
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+    threadListed: true,
+    readbackSource: 'authenticated-thread-comments'
   });
 
   const ai = {
@@ -137,7 +142,12 @@ test('overlapping first Cron wakes yield to one saved heartbeat instead of crash
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified'
+    verificationStatus: 'verified',
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+    threadListed: true,
+    readbackSource: 'authenticated-thread-comments'
   });
   const ai = { async run() { aiCalls += 1; return { response: DISTINCT_POSTS[0], usage: { neurons: 12 } }; } };
 
@@ -249,7 +259,12 @@ test.skip('actual production scheduled handler replays posts, community comments
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified'
+    verificationStatus: 'verified',
+    profileListed: true,
+    renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+    threadListed: true,
+    readbackSource: 'authenticated-thread-comments'
   });
 
   const notifications = Array.from({ length: 15 }, (_, index) => ({
