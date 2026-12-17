@@ -597,7 +597,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
         hasDraftArtifact ||
-        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
+        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > EDITORIAL_SCORE_RULES.rewriteLimit ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
         !Number.isInteger(recoveryAttempts) || (recoveryAttempts >= 2 && !modelRevisionRecovery) ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
@@ -1500,7 +1500,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
+        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise and add one vivid, concrete detail. Give the reader a clear point, useful distinction or definite stance; then land a premise-specific comic turn or sharp opinion in the final clause. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
