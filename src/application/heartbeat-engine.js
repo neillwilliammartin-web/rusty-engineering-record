@@ -599,7 +599,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         hasDraftArtifact ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > EDITORIAL_SCORE_RULES.rewriteLimit ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || (recoveryAttempts >= 2 && !modelRevisionRecovery) ||
+        !Number.isInteger(recoveryAttempts) || (recoveryAttempts >= (candidate.reason === 'ai-post-writing-quality-rejected' ? 1 : 2) && !modelRevisionRecovery) ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
