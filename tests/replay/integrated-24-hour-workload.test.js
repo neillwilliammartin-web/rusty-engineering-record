@@ -34,18 +34,22 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   let followingOverviewReads = 0;
 
   const baseSubmit = platform.submit.bind(platform);
+  const submittedIds = new Set();
   platform.submit = async (action) => {
     writeTimes.push(clock.now());
+    submittedIds.add(action.id);
     return baseSubmit(action);
   };
-  platform.readPublic = async (id) => {
-    readbackIds.push(id);
+  platform.readPublic = async (id, intent, submission) => {
+    const visible = submittedIds.has(id);
+    readbackIds.push({ id, kind: intent?.kind ?? null, hadSubmission: Boolean(submission), visible });
     return {
       available: true,
       authoritative: true,
-      visible: true,
-      remoteId: 'offline-readback-' + id,
-      verificationStatus: 'verified'
+      visible,
+      ...(visible ? { remoteId: 'offline-readback-' + id } : {}),
+      verificationStatus: visible ? 'verified' : 'not-found',
+      verified: visible
     };
   };
 
@@ -401,7 +405,18 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       }));
   assert.ok(commentPageCursors.some(item => item.postId === 'notice-post-1' && item.cursor === 'comment-page-2'),
     'the second comment page must be resumed from its persisted per-post cursor');
-  assert.equal(readbackIds.length, 50, 'every public write must use the authoritative readback path');
+  const publicWriteIds = platform.writes.map(action => action.id);
+  const visibleReadbackIds = new Set(readbackIds.filter(item => item.visible).map(item => item.id));
+  const readbackCounts = new Map();
+  for (const item of readbackIds) readbackCounts.set(item.id, (readbackCounts.get(item.id) ?? 0) + 1);
+  assert.ok(publicWriteIds.every(id => visibleReadbackIds.has(id)),
+    'every actual public write must have authoritative visible readback: ' +
+    JSON.stringify({ missing: publicWriteIds.filter(id => !visibleReadbackIds.has(id)), reads: readbackIds.slice(-20) }));
+  assert.ok(readbackIds.length >= publicWriteIds.length,
+    'readback count must cover all public writes; extra reads are separately visible in the diagnostic');
+  const duplicateReadbacks = [...readbackCounts.entries()].filter(([, count]) => count > 1);
+  assert.equal(duplicateReadbacks.length, 0,
+    'the integrated workload must not repeat an already-confirmed readback: ' + JSON.stringify(duplicateReadbacks));
   assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
   assert.ok(batches.every((batch) => batch.stepBatch.stepCount >= 1 && batch.stepBatch.stepCount <= 2));
   assert.ok(sleeps.length > 0, 'public writes must trigger the saved 21-second inter-step wait');
