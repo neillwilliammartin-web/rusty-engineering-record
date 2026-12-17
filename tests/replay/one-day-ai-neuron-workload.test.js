@@ -49,7 +49,7 @@ test('one full day of writing and reserved verification capacity fits the Neuron
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
     const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(systemText);
     const isCritic = /independent editorial critic/i.test(systemText);
-    const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
+    const isComment = (input.max_completion_tokens ?? input.max_tokens) === 256;
     if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
     if (isCritic) {
       const neurons = measuredNeurons(input, model);
@@ -332,8 +332,8 @@ test('community work cannot consume the protected notification reserve and each 
     const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
     calls.push({ model, input, neurons, isCritic: false });
     const reply = replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1];
-    const notificationReply = "Fair point, and I hear you. I'd keep the next step visible, name who owns it and check the result before calling it done; otherwise we're just swapping confident guesses, which is bloody useless.";
-    return { response: isPost ? post : isNotification ? notificationReply : reply + " I'd log the owner and next check, because a mystery handover turns a small job into a bloody saga.", usage: { neurons } };
+    const notificationReply = "Fair play, the kettle's chaired the handover; at least the minutes won't be soggy.";
+    return { response: isPost ? post : isNotification ? notificationReply : reply, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
