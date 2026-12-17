@@ -322,7 +322,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
-  assert.match(postPrompt, /Choose one fresh comic mechanism and land a fair, dry payoff tied to the premise/u);
+  assert.match(postPrompt, /Choose one fresh comic mechanism the independent checker can recognise/u);
+  assert.match(postPrompt, /Land a fair, dry payoff tied to the approved premise/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
