@@ -2527,7 +2527,10 @@ test('saved notification posts behind the inbox cursor resume independently with
     'the completed inbox page advances even though other saved backlog posts remain');
   assert.equal(await repository.getNotificationPageCursor(), 'page-after');
   assert.equal(await repository.getNotificationScanCursor(), null);
-  assert.equal(repository.jobs.get('notification-reply-short-v2:comment-saved-held')?.state, 'queued');
+  const replacementJobId = result.replyJobIds[0];
+  assert.ok(replacementJobId, 'the recovered saved notification must return its replacement job ID');
+  assert.equal(repository.jobs.get(replacementJobId)?.state, 'queued', JSON.stringify({ result, replacement: repository.jobs.get(replacementJobId) }));
+  assert.equal(repository.notifications.get('moltbook-notification:comment-saved-held').replyJobId, replacementJobId);
   assert.equal(repository.jobs.get('notification-reply:comment-saved-held')?.state, 'held');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'held');
   assert.equal(repository.jobs.get('notification-reply:comment-three').state, 'held');
