@@ -925,6 +925,10 @@ export function createMoltbookNotificationSynchronizer({
         .filter(id => orderedPostIds.includes(id)))]
         .slice(0, maxPosts > 2 ? Math.floor(maxPosts / 3) : 1);
       const retryPrioritySet = new Set(retryPriorityPostIds);
+      const durableRetryPostIdSet = new Set([
+        ...persistedRetryStates.map(item => typeof item?.postId === 'string' ? item.postId.trim() : ''),
+        ...pendingNotificationScanRecords.map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+      ].filter(Boolean));
       const normalScanOrder = [
         ...afterCursor.filter(id => !retryPrioritySet.has(id)),
         ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
@@ -976,7 +980,8 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        const isPrioritizedRetry = retryPrioritySet.has(currentPostId);
+        const isPrioritizedRetry = retryPrioritySet.has(currentPostId) &&
+          (!currentPagePostIdSet.has(currentPostId) || durableRetryPostIdSet.has(currentPostId));
         let commentPageState = commentPageStates.get(currentPostId) ?? null;
         if (cursorReadFailures.has(currentPostId) && typeof repository.getNotificationCommentPageState === 'function') {
           try {
