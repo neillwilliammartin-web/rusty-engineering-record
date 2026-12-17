@@ -162,7 +162,7 @@ const variedComments = [
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
-      purpose: 'initial-discussion-comment', maxOutputTokens: 256,
+      purpose: 'initial-discussion-comment', maxOutputTokens: 384,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
@@ -334,7 +334,7 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9670);
+  assert.equal(report.workingLimit, 9750);
   assert.equal(report.dailyLimit, 10_000);
   assert.equal(report.protectedReserve, 250);
   assert.equal(report.pending, 0);
@@ -375,7 +375,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 9670 - nextDayUsage);
+  assert.equal(report.remaining, 9750 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
