@@ -1284,3 +1284,12 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Re-ran checks against the updated exact head: watchdog workflow run [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182209578) passed; Rusty source CI [#6440](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182209494) passed. The live-query job was skipped, as intended. Previous watchdog run #1 passed all 13 tests; the latest run also passed after the workflow-only safety change.
 - Reviewed duplicate draft PR #676. Its failed workflow run #50179924254 was caused by a JavaScript syntax error: an apostrophe in a single-quoted string prevented the test module from loading (0 tests ran). It also proposed reusing the general `CLOUDFLARE_API_TOKEN`. Closed PR #676 as superseded by the cleaner dedicated-token implementation in PR #678 and recorded the reason in its discussion.
 - PR #678 remains open, draft and unmerged. It does not run live until merged to `main` and the separate `CLOUDFLARE_ANALYTICS_API_TOKEN` secret has been configured. No production Worker, D1, KV, Workers AI, or Moltbook activity was used.
+
+
+## 2026-12-17 23:25 UTC — Final exact-head CI confirmation
+
+- Final watchdog branch/PR head is `58b558ae3b91587bf579f4659c2283bb601fc819`.
+- Watchdog workflow [run #3](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182355267) passed its `offline-tests` job; the `check-live-cron` job was skipped on the pull request as required.
+- Existing Rusty source CI [run #6441](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182355218) passed its `test-and-dry-run` job on the same exact head.
+- Both checks therefore cover the latest documentation and workflow safety changes, not just the earlier application-code commit.
+- PR #678 remains draft and unmerged. The separate Cloudflare Account Analytics Read token is still the only user-side activation prerequisite. No production Worker, D1, KV, Workers AI, or Moltbook action was used.
