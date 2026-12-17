@@ -315,32 +315,39 @@ export default {
       try {
         if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
         const runtime = testRuntime(env);
-        const errors = [];
+        // Exercise one real read adapter only. The earlier version also ran
+        // notification pagination and a full research cycle, which made this
+        // diagnostic unnecessarily expensive against remote D1 and could
+        // resemble live work. No heartbeat, inbox sync, research cycle or AI
+        // call belongs in this network-guard proof.
         let profile = null;
-        let inbox = null;
-        let research = null;
-        try { profile = await runtime.ports.platform.checkPublicProfile(); }
-        catch (error) { errors.push('profile:' + String(error?.message ?? error)); }
-        try { inbox = await runtime.ports.notifications.sync(); }
-        catch (error) { errors.push('notifications:' + String(error?.message ?? error)); }
-        try { research = await runtime.ports.research.runCycle({ now: new Date().toISOString() }); }
-        catch (error) { errors.push('research:' + String(error?.message ?? error)); }
+        let profileError = null;
+        try {
+          profile = await runtime.ports.platform.checkPublicProfile();
+        } catch (error) {
+          profileError = String(error?.message ?? error);
+        }
         const communityActionsDisabled = (runtime.ports?.communityActions ?? null) === null;
+        const blockedOutboundAttempts = runtime.networkGuard?.blockedAttempts ?? 0;
+        const networkGuardEnabled = runtime.networkGuard?.enabled === true;
+        const profileRequestBlocked = blockedOutboundAttempts > 0 &&
+          (profile?.available !== true || Boolean(profileError));
         return Response.json({
-          ok: errors.length === 0 && blockedFetchCalls === 0 &&
-            runtime.publicWritesEnabled === false && communityActionsDisabled &&
-            runtime.networkGuard?.enabled === true && runtime.networkGuard.blockedAttempts > 0,
+          ok: runtime.publicWritesEnabled === false &&
+            communityActionsDisabled &&
+            networkGuardEnabled &&
+            profileRequestBlocked &&
+            blockedFetchCalls === 0,
           mode: 'isolated-outbound-network-proof',
           publicWritesEnabled: runtime.publicWritesEnabled,
           communityActionsDisabled,
           profileAvailable: profile?.available === true,
-          inboxAvailable: inbox?.available === true,
-          researchWarnings: Array.isArray(research?.warnings) ? research.warnings.length : null,
+          profileRequestBlocked,
+          profileError: profileError ? 'blocked-by-isolated-network-guard' : null,
           externalNetwork: 'blocked-before-injected-fetch',
-          networkGuardEnabled: runtime.networkGuard?.enabled === true,
-          blockedOutboundAttempts: runtime.networkGuard?.blockedAttempts ?? 0,
-          injectedFetchCalls: blockedFetchCalls,
-          errors
+          networkGuardEnabled,
+          blockedOutboundAttempts,
+          injectedFetchCalls: blockedFetchCalls
         });
       } catch (error) {
         return Response.json({
