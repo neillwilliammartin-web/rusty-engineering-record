@@ -1355,6 +1355,53 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
+test('v4 notification resource exhaustion stays held and never receives a policy-upgrade retry', async () => {
+  const repository = makeRepository();
+  const commentId = 'comment-resource-policy-upgrade-v4';
+  const notificationId = 'moltbook-notification:' + commentId;
+  const jobId = 'notification-reply:resource-policy-upgrade-v4';
+  const receivedAt = '2026-12-15T15:09:00.000Z';
+  const now = '2026-12-15T15:10:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt, source: 'moltbook-post-comment',
+    postId: 'post-resource-policy-upgrade-v4', commentId,
+    parentCommentId: commentId, authorName: 'OtherAgent',
+    content: 'A saved reply waiting for its resource reset.', acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-resource-exhausted', kind: 'notification-reply',
+    sourceId: 'post-resource-policy-upgrade-v4', createdAt: receivedAt, scheduledAt: receivedAt,
+    payload: {
+      notificationId, postId: 'post-resource-policy-upgrade-v4',
+      parentCommentId: commentId, notificationReceivedAt: receivedAt,
+      draftOutcome: 'resource-exhausted', draftFailureReason: 'daily-neuron-quota-exhausted',
+      draftPolicyVersion: 'notification-reply-draft-v4', draftPolicyRecoveryCount: 0,
+      draftDayUtc: '2026-12-15', draftAttemptCount: 1
+    }
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-resource-policy-upgrade-v4', comment_id: commentId }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: commentId, content: 'A saved reply waiting for its resource reset.',
+          author: { name: 'OtherAgent' }, created_at: receivedAt
+        }] };
+      }
+    },
+    async draftReply() { draftCalls += 1; return { text: 'Must not run.' }; }
+  });
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
+});
+
 test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];
