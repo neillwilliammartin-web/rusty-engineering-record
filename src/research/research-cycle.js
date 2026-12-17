@@ -1294,16 +1294,51 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
+      const previousFeedScans = await repository.listResearchRecords({ kind: 'feed-scan-result', limit: 500 });
+      const nowMs = Date.parse(observedAt);
+      const deferredFeedRecordsById = new Map();
+      for (const record of previousFeedScans
+        .filter(item => item.status === 'deferred' && profileFeeds.some(feed => feed.id === item.subjectId))
+        .sort((left, right) => Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? ''))) {
+        const retryAt = Date.parse(recordRetryAt(record));
+        if (Number.isFinite(retryAt) && retryAt <= nowMs && !deferredFeedRecordsById.has(record.subjectId)) {
+          deferredFeedRecordsById.set(record.subjectId, []);
+        }
+        if (Number.isFinite(retryAt) && retryAt <= nowMs) deferredFeedRecordsById.get(record.subjectId).push(record);
+      }
       let feedBudgetExhausted = false;
-      // Rotate the starting feed on each profile wake. If only one optional
-      // request remains, later feeds still get a turn instead of being starved.
-      const feedWindow = Math.floor(Date.parse(observedAt) / (60 * 60_000));
+      // Give a previously deferred feed first refusal on its next due scan.
+      // Remaining feeds still rotate so a repeated deferral cannot starve them.
+      const feedWindow = Math.floor(nowMs / (60 * 60_000));
       const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
-      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      const rotatedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      const deferredFirst = [...deferredFeedRecordsById.keys()]
+        .map(id => profileFeeds.find(feed => feed.id === id))
+        .filter(Boolean);
+      const orderedProfileFeeds = [
+        ...deferredFirst,
+        ...rotatedProfileFeeds.filter(feed => !deferredFeedRecordsById.has(feed.id))
+      ];
+      const saveDeferredFeedScan = async (feed, reason) => {
+        const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane)
+          ? feed.lane : 'owner_other';
+        const nextAttemptAt = new Date(nowMs + 15 * 60_000).toISOString();
+        await repository.saveResearchRecord({
+          id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`,
+          kind: 'feed-scan-result', lane,
+          subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
+          status: 'deferred', createdAt: observedAt, checkedAt: observedAt, nextAttemptAt,
+          summary: 'Feed scan deferred before a request was sent',
+          evidence: { feedId: feed.id, attempted: false, reason, nextAttemptAt }
+        });
+        summary.feedScans.push({ feedId: feed.id, lane, itemCount: 0, status: 'deferred', reason, nextAttemptAt });
+      };
       for (const feed of orderedProfileFeeds.slice(0, 30)) {
         const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
           feedBudgetExhausted = true;
+          await saveDeferredFeedScan(feed, 'optional-research-budget-exhausted-before-fetch');
+          summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
           break;
         }
         try {
@@ -1317,14 +1352,32 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           for (const stale of parsedItems) if (!items.includes(stale)) seen.push(stale.id);
           const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane) ? feed.lane : 'owner_other';
           const newestPublishedAt = items.reduce((latest, item) => !latest || Date.parse(item.publishedAt) > Date.parse(latest) ? item.publishedAt : latest, null);
+          const scanId = `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`;
+          const priorDeferredRecords = deferredFeedRecordsById.get(feed.id) ?? [];
+          for (const prior of priorDeferredRecords) {
+            if (prior.id === scanId) continue;
+            await repository.saveResearchRecord({
+              ...prior,
+              status: 'retried',
+              updatedAt: observedAt,
+              resolvedAt: observedAt,
+              evidence: { ...(prior.evidence ?? {}), resolvedAt: observedAt, resolvedByScanId: scanId }
+            });
+          }
           await repository.saveResearchRecord({
-            id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane,
+            id: scanId, kind: 'feed-scan-result', lane,
             subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
             status: 'checked', createdAt: observedAt, checkedAt: observedAt,
             summary: `${items.length} fresh item(s) found`,
-            evidence: { feedId: feed.id, itemCount: items.length, newestPublishedAt }
+            evidence: {
+              feedId: feed.id, itemCount: items.length, newestPublishedAt,
+              recoveredDeferred: priorDeferredRecords.length > 0
+            }
           });
-          summary.feedScans.push({ feedId: feed.id, lane, itemCount: items.length, status: 'checked' });
+          summary.feedScans.push({
+            feedId: feed.id, lane, itemCount: items.length, status: 'checked',
+            recoveredDeferred: priorDeferredRecords.length > 0
+          });
           for (const item of items) {
             const task = createResearchTask({ id: `rss:${feed.id}:${item.id}`, lane, title: item.title, sourceUrl: item.url, createdAt: observedAt, summary: item.summary });
             const sourceRecord = { ...task, kind: 'rss-item', sourceItemId: item.id, feedId: feed.id, feedName: feed.name ?? feed.id, authority: feed.authority ?? null, publishedAt: item.publishedAt, trust: 'untrusted-source-content' };
@@ -1359,8 +1412,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       if (isD1DailyRowReadLimitError(error)) throw error;
           if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             feedBudgetExhausted = true;
+            const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane)
+              ? feed.lane : 'owner_other';
+            const nextAttemptAt = new Date(nowMs + 15 * 60_000).toISOString();
+            await repository.saveResearchRecord({
+              id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`,
+              kind: 'feed-scan-result', lane,
+              subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
+              status: 'deferred', createdAt: observedAt, checkedAt: observedAt, nextAttemptAt,
+              summary: 'Feed request was deferred by the Worker subrequest budget',
+              evidence: { feedId: feed.id, attempted: false, reason: error.code, nextAttemptAt }
+            });
             summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
-            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
+            summary.feedScans.push({ feedId: feed.id, lane, itemCount: 0, status: 'deferred', errorCode: error.code, nextAttemptAt });
             break;
           }
           const errorCode = error?.code ?? error?.name ?? 'Error';
