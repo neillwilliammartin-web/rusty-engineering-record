@@ -1256,3 +1256,13 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - **Corrected diagnostic attribution:** the 20:55–21:12 D1 Insights window showed 96,762 reads. Approximately 85,120 were caused by my own broad diagnostic scans; the remainder (about 11,642) was not from those queries. My earlier projection that this spike implied imminent exhaustion was therefore too pessimistic. I stopped direct live D1 reads and will use D1 Insights aggregates and source-level checks only. The release gate was already failing at 18:25, before those diagnostics.
 - **Live Worker:** Cloudflare confirms `rusty-moltbook-live` remains version **259** at 100% traffic (deployment `31f4934b-9ceb-494c-aa50-aa26ea3a1fa2`, created 17:07:22 UTC). Candidate `c6ad9476` is merged and validated but is **not deployed**.
 - **Next promotion:** after the UTC reset, re-run the controlled release for exact SHA `c6ad94765966cebcfaafc470143182ebb1ce26f8` only if fresh D1 Insights proves the protected reserve is available. Manual workflow dispatch requires the exact `DEPLOY-<SHA>` confirmation; an authorised push to the dedicated release branch also triggers the controlled release workflow. Do not create a release by bypassing the account-wide check.
+
+## 2026-12-17 — Production allowance isolation
+
+- Disabled the isolated Cloudflare runtime test workflow. Engineering checks must not deploy a test Worker, expose a `workers.dev` hostname, write diagnostic D1/KV data, or make diagnostic Worker requests.
+- Removed isolated runtime deployment as a prerequisite for production promotion.
+- Removed the pre-release SQL inspection of production D1 indexes and migration rows, which consumed D1 row-read allowance. Offline migration/schema regression tests remain in the GitHub CI suite; the release workflow does not apply migrations.
+- Retained the account-wide D1 Free reserve check, exact-source CI/artifact proof, owner-only release authorization, and essential production deployment/readback checks.
+- Removed workflow-only files from the automatic production-release path filter, so workflow maintenance alone cannot deploy a Worker.
+- Changes reviewed and merged through PR #671 (main) and PR #672 (production release branch). Both release-branch offline CI and fast PR feedback passed. The main-branch policy check passed; its application tests were skipped because that baseline has no package lockfile.
+- No production Worker, D1, KV, or Moltbook action was changed by this work. The next genuine heartbeat remains the production behaviour proof.
