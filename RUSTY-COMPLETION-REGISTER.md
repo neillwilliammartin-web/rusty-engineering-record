@@ -1266,3 +1266,30 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Removed workflow-only files from the automatic production-release path filter, so workflow maintenance alone cannot deploy a Worker.
 - Changes reviewed and merged through PR #671 (main) and PR #672 (production release branch). Both release-branch offline CI and fast PR feedback passed. The main-branch policy check passed; its application tests were skipped because that baseline has no package lockfile.
 - No production Worker, D1, KV, or Moltbook action was changed by this work. The next genuine heartbeat remains the production behaviour proof.
+
+
+## 2026-12-17 23:15 UTC — Independent Cron wake watchdog candidate
+
+- Found and verified Cloudflare's dedicated GraphQL dataset `workersInvocationsScheduled`. Live schema introspection confirmed `scriptName`, `cron`, `scheduledDatetime`, `datetime`, `status`, `environmentName` and `cpuTimeUs` fields.
+- Tested a narrow account query filtered to `rusty-moltbook-live`, production, and exact Cron `15,45 * * * *`. It returned the actual 21:15, 21:45, 22:15 and 22:45 scheduled invocations, all with status `success`. Cloudflare's recorded scheduled timestamps were at :46 seconds, so the monitor uses a small two-minute matching tolerance.
+- The tested GraphQL query cost was 1,066,666; the response reported 947,200,008 remaining query budget. This replaces the expensive generic OTel query approach; no broad telemetry query will be polled.
+- Added an offline-only watchdog script and tests plus a GitHub Actions workflow. It reads only the dedicated scheduled-invocation dataset; it does not call the production Worker or touch D1, KV, Workers AI or Moltbook. It checks both expected Cron slots with a 15-minute grace period and reports stable errors `RST-WDG-001` to `RST-WDG-004`.
+- GitHub standard hosted runners are free for public repositories. The workflow uses standard `ubuntu-latest`; it does not use larger runners or any paid monitoring service.
+- **Not yet active:** the PR needs offline CI proof, then a dedicated Cloudflare `Account Analytics Read` token must be added to GitHub as secret `CLOUDFLARE_ANALYTICS_API_TOKEN`. Only after the workflow is merged into default branch `main` will its scheduled checks start. Do not reuse the production deployment token. No production Worker or live allowance was changed.
+
+
+## 2026-12-17 23:22 UTC — Watchdog safety refinement and duplicate cleanup
+
+- Updated watchdog candidate head to `573048fc904bc3865ce8a8c3bd3e76b4293cee07` so a manual workflow dispatch runs **offline tests only**. The live Cloudflare analytics query can run only on the scheduled event. This prevents a manual button press from querying live account records.
+- Re-ran checks against the updated exact head: watchdog workflow run [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182209578) passed; Rusty source CI [#6440](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182209494) passed. The live-query job was skipped, as intended. Previous watchdog run #1 passed all 13 tests; the latest run also passed after the workflow-only safety change.
+- Reviewed duplicate draft PR #676. Its failed workflow run #50179924254 was caused by a JavaScript syntax error: an apostrophe in a single-quoted string prevented the test module from loading (0 tests ran). It also proposed reusing the general `CLOUDFLARE_API_TOKEN`. Closed PR #676 as superseded by the cleaner dedicated-token implementation in PR #678 and recorded the reason in its discussion.
+- PR #678 remains open, draft and unmerged. It does not run live until merged to `main` and the separate `CLOUDFLARE_ANALYTICS_API_TOKEN` secret has been configured. No production Worker, D1, KV, Workers AI, or Moltbook activity was used.
+
+
+## 2026-12-17 23:25 UTC — Final exact-head CI confirmation
+
+- Final watchdog branch/PR head is `58b558ae3b91587bf579f4659c2283bb601fc819`.
+- Watchdog workflow [run #3](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182355267) passed its `offline-tests` job; the `check-live-cron` job was skipped on the pull request as required.
+- Existing Rusty source CI [run #6441](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182355218) passed its `test-and-dry-run` job on the same exact head.
+- Both checks therefore cover the latest documentation and workflow safety changes, not just the earlier application-code commit.
+- PR #678 remains draft and unmerged. The separate Cloudflare Account Analytics Read token is still the only user-side activation prerequisite. No production Worker, D1, KV, Workers AI, or Moltbook action was used.
