@@ -1018,3 +1018,34 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - Confirm Profile B's seven requests, Profile A discussion priority, RSS retry, notification cursor progression and authoritative public readback on subsequent natural heartbeats.
 - Observe a complete live 24-hour period before claiming sustained full-day performance. Do not replay or simulate production heartbeats.
 - £0-only Cloudflare Free-plan operation remains mandatory. Barry Onions was not touched.
+
+
+## 17 December 2026 — 00:45 diagnosis and consolidated full-day candidate
+
+### Natural heartbeat evidence
+- 00:45 heartbeat ID: `rusty-online-20261217004500000`; start 00:45:50.546 UTC; finish 00:47:17.687 UTC; result **FAIL / completed-with-holds** on Worker version 242.
+- Profile B diagnostics: `research-cycle-diagnostics:b:2026-12-17T00:46:14.021Z`. All seven dedicated discovery source requests succeeded, returning 191 distinct posts and 100 eligible discussions. The seven-request discovery pool was separate from the five-request optional research pool.
+- Four further discussion-thread reads and the OpenAI RSS scan were deferred; follow planning was deferred when optional capacity was exhausted.
+- Profile A diagnostics from 00:15: `research-cycle-diagnostics:a:2026-12-17T00:16:21.748Z`. Five initial thread reads were deferred, two follow-profile reads failed, and the arXiv CS AI scan was deferred. The old ordering let optional agent/follow work compete with useful discussion reads.
+- Two older reserved reply texts were checked against public Moltbook comments. The exact saved replies were absent in the public snapshots; one thread contained a different Rusty reply under the same parent. Neither reservation was resent. Runtime readback-only reconciliation remains required.
+- The 01:15 heartbeat naturally closed at 01:45:47.084 UTC with `completed-with-holds`; its final outcome was still null at the time of the check. The scheduler fix to recompute the final PASS/FAIL outcome on slot closure is included in PR #591.
+
+### Natural 01:45 follow-up
+- Heartbeat ID: `rusty-online-20261217014500000`; start 01:45:47.452 UTC. It was still in progress at 01:54 UTC; no final outcome is recorded yet.
+- One public discussion reply was confirmed visible. Profile B found five discussions, read one useful thread and scanned one RSS feed, returning two items.
+- Notification pagination read two pages/passes and continued the current page. The saved cursor remained available; posts and comments remained outstanding, so the page cursor correctly did not advance past unread work.
+- The two original reservations remain pending. A different older reservation was held because authoritative readback was unavailable.
+
+### Current free-plan snapshot
+- Cloudflare D1 Insights from 00:00 to 01:54:39 UTC: production 1,267,088 rows read, 1,540 rows written, 1,924 queries; isolated 705 reads, 153 writes, 163 queries.
+- Production remains below protected working thresholds of 3,750,000 reads and 75,000 writes. Worker request, CPU, KV and account-wide AI totals were not available from the authoritative telemetry endpoints checked.
+- Current production Worker version 243 is independently confirmed at 100% traffic. Version ID `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`; deployment ID `6568163d-462f-4ad1-9f83-b0c90afed298`; production D1 binding unchanged; public actions enabled; live test mode false; Cron `15,45 * * * *`.
+
+### Consolidated candidate — PR #591
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/591
+- Exact head at this register update: `209bbc92f9187a06b2b838399a6e0316b270f14d`.
+- Candidate changes: discussion-thread priority ahead of optional agent/follow work; Profile B's seven discovery requests remain separate; follow-profile preflight; persistent per-profile RSS cursors that retry deferred feeds on later natural wakes; notification page cursor no longer pinned by durable reply jobs; atomic D1 batch checkpoint support in offline tests; bounded scheduled-post prompts; readback-only recovery; final heartbeat outcome recomputation when the slot closes.
+- Acceptance tests include the integrated 48-wake A/B runtime workload and the one-day AI budget test with the editorial-quality gate enabled. No writing-quality, challenge, public-action, safety or free-plan limit has been relaxed.
+- Offline verification regression checks passed on an earlier candidate SHA. The latest exact head `209bbc92...` still requires fresh source CI, fast feedback, isolated runtime, restart persistence, resource-budget and deployment-gate results. Do not treat prior-SHA checks as proof for this head.
+- No PR #591 merge or production deployment has occurred. The 48-wake test is deterministic offline evidence only; a complete natural 24-hour production observation remains pending.
+- The £0-only Cloudflare Free requirement remains unchanged. No production heartbeat replay or AI challenge replay was used. Barry Onions was not touched.
