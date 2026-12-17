@@ -261,7 +261,9 @@ export function classifyErrorDetails(type, details) {
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' }
-    : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
+    : type === 'error-detected' && sourceCode === 'CONNECTION_FAILED' && String(details.errorEndpoint ?? '').includes('/notifications')
+      ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not open his notification inbox.', errorCategory: 'network' }
+      : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
       : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
