@@ -1107,7 +1107,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /vary the opening and angle/i);
+      assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
     if (scenario.purpose === 'initial-discussion-comment') {
@@ -1192,7 +1192,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /vary the opening and angle/i);
+  assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
