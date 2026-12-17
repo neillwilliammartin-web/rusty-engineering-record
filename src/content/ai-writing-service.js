@@ -1446,10 +1446,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // reserved Neuron input lane without dropping the rolling cooldown.
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
-        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, 5, 24),
-        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, 6, 64)
+        // Preserve the full ten-comment window, but carry only the strongest
+        // compact signals on the initial-discussion lane so its protected
+        // 2,500-character Neuron reservation always leaves room for the thread.
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 20 : 24),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 48 : 64)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
@@ -1484,8 +1487,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 900, {
-        instructionLimit: 240, feedbackLimit: 60, feedbackItems: 4,
+      const discussionBriefLimit = inputLimit <= 2_500 ? 720 : 900;
+      compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
+        instructionLimit: inputLimit <= 2_500 ? 160 : 240,
+        feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
       });
