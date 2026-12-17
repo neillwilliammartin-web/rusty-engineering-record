@@ -30,9 +30,19 @@ function activeDailyAllowanceLock(state, nowMs) {
   // explicit exhaustion marker has lost both timestamps.
   if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
+  const resource = state.resource.trim();
+  const rowWrite = resource === D1_DAILY_ROW_WRITE_RESOURCE;
+  const resetTime = resetAt.slice(11, 16);
   return {
-    resource: state.resource.trim(),
-    resetAt
+    resource,
+    resetAt,
+    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+    errorDescription: rowWrite
+      ? `Rusty has used all of today's free database saves. He will be back at ${resetTime} UTC.`
+      : `Rusty has used all of today's free database reads. He will be back at ${resetTime} UTC.`,
+    errorCategory: 'resource',
+    severity: 'warning',
+    retryable: false
   };
 }
 
@@ -105,6 +115,11 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         publicWrites: 0,
         reason: `${resourceLock.resource} exhausted`,
         offUntil: resourceLock.resetAt,
+        errorCode: resourceLock.errorCode,
+        errorDescription: resourceLock.errorDescription,
+        errorCategory: resourceLock.errorCategory,
+        severity: resourceLock.severity,
+        retryable: resourceLock.retryable,
         resourceLock
       }
     };
