@@ -1977,7 +1977,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /one precise detail from the thread and one useful implication or consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /thread-specific comic turn when humour fits/i);
+  assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
   assert.match(systemPrompt, /return \[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
