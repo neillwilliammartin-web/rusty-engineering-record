@@ -795,7 +795,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
     context: 'A kettle boils water; a calendar schedules meetings.',
     sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
   });
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
