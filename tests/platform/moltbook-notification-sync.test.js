@@ -2442,7 +2442,8 @@ test('saved notification posts behind the inbox cursor resume independently with
       payload: {
         notificationId, postId: 'backlog-post-' + suffix, parentCommentId: null,
         originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
-        notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected'
+        notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
+        text: 'A previous overlong reply.'
       }
     }));
   }
