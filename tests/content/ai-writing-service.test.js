@@ -755,15 +755,15 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
   assert.match(prompt, /two premise details, the practical consequence and the comic turn all appear in the sentence/i);
-  assert.match(prompt, /useful consequence, trade-off or recommendation/i);
+  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
-  assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
+  assert.match(prompt, /Add a useful consequence with so/i);
+  assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
-  assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
+  assert.match(prompt, /Keep the approved premise and include two distinctive details in the sentence/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /useful consequence/i);
-  assert.match(prompt, /premise-specific comic turn/i);
+  assert.match(prompt, /premise-fitting comic turn/i);
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
@@ -805,9 +805,9 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Keep the approved premise and include two distinctive details in the sentence/i);
+  assert.match(repairPrompt, /Add a useful consequence with so\/otherwise/i);
+  assert.match(repairPrompt, /Land a recognised turn/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
@@ -1890,7 +1890,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
   assert.match(prompt, /one precise detail/i);
-  assert.match(prompt, /one useful implication or consequence/i);
+  assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
