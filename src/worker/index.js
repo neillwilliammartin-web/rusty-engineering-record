@@ -47,6 +47,11 @@ function d1ReadLimitPreflight(nowMs) {
       heartbeatStatus: 'allowance-exhausted',
       publicWrites: 0,
       reason: 'Cloudflare D1 daily row-read allowance exhausted',
+      errorCode: 'RST-RES-001',
+      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
       offUntil: resetAt,
       resourceLock: {
         resource: D1_DAILY_ROW_READ_RESOURCE,
