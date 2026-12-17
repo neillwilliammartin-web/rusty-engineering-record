@@ -476,9 +476,8 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 40) }));
   // A first discussion reply must retain one relevant current research cue;
   // optional technique cards and vocabulary yield before RSS evidence.
-  if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
-  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
       !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
@@ -1202,7 +1201,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         brief = {
           kind: brief.kind,
           instruction: brief.instruction,
-          rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
+          rules: [(brief.rules ?? []).slice(0, 2).join(' ')].filter(Boolean),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, inputLimit <= 2_500 ? 2 : 4),
           ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
           ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, inputLimit <= 2_500 ? 2 : 3) } : {}),
@@ -1495,7 +1494,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 460 : 900;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 640 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
         instructionLimit: inputLimit <= 2_500 ? 160 : 240,
         feedbackLimit: 60, feedbackItems: 4,
