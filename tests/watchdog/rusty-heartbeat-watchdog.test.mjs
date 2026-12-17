@@ -103,6 +103,6 @@ test('the GraphQL query reads scheduled invocation history for the live Worker',
 test('a watchdog access failure has its own code and does not claim Rusty failed', () => {
   const result = createWatchdogAlert(new Error('403 Forbidden'));
   assert.equal(result.code, 'RST-WATCH-001');
-  assert.match(result.description, /could not check Cloudflare/);
+  assert.match(result.description, /could not read Cloudflare's schedule/);
   assert.match(result.nextStep, /Do not guess that Rusty ran out of his free allowance/);
 });
