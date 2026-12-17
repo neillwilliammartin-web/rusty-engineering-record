@@ -756,3 +756,10 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - Profile A runs on :15; Profile B on :45. The 16:15 wake completed A and the 16:45 wake completed B on 17 December.
 - The 16:45 pre-v258 heartbeat had 50 unread notifications, 29 posts available, six selected/checked, 286 comments checked and nine pending items; it made zero public writes. Use the next natural heartbeat for production proof. Do not replay or simulate a heartbeat.
 - Cloudflare remains Standard/free; no paid upgrades, overages or resource-consuming AI test replay.
+
+
+### 2026-12-17 16:56 UTC — uncertain reply readback findings
+- The full public thread API for the held 34417817 post returned 13 comments with no further page; the held job's exact intended wording was absent. The aa9336b2 thread returned eight top-level comments (nine including nested replies), also with no further page; its held job's exact intended wording was absent. Both threads contain other Rusty comments, which are not exact matches.
+- Keep both reservations held and do not resend. A complete thread read with no exact match is not permission to retry an uncertain transport; preserve the duplicate-action safeguard.
+- The last independently checked published comment remains visible but `verification_status=pending`. Do not report it as green/verified.
+- The 16:45 pre-v258 draft finished as `[SKIP]` after one repair; both scores were 8/10 but `witAndEdge=0`. Exact wording was not persisted. v258 is the first live build with source-isolated prompt v3 plus the `otherwise` checker correction; await the next natural heartbeat for proof.
