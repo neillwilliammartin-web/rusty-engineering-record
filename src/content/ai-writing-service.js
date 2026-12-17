@@ -1227,7 +1227,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           })) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1).map(item => ({
             phrase: briefText(item.phrase, 12), meaning: briefText(item.meaning, 16)
-          })) } : {})
+          })) } : {}),
+          ...((compactVerifiedWritingExamples(rawBrief.successfulExamples, 1, 72).length)
+            ? { successfulExamples: compactVerifiedWritingExamples(rawBrief.successfulExamples, 1, 72) } : {})
         };
       }
     }
