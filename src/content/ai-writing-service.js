@@ -293,6 +293,11 @@ function captureFirstAttemptDiagnostics(diagnostics) {
   }
   return captured;
 }
+function safeRejectedDraftText(value) {
+  if (typeof value !== 'string' || !value.trim() || containsMoltbookSecret(value)) return null;
+  return value.trim().slice(0, 500);
+}
+
 function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
@@ -1282,7 +1287,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         maxInputChars: communityRepair ? 1_800 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
         repairAttempt: repairAttempt + 1 });
-      return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
+      return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics), firstAttemptRejectedText: safeRejectedDraftText(rejectedDraftText) ?? undefined };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= EDITORIAL_SCORE_RULES.rewriteLimit || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
@@ -1735,6 +1740,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const repaired = await retryCommentOnce(draftDiagnostics, reason, repairOutputTokens, text);
         if (repaired) return repaired;
         return { accepted: false, reason, neurons: settled, wordCount, draftDiagnostics,
+          rejectedText: safeRejectedDraftText(text) ?? undefined,
           responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
       }
     }
@@ -1786,7 +1792,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : await retryPostOnce(diagnostics, 'writing-quality-rejected');
       if (repaired) return repaired;
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
-        draftDiagnostics: diagnostics, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
+        draftDiagnostics: diagnostics, rejectedText: safeRejectedDraftText(text) ?? undefined,
+        responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
     }
     let editorialReview = null;
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
@@ -1800,7 +1807,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           : await retryPostOnce(diagnostics, 'writing-quality-rejected');
         if (repaired) return repaired;
         return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
-          draftDiagnostics: diagnostics, editorialReview,
+          draftDiagnostics: diagnostics, editorialReview, rejectedText: safeRejectedDraftText(text) ?? undefined,
           responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
       }
     }
@@ -1810,7 +1817,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : await retryPostOnce(qualityDiagnostics, 'writing-quality-rejected');
       if (repaired) return repaired;
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-        wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
+        wordCount, draftDiagnostics: qualityDiagnostics, rejectedText: safeRejectedDraftText(text) ?? undefined, repairAttempts: repairAttempt };
     }
     // A second model independently challenges only high-value first drafts.
     // It cannot rewrite content, approve unsafe material, or bypass local QA.
