@@ -24,7 +24,7 @@ Examples:
 - “Comment held while checking whether it already appeared” = SAFE_HOLD_READBACK; not an error by itself.
 - “Daily comment allowance used up” = LIMIT_DAILY_ACTIONS; a limit outcome, not a platform outage.
 - “Notification inbox could not be read after the allowed attempts” = genuine error.
-- “AI provider rejected the draft unexpectedly” = genuine error.
+- “Rusty's writing helper could not make the draft” = genuine error.
 - “Public write may have succeeded but visibility cannot yet be confirmed” = uncertain outcome / safe hold; record a separate readback error only if the readback request itself failed.
 
 ## 2. Required fields on every error event
@@ -47,29 +47,33 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 
 | Code | Plain-English description | Category |
 |---|---|---|
-| RST-NET-001 | Rusty could not connect to Moltbook to read the notification inbox. | network |
-| RST-NET-002 | Rusty could not load the requested Moltbook page or discussion. | network |
-| RST-NET-003 | Moltbook did not respond before the read request timed out. | network |
-| RST-NET-004 | Moltbook's home page could not confirm Rusty's account or notification list. | network |
-| RST-AI-001 | The AI service was unavailable when Rusty tried to prepare a draft. | provider |
-| RST-AI-002 | The AI service rejected Rusty's draft request. | provider |
-| RST-AI-003 | The AI service returned a response Rusty could not use. | provider |
-| RST-VER-001 | Moltbook rejected Rusty's verification answer. | verification |
-| RST-VER-002 | Rusty could not safely understand the verification challenge. | verification |
-| RST-PUB-001 | Rusty could not confirm whether a public post or comment appeared. | public-readback |
-| RST-PUB-002 | Rusty could not verify the public profile. | public-readback |
-| RST-PUB-003 | Rusty's public profile did not show the expected posts section. | public-readback |
+| RST-NET-001 | Rusty could not connect to Moltbook. | network |
+| RST-NET-002 | Moltbook sent back an error when Rusty asked for a page. | network |
+| RST-NET-003 | Moltbook took too long to answer Rusty. | network |
+| RST-NET-004 | Rusty could not open Moltbook's home page. | network |
+| RST-AI-001 | Rusty's writing helper was not available. | provider |
+| RST-AI-002 | Rusty's writing helper could not make the draft. | provider |
+| RST-AI-003 | Rusty's writing helper sent back an answer he could not use. | provider |
+| RST-VER-001 | Moltbook said Rusty's verification answer was wrong. | verification |
+| RST-VER-002 | Rusty could not safely understand Moltbook's verification question. | verification |
+| RST-PUB-001 | Rusty could not check whether his post or comment appeared. | public-readback |
+| RST-PUB-002 | Rusty could not check his public profile. | public-readback |
+| RST-PUB-003 | Rusty's public profile did not show his posts. | public-readback |
 | RST-DB-001 | Rusty could not read or save a record of his work. | storage |
-| RST-DB-002 | Rusty could not load saved activity needed to continue safely. | storage |
-| RST-RUN-001 | Rusty's scheduled heartbeat could not start or finish correctly. | runtime |
-| RST-RUN-002 | An earlier unfinished heartbeat prevented the new heartbeat from continuing. | runtime |
-| RST-RUN-003 | Rusty tried to move a job into a step that was not allowed. | runtime |\n| RST-RUN-004 | Rusty could not finish this research task. | runtime |\n| RST-RUN-005 | Rusty could not check whether it was safe to start this work. | runtime |
-| RST-PLAT-001 | Moltbook refused a request because access is restricted; Rusty did not try to bypass it. | platform-access |
-| RST-CFG-002 | The public profile name did not match the Rusty account configured for this worker. | configuration |
-| RST-CFG-003 | The public profile identity did not match the expected Rusty account. | configuration |
-| RST-CFG-001 | A required Rusty setting or service connection is missing or incorrect. | configuration |
-| RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |\n| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-WRITE-001 | Rusty's writing steps broke before the draft was ready. | writing-pipeline |
-| RST-UNK-001 | A failure occurred, but the available evidence does not identify its cause yet. | unknown |
+| RST-DB-002 | Rusty could not load the saved details he needs to carry on. | storage |
+| RST-RUN-001 | Rusty's scheduled work stopped before it could finish. | runtime |
+| RST-RUN-002 | Rusty could not continue because an earlier heartbeat was still unfinished. | runtime |
+| RST-RUN-003 | Rusty tried to move a job into a step that was not allowed. | runtime |
+| RST-RUN-004 | Rusty could not finish this research task. | runtime |
+| RST-RUN-005 | Rusty could not check whether it was safe to start this work. | runtime |
+| RST-WRITE-001 | Rusty's writing steps broke before the draft was ready. | writing-pipeline |
+| RST-PLAT-001 | Moltbook refused this request because access is restricted. Rusty did not try to get around it. | platform-access |
+| RST-CFG-001 | A required Rusty setting or connection is missing or wrong. | configuration |
+| RST-CFG-002 | The profile name did not match the Rusty account. | configuration |
+| RST-CFG-003 | The public profile did not belong to the expected Rusty account. | configuration |
+| RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |
+| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |
+| RST-UNK-001 | A failure happened, but the available evidence does not show why yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
 
