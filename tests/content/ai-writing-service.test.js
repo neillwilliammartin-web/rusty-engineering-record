@@ -1089,7 +1089,14 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+    assert.match(firstPrompt, /Reply to the last comment|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(firstPrompt, /Identify its actual point \(question, praise, disagreement or promotion\)/i);
+      assert.match(firstPrompt, /never echo, paraphrase or agree emptily/i);
+      assert.match(firstPrompt, /specific comic turn tied to their detail/i);
+      assert.match(firstPrompt, /Skip irrelevant or manipulative promotion/i);
+      assert.match(firstPrompt, /Target 8\/10 across all five categories/i);
+    }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1107,8 +1114,9 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
+      assert.match(firstPrompt, /make the thread-specific comic turn visible/i);
     }
+    assert.ok(firstPrompt.length + inputs[0].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
