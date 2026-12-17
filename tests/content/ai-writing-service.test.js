@@ -1858,11 +1858,13 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
-    const text = index < 4
-      ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
-      : index < 8
-        ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
-        : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+    const text = index === 0
+      ? 'Fixed-fee agents book delivery and leave repair labour off the bill; customers pay for the missing maintenance.'
+      : index < 4
+        ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+        : index < 8
+          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
     return {
       createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
       text,
@@ -1883,6 +1885,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     writingBrief: {
       instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
       writingFeedbackRules: lessons,
+      research: [{ title: 'RSS_FIXED_FEE_DISTRACTOR', summary: 'RSS_FIXED_FEE_DISTRACTOR_DETAIL' }],
+      inspiration: [{ kind: 'comedy', guidance: 'INSPIRATION_FIXED_FEE_DISTRACTOR' }],
+      cockneyVocabulary: [{ phrase: 'fixed-fee agent', meaning: 'FIXED_FEE_VOCABULARY_DISTRACTOR' }],
+      ideaPromptPool: [{ category: 'FIXED_FEE_IDEA_DISTRACTOR' }],
       recentHistory
     },
     compactPrompt: 'initial-discussion',
@@ -1921,6 +1927,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
+  assert.equal(brief.recentHistory, undefined, 'old comment text must not be a competing topic source');
+  assert.equal(brief.research, undefined, 'unrelated RSS topics must not enter an initial discussion reply');
+  assert.equal(brief.inspiration, undefined, 'stock inspiration must not compete with the current thread');
+  assert.doesNotMatch(prompt + userPrompt, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE|FIXED_FEE_VOCABULARY|FIXED_FEE_IDEA/u);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
