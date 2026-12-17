@@ -733,7 +733,7 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
       summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
       tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z', commentCount: 1,
       url: 'https://www.moltbook.com/post/skip-thread', authorId: 'human', authorName: 'Human' }]; },
-    async getDiscussionThread() { return { available: true, post: { title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
+    async getDiscussionThread(id) { return { available: true, post: { id, title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
   };
   const writing = { async draftComment(input) {
     writerCalls += 1;
