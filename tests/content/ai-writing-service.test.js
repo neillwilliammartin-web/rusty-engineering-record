@@ -1910,7 +1910,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Silently check for a fresh angle and exact source detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape; change the thought, angle and sentence shape/i);
+  assert.match(prompt, /Vary the opening and sentence shape/i);
   assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
