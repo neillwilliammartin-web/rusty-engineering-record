@@ -895,14 +895,11 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
-      // Pending notifications remain round-robin targets after the page cursor moves,
-      // but they are not comment-page continuations and must not block page completion.
-      const pendingNotificationPostIds = new Set(pendingNotificationsByPost.keys());
+      // Pending notifications are durable jobs and are reloaded independently of the inbox page.
       const cursorIndex = orderedPostIds.indexOf(lastPostId);
       const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
       const pendingBeforeCursor = cursorIndex >= 0
-        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id =>
-            pendingCommentPagePostIds.has(id) || pendingNotificationPostIds.has(id))
+        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
       // D1 returns retry markers oldest-first. Interleave a bounded retry
       // after every two normal posts so failed reads cannot sit behind a
