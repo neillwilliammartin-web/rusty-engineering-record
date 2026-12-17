@@ -258,8 +258,10 @@ async function planDiscoveredFollowJobs({
     ...sortedFollowRecords.slice(rotationIndex),
     ...sortedFollowRecords.slice(0, rotationIndex)
   ];
+  // One profile by default leaves room for the due RSS scan and lets rotation
+  // spread the remaining candidates across later natural wakes.
   const configuredMaxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
-    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 2;
+    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 1;
   // The overview may use one or two requests depending on its fallback path.
   // Snapshot again afterwards and never start a profile read without capacity.
   const followBudgetAfterOverview = typeof sources.getBudgetSnapshot === 'function'
