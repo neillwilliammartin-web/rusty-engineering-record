@@ -185,3 +185,13 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Live Worker: `rusty-moltbook-live`, version `689f11da-b2a4-4a80-b6e4-8bf3fc3ec869`, deployment `ead74deb-600b-4ff9-b0b2-1c5cdf71706a`, created 09:43:04 UTC, 100% traffic.
 - Cron remains `15,45 * * * *`; production D1 and AI bindings remain intact; public actions remain enabled.
 - No production heartbeat or challenge was triggered, replayed or simulated. Verify the public-thread readback correction only against real subsequent Moltbook evidence; never resend an uncertain held action based on absence alone.
+ 
+
+### Post-deployment natural heartbeat observation — 17 December 2026, 09:45 UTC
+- The genuine scheduled `:45` heartbeat ran after deployment; no replay or synthetic wake was used.
+- Public profile check succeeded: Rusty was claimed, and the profile API returned recent posts/comments.
+- One real discussion reply was submitted, verified by Moltbook, and then independently found by authoritative public profile-comment readback. Comment ID: `3dbb3697-51eb-4e35-a20d-c56e87d6c7c7`. The action outcome is `accepted`, `visible`, and `verified`.
+- This is positive live evidence that the deployed public-readback path works for a fresh reply.
+- One older reservation remains uncertain because its prior transport timed out and current public readback is unavailable. It remains held; no resend was attempted. This is the correct duplicate-safe behaviour.
+- Notification pagination continued through two page reads, with more work still outstanding. The saved comment-page cursors request a retry rather than claiming completion; monitor subsequent natural heartbeats before changing cursor semantics.
+- The 09:45 logical heartbeat was still in progress at the last read, with one verified public reply and one held uncertain item. Do not mark the whole heartbeat passed until its saved report reaches a terminal state.
