@@ -747,7 +747,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
     sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
   });
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
