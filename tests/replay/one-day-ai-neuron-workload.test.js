@@ -58,7 +58,9 @@ test('one full day of writing and reserved verification capacity fits the Neuron
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
       repairFirstAttempts.add(repairSubject);
-      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: false });
+      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons } };
     }
 const variedComments = [
       "That queue's a wet biscuit, but log arrivals because another daft meeting won't move it.",
@@ -114,9 +116,11 @@ const variedComments = [
       "Our council notice appointed itself judge after the pavement pleaded not guilty. The hearing lasted four hours, the pothole escaped, and the only useful outcome was a bloke finally putting a cone beside it.",
       "That bus stop has applied for witness protection because the timetable keeps making promises it cannot keep. I'd settle for one honest arrival time and a shelter that doesn't leak on the one dry seat."
     ];
+    const neurons = measuredNeurons(input, model);
+    calls.push({ model, input, neurons, isCritic: false });
     return {
       response: isComment ? variedComment : postLines[sceneIndex % postLines.length],
-      usage: { neurons: measuredNeurons(input, model) }
+      usage: { neurons }
     };
   } };
   const runtime = createRustyWorkerRuntime({
@@ -195,9 +199,9 @@ const variedComments = [
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  const criticCalls = calls.filter(call => call.isCritic);
   assert.ok(criticCalls.length > 0, 'the editorial critic remains enabled for the daily workload');
-  const writingCalls = calls.filter(call => !/independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  const writingCalls = calls.filter(call => !call.isCritic);
   assert.equal(writingCalls.length, accepted.length + 3, 'the three deliberate first attempts are repaired without weakening the quality gate');
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
@@ -206,7 +210,7 @@ const variedComments = [
     JSON.stringify(gptOssWritingCalls.map(call => ({ model: call.model, max_tokens: call.input.max_tokens, reasoning_effort: call.input.reasoning_effort }))));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
-  const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
@@ -310,11 +314,12 @@ test('community work cannot consume the protected notification reserve and each 
     "The meeting has more minutes than progress; that's daft, because actions matter."
   ];
   const ai = { async run(model, input) {
-    calls.push({ model, input });
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
     if (/independent editorial critic/i.test(systemText)) {
       criticCalls += 1;
-      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons: measuredNeurons(input, model) } };
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
     }
     writerCalls += 1;
     const isPost = systemText.includes('Retry the missed original post slot');
@@ -322,6 +327,7 @@ test('community work cannot consume the protected notification reserve and each 
     const neurons = isNotification ? 18.25
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
+    calls.push({ model, input, neurons, isCritic: false });
     return { response: isPost ? post : (replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1]), usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
@@ -343,7 +349,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(writerCalls, accepted, 'held community work must not call the writer');
   assert.ok(criticCalls > 0, 'editorial scoring remains enabled for accepted community work');
   let report = await runtime.repository.getAiUsageReport(now);
-  const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
+  const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9670);
   assert.equal(report.dailyLimit, 10_000);
@@ -370,7 +376,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
   assert.equal(writerCalls, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
-  const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
+  const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
   const notificationUsed = 18.25;
   assert.equal(report.used, communityUsed + notificationUsage);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
@@ -387,8 +393,8 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(writerCalls, accepted + 2);
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayCalls = calls.slice(beforeNextDayCalls);
-  const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
-  const nextDayWriterUsage = nextDayCalls.filter(call => !/independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? ''))).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
+  const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
   assert.equal(report.remaining, 9670 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
