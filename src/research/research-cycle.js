@@ -163,7 +163,21 @@ async function planDiscoveredFollowJobs({
   // if the list is unavailable, the idempotent follow endpoint identifies an
   // existing follow and public readback confirms any newly-created follow.
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
-  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
+  const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
+    typeof sources.getFollowingOverview === 'function';
+  const initialFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const minimumFollowRequests = needsFollowingOverview ? 2 : 1;
+  if (Number.isFinite(initialFollowBudget?.remaining) &&
+      initialFollowBudget.remaining < minimumFollowRequests) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'optional-research-budget',
+      remainingRequests: initialFollowBudget.remaining
+    };
+    return;
+  }
+  if (needsFollowingOverview) {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
