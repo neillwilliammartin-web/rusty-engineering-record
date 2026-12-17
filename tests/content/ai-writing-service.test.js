@@ -1168,7 +1168,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
   assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make the thread-specific comic turn visible when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
 });
@@ -1897,7 +1897,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make the thread-specific comic turn visible when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
