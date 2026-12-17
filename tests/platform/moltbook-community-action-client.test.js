@@ -1017,9 +1017,57 @@ test('reused-reservation recovery uses one public thread read and absence remain
   assert.equal(result.authoritative, false);
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
-  assert.equal(result.readbackSource, 'public-thread-comments');
-  assert.deepEqual(calls, ['public-thread'],
-    'one unauthenticated public thread read is used per held action; absence never authorises a resend');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(calls, ['public-profile'],
+    'one unauthenticated public profile read is used per held action; absence never authorises a resend');
+});
+
+test('reused-reservation recovery confirms exact comment from public profile recentComments', async () => {
+  const calls = [];
+  const recoveryReadClient = readClient({
+    async getPublicAgentProfile(name) {
+      calls.push('public-profile');
+      assert.equal(name, 'Rusty');
+      return { success: true, recentComments: [{
+        id: 'recovered-profile-comment',
+        content: 'A short public reply.',
+        post: { id: 'post-recovery' },
+        author: { id: 'rusty-id', name: 'Rusty' },
+        created_at: '2026-12-16T23:00:03.000Z',
+        verification_status: 'verified'
+      }] };
+    },
+    async getPublicPostComments() {
+      calls.push('public-thread');
+      return { comments: [] };
+    }
+  });
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient(),
+    recoveryReadClient,
+    fetchImpl: async () => response({ success: true })
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post-recovery',
+    commentText: 'A short public reply.'
+  }), {
+    remoteId: 'recovered-profile-comment',
+    submittedAt: '2026-12-16T23:00:00.000Z',
+    verificationRequired: true,
+    verificationStatus: 'verified',
+    verified: true
+  }, { recovery: true });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'recovered-profile-comment');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(calls, ['public-profile'],
+    'recovery uses one public profile read and never touches the authenticated write route');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
