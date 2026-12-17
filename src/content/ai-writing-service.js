@@ -733,9 +733,9 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       sourceText: briefText(source.sourceText, 280)
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
-      compactDiscussionPrompt && repairAttempt > 0 ? 420 :
+      compactDiscussionPrompt && repairAttempt > 0 ? 380 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
-          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 520 :
+          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 380 :
             compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
@@ -1196,10 +1196,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: briefText(brief.instruction, tightDiscussionBrief ? (repairAttempt > 0 ? 420 : 520) : 520),
+          instruction: briefText(brief.instruction, tightDiscussionBrief ? 380 : 380),
           rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 80),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, 60)),
+            .map(item => briefText(item, 52)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
@@ -1385,7 +1385,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               kind: 'comment',
               instruction: briefText(brief.instruction, 520),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
+                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 52)) : [],
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
@@ -1482,10 +1482,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 900 : 1_200;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 820 : 1_000;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
-        instructionLimit: inputLimit <= 2_500 ? 520 : 520,
-        feedbackLimit: 60, feedbackItems: 4,
+        instructionLimit: 380,
+        feedbackLimit: 52, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
