@@ -71,6 +71,17 @@ test('HTTP 429 stops immediately with a dedicated rate-limit error', async () =>
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { calls += 1; return response({}, 429); } });
   assert.equal(calls, 1); assert.equal(report.errors[0].code, WATCHDOG_ERRORS.RATE_LIMITED.code);
 });
+
+test('invalid JSON is reported as a response-format error with endpoint timing', async () => {
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => ({
+    ok: true, status: 200, headers: { get: name => name.toLowerCase() === 'retry-after' ? '30' : null },
+    json: async () => { throw new SyntaxError('bad JSON'); }
+  }) });
+  assert.equal(report.errors[0].code, WATCHDOG_ERRORS.UNEXPECTED_SCHEMA.code);
+  assert.equal(report.endpoint.httpStatus, 200);
+  assert.ok(Number.isFinite(report.endpoint.responseMs));
+});
+
 test('HTTP errors and network failures remain unknown, not missing activity', async () => {
   const http = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => response({}, 503) });
   assert.equal(http.errors[0].code, WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE.code);
