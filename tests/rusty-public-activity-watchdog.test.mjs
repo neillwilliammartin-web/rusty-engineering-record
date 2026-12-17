@@ -111,6 +111,19 @@ test('missing previous checkpoint is surfaced as partial history, not hidden', a
   assert.ok(report.errors.some(error => error.code === 'RST-PUB-005'));
 });
 
+
+test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
+  const report = await runPublicWatchdog({ now: new Date(NOW),
+    previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
+    fetchImpl: async () => response(FIXTURE) });
+  assert.equal(report.coverage.windowStart, '2026-12-17T23:45:00.000Z');
+  assert.equal(report.coverage.windowEnd, report.checkedAt);
+  assert.ok(report.profileChanges.some(change => change.field === 'karma'));
+  assert.equal(report.dailyTotals[0].posts, 1);
+  assert.equal(report.dailyTotals[0].comments, 1);
+  assert.equal(report.lastPublicActivity, '2026-12-18T00:12:00.000Z');
+});
+
 test('items outside the recent profile window are retained historically, not declared deleted', () => {
   const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
   const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
