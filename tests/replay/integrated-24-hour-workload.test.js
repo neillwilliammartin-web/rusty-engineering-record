@@ -119,7 +119,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
         const draft = String(review?.draft ?? '');
-        const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+        const words = draft.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
         const discussion = String(review?.discussion ?? '').toLowerCase();
         const premiseAligned = words.some(word => word.length > 4 && discussion.includes(word.toLowerCase()));
         const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
