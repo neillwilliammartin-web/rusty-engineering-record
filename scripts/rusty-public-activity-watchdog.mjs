@@ -12,6 +12,7 @@ export const WATCHDOG_ERRORS = Object.freeze({
 });
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
+const MAX_HISTORY_ITEMS = 500;
 const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '');
 const iso = value => {
   if (!value) return null;
@@ -85,13 +86,13 @@ export function mergeHistory(currentItems, previousState = {}, observedAt) {
   for (const current of currentItems) {
     if (!current.id) { changes.push({ type: 'unmatchable', itemType: current.type, observedAt, reason: 'No stable public content ID was supplied.' }); continue; }
     const key = current.type + ':' + current.id, old = previous.get(key);
-    items.push({ ...current, firstSeenAt: old?.firstSeenAt ?? observedAt, lastSeenAt: observedAt,
+    items.push({ ...current, currentlyVisible: true, firstSeenAt: old?.firstSeenAt ?? observedAt, lastSeenAt: observedAt,
       contentChanged: Boolean(old && old.contentHash !== current.contentHash), previousContentHash: old?.contentHash ?? null });
     if (!old) changes.push({ type: 'first_seen', itemType: current.type, id: current.id, observedAt });
     else if (old.contentHash !== current.contentHash) changes.push({ type: 'content_changed', itemType: current.type, id: current.id, observedAt });
     previous.delete(key);
   }
-  for (const old of previous.values()) { items.push({ ...old, currentlyVisible: false }); changes.push({ type: 'not_in_latest_profile_window', itemType: old.type, id: old.id, observedAt }); }
+  for (const old of previous.values()) { items.push({ ...old, currentlyVisible: false }); if (old.currentlyVisible !== false) changes.push({ type: 'not_in_latest_profile_window', itemType: old.type, id: old.id, observedAt }); }
   return { items, changes };
 }
 
@@ -134,14 +135,19 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
-  const errors = missingIds ? [{ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' }] : [];
+  const errors = [];
+  if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' });
+  if (!extracted.coverage.postsFieldExposed || !extracted.coverage.commentsFieldExposed) {
+    errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both recentPosts and recentComments. The missing activity type cannot be reported as empty.' });
+  }
+  if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The endpoint returned more than the watchdog safety cap of 100 items for a content type; results are partial.' });
   const checkedAt = new Date().toISOString();
   return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
     posts, comments, timeline, changes: merged.changes,
     coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
       coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
-    errors, nextState: { version: 1, checkedAt, items: merged.items } };
+    errors, nextState: { version: 1, checkedAt, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
 }
 
 export function formatSummary(report) {
@@ -179,7 +185,7 @@ export function formatSummary(report) {
 }
 
 async function main() {
-  const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'state/previous-state.json';
+  const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'previous-state/next-state.json';
   let previousState = {};
   if (existsSync(previousPath)) { try { previousState = JSON.parse(readFileSync(previousPath, 'utf8')); } catch { previousState = {}; } }
   const report = await runPublicWatchdog({ previousState }), summary = formatSummary(report);
