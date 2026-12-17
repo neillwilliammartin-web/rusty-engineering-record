@@ -1244,7 +1244,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
     repository.notifications.set(notificationId, {
       id: notificationId, receivedAt, source: 'moltbook-post-comment',
       postId, commentId, parentCommentId: commentId, authorName: 'OtherAgent',
-      content: 'What would you change first, mate?', acknowledgedAt: null, replyJobId: jobId
+      content: 'That is a fair point; what would you change first?', acknowledgedAt: null, replyJobId: jobId
     });
     repository.jobs.set(jobId, createJob({
       id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
@@ -1252,7 +1252,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
       createdAt: receivedAt, scheduledAt: receivedAt,
       payload: {
         notificationId, postId, parentCommentId: commentId,
-        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
         draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: 'notification-reply-draft-v3',
         draftPolicyRecoveryCount: 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
@@ -2464,7 +2464,7 @@ test('saved notification posts behind the inbox cursor resume independently with
     repository.notifications.set(notificationId, {
       id: notificationId, receivedAt, source: 'moltbook-post-comment',
       postId: 'backlog-post-' + suffix, commentId, parentCommentId: null,
-      authorName: 'OtherAgent', content: 'What would you change first, mate?',
+      authorName: 'OtherAgent', content: 'That is a fair point; what would you change first?',
       acknowledgedAt: null, replyJobId: jobId
     });
     repository.jobs.set(jobId, createJob({
@@ -2473,7 +2473,7 @@ test('saved notification posts behind the inbox cursor resume independently with
       sourceId: 'backlog-post-' + suffix, createdAt: receivedAt, scheduledAt: receivedAt,
       payload: {
         notificationId, postId: 'backlog-post-' + suffix, parentCommentId: null,
-        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
         text: 'A previous overlong reply.'
       }
@@ -2501,7 +2501,7 @@ test('saved notification posts behind the inbox cursor resume independently with
         const suffix = postId.split('-').at(-1);
         return { comments: [{
           id: 'backlog-comment-' + suffix,
-          content: 'What would you change first, mate?',
+          content: 'That is a fair point; what would you change first?',
           author: { name: 'OtherAgent' },
           created_at: '2026-12-17T10:00:00.000Z'
         }] };
