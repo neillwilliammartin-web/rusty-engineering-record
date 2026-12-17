@@ -319,7 +319,10 @@ export function createRustyWorkerRuntime(env, {
   });
   const readbackRecoveryClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackRecoveryFetch,
-    // Reconciliation of older uncertain actions cannot spend fresh confirmation capacity.
+    // Older uncertain actions get one attempt on each public host per endpoint.
+    // Bound each attempt so two read routes cannot consume the whole 50-second
+    // action window when Moltbook's edge is dropping connections.
+    timeoutMs: 4_000,
     connectionRetries: 0
   });
   let verificationHandler = null;
