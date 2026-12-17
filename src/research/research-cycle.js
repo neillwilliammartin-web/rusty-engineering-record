@@ -163,7 +163,21 @@ async function planDiscoveredFollowJobs({
   // if the list is unavailable, the idempotent follow endpoint identifies an
   // existing follow and public readback confirms any newly-created follow.
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
-  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
+  const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
+    typeof sources.getFollowingOverview === 'function';
+  const initialFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const minimumFollowRequests = needsFollowingOverview ? 2 : 1;
+  if (Number.isFinite(initialFollowBudget?.remaining) &&
+      initialFollowBudget.remaining < minimumFollowRequests) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'optional-research-budget',
+      remainingRequests: initialFollowBudget.remaining
+    };
+    return;
+  }
+  if (needsFollowingOverview) {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
@@ -272,7 +286,15 @@ async function planDiscoveredFollowJobs({
     const evidence = qualifyingFollowEvidence(record, now);
     if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
     stats.evidenceQualified += 1;
-    if (stats.profilesChecked >= maxProfilesPerCycle) break;
+    if (stats.profilesChecked >= maxProfilesPerCycle) {
+      stats.status = 'deferred';
+      stats.reason = 'optional-research-budget';
+      const currentFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      stats.remainingRequests = Number.isFinite(currentFollowBudget?.remaining)
+        ? currentFollowBudget.remaining : null;
+      break;
+    }
     try {
       stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
@@ -1191,7 +1213,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // saved candidates on its regular wake so follow planning cannot go quiet for hours.
   // Run optional agent discovery only after promising discussion threads have
   // had first call on the shared optional research request pool.
-  if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
+  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
+  const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
+    !Number.isFinite(agentDiscoveryBudget.remaining) || agentDiscoveryBudget.remaining >= 5;
+  if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
+    summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
+  } else if (agentDiscoveryDue) {
     try {
       const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
       const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
