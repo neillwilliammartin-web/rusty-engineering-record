@@ -629,6 +629,10 @@ export function createMoltbookNotificationSynchronizer({
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
       const privateNotificationsIgnored = notifications.length - publicNotifications.length;
+      const currentPagePostIds = [...new Set(publicNotifications.map(item =>
+        item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null
+      ).filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()))];
+      const currentPagePostIdSet = new Set(currentPagePostIds);
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
@@ -794,9 +798,19 @@ export function createMoltbookNotificationSynchronizer({
           summary.postScanIncomplete = true;
           return summary;
         }
-        retryPostIds = persistedRetryStates
-          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-          .filter(Boolean);
+        retryPostIds = [...new Set([
+          ...persistedRetryStates
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean),
+          // Saved notifications are durable reply work, not part of the
+          // current API page cursor. Revisit their posts through the bounded
+          // retry lane even when the forward page scan has moved past them.
+          ...pendingNotificationScanRecords
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean),
+          // /home activity is a separate feed; it must not move the inbox page cursor.
+          ...homeActivityPostIds.filter(id => !currentPagePostIdSet.has(id))
+        ])];
         postIds = [...new Set([...postIds, ...retryPostIds])];
         orderedPostIds = postIds.slice().sort((a, b) =>
           Number(homePriority.has(b)) - Number(homePriority.has(a))
@@ -895,12 +909,13 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
-      // Pending notifications are durable reply jobs; they resume independently.
-      // They must not pin the comment-page scan cursor behind already-read activity.
-      const cursorIndex = orderedPostIds.indexOf(lastPostId);
-      const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      // The forward cursor belongs only to the current /notifications API page.
+      // Durable saved replies, /home activity and comment-page retries use the
+      // bounded independent retry lane and cannot hold that page cursor open.
+      const cursorIndex = currentPagePostIds.indexOf(lastPostId);
+      const afterCursor = cursorIndex >= 0 ? currentPagePostIds.slice(cursorIndex + 1) : currentPagePostIds;
       const pendingBeforeCursor = cursorIndex >= 0
-        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
+        ? currentPagePostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
       // D1 returns retry markers oldest-first. Interleave a bounded retry
       // after every two normal posts so failed reads cannot sit behind a
@@ -933,11 +948,20 @@ export function createMoltbookNotificationSynchronizer({
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       summary.retryPostsPrioritized = retryIndex;
+      const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;
-      summary.postsAvailableInPage = orderedPostIds.length;
+      summary.postsAvailableInPage = currentPagePostIds.length;
       summary.postsSelected = postsToCheck.length;
-      summary.postsRemainingInPage = scanOrder.length > postsToCheck.length;
+      summary.postsRemainingInPage = pageScanOrder.length > pagePostsSelected;
+      let pagePostScanBlocked = summary.postScanBlocked;
+      let pagePostScanIncomplete = summary.postScanIncomplete;
+      let pagePaginationCursorUnavailable = summary.paginationCursorUnavailable;
+      if (publicNotifications.length > 0 && currentPagePostIds.length === 0) {
+        pagePostScanIncomplete = true;
+        summary.postScanIncomplete = true;
+      }
 
       if (notifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push('The notification list contained items without a usable post ID.');
@@ -1685,10 +1709,12 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;
-      const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
-        !pendingNotificationReadFailed && !notificationInboxReadFailed && !summary.postScanBlocked &&
-        !summary.postScanIncomplete && !summary.commentPagesRemaining &&
-        !paginationCursorUnavailable;
+      const pagePendingCommentPagePostIds = [...pendingCommentPagePostIds]
+        .filter(id => currentPagePostIdSet.has(id));
+      const pageFullyProcessed = pageScanOrder.length <= pagePostsSelected &&
+        !pendingNotificationReadFailed && !notificationInboxReadFailed && !pagePostScanBlocked &&
+        !pagePostScanIncomplete && pagePendingCommentPagePostIds.length === 0 &&
+        !pagePaginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
