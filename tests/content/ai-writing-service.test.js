@@ -1017,7 +1017,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
-  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
+  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 2);
@@ -1093,7 +1093,7 @@ for (const scenario of [
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /Respect recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
@@ -1180,8 +1180,8 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /dry, pointed edge/i);
   assert.match(prompt, /Every accepted draft must show wit and edge/i);
   assert.match(prompt, /On serious or technical topics.*dry, pointed edge/i);
-  assert.match(prompt, /visible thread-specific turn/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /visible checker-recognised turn when apt/i);
+  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
   assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
 });
 
@@ -1753,7 +1753,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape\. Obey recentStyleGuard/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
