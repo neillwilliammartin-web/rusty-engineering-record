@@ -486,7 +486,7 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
   });
   assert.equal(inboxFailure.details.errorCode, 'RST-NET-001');
   assert.equal(inboxFailure.details.errorCategory, 'network');
-  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook to read the notification inbox.');
+  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook.');
 
   const providerFailure = createHeartbeatEvent({
     id: 'provider-error-coded', heartbeatId: 'hb-error-catalogue',
