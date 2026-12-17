@@ -100,10 +100,16 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       if (String(model).includes('gpt-oss-20b')) {
         let parsed = {};
         try { parsed = JSON.parse(userText); } catch { /* no post source means no fabricated draft */ }
-        if (typeof parsed?.sourceText !== 'string') {
+        let approvedSourceText = parsed?.sourceText;
+        if (typeof approvedSourceText !== 'string' && typeof parsed?.discussionContext === 'string') {
+          try {
+            approvedSourceText = JSON.parse(parsed.discussionContext)?.sourceText;
+          } catch { /* malformed nested context must fail closed */ }
+        }
+        if (typeof approvedSourceText !== 'string') {
           throw new TypeError('full-day post fixture requires the runtime-approved sourceText');
         }
-        lastApprovedPostPrompt = { sourceText: parsed.sourceText };
+        lastApprovedPostPrompt = { sourceText: approvedSourceText };
         postDraft += 1;
         const fixtureInput = {
           messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
