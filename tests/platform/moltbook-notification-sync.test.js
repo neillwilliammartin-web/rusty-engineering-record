@@ -2527,9 +2527,8 @@ test('saved notification posts behind the inbox cursor resume independently with
     'the completed inbox page advances even though other saved backlog posts remain');
   assert.equal(await repository.getNotificationPageCursor(), 'page-after');
   assert.equal(await repository.getNotificationScanCursor(), null);
-  const linkedBacklogReplyJobId = repository.notifications.get('moltbook-notification:comment-saved-held')?.replyJobId;
-  assert.ok(linkedBacklogReplyJobId, 'the saved notification must retain its linked retry job');
-  assert.equal(repository.jobs.get(linkedBacklogReplyJobId)?.state, 'queued');
+  assert.equal(repository.jobs.get('notification-reply-short-v2:comment-saved-held')?.state, 'queued');
+  assert.equal(repository.jobs.get('notification-reply:comment-saved-held')?.state, 'held');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'held');
   assert.equal(repository.jobs.get('notification-reply:comment-three').state, 'held');
 });
