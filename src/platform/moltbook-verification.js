@@ -1802,9 +1802,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
   );
+  // A rate multiplied by a duration is grounded by the duration phrase
+  // ("for six seconds") and a how-far/distance question. The model may return
+  // "*" as its operation evidence rather than quoting "for"; use the quoted
+  // duration operand, not opE, to validate this dimensional operation.
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
-    /for/u.test(evidence.operation) &&
+    normalizeCueTokens(rawEvidence.operandB).includes('for') &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
   // The explicit torque formula "force * distance" is a grounded scalar
   // product, not a same-dimension addition/subtraction. Both operands and
