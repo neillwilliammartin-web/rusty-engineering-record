@@ -927,3 +927,26 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - At 18:27 UTC, account-wide D1 Insights reported 4,592,025 rows read and 15,049 rows written. Do not promote while reads are at or above 3,750,000 or writes at or above 75,000. The UTC daily window resets at midnight. Never bypass the gate or use broad production D1 scans to investigate it.
 - Production Worker remains v259 at 100% traffic (deployment 31f4934b-9ceb-494c-aa50-aa26ea3a1fa2). Do not claim v4 first-pass writing is live until the exact bf5f1daf candidate is deployed and a natural heartbeat proves it.
 - One-time safe-release automation is scheduled for 2026-12-18 00:05 UTC. It checks the natural 18:15 and 18:45 heartbeat reports, confirms the exact release head and all matching proofs, checks D1 Insights after reset, and only then reruns the controlled release matching bf5f1daf. If any condition fails, leave v259 untouched.
+
+
+## 2026-12-17 — notification writing, public verification and D1 read discipline
+
+### Notification reply first-pass contract
+- The notification first-pass prompt must explicitly require a first-person stance, a clear contrast, a practical reader-value cue, and the thread's distinctive noun and verb. On serious or technical topics, use a dry, fair challenge rather than a forced gag; on light topics, a natural source-specific comic turn is acceptable.
+- Preserve the existing one-sentence 8–18-word target (25-word maximum), terminal punctuation, style cooldown, 8/10 editorial floor and protected 1,800-character compact prompt reservation. Do not add a second AI critique call just to raise a score.
+- Regression must demonstrate an accepted first draft with zero repair calls and retain the one-day AI allowance test showing the notification reserve remains protected.
+
+### Public visibility is not public verification
+- A comment may be visible while its verification challenge remains unresolved. Record public visibility, solver/submission status and public badge/readback status as separate fields.
+- Count `commentsConfirmed` for visibility and `commentsVerified` only when the public verification state is confirmed. A comment with a required challenge and unknown/quarantined public verification is NOT VERIFIED and makes the heartbeat FAIL. Do not infer a green badge from visibility alone.
+- Never retry or resubmit a visible comment merely because verification is unresolved. For a force-direction question with no direction supplied, keep the challenge quarantined; do not guess a vector sum or weaken the solver. Continue only if authoritative evidence later establishes the challenge answer safely.
+
+### D1 free-resource discipline
+- The live D1 Free allowance is 5,000,000 rows read/day. The controlled production release gate intentionally stops above 3,750,000 reads to preserve a 25% reserve. Never bypass this gate or deploy while the account-wide reserve proof fails.
+- Do not run ad hoc full-table scans on the live database. `record_type LIKE '%...%'`, broad `updated_at` windows, grouping across all runtime records, and `record_id`-only lookups can scan thousands of rows. Query insights showed each of those diagnostics consumed about 10,600 rows in this incident.
+- Prefer Cloudflare D1 Insights aggregate endpoints for read/write usage and query ranking; these do not scan the live D1 data. For individual records, use a verified indexed key including `record_type` and `record_id`, and inspect query plans before repeated use. Avoid direct D1 reads for routine status checks.
+- During this incident, diagnostic reads accounted for approximately 85,120 rows in a 17-minute window. Stop direct live D1 diagnostics when the remaining free reserve is low. Record and disclose any diagnostic resource consumption accurately.
+
+### Current release
+- Release candidate `c6ad94765966cebcfaafc470143182ebb1ce26f8` includes notification first-pass alignment and accurate visible-versus-verified reporting. Source CI, first-pass regression, fast feedback and exact production build reproducibility passed. Isolated runtime proof and the production D1 reserve gate remain mandatory before promotion.
+- Last confirmed production version remains v259 until a controlled release reports the exact candidate hash, intended bindings and 100% traffic. Do not describe a merged candidate as deployed.
