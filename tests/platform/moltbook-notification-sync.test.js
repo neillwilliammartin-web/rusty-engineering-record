@@ -1244,7 +1244,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
     repository.notifications.set(notificationId, {
       id: notificationId, receivedAt, source: 'moltbook-post-comment',
       postId, commentId, parentCommentId: commentId, authorName: 'OtherAgent',
-      content: 'What would you change first, mate?', acknowledgedAt: null, replyJobId: jobId
+      content: 'That is a fair point; what would you change first?', acknowledgedAt: null, replyJobId: jobId
     });
     repository.jobs.set(jobId, createJob({
       id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
@@ -1252,7 +1252,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
       createdAt: receivedAt, scheduledAt: receivedAt,
       payload: {
         notificationId, postId, parentCommentId: commentId,
-        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
         draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: 'notification-reply-draft-v3',
         draftPolicyRecoveryCount: 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
@@ -1583,6 +1583,38 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
+});
+
+test('expired home activity clears stale comment-page retries without pinning the current inbox page', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('old-post', {
+    cursor: null, processedCommentIds: ['old-comment-1', 'old-comment-2'], retry: true
+  });
+  const readPosts = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    readClient: {
+      async getHome() { return { data: { activity_on_your_posts: [{
+        post_id: 'old-post', new_notification_count: 8,
+        latest_at: '2026-12-07T12:00:00.000Z'
+      }] } }; },
+      async getNotifications() { return { notifications: [], has_more: false }; },
+      async getPostComments(postId) {
+        readPosts.push(postId);
+        return { comments: [], has_more: false };
+      }
+    },
+    agentName: 'rustybollocks',
+    draftReply: async () => { throw new Error('expired activity must not be drafted'); },
+    clock: { now: () => '2026-12-17T16:42:00.000Z' }
+  });
+  const result = await sync.sync();
+  assert.deepEqual(readPosts, []);
+  assert.equal(result.homeActivityPostsExpired, 1);
+  assert.equal(result.staleCommentPageStatesCleared, 1);
+  assert.equal(result.commentPagesRemaining, false);
+  assert.equal(result.postsRemainingInPage, false);
+  assert.equal(await repository.getNotificationCommentPageState('old-post'), null);
 });
 
 test('durable comment-read retries are scanned even after their notification page has advanced', async () => {
@@ -2417,6 +2449,88 @@ test('restores a saved notification with an existing held reply job when absent 
   assert.equal(result.notificationInboxReadFailed, true);
   assert.equal(result.postsRemainingInPage, true, 'the inbox cursor must stay put until the live page can be read');
   assert.equal(repository.jobs.get(jobId).state, 'queued');
+});
+
+test('saved notification posts behind the inbox cursor resume independently without holding the current page open', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('page-before');
+  await repository.setNotificationScanCursor('page-one');
+  const backlog = ['saved-held', 'two', 'three'];
+  for (const suffix of backlog) {
+    const commentId = 'comment-' + suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
+    const jobId = 'notification-reply:' + commentId;
+    const postId = 'post-' + suffix;
+    const receivedAt = '2026-12-17T10:00:00.000Z';
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt, source: 'moltbook-post-comment',
+      postId, commentId, parentCommentId: null,
+      authorName: 'OtherAgent', content: 'That is a fair point; what would you change first?',
+      acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: 'replaced-by-short-comment-draft', kind: 'notification-reply',
+      sourceId: postId, createdAt: receivedAt, scheduledAt: receivedAt,
+      payload: {
+        notificationId, postId, parentCommentId: null,
+        originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
+        notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
+        text: 'A previous overlong reply.'
+      }
+    }));
+  }
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 3,
+    clock: { now: () => '2026-12-17T16:40:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'page-one' }], has_more: true, next_cursor: 'page-after' };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        const commentId = postId.replace(/^post-/u, 'comment-');
+        return { comments: [{
+          id: commentId,
+          content: 'That is a fair point; what would you change first?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-17T10:00:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return {
+        text: 'Fair point, mate; I would start with the bit that keeps failing.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(visited, ['post-saved-held']);
+  assert.equal(result.postsChecked, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(result.postsRemainingInPage, false,
+    'the completed inbox page advances even though other saved backlog posts remain');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-after');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.get('notification-reply-short-v2:comment-saved-held')?.state, 'queued');
+  assert.equal(repository.jobs.get('notification-reply:comment-saved-held')?.state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:comment-three').state, 'held');
 });
 
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
