@@ -46,7 +46,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion --jq --arg current "$GITHUB_RUN_ID" '[.[] | select((.databaseId | tostring) != $current)][0] // {}')"
+          runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion)"
+          previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"
           echo "run_id=$(echo "$previous_run" | jq -r '.databaseId // empty')" >> "$GITHUB_OUTPUT"
           echo "run_status=$(echo "$previous_run" | jq -r '.status // empty')" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=$(echo "$previous_run" | jq -r '.conclusion // empty')" >> "$GITHUB_OUTPUT"
@@ -63,7 +64,6 @@ jobs:
         id: checkpoint
         env:
           PREVIOUS_RUN_ID: ${{ steps.previous.outputs.run_id }}
-          ANY_SCHEDULED_RUN_ID: ${{ steps.previous.outputs.any_run_id }}
           PREVIOUS_RUN_STATUS: ${{ steps.previous.outputs.run_status }}
           PREVIOUS_RUN_CONCLUSION: ${{ steps.previous.outputs.run_conclusion }}
         run: |
