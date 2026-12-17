@@ -483,9 +483,9 @@ export function createMoltbookCommunityActionClient({
       let inspected = {};
       if (recovery) {
         // Reconcile old uncertain actions through public, unauthenticated reads
-        // only. Spend at most the two-request recovery allowance: first inspect
-        // the exact thread, then (only if still unresolved) Rusty's public
-        // comments feed. A positive exact match proves visibility; absence from
+        // only. The two-reservation lane can use thread and profile reads for
+        // each action, with one public-host fallback per endpoint (eight fetches
+        // maximum). A positive exact match proves visibility; absence from
         // either partial feed never proves non-publication or permits a resend.
         if (typeof activeReadClient.getPublicPostComments === 'function') {
           try {
