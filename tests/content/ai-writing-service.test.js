@@ -758,7 +758,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /A mechanism label alone does not count/i);
   assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details, natural Rusty personality, a useful consequence and a premise-specific comic turn; all must appear in the sentence/i);
-  assert.match(prompt, /useful consequence using so, otherwise, prevents, saves/i);
+  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
@@ -779,7 +779,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: "The kettle has filed a formal complaint because the calendar keeps stealing tea breaks.", usage: { neurons: 10 } }
+    { response: "The kettle filed a formal complaint, so the calendar must stop nicking tea breaks.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
