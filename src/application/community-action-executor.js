@@ -169,7 +169,8 @@ async function saveJob(job, storage, jobs) {
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
   // recordedAt is when the outcome was saved, not when Moltbook accepted the comment.
   // Only pass durable submission evidence; otherwise the client falls back to the original intent time.
-  const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
+  const submissionEvidence = previousOutcome?.submissionEvidence ?? null;
+  const readbackSubmission = submissionEvidence;
   let readback;
   try { readback = await communityActions.readback(intent, readbackSubmission, { recovery: true }); } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -234,7 +235,15 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   });
   await saveJob(updated, storage, jobs);
   if (!conversationSaved) {
-    return { status: 'partial', job: updated, resolution, publicReadback: state, publicReadbackEvidence: communityCommentReadbackEvidence(readback), publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
+    return {
+      status: 'partial', job: updated, resolution, publicReadback: state,
+      publicReadbackEvidence: communityCommentReadbackEvidence(readback),
+      verificationRequired: submissionEvidence?.verificationRequired === true,
+      verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
+      verificationReason: submissionEvidence?.verificationReason ?? null,
+      publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+      publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true
+    };
   }
   // Readback is observation only: it must not consume a public-write gap
   // or a comment-attempt slot. The uncertain original reservation remains
@@ -246,6 +255,10 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     resolution,
     publicReadback: state,
     publicReadbackEvidence: communityCommentReadbackEvidence(readback),
+    verificationRequired: submissionEvidence?.verificationRequired === true,
+    verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
+    verificationReason: submissionEvidence?.verificationReason ?? null,
+    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
@@ -501,6 +514,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   }
 
+  const submissionEvidence = submissionEvidenceOf(submitResponse, observedAt, submitError);
   let outcomeSaved = true;
   try {
     await storage.recordOutcome({
@@ -510,7 +524,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       publicReadback,
       resolution,
       publicReadbackEvidence: readback,
-      submissionEvidence: submissionEvidenceOf(submitResponse, observedAt, submitError)
+      submissionEvidence
     });
   } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -617,6 +631,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     transportOutcome,
     publicReadback,
     publicReadbackEvidence: communityCommentReadbackEvidence(readback),
+    verificationRequired: submissionEvidence.verificationRequired === true,
+    verificationStatus: submissionEvidence.verificationStatus,
+    verificationReason: submissionEvidence.verificationReason ?? null,
+    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
     publicWrites: attempted ? 1 : 0,
     ordinaryCommentsSent: job.kind === 'thread-participation' && attempted ? 1 : 0,
     followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
