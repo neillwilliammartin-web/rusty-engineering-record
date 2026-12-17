@@ -163,7 +163,21 @@ async function planDiscoveredFollowJobs({
   // if the list is unavailable, the idempotent follow endpoint identifies an
   // existing follow and public readback confirms any newly-created follow.
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
-  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
+  const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
+    typeof sources.getFollowingOverview === 'function';
+  const initialFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const minimumFollowRequests = needsFollowingOverview ? 2 : 1;
+  if (Number.isFinite(initialFollowBudget?.remaining) &&
+      initialFollowBudget.remaining < minimumFollowRequests) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'optional-research-budget',
+      remainingRequests: initialFollowBudget.remaining
+    };
+    return;
+  }
+  if (needsFollowingOverview) {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
@@ -244,11 +258,16 @@ async function planDiscoveredFollowJobs({
     ...sortedFollowRecords.slice(rotationIndex),
     ...sortedFollowRecords.slice(0, rotationIndex)
   ];
+  // One profile by default leaves room for the due RSS scan and lets rotation
+  // spread the remaining candidates across later natural wakes.
   const configuredMaxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
     ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 1;
-  const profileReadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-  const maxProfilesPerCycle = Number.isFinite(profileReadBudget?.remaining)
-    ? Math.min(configuredMaxProfilesPerCycle, Math.max(0, Math.floor(profileReadBudget.remaining)))
+  // The overview may use one or two requests depending on its fallback path.
+  // Snapshot again afterwards and never start a profile read without capacity.
+  const followBudgetAfterOverview = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const maxProfilesPerCycle = Number.isFinite(followBudgetAfterOverview?.remaining)
+    ? Math.min(configuredMaxProfilesPerCycle, Math.max(0, Math.floor(followBudgetAfterOverview.remaining)))
     : configuredMaxProfilesPerCycle;
   for (const record of rotatedFollowRecords) {
     const id = String(record.subjectId ?? '');
@@ -272,7 +291,15 @@ async function planDiscoveredFollowJobs({
     const evidence = qualifyingFollowEvidence(record, now);
     if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
     stats.evidenceQualified += 1;
-    if (stats.profilesChecked >= maxProfilesPerCycle) break;
+    if (stats.profilesChecked >= maxProfilesPerCycle) {
+      stats.status = 'deferred';
+      stats.reason = 'optional-research-budget';
+      const currentFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      stats.remainingRequests = Number.isFinite(currentFollowBudget?.remaining)
+        ? currentFollowBudget.remaining : null;
+      break;
+    }
     try {
       stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
@@ -959,13 +986,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
       const recentDraftHistory = [];
-      const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
-      const initialThreadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-      const maxInitialThreadReads = Number.isFinite(initialThreadBudget?.remaining)
-        ? (initialThreadBudget.remaining >= 2 ? 1 : 0)
-        : maxDraftAttempts;
-      let initialThreadReadsAttempted = 0;
       for (const item of ranked) {
+        const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
@@ -989,13 +1011,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         };
         await repository.saveResearchRecord(candidateRecord);
         if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
-        const currentThreadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-        if (initialThreadReadsAttempted >= maxInitialThreadReads ||
-            (Number.isFinite(currentThreadBudget?.remaining) && currentThreadBudget.remaining < 2)) {
-          summary.initialThreadsDeferredByPriorityBudget = (summary.initialThreadsDeferredByPriorityBudget ?? 0) + 1;
-          continue;
-        }
-        initialThreadReadsAttempted += 1;
         try {
           const snapshot = await sources.getDiscussionThread(item.id);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
@@ -1160,25 +1175,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      const voteBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
-        try {
-          await recordOneCarefulVote({
-            now: observedAt,
-            discussions: ranked,
-            settings,
-            sources,
-            repository,
-            summary,
-            ownAgentName,
-            publicActionState
-          });
-        } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
-        }
-      } else {
-        summary.voteDeferredByPriorityResearch = true;
+      try {
+        await recordOneCarefulVote({
+          now: observedAt,
+          discussions: ranked,
+          settings,
+          sources,
+          repository,
+          summary,
+          ownAgentName,
+          publicActionState
+        });
+      } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+        summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
       }
       await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
@@ -1187,13 +1197,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // New agent evidence is acted on in the same cycle; Profile B also revisits
-  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
-  // Run optional agent discovery only after promising discussion threads have
-  // had first call on the shared optional research request pool.
-  if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
+  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
+  const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
+    !Number.isFinite(agentDiscoveryBudget.remaining) || agentDiscoveryBudget.remaining >= 5;
+  if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
+    summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
+  } else if (agentDiscoveryDue) {
     try {
-      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
+      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50 });
       const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
       const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
       const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
@@ -1250,15 +1263,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+
+  // New agent evidence is acted on in the same cycle; Profile B also revisits
+  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
   const followPlanningDue = await due('follow-planning');
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
   // optional pool can cover the overview plus two bounded profile checks.
-  const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
+  const followPlanningMinimumRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
-    followPlanningBudget.remaining >= followPlanningRequiredRequests;
+    followPlanningBudget.remaining >= followPlanningMinimumRequests;
   if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
@@ -1295,17 +1311,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      // Rotate the starting feed on each profile wake. If only one optional
-      // request remains, later feeds still get a turn instead of being starved.
-      const feedWindow = Math.floor(Date.parse(observedAt) / (60 * 60_000));
-      const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
-      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
-      for (const feed of orderedProfileFeeds.slice(0, 30)) {
-        const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-        if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
-          feedBudgetExhausted = true;
-          break;
-        }
+      for (const feed of profileFeeds.slice(0, 30)) {
         try {
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
           const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });
