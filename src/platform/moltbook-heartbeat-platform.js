@@ -1065,10 +1065,11 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     // Some public profile tabs expose the same comments when the per-thread
-    // endpoint is unavailable. This is a read-only fallback: both requests are
-    // explicitly unauthenticated, and the returned comment must still match
-    // the exact thread, parent, text, timestamp and (when supplied) comment ID.
-    // Verify the public profile identity before trusting its author-filtered list.
+    // endpoint is unavailable. Verify profile identity through the canonical
+    // authenticated profile route when available (it never falls back to the bare
+    // host), then read the author-filtered comments list without authentication.
+    // The comment must still match the exact thread, parent, text, timestamp and
+    // comment ID where one is already known.
     let publicProfileIdentityMismatch = false;
     const profileIdentityReader = typeof readbackClient.getAgentProfile === 'function'
       ? readbackClient.getAgentProfile
