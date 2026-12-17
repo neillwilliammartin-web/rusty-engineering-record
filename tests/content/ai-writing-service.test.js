@@ -732,7 +732,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.",
+        response: "The kettle files a formal complaint, so calendar meetings stop stealing tea breaks.",
         usage: { neurons: 14 }
       };
     } },
@@ -779,7 +779,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 10 } }
+    { response: "The kettle files a formal complaint, so calendar meetings stop stealing tea breaks.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
