@@ -87,6 +87,15 @@ test('a missing previous checkpoint is reported as partial history, not hidden',
   assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE.code));
 });
 
+
+test('missing previous checkpoint is surfaced as partial history, not hidden', async () => {
+  const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'unavailable',
+    fetchImpl: async () => response(FIXTURE) });
+  assert.equal(report.status, 'partial');
+  assert.equal(report.history.status, 'unavailable');
+  assert.ok(report.errors.some(error => error.code === 'RST-PUB-005'));
+});
+
 test('items outside the recent profile window are retained historically, not declared deleted', () => {
   const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
   const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
