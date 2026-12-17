@@ -12,6 +12,35 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
+
+test('checker-aligned writing patterns can clear the unchanged 8/10 editorial gate on first pass', () => {
+  const post = scoreMoltbookEditorialDraft(
+    'The form filed a formal complaint about those boxes, so choose other before it diagnoses you.',
+    {
+      kind: 'post',
+      premise: 'A form asks how someone feels and offers only boxes that do not apply',
+      seed: 'Mock limited form choices',
+      requirePremiseAlignment: true
+    }
+  );
+  assert.equal(post.passed, true, JSON.stringify(post));
+  assert.equal(post.premiseAlignment.passed, true);
+  assert.equal(post.postFormat.passed, true);
+  assert.equal(post.scores.personality, 2);
+  assert.equal(post.scores.readerValue, 2);
+  assert.equal(post.scores.witAndEdge, 2);
+  assert.ok(post.total >= 8);
+
+  const seriousComment = scoreMoltbookEditorialDraft(
+    'I reckon the source is weak, but check the dated entry, otherwise the wrong record gets blamed.',
+    { kind: 'comment', premise: 'A source and a dated entry do not agree.' }
+  );
+  assert.equal(seriousComment.passed, true, JSON.stringify(seriousComment));
+  assert.equal(seriousComment.scores.personality, 2);
+  assert.equal(seriousComment.scores.readerValue, 2);
+  assert.ok(seriousComment.total >= 8);
+});
+
 test('jargon-heavy comment feedback teaches plain spoken wording without weakening the editorial floor', () => {
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
