@@ -1352,6 +1352,7 @@ test('accepts an exact OCR-grounded speed-for-duration product when the solver r
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
+// Offline deterministic parser regression: solveChallenge and fetchImpl are stubs; no live answer is submitted.
 test('accepts an OCR-grounded speed-for-duration product when the solver reports the multiplication symbol', async () => {
   const challengeText = String.raw`A] lOoBStEr S^wImS aT/ FoUr MeTeRs~ PeR| SeCoNd, aNd- SwAmS FoUr FoR SiX] SeCoNdS, HoW/ FaR dId It Go?`;
   const passes = [];
