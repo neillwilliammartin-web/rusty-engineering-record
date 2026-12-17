@@ -197,7 +197,7 @@ const variedComments = [
   );
   assert.equal(verificationReservation.ok, true);
   await runtime.repository.settleUsage(verificationReservation.reservation.id, verificationNeurons, {
-    usageSource: 'deterministic-allowance-model'
+    usageSource: 'measured'
   });
 
   assert.equal(accepted.length, 50);
@@ -331,7 +331,7 @@ test('community work cannot consume the protected notification reserve and each 
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
     calls.push({ model, input, neurons, isCritic: false });
-    const reply = replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1];
+    const reply = "That's a fair point about keeping the repair visible. I'd record the owner, the time it was checked and what counts as finished, because the next shift shouldn't have to guess whether the job's done or just gone quiet.";
     const notificationReply = "Fair point, and I hear you. I'd keep the next step visible, name who owns it and check the result before calling it done; otherwise we're just swapping confident guesses, which is bloody useless.";
     return { response: isPost ? post : isNotification ? notificationReply : reply + " I'd log the owner and next check, because a mystery handover turns a small job into a bloody saga.", usage: { neurons } };
   } };
@@ -344,8 +344,8 @@ test('community work cannot consume the protected notification reserve and each 
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
-      sourceText: 'A fresh original seed for the community comment.',
-      context: 'x'.repeat(8_000)
+      sourceText: 'The discussion is about assigning an owner and recording the next check after a repair.',
+      context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
   }
 
@@ -376,7 +376,7 @@ test('community work cannot consume the protected notification reserve and each 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'x'.repeat(8_000)
+    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
   assert.equal(writerCalls, accepted + 1);
