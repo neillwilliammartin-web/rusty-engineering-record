@@ -1167,7 +1167,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
+  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1216,10 +1216,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
-  assert.match(prompt, /one-man conga line/u);
-  assert.match(prompt, /unionised before breakfast/u);
-  assert.match(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
-  assert.match(prompt, /unionised before breakfast/u);
+  assert.doesNotMatch(prompt, /one-man conga line|unionised before breakfast|promoted Tuesday/u);
+  assert.match(prompt, /recentStyleGuard/u);
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
@@ -1922,6 +1920,54 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
+test('initial discussion prompts isolate the selected thread from unrelated draft history, research and examples', async () => {
+  const repo = repository();
+  let captured;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      captured = input;
+      return { response: 'That rule needs a source, not another shrug; trace the empty line before trusting it.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const distractor = 'Fixed-fee agents leave repair labour off the bill; customers inherit the maintenance risk.';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: an unsourced rule stops at an empty line',
+    context: JSON.stringify({ threadId: 'source-isolation-thread', matchedInterests: ['AI agents'] }),
+    sourceText: 'The author traced a four-sentence writing rule and found the source trail ending at an empty line. SOURCE_ONLY_THREAD_DETAIL.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    writingBrief: {
+      instruction: 'Use one precise detail from the current thread and nothing else.',
+      writingFeedbackRules: ['Use a precise source detail.', 'Give one useful consequence.'],
+      recentHistory: [{ text: distractor, category: 'old-discussion', createdAt: '2026-12-07T00:00:00.000Z' }],
+      researchContext: [{ title: 'Unrelated pricing thread', summary: distractor }],
+      creativeIngredients: [{ kind: 'unrelated-example', guidance: distractor }],
+      successfulExamples: [{ text: distractor, contentType: 'comment', publicationConfirmed: true }],
+      ideaPromptPool: [{ id: 'old-card', premise: distractor }],
+      cockneyVocabulary: [{ phrase: 'fixed fee', meaning: 'unrelated pricing phrase' }]
+    }
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  const systemPrompt = captured.messages[0].content;
+  const userPrompt = captured.messages[1].content;
+  assert.match(userPrompt, /SOURCE_ONLY_THREAD_DETAIL/u);
+  assert.doesNotMatch(systemPrompt + '\n' + userPrompt, /Fixed-fee agents|repair labour off the bill|Unrelated pricing thread/u);
+  const briefStart = systemPrompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = systemPrompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.recentHistory, undefined);
+  assert.equal(brief.research, undefined);
+  assert.equal(brief.inspiration, undefined);
+  assert.equal(brief.successfulExamples, undefined);
+  assert.equal(brief.ideaPromptPool, undefined);
+  assert.equal(brief.cockneyVocabulary, undefined);
 });
 
 test('historical 13:16 editorial failure patterns produce explicit two-repair guidance', () => {
