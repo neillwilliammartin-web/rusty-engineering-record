@@ -46,7 +46,6 @@ test('one full day of writing and reserved verification capacity fits the Neuron
   const repairFirstAttempts = new Set();
   let writerCallNumber = 0;
   const ai = { async run(model, input) {
-    calls.push({ model, input });
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
     const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(systemText);
     const isCritic = /independent editorial critic/i.test(systemText);
