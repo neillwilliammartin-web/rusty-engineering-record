@@ -25,6 +25,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const researchProfiles = [];
   const poolUsage = [];
   const notificationCursors = [];
+  const notificationSyncSummaries = [];
   const commentPageCursors = [];
   const readbackIds = [];
   const feedReads = [];
@@ -145,6 +146,28 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_DEFAULT_SUBMOLT: 'general'
     }, { clock, fetchImpl });
     runtime.ports.platform = platform;
+    const notificationSync = runtime.ports.notifications.sync.bind(runtime.ports.notifications);
+    runtime.ports.notifications = {
+      ...runtime.ports.notifications,
+      async sync(input) {
+        const result = await notificationSync(input);
+        notificationSyncSummaries.push({
+          at: input?.now ?? clock.now(),
+          notificationPagesRead: result.notificationPagesRead,
+          notificationPagesRemaining: result.notificationPagesRemaining,
+          postsSelected: result.postsSelected,
+          postsChecked: result.postsChecked,
+          postsRemainingInPage: result.postsRemainingInPage,
+          postScanBlocked: result.postScanBlocked,
+          postScanIncomplete: result.postScanIncomplete,
+          commentPagesRemaining: result.commentPagesRemaining,
+          paginationCursorUnavailable: result.paginationCursorUnavailable,
+          pendingWork: result.pendingWork,
+          warnings: result.warnings
+        });
+        return result;
+      }
+    };
     const researchRepository = {
       ...runtime.researchRepository,
       saveJob: runtime.repository.saveJob.bind(runtime.repository),
@@ -365,6 +388,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     'the second notification page must be read using the cursor saved by an earlier runtime instance: ' +
       JSON.stringify({
         notificationCursors,
+        notificationSyncSummaries: notificationSyncSummaries.slice(-12),
         commentPageCursors,
         savedPageCursor: await finalRuntime.repository.getNotificationPageCursor(),
         notificationStates: notificationsSaved.map(item => ({
