@@ -289,7 +289,18 @@ test('reused pending reservation is reconciled by authoritative readback and nev
 test('an accepted uncertain transport is never resent after an authoritative not-visible recovery readback', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
-    readback: async () => ({ available: true, authoritative: true, visible: false })
+    readback: async () => ({
+      available: false, authoritative: false, visible: false,
+      readbackSource: 'public-agent-profile-comments',
+      evidence: 'comment-not-observed-is-not-proof-of-absence',
+      publicProfileReadbackError: {
+        errorCode: 'CONNECTION_FAILED',
+        errorEndpoint: '/api/v1/agents/Rusty/comments',
+        retryAttempts: 3,
+        transportErrorMessageClass: 'connection-reset',
+        transportErrorFingerprint: 'a1b2c3d4'
+      }
+    })
   });
   const base = makeJob('thread-participation', 'accepted-but-not-yet-visible');
   const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
@@ -335,6 +346,14 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.equal(outcome.publicReadback, 'not-visible');
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
+  assert.equal(outcome.publicReadbackEvidence.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(outcome.publicReadbackEvidence.readbackErrors.publicProfile, {
+    errorCode: 'CONNECTION_FAILED',
+    errorEndpoint: '/api/v1/agents/Rusty/comments',
+    retryAttempts: 3,
+    transportErrorMessageClass: 'connection-reset',
+    transportErrorFingerprint: 'a1b2c3d4'
+  });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
   assert.equal(budget.buckets.ordinary_comment.remaining, 44);
