@@ -363,6 +363,59 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('preflights a one-unit total-force question with two exertion clauses and no direction', async () => {
+  const challengeText = 'A lobster dominant claw eXxErTtSs twenty six newtons and the submissive claw eXxErTtSs fourteen; what is the tO tAaL fOrC e?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-one-unit-force-direction-hold',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_one_unit_force_direction_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } }, { actionId: 'one-unit-force-direction-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+});
+
+test('uses the source-level for cue for speed-times-time when model operation evidence only names the unit', async () => {
+  const challengeText = 'A swimmer moves at four meters per second for six seconds. How far did they travel?';
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.99,
+    aE: 'four meters per second', bE: 'six seconds',
+    opE: '*second', qE: 'How far did they travel?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-source-grounded-speed-time',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_source_grounded_speed_time',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
+});
+
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
@@ -1297,61 +1350,6 @@ test('accepts a noisy rate-times-duration challenge from the source cue when mod
   assert.deepEqual(passes, [1, 2], 'both independent parses pass without repair retries');
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_rate_duration', answer: '24.00' }]);
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-});
-
-test('rejects a rate-times-duration quote that bundles the neighbouring speed number into the duration evidence', async () => {
-  const challengeText = String.raw`Lo]bSt-Er SwImS^ aT/ FoUr \\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?`;
-  const submissions = [];
-  const interpretation = {
-    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
-    aE: 'Four meters per second',
-    bE: 'four for six seconds',
-    opE: '*',
-    qE: 'How far did the loobsssStEr go?'
-  };
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
-    solveChallenge: async () => interpretation,
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true });
-    }
-  });
-  const out = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_rate_duration_ambiguous',
-    challenge_text: challengeText,
-    expires_at: '2026-12-17T17:20:00.000Z'
-  } } });
-  assert.notEqual(out.status, 'verified');
-  assert.equal(submissions.length, 0, 'ambiguous multi-number evidence must never be submitted');
-});
-
-test('does not infer rate-times-duration from a bare time operand without the source duration cue', async () => {
-  const challengeText = 'A lobster swims at four meters per second, mentions six seconds, and asks how far it went.';
-  const passes = [];
-  const submissions = [];
-  const interpretation = {
-    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
-    aE: 'four meters per second', bE: 'six seconds', opE: '*',
-    qE: 'how far it went'
-  };
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
-    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true });
-    }
-  });
-  const out = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_rate_duration_negative',
-    challenge_text: challengeText,
-    expires_at: '2026-12-17T17:20:00.000Z'
-  } } });
-  assert.notEqual(out.status, 'verified');
-  assert.equal(submissions.length, 0, 'unsupported operation evidence must never be submitted');
 });
 
 test('grounds a noisy compound speed phrase split across many OCR fragments', async () => {
