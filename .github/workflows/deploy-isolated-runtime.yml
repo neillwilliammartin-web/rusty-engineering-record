@@ -176,20 +176,24 @@ jobs:
           }
 
           health_status=""
-          for attempt in $(seq 1 6); do
-            health_status="$(curl -sS -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/health")"
-            [[ "$health_status" == "200" ]] && break
+          health_ready=false
+          # Cloudflare can return the new workers.dev route before the newly
+          # attached secret binding has propagated to every serving edge.
+          # Retry only this read-only health check; never replay a D1 proof.
+          for attempt in $(seq 1 18); do
+            health_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/health")"
+            echo "Health endpoint attempt $attempt: HTTP $health_status"
+            if [[ "$health_status" == "200" ]] && jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null 2>&1; then
+              health_ready=true
+              break
+            fi
             sleep 5
           done
           echo "Health endpoint HTTP $health_status"
           show_summary "$RUNNER_TEMP/isolated-health.json"
-          if [[ "$health_status" != "200" ]]; then
-            echo "::error::Isolated workers.dev health route did not become available."
+          if [[ "$health_ready" != "true" ]]; then
+            echo "::error::Isolated health route did not confirm the deployed diagnostic secret after bounded propagation retries."
             cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
-            exit 1
-          fi
-          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
-            echo "::error::Isolated health response did not confirm the deployed diagnostic secret."
             exit 1
           fi
 
