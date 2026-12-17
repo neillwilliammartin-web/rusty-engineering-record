@@ -1120,3 +1120,7 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 
 ### 16:45 UTC — daily free-resource ledger
 - AI neurons: **1,582.46 used / 9,670 working limit**, 8,087.54 remaining; projected daily usage 2,262.87 and pace status `on-track`. No pending or uncertain AI reservations. Public comment/reply attempts: 1 of 45, with 44 remaining. This confirms the 16:45 failures were writing quality and request-allocation issues, not daily AI allowance exhaustion.
+
+
+### 16:56 UTC — saved notification cursor state
+- The notification API page cursor remains at its last checkpoint from 11 December because the current page has not yet completed; it must not be advanced prematurely. The 16:46 scan cursor had progressed to post `2b6833cf-0621-42b2-993d-518dbf9e4ac9`. Three per-post comment-page states were marked retry; two had no processed IDs and one retained eight processed IDs. v258 retires only those retry/continuation states for which the live home endpoint explicitly proves the latest activity is beyond the 72-hour reply window. The active eight-ID state remains protected unless that expiry proof exists. The next natural heartbeat must show whether the current API page can now complete.
