@@ -1601,9 +1601,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // duplicate its full JSON inside the system brief.
       const roomyScheduledPostPrompt = inputLimit > 5_000;
       const mediumScheduledPostPrompt = inputLimit > 2_000 && inputLimit <= 5_000;
-      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : mediumScheduledPostPrompt ? 2_000 : 400, {
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : mediumScheduledPostPrompt ? 2_200 : 400, {
         instructionLimit: roomyScheduledPostPrompt ? 1_200 : mediumScheduledPostPrompt ? 420 : 120,
-        feedbackLimit: roomyScheduledPostPrompt ? 260 : mediumScheduledPostPrompt ? 150 : 80,
+        feedbackLimit: roomyScheduledPostPrompt ? 260 : mediumScheduledPostPrompt ? 220 : 80,
         feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true,
         compactHistory: !roomyScheduledPostPrompt && !mediumScheduledPostPrompt,
