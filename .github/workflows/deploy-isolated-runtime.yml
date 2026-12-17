@@ -212,6 +212,15 @@ jobs:
             echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
             [[ "$route_status" == "405" ]] && break
             if [[ "$route_status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-route.json"; then
+              # Cloudflare edge has not routed this request to the newly uploaded Worker yet.
+              sleep 5
+              continue
+            fi
+            if [[ "$route_status" == "404" ]] && grep -qx 'Not found' "$RUNNER_TEMP/isolated-route.json"; then
+              # The health check has already proved that the secret-bearing
+              # version is serving. A stale isolate can still answer health
+              # while the diagnostic route is propagating. This is a GET-only,
+              # side-effect-free probe; retry it within the same bounded window.
               sleep 5
               continue
             fi
