@@ -81,16 +81,45 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
       const report = await repository.getHeartbeatReport(heartbeat.id);
       if (report && report.status === 'in-progress') {
         const problems = Array.isArray(report.problems) ? report.problems : [];
-        await repository.saveHeartbeatReport({
-          ...report,
-          status: 'completed-with-holds',
-          finishedAt: now,
-          updatedAt: now,
-          statusText: note,
-          problems: [...problems, reason],
-          whatHappened: [report.whatHappened, note]
-            .filter(value => typeof value === 'string' && value.trim()).join(' ')
-        });
+        const whatHappened = [report.whatHappened, note]
+          .filter(value => typeof value === 'string' && value.trim()).join(' ');
+        if (typeof repository.listHeartbeatEvents === 'function') {
+          const events = await repository.listHeartbeatEvents(heartbeat.id, 500);
+          const refreshed = buildHeartbeatReport({
+            heartbeatId: heartbeat.id,
+            startedAt: report.startedAt ?? heartbeat.startedAt,
+            updatedAt: now,
+            finishedAt: now,
+            stoppedAt: report.stoppedAt ?? null,
+            status: 'completed-with-holds',
+            scheduledSlot: report.scheduledSlot ?? heartbeat.scheduledSlot ?? null,
+            events,
+            pendingWork: Array.isArray(report.pendingWork) ? report.pendingWork : [],
+            problems: [...problems, reason],
+            resourceUsage: report.resourceUsage ?? {},
+            dailyActivity: report.dailyActivity ?? null,
+            profileCheck: report.profileCheck ?? null,
+            evidence: report.evidence ?? {}
+          });
+          await repository.saveHeartbeatReport({
+            ...report,
+            ...refreshed,
+            statusText: note,
+            problems: [...problems, reason],
+            whatHappened
+          });
+        } else {
+          await repository.saveHeartbeatReport({
+            ...report,
+            status: 'completed-with-holds',
+            finishedAt: now,
+            updatedAt: now,
+            outcome: report.outcome ?? null,
+            statusText: note,
+            problems: [...problems, reason],
+            whatHappened
+          });
+        }
       }
     } catch (error) {
       if (isD1DailyRowReadLimitError(error)) throw error;
