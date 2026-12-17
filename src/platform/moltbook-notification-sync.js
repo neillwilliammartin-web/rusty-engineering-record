@@ -901,7 +901,10 @@ export function createMoltbookNotificationSynchronizer({
       // when it has an unfinished cursor/retry, a saved reply still to draft,
       // a newly notified comment, or /home reports more unread comments.
       for (const [postId, savedNotifications] of pendingNotificationsByPost) {
-        if (savedNotifications.length > 0) pendingCommentPagePostIds.add(postId);
+        const processed = new Set(commentPageStates.get(postId)?.processedCommentIds ?? []);
+        if (savedNotifications.some(item => !processed.has(item.commentId) || !item.replyJobId)) {
+          pendingCommentPagePostIds.add(postId);
+        }
       }
       for (const row of homeActivityRows) {
         const processed = new Set(commentPageStates.get(row.postId)?.processedCommentIds ?? []);
@@ -909,7 +912,23 @@ export function createMoltbookNotificationSynchronizer({
       }
       for (const [postId, notifiedIds] of notifiedCommentIdsByPost) {
         const processed = new Set(commentPageStates.get(postId)?.processedCommentIds ?? []);
-        if ([...notifiedIds].some(id => !processed.has(id))) pendingCommentPagePostIds.add(postId);
+        for (const commentId of notifiedIds) {
+          if (!processed.has(commentId)) {
+            pendingCommentPagePostIds.add(postId);
+            continue;
+          }
+          const notificationId = deterministicId('moltbook-notification', commentId);
+          const savedNotification = await repository.getNotification(notificationId);
+          if (savedNotification?.replyJobId || savedNotification?.acknowledgedAt) {
+            if (!summary.notificationIds.includes(notificationId)) {
+              summary.notificationsSeen += 1;
+              summary.alreadyHandled += 1;
+              summary.notificationIds.push(notificationId);
+            }
+          } else {
+            pendingCommentPagePostIds.add(postId);
+          }
+        }
       }
 
       // Pending notifications are durable jobs; do not treat them as unfinished comment-page cursors.
