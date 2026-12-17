@@ -661,6 +661,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     });
     const recovered = createJob({
       ...transitioned,
+      // Previous-day catch-up must never outrank a due post for today. It is
+      // still recoverable within 24 hours, but shares the normal discussion
+      // work tier so it cannot consume the two post-priority worker steps first.
+      priority: nextDayRecovery ? 2 : candidate.priority,
       payload: {
         ...payload,
         postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
