@@ -1031,7 +1031,7 @@ export async function runHeartbeat(input, ports) {
           id: `${input.runId}:readback-recovery:${candidate.id}`,
           heartbeatId: input.logicalHeartbeatId,
           at: now,
-          type: 'public-action-readback-recovery',
+          type: 'older-reply-readback-recovery',
           description: visible
             ? 'Rusty confirmed an older reply is publicly visible by readback only; it was not resent.'
             : visibleUnverified
