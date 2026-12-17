@@ -348,9 +348,13 @@ export async function runScheduledHeartbeatStep({
     }
     // An unexpected step failure must be visible in the durable heartbeat
     // history. Keep the raw exception message out of the user-facing record.
+    const safeReason = String(error?.message ?? 'worker-step-failed')
+      .replace(/[\\r\\n\\t]+/gu, ' ')
+      .replace(/(?:Bearer|token|api[_ -]?key)\\s*[:=]?\\s*[^\\s,;]+/giu, '[hidden]')
+      .slice(0, 240);
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
-      reason: 'worker-step-failed',
+      reason: safeReason,
       ...(typeof error?.code === 'string' ? { sourceErrorCode: error.code.slice(0, 100) } : {}),
       task: 'heartbeat step',
       resolutionStatus: 'open'
@@ -366,6 +370,7 @@ export async function runScheduledHeartbeatStep({
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, operationMode: heartbeat.mode,
+            reason: safeReason,
             ...classified
           }
         });
@@ -381,7 +386,7 @@ export async function runScheduledHeartbeatStep({
       operationMode: 'online',
       heartbeatStatus: 'failed',
       status: 'failed',
-      reason: 'worker-step-failed',
+      reason: safeReason,
       errorName,
       ...classified
     };
