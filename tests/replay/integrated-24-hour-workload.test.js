@@ -62,10 +62,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     created_at: clock.now()
   }));
   let lastApprovedPostPrompt = null;
+  let lastAiError = null;
   const ai = {
     async run(model, input) {
-      aiCalls.push({ model, input, at: clock.now() });
-      const userMessage = input?.messages?.find(message => message?.role === 'user');
+      try {
+        aiCalls.push({ model, input, at: clock.now() });
+        const userMessage = input?.messages?.find(message => message?.role === 'user');
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
@@ -120,7 +122,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         };
       }
 
-      throw new TypeError(`unexpected AI workload in full-day fixture: ${model}`);
+        throw new TypeError(`unexpected AI workload in full-day fixture: ${model}`);
+      } catch (error) {
+        lastAiError = { model, message: error?.message ?? String(error), stack: error?.stack ?? null };
+        throw error;
+      }
     }
   };
 
@@ -478,6 +484,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
     lastApprovedPostPrompt,
+    lastAiError,
     recentAiCalls: aiCalls.slice(-12).map(call => ({
       model: call.model,
       user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
