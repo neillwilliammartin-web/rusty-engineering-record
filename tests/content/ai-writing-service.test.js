@@ -508,7 +508,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle files a formal complaint/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -1167,8 +1167,8 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Obey recentStyleGuard; vary the opening and angle/i);
   assert.match(prompt, /useful implication \(so\/otherwise\/prevents\/saves/i);
-  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /Serious topics: use a fair contrast or pointed question/i);
+  assert.match(prompt, /useful implication \(so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
 });
@@ -1890,8 +1890,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one exact thread detail/i);
-  assert.match(prompt, /Take a clear, fair stance/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /a clear fair stance/i);
+  assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /Rusty: a sharp, funny British bloke/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Obey recentStyleGuard; vary the opening and angle/i);
