@@ -356,6 +356,7 @@ test('community work cannot consume the protected notification reserve and each 
     context: 'x'.repeat(8_000)
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
+  assert.match(calls[calls.length - 1].input.messages[1].content, /A direct notification reply/, 'notification subject must survive compact prompt budgeting');
   assert.equal(calls.length, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
   const notificationCall = calls[calls.length - 1];
