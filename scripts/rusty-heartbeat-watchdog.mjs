@@ -13,7 +13,7 @@ export const WATCHDOG_CONFIG = Object.freeze({
 const ERROR_MESSAGES = Object.freeze({
   missing: {
     code: 'RST-SCHED-001',
-    description: "Cloudflare has not shown Rusty's scheduled wake. We do not know why yet. Resource exhaustion has not been confirmed.",
+    description: "We could not find Rusty's scheduled wake. We do not know why yet. We have not proved he ran out of his free allowance.",
     nextStep: 'The watchdog will check again at the next check. The cause still needs checking.'
   },
   exception: {
@@ -43,8 +43,8 @@ const ERROR_MESSAGES = Object.freeze({
   },
   watchdog: {
     code: 'RST-WATCH-001',
-    description: "The watchdog could not check Cloudflare's scheduled history. Rusty's wake is not confirmed.",
-    nextStep: 'Check the Cloudflare read permission used by the watchdog. Do not assume Rusty ran out of resources.'
+    description: "The checker could not read Cloudflare's schedule. We cannot confirm whether Rusty woke up.",
+    nextStep: 'The checker needs permission to read Cloudflare's schedule. Do not guess that Rusty ran out of his free allowance.'
   }
 });
 
@@ -77,7 +77,7 @@ function alertForMissing(slot, missingCount) {
     ...ERROR_MESSAGES.missing,
     scheduledAt: new Date(slot).toISOString(),
     affectedTask: 'scheduled heartbeat',
-    evidence: 'No scheduled invocation was found for the ' + new Date(slot).toISOString() + ' UTC slot.',
+    evidence: 'No record of Rusty's wake was found for the ' + new Date(slot).toISOString() + ' UTC slot.',
     missingCount
   };
 }
@@ -155,7 +155,7 @@ export function createWatchdogAlert(error) {
     ...ERROR_MESSAGES.watchdog,
     scheduledAt: null,
     affectedTask: 'heartbeat monitoring',
-    evidence: "The watchdog could not read Cloudflare's scheduled-invocation history.",
+    evidence: "The checker could not read Cloudflare's schedule.",
     monitorError: String(error?.name ?? 'Error')
   };
 }
