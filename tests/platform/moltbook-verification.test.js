@@ -1275,8 +1275,8 @@ test('accepts a noisy rate-times-duration challenge when the model quotes the du
   const interpretation = {
     operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
     aE: 'Four meters per second',
-    bE: 'four for six seconds',
-    opE: '*',
+    bE: 'six seconds',
+    opE: 'for',
     qE: 'How far did the loobsssStEr go?'
   };
   const handler = createMoltbookVerificationHandler({
@@ -1297,6 +1297,34 @@ test('accepts a noisy rate-times-duration challenge when the model quotes the du
   assert.deepEqual(passes, [1, 2], 'both independent parses pass without repair retries');
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_rate_duration', answer: '24.00' }]);
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('rejects a rate-times-duration quote that bundles the neighbouring speed number into the duration evidence', async () => {
+  const challengeText = String.raw`Lo]bSt-Er SwImS^ aT/ FoUr \\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?`;
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second',
+    bE: 'four for six seconds',
+    opE: '*',
+    qE: 'How far did the loobsssStEr go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_ambiguous',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:20:00.000Z'
+  } } });
+  assert.notEqual(out.status, 'verified');
+  assert.equal(submissions.length, 0, 'ambiguous multi-number evidence must never be submitted');
 });
 
 test('does not infer rate-times-duration from a bare time operand without the source duration cue', async () => {
