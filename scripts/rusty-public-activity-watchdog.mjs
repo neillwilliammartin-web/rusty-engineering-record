@@ -82,6 +82,57 @@ export function extractPublicActivity(payload, observedAt) {
 }
 
 
+
+const POST_SLOT_HOURS_LONDON = [9, 12, 14, 18, 21];
+const LONDON_PARTS = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset'
+});
+function londonOffsetMinutes(timestamp) {
+  const zone = LONDON_PARTS.formatToParts(new Date(timestamp)).find(part => part.type === 'timeZoneName')?.value ?? 'GMT';
+  const match = zone.match(/^GMT(?:(\+|−|-)(\d{1,2})(?::?(\d{2}))?)?$/u);
+  if (!match) throw new Error('Could not read Europe/London UTC offset: ' + zone);
+  const sign = match[1] === '+' ? 1 : match[1] ? -1 : 0;
+  return sign * ((Number(match[2] ?? 0) * 60) + Number(match[3] ?? 0));
+}
+function londonLocalSlotUtc(year, month, day, hour) {
+  const target = Date.UTC(year, month - 1, day, hour, 0, 0);
+  let guess = target;
+  for (let attempt = 0; attempt < 3; attempt += 1) guess = target - londonOffsetMinutes(guess) * 60_000;
+  return guess;
+}
+export function buildScheduledPostSlots(nowValue, posts = [], graceMinutes = 30) {
+  const now = new Date(nowValue).getTime();
+  if (!Number.isFinite(now)) throw new TypeError('now must be a valid date');
+  const parts = LONDON_PARTS.formatToParts(new Date(now));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const today = { year: Number(values.year), month: Number(values.month), day: Number(values.day) };
+  const dates = [new Date(Date.UTC(today.year, today.month - 1, today.day) - 86_400_000), new Date(Date.UTC(today.year, today.month - 1, today.day))];
+  const slots = [];
+  for (const date of dates) {
+    const year = date.getUTCFullYear(), month = date.getUTCMonth() + 1, day = date.getUTCDate();
+    for (const hour of POST_SLOT_HOURS_LONDON) {
+      const timestamp = londonLocalSlotUtc(year, month, day, hour);
+      if (timestamp > now) continue;
+      const matched = posts.find(post => {
+        const created = Date.parse(post.createdAt ?? '');
+        return Number.isFinite(created) && created >= timestamp && created < timestamp + graceMinutes * 60_000;
+      });
+      slots.push({
+        localDate: year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+        localTime: String(hour).padStart(2, '0') + ':00',
+        slotUtc: new Date(timestamp).toISOString(),
+        status: matched ? 'public_post_visible' : now < timestamp + graceMinutes * 60_000 ? 'pending_indexing' : 'no_public_match_in_recent_window',
+        matchedPostId: matched?.id ?? null,
+        matchedPostUrl: matched?.url ?? null,
+        interpretation: matched ? 'A Rusty-authored public post appeared in the scheduled time window; this is time correlation, not proof of the internal job receipt.' :
+          'No public post was matched in the returned recent profile window. This is not proof the slot failed or that a post was never published.'
+      });
+    }
+  }
+  return slots;
+}
+
 export function candidateHeartbeatSlot(createdAt) {
   if (!createdAt) return null;
   const date = new Date(createdAt);
@@ -150,6 +201,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
   const errors = [];
   const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
@@ -162,7 +214,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const checkedAt = new Date().toISOString();
   return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
-    posts, comments, timeline, changes: merged.changes,
+    posts, comments, timeline, scheduledPostSlots, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
       coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
@@ -185,6 +237,11 @@ export function formatSummary(report) {
     ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
   lines.push('**Coverage:** ' + (report.coverage?.complete ? 'complete for fields returned by this endpoint' : 'partial or unavailable') +
     '; ' + (report.coverage?.coverageNote ?? report.coverage?.reason ?? 'See endpoint and schema evidence.'), '');
+  if (report.scheduledPostSlots?.length) {
+    lines.push('## Scheduled original-post slots (Europe/London)');
+    for (const slot of report.scheduledPostSlots) lines.push('- ' + slot.localDate + ' ' + slot.localTime + ' London (' + slot.slotUtc + ' UTC) — **' + slot.status + '** — ' + (slot.matchedPostId ?? 'no public match') + '. ' + slot.interpretation);
+    lines.push('');
+  }
   if (report.timeline?.length) {
     lines.push('## Public activity timeline (UTC)');
     for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
