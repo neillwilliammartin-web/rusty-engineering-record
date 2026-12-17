@@ -529,51 +529,43 @@ export function createMoltbookCommunityActionClient({
           }
         }
       } else {
-        try {
-          commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
-        } catch (error) {
-          if (isHardReadbackBudgetExhaustion(error)) throw error;
-          threadReadbackError = error;
-        }
-        rows = commentRows(commentsResponse);
-        inspected = rows
-          ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
-          : {};
-        if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
-      }
-      // Reused-reservation recovery is deliberately one thread-specific
-      // comments read per held action. Keep the larger fallback chain for
-      // fresh readbacks only, so two old reservations fit the two-read lane.
-      if (!recovery && !inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
-        try {
-          const publicResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
-          const publicRows = commentRows(publicResponse);
-          if (publicRows) {
-            const publicInspection = inspectCommentRows(publicRows, {
-              expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt
-            });
+        // Comment visibility is public. Use the unauthenticated read routes
+        // first so transient failures can use Moltbook's bare public host
+        // without ever forwarding Rusty's bearer credential to it.
+        if (typeof activeReadClient.getPublicPostComments === 'function') {
+          try {
+            commentsResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+            rows = commentRows(commentsResponse);
+            inspected = rows
+              ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
+              : {};
             readbackSource = 'public-thread-comments';
-            if (publicInspection.match || publicInspection.mismatch) {
-              rows = publicRows;
-              inspected = publicInspection;
-              threadReadbackSource = publicInspection.match ? 'public-thread-comments-fallback' : null;
-            }
+            if (inspected.match) threadReadbackSource = 'public-thread-comments';
+          } catch (error) {
+            if (isHardReadbackBudgetExhaustion(error)) throw error;
+            threadReadbackError = error;
           }
-        } catch (error) {
-          if (isHardReadbackBudgetExhaustion(error)) throw error;
-          publicThreadReadbackError = error;
+        } else {
+          threadReadbackError = Object.assign(new Error('Unauthenticated public thread readback is unavailable.'), {
+            code: 'PUBLIC_READBACK_METHOD_UNAVAILABLE',
+            endpoint: '/api/v1/posts/' + postId + '/comments'
+          });
         }
       }
-      if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getAgentComments === 'function') {
+      // Pending verification and uncertain submissions remain separate from
+      // visibility. A public profile-comments read is a positive-evidence
+      // fallback only; absence never authorises a resend.
+      if (!recovery && !inspected.match && !inspected.mismatch && ownName &&
+          typeof activeReadClient.getPublicAgentComments === 'function') {
         try {
-          const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
+          const profileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
           const profileRows = commentRows(profileCommentsResponse);
           if (profileRows) {
             const profileInspection = inspectCommentRows(profileRows, {
               expectedCommentId, content, postId, parentId: expectedParentId,
               ownId, ownName, submittedAt, profileFeed: true
             });
-            readbackSource = 'agent-profile-comments';
+            readbackSource = 'public-agent-profile-comments';
             if (profileInspection.match || profileInspection.mismatch) {
               inspected = profileInspection;
               threadReadbackSource = null;
@@ -581,7 +573,7 @@ export function createMoltbookCommunityActionClient({
           }
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
-          profileReadbackError = error;
+          publicProfileReadbackError = error;
         }
       }
 

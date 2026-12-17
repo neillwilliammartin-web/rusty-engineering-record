@@ -28,6 +28,9 @@ function readClient(overrides = {}) {
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; },
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
     async getPostComments() { return { success: true, data: { comments: [] } }; },
+    async getAgentComments() { return { success: true, data: { comments: [] } }; },
+    async getPublicPostComments(...args) { return this.getPostComments(...args); },
+    async getPublicAgentComments(...args) { return this.getAgentComments(...args); },
     ...overrides
   };
 }
@@ -203,7 +206,7 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.remoteId, 'c-profile');
   assert.equal(result.verified, true);
 });
@@ -264,7 +267,7 @@ test('exact profile-feed comment confirms visibility when the feed omits parent 
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.remoteId, 'nested-comment-123');
-  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
 });
 
 test('thread readback inherits parent identity for nested replies without explicit parent metadata', async () => {
@@ -298,7 +301,7 @@ test('thread readback inherits parent identity for nested replies without explic
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
   assert.equal(result.remoteId, 'nested-comment-123');
-  assert.equal(result.readbackSource, 'thread-comments');
+  assert.equal(result.readbackSource, 'public-thread-comments');
 });
 
 test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
@@ -353,7 +356,7 @@ test('profile-feed absence is not proof and thread readback errors retain redact
   assert.equal(result.authoritative, false);
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
-  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.primaryReadbackError.errorEndpoint, '/api/v1/posts/post_123/comments');
   assert.equal(result.primaryReadbackError.retryAttempts, 2);
   assert.equal(result.primaryReadbackError.transportErrorName, 'TypeError');
@@ -1132,8 +1135,8 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
     agentId: 'rusty-id',
     agentName: 'Rusty',
     readClient: readClient({
-      async getPostComments() { calls.push('thread'); throw exhausted; },
-      async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
+      async getPostComments() { calls.push('legacy-authenticated-thread'); throw exhausted; },
+      async getPublicPostComments() { calls.push('public-thread'); throw exhausted; },
       async getAgentComments() { calls.push('profile-comments'); return { comments: [] }; },
       async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
       async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
@@ -1150,5 +1153,5 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
 
   assert.equal(result.available, false);
   assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-  assert.deepEqual(calls, ['thread']);
+  assert.deepEqual(calls, ['public-thread']);
 });
