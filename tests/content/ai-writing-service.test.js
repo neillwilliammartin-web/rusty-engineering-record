@@ -1200,7 +1200,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /scorer-recognised edge cue/i);
   assert.match(prompt, /fair why\/evidence\/unless\/except challenge, or a pointed question/i);
-  assert.match(prompt, /useful reader consequence/i);
+  assert.match(prompt, /useful consequence, trade-off or recommendation/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
   assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
