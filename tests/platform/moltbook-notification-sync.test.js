@@ -2451,6 +2451,86 @@ test('restores a saved notification with an existing held reply job when absent 
   assert.equal(repository.jobs.get(jobId).state, 'queued');
 });
 
+test('saved notification posts behind the inbox cursor resume independently without holding the current page open', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('page-before');
+  await repository.setNotificationScanCursor('page-one');
+  const backlog = ['one', 'two', 'three'];
+  for (const suffix of backlog) {
+    const notificationId = 'moltbook-notification:backlog-' + suffix;
+    const jobId = 'notification-reply:backlog-' + suffix;
+    const commentId = 'backlog-comment-' + suffix;
+    const receivedAt = '2026-12-17T10:00:00.000Z';
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt, source: 'moltbook-post-comment',
+      postId: 'backlog-post-' + suffix, commentId, parentCommentId: null,
+      authorName: 'OtherAgent', content: 'What would you change first, mate?',
+      acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: 'replaced-by-short-comment-draft', kind: 'notification-reply',
+      sourceId: 'backlog-post-' + suffix, createdAt: receivedAt, scheduledAt: receivedAt,
+      payload: {
+        notificationId, postId: 'backlog-post-' + suffix, parentCommentId: null,
+        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
+        text: 'A previous overlong reply.'
+      }
+    }));
+  }
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 3,
+    clock: { now: () => '2026-12-17T16:40:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'page-one' }], has_more: true, next_cursor: 'page-after' };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        const suffix = postId.split('-').at(-1);
+        return { comments: [{
+          id: 'backlog-comment-' + suffix,
+          content: 'What would you change first, mate?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-17T10:00:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return {
+        text: "That's a fair point, mate; I'd start with the missing proof.",
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(visited, ['backlog-post-one']);
+  assert.equal(result.postsChecked, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(result.postsRemainingInPage, false,
+    'the completed inbox page advances even though other saved backlog posts remain');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-after');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.get('notification-reply-short-v2:backlog-comment-one').state, 'queued');
+  assert.equal(repository.jobs.get('notification-reply:backlog-two').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:backlog-three').state, 'held');
+});
+
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
   const repository = makeRepository();
   const notificationId = 'moltbook-notification:comment-saved-held';
