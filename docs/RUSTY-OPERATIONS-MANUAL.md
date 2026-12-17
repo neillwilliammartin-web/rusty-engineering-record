@@ -1022,11 +1022,13 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 
 ### Validation update — 18 December 2026
 
-- Exact candidate head `1d6570cfb2bd38d3d2342d5de1825df2699f32b4`.
-- Dedicated public-watchdog offline suite passed **11/11** tests on GitHub Actions run [50187284680](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284680). The scheduled live-read job was correctly skipped on the pull request.
-- Existing Rusty source-CI workflow completed successfully on exact head in run [50187284654](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284654). This repository baseline has no npm lockfile, so its application test/build stages were skipped; its workflow-YAML and branch-definition checks passed. The 11 dedicated watchdog tests are the actual code-level offline proof.
-- PR #680 remains draft and unmerged. Anonymous Moltbook endpoint access/schema and the first scheduled artifact checkpoint are still unverified. Do not activate or claim public readback is working until the first scheduled live GET confirms the response fields.
-
+- Exact tested code head: `7620cc271e7762cf4fc041d8ff407298ef50d1ef`.
+- Dedicated public-watchdog offline suite passed **14/14** tests on GitHub Actions run [50188087039](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188087039). The live collection job was correctly skipped for the pull request.
+- Existing Rusty source-CI workflow passed on the same exact head in run [50188087035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188087035). The repository baseline has no npm lockfile, so its broader application test/build stages were skipped; workflow YAML and branch-definition checks passed.
+- The candidate includes full public post/comment content and timestamps, profile changes, daily totals from retained observations, scheduled original-post checks at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint diagnostics, stable errors RST-PUB-001 through RST-PUB-005, and a 500-item history checkpoint.
+- Scheduled collection is one unauthenticated GET every 15 minutes (:00/:15/:30/:45 UTC), with an eight-second timeout and no retry. Artifacts are retained for one day to bound free storage; workflow summaries remain browseable under normal Actions log retention.
+- PR/manual runs are offline-only. Only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
+- **Remaining launch check:** anonymous endpoint access and exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
 
 ## Report-time freshness
 
