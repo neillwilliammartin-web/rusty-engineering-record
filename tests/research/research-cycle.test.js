@@ -577,6 +577,8 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
   assert.match(writerInput.writingBrief.instruction, /one natural British personality marker/u);
   assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
+  assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
+  assert.match(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
   assert.match(writerInput.writingBrief.instruction, /take a clear point of view/u);
   assert.match(writerInput.writingBrief.instruction, /translate technical points into everyday British English/u);
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
@@ -591,7 +593,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge when it fits')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('scorer-recognised edge cue')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
