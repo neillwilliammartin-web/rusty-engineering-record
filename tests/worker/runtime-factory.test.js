@@ -80,9 +80,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 8_985);
-  assert.equal(budget.safetyReserve, 1_015);
-  assert.equal(calculateAiDailyBudget().workingLimit, 9_670,
+  assert.equal(budget.workingLimit, 9_075);
+  assert.equal(budget.safetyReserve, 925);
+  assert.equal(calculateAiDailyBudget().workingLimit, 9_750,
     'the selected specialist mix reserves two independent parses and two bounded fallbacks');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
