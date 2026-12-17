@@ -1424,7 +1424,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
               })).filter(item => item.phrase || item.meaning) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 48)) : [],
+                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
                 .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               // Retain style fingerprints only; prior comment wording can leak unrelated topics.
