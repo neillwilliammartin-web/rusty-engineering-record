@@ -1204,8 +1204,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
       instruction: 'Keep this reply tied to the exact source and one useful point. INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
-        'LESSON_SPECIFICITY: cite one concrete detail.',
-        'LESSON_READER_VALUE: add a practical consequence.'
+        'LESSON_SPECIFICITY: cite one thread detail.',
+        'LESSON_READER_VALUE: add one consequence.'
       ],
       recentHistory: [
         { text: 'The queue is a one-man conga line.' },
