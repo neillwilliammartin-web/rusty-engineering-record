@@ -14,7 +14,6 @@ on:
       - tests/platform/moltbook-verification.test.js
       - tests/content/moltbook-comment-draft.test.js
       - tests/content/writing-quality-spec.test.js
-      - tests/worker/runtime-factory.test.js
 
 permissions:
   contents: read

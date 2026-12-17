@@ -322,9 +322,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /One complete 8–18-word sentence, never more than 25 words, with terminal punctuation/iu);
-  assert.match(postPrompt, /Land a premise-fitting comic turn recognised by the checker/u);
+  assert.match(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.match(postPrompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/u);
-  assert.match(postPrompt, /useful consequence with a reader cue: so, otherwise, prevents/u);
+  assert.match(postPrompt, /useful consequence, trade-off or recommendation using a cue such as so, otherwise, prevents/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
