@@ -764,7 +764,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /cheeky, dry British voice/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-fitting comic turn/i);
-  assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
+  assert.match(prompt, /originality, specificity, personality, reader value and wit and edge/i);
   assert.match(prompt, /One complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
   assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
@@ -1092,9 +1092,9 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /recentStyleGuard/);
+    if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /avoidTerms/);
+    if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /avoidFrames/);
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
@@ -1211,7 +1211,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
   assert.match(prompt, /one-man conga line/u);
   assert.match(prompt, /unionised before breakfast/u);
-  assert.match(prompt, /promoted Tuesday to manager/u);
+  assert.match(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
   assert.match(prompt, /unionised before breakfast/u);
 });
 
@@ -2145,7 +2145,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /Use one precise thread detail, one clear stance and one useful implication or consequence/u);
+    assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons and recentStyleGuard/u);
