@@ -702,3 +702,7 @@ The workflow does not deploy directly from an untested push. It waits for source
 ### Profile B participation clarification — 16:32 UTC
 
 - The 15:45 Profile B research completed with five discussions found, but no initial comment was queued because its one initial discussion draft failed. Both worker steps ended with `notification-reply-needs-a-safe-draft`. Profile A at 16:15 had the same outcome. This was a writing-quality/source issue, not the older readback reservation blocking the action slot. The source-isolation prompt fix is live from v254 onward; verify the 16:45 Profile B wake for a passing first draft and actual public participation.
+
+### 15:45 Profile B first-pass failure evidence
+
+- The selected candidate `four sentences, source unknown` concerned a writing rule and a failed trace. Its first attempt failed as `ai-response-output-limited`; the exact first text and score were not persisted. The repair (`I do not buy fixed-fee agents, but labor costs must remain separate to prevent massive losses.`) was unrelated to the source and scored 7/10 (2,2,1,1,1), failing premise alignment, personality, reader value and wit/edge. It was terminal-skipped and never published. This is another pre-v254 example of cross-thread context contamination.
