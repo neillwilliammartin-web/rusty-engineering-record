@@ -1200,7 +1200,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
+    maxInputChars: 2_500,
     writingBrief: {
       instruction: 'Add one useful point.',
       writingFeedbackRules: [
@@ -1880,7 +1880,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       openingKey: 'that-bit-about'
     };
   });
-  const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
@@ -1889,7 +1889,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     sourceText: source,
     discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
     writingBrief: {
-      instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
+      instruction: 'First-time reply to the post itself: use one exact detail and add a fresh, useful point in Rusty’s natural dry British/Cockney voice. ' + 'Keep the reply tightly tied to this source and add a practical consequence. '.repeat(3) + 'INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: lessons,
       research: [{ title: 'RSS_FIXED_FEE_DISTRACTOR', summary: 'RSS_FIXED_FEE_DISTRACTOR_DETAIL' }],
       inspiration: [{ kind: 'comedy', guidance: 'INSPIRATION_FIXED_FEE_DISTRACTOR' }],
@@ -1898,7 +1898,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       recentHistory
     },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 5_200
+    maxInputChars: 2_500
   });
 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
@@ -1906,6 +1906,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write one original comment as Rusty in a dry, cheeky British voice/i);
+  assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the production-sized prompt must retain the complete initial-discussion instruction');
   assert.match(prompt, /current discussion sourceText is the only authority/i);
   assert.match(prompt, /one precise source detail/i);
   assert.match(prompt, /one useful consequence/i);
@@ -1959,7 +1960,7 @@ test('output-limited initial discussion repair starts fresh from the exact sourc
       recentHistory: [{ text: 'Fixed-fee agents book delivery and leave repair labour off the bill.' }]
     },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 5_200
+    maxInputChars: 2_500
   });
 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
