@@ -476,24 +476,25 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // One read per held reservation keeps the recovery lane bounded. Prefer
-        // the unauthenticated public agent-comments list: a positive exact match
-        // proves visibility, while absence remains uncertain and never permits
-        // a resend. Fall back to one thread read only for older read clients.
-        if (ownName && typeof activeReadClient.getPublicAgentComments === 'function') {
+        // One read per held reservation keeps the recovery lane bounded. Use
+        // the agent-profile comments list on its canonical authenticated host;
+        // a positive exact match proves public-profile visibility, while absence
+        // remains uncertain and never permits a resend. Fall back to one thread
+        // read only for older read clients.
+        if (ownName && typeof activeReadClient.getAgentComments === 'function') {
           try {
-            const profileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
+            const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
             rows = commentRows(profileCommentsResponse);
             if (rows) {
               inspected = inspectCommentRows(rows, {
                 expectedCommentId, content, postId, parentId: expectedParentId,
                 ownId, ownName, submittedAt, profileFeed: true
               });
-              readbackSource = 'public-agent-profile-comments';
+              readbackSource = 'agent-profile-comments';
             }
           } catch (error) {
             if (isHardReadbackBudgetExhaustion(error)) throw error;
-            publicProfileReadbackError = error;
+            profileReadbackError = error;
           }
         } else if (typeof activeReadClient.getPostComments === 'function') {
           try {
