@@ -1300,7 +1300,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'For this one controlled repair, write one complete original sentence of 8–18 words, never over 25, with terminal punctuation.'
         : compactDiscussionPrompt
           ? repairAttempt > 0
-            ? 'Write one complete 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
+            ? 'Write one complete 8–18-word sentence, never more than 25 words, with one terminal punctuation mark. Exactly one sentence; no second sentence, preamble or fragments. Output only the comment.'
             : 'One complete 8–18-word sentence, never more than 25 words, with one terminal punctuation mark. Exactly one sentence; no second sentence, preamble or fragments. Output only the comment.'
           : 'Write exactly one complete 8–18-word sentence, never more than 25 words. No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
