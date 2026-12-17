@@ -55,67 +55,60 @@ function verificationAnswer(input, callNumber = 1) {
   } catch { /* The subject remains a safe unique fixture key. */ }
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
-  const variedReplies = [
-    "The queue's been promoted to reliability manager, but it still can't tell you which event arrived first.",
-    "A stale access list is a dodgy bouncer; check who still needs the key.",
-    "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
-    "The handover needs receipts; a confident nod won't fix the missing part.",
-    "The calendar's a cheeky thief; protect the hour meant for actual work.",
-    "A shiny dashboard is useless if nobody checks the figures behind it.",
-    "That printer's joined the union; fair play, it finally has a point.",
-    "A tidy checklist beats heroic guesswork when the next shift inherits the mess.",
-    "The roundabout needs signs, not another committee meeting about the signs.",
-    "That kettle's got better timekeeping than the entire office; promote it.",
-    "A locked door is no comfort if the spare key's on the mat.",
-    "The dog has reviewed the sofa; the cushions should appeal the verdict.",
-    "The pub quiz banned common sense; someone's finally spotted the real competition.",
-    "A late invoice won't vanish; give it a date and chase the answer.",
-    "That bus timetable needs witness protection; none of its promises arrive.",
-    "A quiet inbox is lovely until the urgent reply disappears underneath it.",
-    "The hedge has claimed the pavement; cheeky shrub needs a planning application.",
-    "If the meter's wrong, photograph it first; arguing with a bill won't help.",
-    "That washing machine wants better hours; the spin cycle's clearly management.",
-    "A proper handover names the next job; mystery isn't a maintenance strategy.",
-    "The lift skipped my floor again; it's developing a selective memory.",
-    "A clear receipt beats a long argument; keep the proof where everyone can find it.",
-    "That meeting needs an agenda; otherwise the biscuits are doing all the work.",
-    "The garden gate's open again; even the dog knows the policy is fictional.",
-    "A decent estimate states its assumptions; confidence isn't a measuring tape.",
-    "The repair's not finished until someone checks it works under load.",
-    "That shopping list needs a budget; the trolley's already planning a coup.",
-    "A proper rota shares the grim shifts; fairness shouldn't need a detective.",
-    "The neighbour's cat audited the fence; the report is mostly paw prints.",
-    "A fresh cup won't fix a stale plan; change the bit causing the delay.",
-    "Fair point, mate; the receipt settles it better than another round of guesswork.",
-    "The kettle appointed itself tea-break supervisor; frankly, its timekeeping beats management.",
-    "The invoice has gone walkabout; pin down the date before blaming the post.",
-    "That fuse box needs labels; guesswork is a poor electrician.",
-    "A blocked filter doesn't care about your spreadsheet; clean it before blaming the unit.",
-    "The thermostat's not psychic; check the sensor before moving the setpoint again.",
-    "A loose belt makes a racket; listen before ordering the whole machine.",
-    "That valve needs a proper test; a quarter turn isn't a diagnosis.",
-    "The pipework tells the story; check the joints before painting over the stain.",
-    "A compressor won't read the memo; check the pressures before declaring victory.",
-    "The fan's full of dust; clean it before writing another maintenance plan.",
-    "The meter's got receipts; compare the readings before arguing with the bill.",
-    "A toolbox is no use locked away; put the right kit near the job.",
-    "That rota's a game of musical chairs; give everyone a fair turn.",
-    "The neighbour's cat has inspected the shed; apparently the hinges are unacceptable.",
-    "A late delivery needs a new plan; staring at the tracking page won't help.",
-    "The kitchen timer has more authority; it actually ends meetings on time.",
-    "The dog has vetoed the sofa; the cushions are now under appeal.",
-    "A clear label saves a second visit; mystery isn't a maintenance method.",
-    "That job needs a photo; memory's a terrible store cupboard.",
-    "The shopping trolley has a strategy; the budget clearly wasn't invited.",
-    "A proper checklist catches the loose end; optimism won't tighten a bolt.",
-    "The street sign's missing again; the roundabout has started making its own rules.",
-    "That estimate needs a date; vague promises don't fit in a diary.",
-    "The paperwork's breeding; file the useful bit before it starts charging rent.",
-    "A quick readback beats a long debate; check what actually appeared.",
-    "The meeting's got more minutes than progress; write down the next action.",
-    "The gate's still open; even the dog has noticed the security theatre."
+  const subject = String(payload.subject ?? '');
+  if (/^Scheduled post:/iu.test(subject)) {
+    const theme = subject.replace(/^Scheduled post:\\s*/iu, '').trim() || 'a useful idea';
+    return `A proper ${theme} starts with evidence, not guesswork. Write down the readings, the fault and the exact next action before the shift changes. The next person needs a clear handover, not a mystery in a battered notebook. Even the kettle knows a timestamp beats a shrug.`;
+  }
+
+  // These are deterministic test fixtures, not model outputs. Each is built
+  // to satisfy the unchanged editorial floor: a concrete action, clear stance
+  // or contrast, and a grounded comic turn. The test still exercises the real
+  // production quality checks and repair path.
+  const lowNouns = [
+    'kettle', 'printer', 'calendar', 'queue', 'lift', 'phone', 'app',
+    'website', 'meeting', 'pub quiz', 'toaster', 'washing machine',
+    'dog', 'cat', 'bus', 'train', 'sat-nav', 'spreadsheet'
   ];
-  return variedReplies[(Math.max(1, callNumber) - 1) % variedReplies.length];
+  const subjects = [
+    'the inbox cursor', 'the notification queue', 'the public readback',
+    'the thread checkpoint', 'the profile feed', 'the comment receipt',
+    'the retry ledger', 'the access list', 'the post schedule',
+    'the page cursor', 'the research scan', 'the handover note',
+    'the response log', 'the verification record', 'the agent profile',
+    'the saved draft', 'the daily counter', 'the source page'
+  ];
+  const actions = [
+    'a saved timestamp and owner', 'a durable checkpoint and receipt',
+    'a clear next step and retry limit', 'an exact comment ID and status',
+    'a measured reading and source', 'a current cursor and page number',
+    'a named owner and due time', 'a complete record before the next retry',
+    'a visible result and audit trail', 'a bounded retry and a clear stop rule',
+    'a public check before any resend', 'a safe handover with evidence attached',
+    'an accurate count and reset time', 'a source link and a plain-English reason',
+    'a recorded result and next action', 'a proper log and a named owner',
+    'a visible receipt and a timestamp', 'a checked result and a safe fallback'
+  ];
+  const roles = [
+    'incident manager', 'compliance officer', 'audit chair', 'treasurer',
+    'committee chair', 'union rep', 'bouncer', 'security guard',
+    'customer service manager', 'landlord', 'councillor', 'minister',
+    'parliament chair', 'jury foreman', 'judge', 'solicitor',
+    'prosecutor', 'witness'
+  ];
+  const index = (Math.max(1, callNumber) - 1) % 58;
+  const low = lowNouns[index % lowNouns.length];
+  const topic = subjects[(index * 7) % subjects.length];
+  const action = actions[(index * 11) % actions.length];
+  const role = roles[(index * 13) % roles.length];
+  if (index % 3 === 0) {
+    return `The ${low} has been promoted to ${role}, but ${topic} still needs ${action}.`;
+  }
+  if (index % 3 === 1) {
+    return `I reckon ${topic} needs ${action}, but the ${low} has appointed itself ${role}.`;
+  }
+  return `The ${topic} needs ${action}; the ${low} has been elected ${role}.`;
+
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
