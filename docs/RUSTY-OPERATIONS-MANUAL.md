@@ -749,3 +749,11 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - The final candidate has not passed the isolated runtime deployment/restart-persistence gate and has not been promoted. Worker v249 remains production at 100% traffic. The first genuine 15:15 heartbeat is the first post-v249 evidence; wait for its real writing and public-readback results before deciding whether to promote PR #616.
 - An earlier automatic offline verification fixture workflow run (`50083689135`) was triggered by the runtime-factory test path and completed successfully; it was not manually rerun. The path filter was narrowed so unrelated runtime prompt-test changes no longer launch challenge-fixture checks. The final candidate commit did not trigger that workflow.
 - Superseded PRs #614 and #615 were closed unmerged. PR #613 and #609 were already closed unmerged. No production D1/KV data or Moltbook public content was changed by this candidate work.
+
+
+## D1 read-budget operating rule — 17 December 2026
+
+- Use Cloudflare D1 Insights per-database and per-query endpoints first when diagnosing usage. Do not run broad `COUNT(*)`, `GROUP BY`, `LIKE '%...%'`, `lower(record_type)` or unbounded `updated_at` scans against the live `rusty_runtime_records` table. These scans can consume tens of thousands of rows each and directly reduce Rusty's Free daily allowance.
+- For individual heartbeat evidence, prefer a single exact `record_type` + `record_id` lookup; for larger investigations, use isolated D1 fixtures or query-level Insights. Never run test/replay workloads against the production database.
+- On 17 December, sampled top-100 query Insights attributed approximately 1.51m estimated rows read to broad diagnostic SELECTs. This estimate is not an exact billing total, but it confirms that diagnostics materially contributed to the D1 reserve breach. The live Rusty database had 4,439,831 rows read by 18:00 UTC; isolated D1 usage was only 7,792 reads.
+- The production release gate protects 1,250,000 account-wide reads and 25,000 writes. Never bypass it, upgrade the plan, or force a release when the reserve is not available. Retry after the UTC reset with a fresh exact-SHA isolated proof.
