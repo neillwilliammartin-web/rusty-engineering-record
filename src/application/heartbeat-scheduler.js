@@ -354,8 +354,9 @@ export async function runScheduledHeartbeatStep({
     // An unexpected step failure must be visible in the durable heartbeat
     // history. Keep the raw exception message out of the user-facing record.
     const safeReason = String(error?.message ?? 'worker-step-failed')
-      .replace(/[\\r\\n\\t]+/gu, ' ')
-      .replace(/(?:Bearer|token|api[_ -]?key)\\s*[:=]?\\s*[^\\s,;]+/giu, '[hidden]')
+      .replace(/[\r\n\t]+/gu, ' ')
+      .replace(/(?:Bearer|token|api[_ -]?key|password|secret|authorization)\s*[:=]?\s*[^\s,;]+/giu, '[hidden]')
+      .replace(/https?:\/\/[^\s]+/giu, '[link hidden]')
       .slice(0, 240);
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
