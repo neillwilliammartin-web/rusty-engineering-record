@@ -508,7 +508,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle files a formal complaint/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -532,7 +532,7 @@ test('the AI writer allows the second bounded post repair after one earlier atte
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 2);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle files a formal complaint/u);
+  assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
