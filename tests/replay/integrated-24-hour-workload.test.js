@@ -328,7 +328,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(followingOverviewReads > 0, 'follow planning must make progress without exceeding the optional pool');
   assert.ok(feedReads > 0, 'deferred RSS work must be retried and make progress on later natural wakes');
   assert.ok(notificationCursors.includes('notification-page-2'),
-    'the second notification page must be read using the cursor saved by an earlier runtime instance');
+    'the second notification page must be read using the cursor saved by an earlier runtime instance: ' + JSON.stringify({ notificationCursors, commentPageCursors, savedCursor: await finalRuntime.repository.getNotificationPageCursor() }));
   assert.ok(commentPageCursors.some(item => item.postId === 'notice-post-1' && item.cursor === 'comment-page-2'),
     'the second comment page must be resumed from its persisted per-post cursor');
   assert.equal(readbackIds.length, 50, 'every public write must use the authoritative readback path');
