@@ -949,7 +949,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
       }
     }),
     recoveryReadClient: readClient({
-      async getPostComments() {
+      async getPublicPostComments() {
         recoveryReads += 1;
         return { comments: [comment] };
       }
@@ -971,11 +971,11 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses one authoritative thread read per held action', async () => {
+test('reused-reservation recovery uses one public thread read and absence remains uncertain', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
     async getPostComments() {
-      calls.push('thread');
+      calls.push('authenticated-thread');
       return { comments: [{
         id: 'recovered-comment',
         content: 'A short public reply.',
@@ -984,8 +984,11 @@ test('reused-reservation recovery uses one authoritative thread read per held ac
         author: { id: 'rusty-id', name: 'Rusty' }
       }] };
     },
+    async getPublicPostComments() {
+      calls.push('public-thread');
+      return { comments: [] };
+    },
     async getAgentComments() { calls.push('profile'); return { comments: [] }; },
-    async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
   });
@@ -1007,10 +1010,13 @@ test('reused-reservation recovery uses one authoritative thread read per held ac
     verificationStatus: 'not-required',
     verified: true
   }, { recovery: true });
-  assert.equal(result.available, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'authenticated-thread-comments');
-  assert.deepEqual(calls, ['thread'], 'two recovery requests can check two separate held reservations');
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
+  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.deepEqual(calls, ['public-thread'],
+    'one unauthenticated public read is used per held action; absence never authorises a resend');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
