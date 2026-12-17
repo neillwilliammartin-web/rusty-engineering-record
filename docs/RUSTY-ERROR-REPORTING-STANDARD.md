@@ -74,7 +74,8 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-CFG-002 | The profile name did not match the Rusty account. | configuration |
 | RST-CFG-003 | The public profile did not belong to the expected Rusty account. | configuration |
 | RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |
-| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |
+| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |
+| RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |
 | RST-UNK-001 | A failure happened, but the available evidence does not show why yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
