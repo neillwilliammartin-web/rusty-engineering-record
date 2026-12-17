@@ -1629,10 +1629,7 @@ test('durable comment-read retries are scanned even after their notification pag
     repository,
     readClient: {
       async getNotifications() { return { notifications: [], has_more: false }; },
-      async getHome() { return { data: { activity_on_your_posts: [{
-        post_id: 'post-retry-after-page-advance', new_notification_count: 1,
-        latest_at: '2026-12-07T12:04:30.000Z'
-      }] } }; },
+      async getHomeActivity() { return { posts: [] }; },
       async getPostComments(postId) {
         readPosts.push(postId);
         return { comments: [], has_more: false };
