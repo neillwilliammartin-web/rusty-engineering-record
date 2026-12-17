@@ -902,3 +902,32 @@ test('a rejected Moltbook verification answer has its own clear error code', () 
   assert.equal(report.errorDetails[0].affectedTask, 'verification challenge');
   assert.match(report.errorDetails[0].nextStep, /safely held/);
 });
+
+
+test('Workers AI daily allowance is reported as a resource warning without failing safe work', () => {
+  const event = createHeartbeatEvent({
+    id: 'ai-daily-limit', heartbeatId: 'hb-ai-lane-limit',
+    at: '2026-12-17T22:15:30.000Z', type: 'worker-step-finished',
+    description: 'A writing job was safely deferred until the daily reset.',
+    details: {
+      reason: 'ai-post-daily-neuron-quota-exhausted',
+      jobKind: 'original-post',
+      status: 'deferred'
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-ai-lane-limit',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  assert.equal(report.counts.errors, 0);
+  assert.equal(report.counts.resourceWarnings, 1);
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.resourceWarnings[0].errorCode, 'RST-RES-005');
+  assert.match(report.resourceWarnings[0].errorDescription, /free writing allowance/);
+  assert.match(report.resourceWarnings[0].nextStep, /keep doing other safe work/);
+  assert.match(formatHeartbeatReport(report), /RESOURCE WARNINGS/);
+  assert.match(formatHeartbeatReport(report), /RST-RES-005/);
+});
