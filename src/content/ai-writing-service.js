@@ -1201,7 +1201,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
             avoidFrames: briefStrings(guard.avoidFrames, 3, 26),
             avoidOpenings: briefStrings(guard.avoidOpenings, 2, 24),
-            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 40)
+            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 40),
+            avoidCategories: briefStrings(guard.avoidCategories, 4, 40),
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, 4, 40)
           } : guard } : {})
         };
       }
