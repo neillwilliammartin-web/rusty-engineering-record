@@ -1636,6 +1636,7 @@ test('a previously deferred RSS feed is retried before the hourly rotation after
     repository
   });
 
+  assert.ok(feedReads.length > 0, 'RSS loop did not run: ' + JSON.stringify({ warnings: result.warnings, feedScans: result.feedScans, feedSchedule: await repository.getSchedule('feeds:a') }));
   assert.equal(feedReads[0], 'arxiv-cs-ai',
     'the deferred arXiv feed must outrank the hourly rotation, which would otherwise start at Hugging Face');
   assert.ok(result.feedScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked' && scan.retriedDeferred === true));
@@ -1666,6 +1667,7 @@ test('RSS budget exhaustion is preflighted and saved as a durable retry without 
 
   assert.equal(readFeedCalls, 0, 'no feed request may be started after the optional pool is exhausted');
   assert.ok(result.warnings.includes('feed-arxiv-cs-ai:deferred-worker-subrequest-budget'));
+  assert.ok(result.feedScans.some(scan => scan.feedId === 'arxiv-cs-ai'), 'RSS preflight did not run: ' + JSON.stringify({ warnings: result.warnings, feedScans: result.feedScans, feedSchedule: await repository.getSchedule('feeds:a') }));
   const deferrals = await repository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 20 });
   const deferred = deferrals.find(record => record.subjectId === 'arxiv-cs-ai');
   assert.equal(deferred?.status, 'deferred');
