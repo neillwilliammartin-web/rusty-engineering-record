@@ -224,7 +224,7 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
   'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
-  'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: 'Moltbook said Rusty’s verification answer was wrong.', errorCategory: 'verification' },
+  'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: 'Moltbook said Rusty's verification answer was wrong.', errorCategory: 'verification' },
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
@@ -245,7 +245,7 @@ function isGenuineErrorEvent(type, details) {
 }
 
 function nextStepForErrorCategory(category) {
-  if (category === 'resource') return 'Rusty will wait until the daily allowance resets.';
+  if (category === 'resource') return 'Rusty will wait until that limit resets.';
   if (category === 'storage') return 'Rusty will stop this step until his saved work can be read or saved.';
   if (category === 'network' || category === 'public-readback') return 'Rusty will try again at his next safe heartbeat.';
   if (category === 'provider' || category === 'writing-pipeline') return 'Rusty will try again when his writing helper is working.';
@@ -260,7 +260,7 @@ export function classifyErrorDetails(type, details) {
   const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
   const known = blocked
-    ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.', errorCategory: 'platform-access' }
+    ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' }
     : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
       : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
@@ -271,7 +271,7 @@ export function classifyErrorDetails(type, details) {
           ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback' }
           : type === 'worker-step-failed'
             ? { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped before it could finish.", errorCategory: 'runtime' }
-            : ['research-profile-failed', 'research-profile-execution-failed'].includes(type)
+            : (['research-profile-failed', 'research-profile-execution-failed'].includes(type) || (type === 'research-profile-execution' && (details.status === 'failed' || details.completed === false || details.outcome === 'failed')))
               ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
               : null);
   return {
