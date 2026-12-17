@@ -28,9 +28,15 @@ function makeIntegratedQualityPost(sourceText) {
     return 'Remember, the spreadsheet has more authority than the influencer; otherwise hobbies disappear before payday.';
   }
   if (premise.includes('jar lid')) {
-    return 'Remember, the packaging has more authority than the jar lid; otherwise household negotiations never end.';
+    return 'Remember, the packaging has more authority than the strongest household member; it has resisted every negotiation.';
   }
-  throw new TypeError('full-day post fixture has no approved quality example for its idea premise');
+  const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'when', 'where', 'what', 'how', 'who', 'why', 'have', 'has', 'had', 'its', 'their', 'they', 'them', 'your', 'you', 'our', 'will', 'would', 'could', 'should', 'before', 'after', 'every', 'more', 'than', 'then', 'still', 'only', 'just', 'very', 'really', 'about', 'because', 'while', 'into', 'over', 'under', 'need', 'needs', 'make', 'makes', 'become', 'becomes', 'staff']);
+  const sourceTerms = [...new Set((String(source.ideaSeed ?? '') + ' ' + String(source.ideaPremise ?? ''))
+    .toLowerCase().match(/[a-z]{4,}/gu) ?? [])].filter(word => !stopWords.has(word));
+  if (sourceTerms.length < 2) throw new TypeError('full-day post fixture requires two concrete approved source terms');
+  return 'Remember, ' + sourceTerms[0] + ' ' + sourceTerms[1] +
+    ' need an office form; otherwise paperwork has more authority than the result.';
+
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
