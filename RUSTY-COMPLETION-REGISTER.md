@@ -913,3 +913,29 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - One notification-reply draft failed after its single repair: 7/10, with personality, reader value and wit/edge each scoring 1, plus a word-limit failure. It was correctly rejected and not posted. The 8/10 editorial floor remains unchanged; this is a successful safety rejection, not a reason to lower the gate or spend repeated inference calls.
 - Exact candidate head before this evidence update: `a1f11b8725b4b8821049c3af460650ecb0339d7a`. Its full offline suite, reproducible build, isolated D1/KV runtime dry-runs and offline verification regression checks passed. The documentation update requires fresh exact-head CI before any merge or promotion.
 - Production remains on its prior Worker version. No production deployment, public action, synthetic heartbeat, challenge replay, paid spend, or Barry Onions change occurred.
+
+
+## 17 December 2026 — 00:45 UTC natural heartbeat and capacity candidate #580
+
+### Live heartbeat evidence
+- Production heartbeat `rusty-online-20261217004500000`: scheduled 00:45:00 UTC; started 00:45:50.546; finished 00:47:17.687. Final result: **FAIL / completed-with-holds**. Two worker steps; one public profile check succeeded. No public action was attempted or confirmed. No challenge failure.
+- The live Worker was version 242 (`75f52393-843e-4d6b-92c1-17a062258ef3`), deployment `0803857f-f259-403c-a7a1-e679b22f7565`, 100% traffic. This candidate has not been deployed.
+- Profile B diagnostics record `research-cycle-diagnostics:b:2026-12-17T00:46:14.021Z`: all seven dedicated discovery sources returned successfully (3 post feeds, 2 searches, 2 submolts); 191 source posts were scanned and 100 eligible discussions identified. Five candidates were saved. One fresh thread was checked; four further thread reads were deferred because the five-request optional pool was exhausted. Follow planning correctly deferred. The openai-news RSS feed was also deferred by that exhausted optional pool. The seven-request discovery reserve itself was not consumed by optional work.
+- The two older uncertain reply jobs remain held and were not resent. Their D1 reservations remain `uncertain`; 00:45 API readback failed with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. Separate public rendered-page checks of both complete comment lists found neither exact held draft text. Each page showed other Rusty comments, but those were different content; do not treat them as the held replies. Keep both held until the runtime writes a durable authoritative reconciliation outcome.
+- Notifications: two inbox page reads and two continuations; 12 notifications seen; 50 unread reported; 27 posts available, six selected/checked; 87 comments checked; nine pending work items. The post scan cursor was saved at `de1fdc8f-5bc1-478f-bde6-4cc62190f922`. Incomplete comment pages retain `retry:true` and their processed IDs; the `aa9336b2-4614-479d-8309-1155f4514ebc` cursor remains null with two processed IDs, so the incomplete page is retried rather than skipped.
+- One initial discussion draft failed the existing editorial gate (6/10); one notification reply failed the existing completeness/length gate after its repair. Neither was posted. Quality thresholds and public-action limits remain unchanged.
+- Profile A's 00:15 arXiv/RSS scan remained deferred; 00:45 was Profile B's rotation, so it was not a retry of Profile A's deferred feed.
+
+### Capacity and free-plan evidence
+- Cloudflare D1 Insights, 00:00–01:10:39 UTC: live D1 270,071 rows read, 786 rows written, 868 queries; isolated D1 467 reads, 92 writes, 103 queries. Live D1 remains below the protected working reserves of 3,750,000 reads and 75,000 writes.
+- Worker request/CPU, KV and account-wide Workers AI totals were not available from the authoritative usage sources checked. D1 being below reserve is not proof that every free-plan resource will last a full day.
+
+### Consolidated candidate PR #580
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580
+- Latest candidate at this entry: `6d5940c6c7c3922718f9305ab741dc96db8bf108`.
+- Changes: fresh discussion thread reads take priority over optional agent/follow reads; agent-feed discovery rotates one feed per due scan; following overview is reused; Profile B's seven discovery requests remain separate; follow planning defers when the optional pool cannot cover it; RSS start position rotates and a budget-deferred feed is scheduled for a later retry; held-action recovery uses the dedicated two-request lane and one thread-specific read per reservation.
+- Exact-head source CI full offline suite, offline acceptance proof, reproducible production build, exact prebuilt upload dry-run, isolated build/D1/KV dry-runs, fast feedback and offline challenge regression checks passed.
+- The actual 24-hour runtime replay file remains excluded from the standard suite because its older fixtures still use the retired 15-minute schedule and challenge-replay path. The included 48-wake two-profile research test is a mocked capacity test, not a complete runtime proof of posts, notifications, comments, readbacks and daily free-plan usage. **The full-day acceptance requirement is therefore not yet demonstrated.**
+- PR #580 remains open and undeployed. No merge or production promotion until a valid 24-hour integrated offline workload proof and isolated runtime/persistence checks pass without weakening any gate.
+
+No production change, production heartbeat replay, synthetic public action, challenge replay, paid spend, or Barry Onions change was made.
