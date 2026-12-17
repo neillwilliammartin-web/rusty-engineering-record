@@ -1195,6 +1195,9 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
+  assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
+  assert.match(prompt, /scorer-recognised edge cue/i);
+  assert.match(prompt, /fair why\/evidence\/unless\/except challenge, or a pointed question/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
