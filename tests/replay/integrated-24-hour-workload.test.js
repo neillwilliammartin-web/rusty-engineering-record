@@ -191,9 +191,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         }
         lastApprovedPostPrompt = { sourceText: approvedSourceText };
         postDraft += 1;
-        const fixtureInput = {
-          messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
-        };
         return {
           response: makeIntegratedQualityPost(approvedSourceText),
           usage: { neurons: 12 }
