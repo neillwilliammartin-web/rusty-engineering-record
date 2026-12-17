@@ -1049,6 +1049,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ],
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
+      research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
+        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
