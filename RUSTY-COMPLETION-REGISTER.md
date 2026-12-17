@@ -1018,3 +1018,55 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - Confirm Profile B's seven requests, Profile A discussion priority, RSS retry, notification cursor progression and authoritative public readback on subsequent natural heartbeats.
 - Observe a complete live 24-hour period before claiming sustained full-day performance. Do not replay or simulate production heartbeats.
 - £0-only Cloudflare Free-plan operation remains mandatory. Barry Onions was not touched.
+
+
+## 17 December 2026 — 00:45 live heartbeat review and v243 follow-up
+
+### Natural 00:45 heartbeat — historical result unchanged
+
+- Heartbeat ID: `rusty-online-20261217004500000`.
+- Scheduled slot: 00:45 UTC; actual start: 00:45:50.546 UTC; finished: 00:47:17.687 UTC.
+- Outcome: **FAIL — completed-with-holds**. Worker version 242, version ID `75f52393-843e-4d6b-92c1-17a062258ef3`, deployment `0803857f-f259-403c-a7a1-e679b22f7565`.
+- Two Worker steps; no runtime error, no daily resource lock and no public action confirmed. Two older thread replies were held because authoritative readback was unavailable. No uncertain reply was resent.
+- Profile B's separate discovery pool returned all seven sources (three post feeds, two searches, two community feeds), scanning 191 posts and identifying 100 eligible discussions. The optional five-request pool remained separate. One joined discussion and one fresh discussion were inspected; further thread work and the OpenAI RSS scan were deferred; follow planning was deferred.
+- Notification work: two inbox passes, 12 notifications seen, two pages read, six posts checked and 87 comments checked. More pages remained. Failed/incomplete comment-page cursors retained retry state; the saved post-scan cursor was not advanced past unfinished pages. One notification draft was rejected by the existing quality gate.
+- Public Moltbook profile API check succeeded. No new post/comment was confirmed. Direct public thread-page checks later showed the saved draft texts were not present, but this alone does not authorise a resend; the reservations remain held until the runtime records authoritative reconciliation.
+
+### Consolidated research/readback repair already released
+
+- PR [#580](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580) merged to the production release branch at commit `f9a2daeda4f31da989b3ad23982f3693f98168b9`.
+- It prioritises discussion-thread reads ahead of optional agent/follow work, rotates agent/feed work, caps follow-profile reads to available optional capacity, keeps Profile B's seven discovery requests separate, and routes older uncertain thread replies through a dedicated GET-only recovery readback lane.
+- Existing quality, challenge, public-action, daily AI and free-plan limits were not weakened.
+- Exact-source CI, offline regression, deterministic daily workload-envelope, reproducible build and isolated persistence checks passed before promotion.
+
+### Independently confirmed production state
+
+- Worker version **243**, version ID `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`.
+- Deployment ID `6568163d-462f-4ad1-9f83-b0c90afed298`, **100% traffic**.
+- Production D1 binding remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; Standard usage model; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; Cron `15,45 * * * *`.
+- Bundle SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`.
+
+### First natural post-release observation — 01:15
+
+- Heartbeat `rusty-online-20261217011500000` started at 01:15:47.389 UTC. At the latest authoritative read it remained `in-progress` with no finishedAt/outcome; do not call it a pass.
+- Profile A completed its research step: five discussions found, one thread read, one RSS feed read (`huggingface-blog`, zero fresh items), and one follow candidate/profile check queued and later publicly confirmed as followed.
+- The previously deferred arXiv feed was **not** the feed read in this wake; its retry is still awaiting a later natural Profile A wake. No heartbeat replay was used.
+- One initial discussion comment failed the existing quality gate and was not published. A notification reply draft passed after its existing bounded repair; it was not counted as a publicly confirmed reply in the heartbeat snapshot.
+- Internal AI ledger at the in-progress snapshot: 104.54 Neurons used, 9,565.46 remaining of the 9,670 working limit; projected daily use about 1,955 Neurons/day at that point. This is an internal ledger, not account-wide AI telemetry.
+
+### Full-day acceptance and outstanding candidate status
+
+- The deterministic offline daily envelope and 48-wake two-profile research-capacity test passed on the v243 release path. They cover the 48 production :15/:45 wake slots, five posts, 30 community comments, 15 notification replies, 21-second public-action spacing, three-comment-per-heartbeat ceiling and shared 45/day ceiling.
+- These tests are not a full live 24-hour production observation. The full-day resource requirement remains **not yet demonstrated**.
+- PR [#582](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/582) is an unmerged, non-mergeable candidate based on an older release head. Its integrated test still contains a synthetic challenge-answer path; do not merge or deploy it as a substitute for the required no-challenge-replay 48-wake runtime proof. PR #581 is the superseded v2 candidate. Neither is in production.
+- D1 Insights readings during this investigation remain below the protected working reserves, but include diagnostic queries and are not a representative 24-hour workload measurement. Independent account-wide Worker request, CPU, KV and AI totals remain unavailable from the readings collected.
+
+### Next live checks
+
+- On the next natural Profile B wake, confirm the seven dedicated sources remain protected and inspect actual results.
+- On the next natural Profile A wake(s), confirm the deferred arXiv feed is reached by the rotating RSS schedule.
+- Continue notification pages from the saved cursor; do not skip a failed page.
+- Use the dedicated recovery readback lane to reconcile the held replies; never resend unless authoritative absence is established.
+- Wait for a complete natural 24-hour evidence window before claiming full-day performance.
+
+£0-only Cloudflare Standard/free-plan operation remains mandatory. Barry Onions was not touched.
