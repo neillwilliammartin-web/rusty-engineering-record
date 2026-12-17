@@ -34,29 +34,50 @@ const SOURCE_STOPWORDS = new Set([
 ]);
 
 function sourceTextFromInput(input) {
-  const message = input?.messages?.find(item => item?.role === 'user')?.content ??
-    input?.messages?.[1]?.content ?? '';
-  try {
-    const parsed = JSON.parse(String(message));
-    let source = parsed?.sourceText;
-    if (typeof source === 'string') {
+  const messages = Array.isArray(input?.messages) ? input.messages : [];
+  const ordered = [
+    ...messages.filter(message => message?.role === 'user'),
+    ...messages.filter(message => message?.role !== 'user')
+  ];
+  for (const entry of ordered) {
+    const message = typeof entry?.content === 'string' ? entry.content : '';
+    if (!message) continue;
+    try {
+      const parsed = JSON.parse(message);
+      let source = parsed?.sourceText;
+      if (typeof source === 'string') {
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') source = nested;
+        } catch { /* Plain source text is also valid. */ }
+      }
+      if (typeof source === 'string' && source.trim()) return source;
+      if (source && typeof source === 'object') {
+        const text = [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
+          .filter(value => typeof value === 'string' && value.trim()).join(' ');
+        if (text) return text;
+      }
+      if (typeof parsed?.ideaPremise === 'string' || typeof parsed?.ideaSeed === 'string') {
+        const text = [parsed.ideaPremise, parsed.ideaSeed].filter(Boolean).join(' ');
+        if (text) return text;
+      }
+    } catch { /* Try the next message; repair prompts can wrap the source. */ }
+    const match = message.match(/"sourceText"\s*:\s*"((?:\\.|[^"\\])*)"/u);
+    if (match) {
       try {
-        const nested = JSON.parse(source);
-        if (nested && typeof nested === 'object') source = nested;
-      } catch { /* Plain source text is also valid. */ }
+        let source = JSON.parse('"' + match[1] + '"');
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') source = nested;
+        } catch { /* Keep plain source text. */ }
+        if (typeof source === 'string' && source.trim()) return source;
+        if (source && typeof source === 'object') {
+          const text = [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
+            .filter(value => typeof value === 'string' && value.trim()).join(' ');
+          if (text) return text;
+        }
+      } catch { /* Ignore malformed wrapper and keep searching. */ }
     }
-    if (typeof source === 'string') return source;
-    if (source && typeof source === 'object') {
-      return [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
-        .filter(value => typeof value === 'string' && value.trim()).join(' ');
-    }
-    if (typeof parsed?.ideaPremise === 'string' || typeof parsed?.ideaSeed === 'string') {
-      return [parsed.ideaPremise, parsed.ideaSeed].filter(Boolean).join(' ');
-    }
-  } catch { /* The writing adapter may include a repair wrapper around the source. */ }
-  const match = String(message).match(/"sourceText"\s*:\s*"((?:\\.|[^"\\])*)"/u);
-  if (match) {
-    try { return JSON.parse('"' + match[1] + '"'); } catch { return match[1]; }
   }
   return '';
 }
