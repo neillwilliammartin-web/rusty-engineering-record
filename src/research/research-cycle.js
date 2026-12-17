@@ -46,7 +46,7 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v3-source-isolated-initial-comment-2026-12-17';
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
@@ -1092,7 +1092,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light/neutral topics, use one natural British personality marker and a fresh thread-specific dry turn or fair challenge. On serious/technical topics, use a clear stance plus a scorer-recognised contrast or pointed why/evidence question; a practical “so” consequence alone is not wit/edge. Never settle for a summary, vague agreement or generic question, and never force a gag. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
