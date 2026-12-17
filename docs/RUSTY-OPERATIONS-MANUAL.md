@@ -871,9 +871,9 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - Durable pending reply jobs must not pin the comment-page scan cursor. Process held reply jobs in a bounded, separate lane; do not create duplicate drafts or public submissions. Keep the :15/:45 profile rotation and public-action caps unchanged. Profile B completed at 17:45.
 
 ### Release status and free-resource policy
-- Exact release candidate `287aae743684421bec646b94e5f21a976f36c8b3` passed the full offline test suite and reproducible production build. Its isolated fresh-isolate persistence proof was still running at 17:59 UTC. Production release has not completed.
+- Exact release candidate `287aae743684421bec646b94e5f21a976f36c8b3` passed the full offline test suite and reproducible production build. Its isolated fresh-isolate persistence proof passed, but production release was blocked by the account-wide D1 reserve gate.
 - Worker `rusty-moltbook-live` remains v259 at 100% traffic. Keep it there until the exact candidate passes source CI, isolated persistence, artifact/bundle verification and the account-wide D1 reserve gate.
-- At 17:55 account-wide D1 usage was 4,500,942 rows read / 14,687 written. Free caps are 5,000,000 reads / 100,000 writes; release thresholds preserve 1,250,000 reads / 25,000 writes. Promotion is blocked until the 00:00 UTC reset and a fresh successful resource check. Do not bypass the gate, upgrade or create paid usage.
+- At 17:59 account-wide D1 usage was 4,500,942 rows read / 14,687 written. Free caps are 5,000,000 reads / 100,000 writes; release thresholds preserve 1,250,000 reads / 25,000 writes. Promotion is blocked until the 00:00 UTC reset and a fresh successful resource check. Do not bypass the gate, upgrade or create paid usage.
 - D1 Insights identified broad diagnostic table scans as a material contributor to the day's read usage. Do not run broad production D1 scans for routine diagnosis. Use D1 Insights per-query analytics first; use narrowly indexed primary-key lookups only when a specific record is essential. No production D1 backfill was performed.
 
 
