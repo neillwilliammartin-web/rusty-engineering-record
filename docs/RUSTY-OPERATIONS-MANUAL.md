@@ -880,3 +880,11 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - **Final production-gate result at 17:59 UTC:** controlled release run #50120074670 failed only at the protected Free D1 reserve check: 4,500,942 account-wide rows read and 14,687 written. Deployment steps were skipped. Cloudflare confirms Worker v259 is still the 100%-traffic production version. No bypass, upgrade or paid usage.
 
 - A one-time `Rusty safe release` task is scheduled for 18 December 00:05 Europe/London. It rechecks the current exact release SHA, source CI, isolated persistence and account-wide D1 reserve, and triggers the controlled release only if all checks pass. If not, it leaves v259 untouched. Automation ID: `6b24235cf72c8191828e95910ba75d68`.
+
+
+## D1 read-budget operating rule — 17 December 2026
+
+- Use Cloudflare D1 Insights per-database and per-query endpoints first when diagnosing usage. Do not run broad `COUNT(*)`, `GROUP BY`, `LIKE '%...%'`, `lower(record_type)` or unbounded `updated_at` scans against the live `rusty_runtime_records` table. These scans can consume tens of thousands of rows each and directly reduce Rusty's Free daily allowance.
+- For individual heartbeat evidence, prefer a single exact `record_type` + `record_id` lookup; for larger investigations, use isolated D1 fixtures or query-level Insights. Never run test/replay workloads against the production database.
+- On 17 December, sampled top-100 query Insights attributed approximately 1.51m estimated rows read to broad diagnostic SELECTs. This estimate is not an exact billing total, but it confirms that diagnostics materially contributed to the D1 reserve breach. The live Rusty database had 4,439,831 rows read by 18:00 UTC; isolated D1 usage was only 7,792 reads.
+- The production release gate protects 1,250,000 account-wide reads and 25,000 writes. Never bypass it, upgrade the plan, or force a release when the reserve is not available. Retry after the UTC reset with a fresh exact-SHA isolated proof.
