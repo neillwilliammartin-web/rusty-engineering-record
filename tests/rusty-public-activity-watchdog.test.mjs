@@ -55,7 +55,7 @@ test('history preserves first-seen time and detects edits', () => {
   const extracted = extractPublicActivity(FIXTURE, NOW), firstSeen = mergeHistory([...extracted.posts, ...extracted.comments], {}, NOW);
   const later = '2026-12-18T00:30:00.000Z', edited = { ...extracted.posts[0], contentHash: 'edited-hash', observedAt: later };
   const next = mergeHistory([edited], { items: firstSeen.items }, later), post = next.items.find(item => item.id === 'post-1');
-  assert.equal(post.firstSeenAt, NOW); assert.equal(post.lastSeenAt, later); assert.equal(post.contentChanged, true); assert.ok(post.previousContentHash);
+  assert.equal(post.firstSeenAt, NOW); assert.equal(post.lastSeenAt, later); assert.equal(post.contentChanged, true); assert.ok(post.previousContentHash); assert.equal(post.contentHistory[0].content, extracted.posts[0].content);
 });
 test('public read is one unauthenticated GET without credentials', async () => {
   let calls = 0;
