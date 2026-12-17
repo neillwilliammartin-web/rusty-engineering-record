@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
@@ -190,7 +190,7 @@ async function main() {
   if (existsSync(previousPath)) { try { previousState = JSON.parse(readFileSync(previousPath, 'utf8')); } catch { previousState = {}; } }
   const report = await runPublicWatchdog({ previousState }), summary = formatSummary(report);
   process.stdout.write(JSON.stringify(report) + '\n');
-  if (report.nextState) writeFileSync('state/next-state.json', JSON.stringify(report.nextState, null, 2) + '\n');
+  if (report.nextState) { mkdirSync('state', { recursive: true }); writeFileSync('state/next-state.json', JSON.stringify(report.nextState, null, 2) + '\n'); }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
   else process.stdout.write('\n' + summary + '\n');
   process.exitCode = report.status === 'failed' ? 1 : 0;
