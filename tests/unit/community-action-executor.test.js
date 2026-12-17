@@ -126,8 +126,9 @@ test('two older thread reservations are read back in their reserved lane without
 
   assert.equal(result.job.id, 'fresh-comment', 'fresh public work still receives the action slot');
   assert.equal(result.publicWrites, 1);
-  assert.deepEqual(calls.readbacks, ['older-reply-a', 'older-reply-b']);
-  assert.deepEqual(calls.readbackOptions, [{ recovery: true }, { recovery: true }]);
+  assert.deepEqual(calls.readbacks, ['older-reply-a']);
+  assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
+  assert.equal(recoveryJobs[1].state, 'queued', 'the second held reservation waits for a later Worker step');
   assert.equal(calls.submits.length, 0, 'neither older reservation is ever resubmitted');
   assert.deepEqual(h.platform.writes.map(write => write.id), ['fresh-comment']);
   assert.equal(commentActionsUsed(h.heartbeatState, 'readback-recovery-with-fresh-work'), 1,
@@ -395,6 +396,13 @@ test('an accepted uncertain transport is never resent when recovery readback is 
       available: false, authoritative: false, visible: false,
       readbackSource: 'public-agent-profile-comments',
       evidence: 'comment-not-observed-is-not-proof-of-absence',
+      errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+      errorEndpoint: '/api/v1/posts/post_123/comments',
+      errorCategory: 'worker_resource_limit',
+      retryAttempts: 0,
+      transportErrorName: 'Error',
+      transportErrorMessageClass: 'worker-subrequest-limit',
+      fallbackHostTried: false,
       publicProfileReadbackError: {
         errorCode: 'CONNECTION_FAILED',
         errorEndpoint: '/api/v1/agents/Rusty/comments',
@@ -450,6 +458,15 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
   assert.equal(outcome.publicReadbackEvidence.publicProfileReadbackError.errorCode, 'CONNECTION_FAILED');
   assert.equal(outcome.publicReadbackEvidence.publicProfileReadbackError.errorEndpoint, '/api/v1/agents/Rusty/comments');
+  assert.deepEqual(result.publicReadbackEvidence.readbackErrors.primary, {
+    errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+    errorCategory: 'worker_resource_limit',
+    errorEndpoint: '/api/v1/posts/post_123/comments',
+    transportErrorName: 'Error',
+    transportErrorMessageClass: 'worker-subrequest-limit',
+    retryAttempts: 0,
+    fallbackHostTried: false
+  });
   assert.deepEqual(result.publicReadbackEvidence.readbackErrors.publicProfile, {
     errorCode: 'CONNECTION_FAILED',
     errorEndpoint: '/api/v1/agents/Rusty/comments',

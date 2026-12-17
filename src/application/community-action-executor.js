@@ -127,6 +127,8 @@ function communityCommentReadbackEvidence(readback) {
   if (!readback || typeof readback !== 'object') return null;
   const remoteId = readback.remoteId ?? readback.commentId;
   const readbackErrors = {};
+  const directError = safeReadbackErrorEvidence(readback);
+  if (directError) readbackErrors.primary = directError;
   for (const [key, field] of [
     ['primary', 'primaryReadbackError'],
     ['publicThread', 'publicReadbackError'],

@@ -1091,13 +1091,13 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
-      : /Obey recentStyleGuard.*inspiration IDs/i);
+      : /Respect recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
@@ -1111,7 +1111,9 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
+    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
+      ? /Respect recentStyleGuard for style patterns only/i
+      : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
@@ -1167,7 +1169,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
+  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1197,13 +1199,13 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
+    maxInputChars: 2_500,
     writingBrief: {
-      instruction: 'Add one useful point.',
+      instruction: 'Keep this reply tied to the exact source and one useful point. INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
-        'LESSON_SPECIFICITY: cite one concrete detail.',
-        'LESSON_READER_VALUE: explain the practical consequence.'
+        'LESSON_SPECIFICITY: cite thread detail.',
+        'LESSON_READER_VALUE: show consequence.'
       ],
       recentHistory: [
         { text: 'The queue is a one-man conga line.' },
@@ -1213,13 +1215,12 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
+  assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the full source-specific instruction must survive the 2,500-character compact lane');
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
-  assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
-  assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
-  assert.match(prompt, /one-man conga line/u);
-  assert.match(prompt, /unionised before breakfast/u);
-  assert.match(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
-  assert.match(prompt, /unionised before breakfast/u);
+  assert.match(prompt, /LESSON_SPECIFICITY: cite thread detail/u);
+  assert.match(prompt, /LESSON_READER_VALUE: show consequence\./u);
+  assert.doesNotMatch(prompt, /one-man conga line|unionised before breakfast|promoted Tuesday/u);
+  assert.match(prompt, /recentStyleGuard/u);
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
@@ -1603,8 +1604,13 @@ for (const scenario of [
         ]
       }
     });
-    assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-    assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+    } else {
+      assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+      assert.doesNotMatch(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+    }
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
@@ -1872,7 +1878,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       openingKey: 'that-bit-about'
     };
   });
-  const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
@@ -1898,11 +1904,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
+  assert.match(prompt, /Silently check for a fresh angle and exact source detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape; change the thought, angle and sentence shape/i);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
+  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
@@ -1922,6 +1928,98 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
+test('initial discussion prompts isolate the selected thread from unrelated draft history, research and examples', async () => {
+  const repo = repository();
+  let captured;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      captured = input;
+      return { response: 'That rule needs a source, not another shrug; trace the empty line before trusting it.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const distractor = 'Fixed-fee agents leave repair labour off the bill; customers inherit the maintenance risk.';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: an unsourced rule stops at an empty line',
+    context: JSON.stringify({ threadId: 'source-isolation-thread', matchedInterests: ['AI agents'] }),
+    sourceText: 'The author traced a four-sentence writing rule and found the source trail ending at an empty line. SOURCE_ONLY_THREAD_DETAIL.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    writingBrief: {
+      instruction: 'Use one precise detail from the current thread and nothing else.',
+      writingFeedbackRules: ['Use a precise source detail.', 'Give one useful consequence.'],
+      recentHistory: [{ text: distractor, category: 'old-discussion', createdAt: '2026-12-07T00:00:00.000Z' }],
+      researchContext: [{ title: 'Unrelated pricing thread', summary: distractor }],
+      creativeIngredients: [{ kind: 'unrelated-example', guidance: distractor }],
+      successfulExamples: [{ text: distractor, contentType: 'comment', publicationConfirmed: true }],
+      ideaPromptPool: [{ id: 'old-card', premise: distractor }],
+      cockneyVocabulary: [{ phrase: 'fixed fee', meaning: 'unrelated pricing phrase' }]
+    }
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  const systemPrompt = captured.messages[0].content;
+  const userPrompt = captured.messages[1].content;
+  assert.match(userPrompt, /SOURCE_ONLY_THREAD_DETAIL/u);
+  assert.doesNotMatch(systemPrompt + '\n' + userPrompt, /Fixed-fee agents|repair labour off the bill|Unrelated pricing thread/u);
+  const briefStart = systemPrompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = systemPrompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
+    assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
+  }
+});
+
+test('output-limited initial discussion repair starts fresh from source and excludes unrelated history', async () => {
+  const repo = repository();
+  const inputs = [];
+  const firstDraft = 'I do not buy fixed-fee agents';
+  const outputs = [
+    { response: firstDraft, finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That missing source line matters; an unsourced rule cannot be checked, mate.', finish_reason: 'stop', usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const sourceText = 'The post asks what to do when a trusted source does not match a claim. THREAD_SOURCE_ONLY_SENTINEL';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: a trusted source does not match a claim',
+    context: JSON.stringify({ threadId: 'source-isolation-thread' }),
+    sourceText,
+    writingBrief: {
+      instruction: 'Use one precise detail from the current thread and a useful consequence.',
+      research: [{ title: 'RSS_FIXED_FEE_DISTRACTOR', summary: 'A different discussion about fixed-fee agents.' }],
+      inspiration: [{ kind: 'comedy', guidance: 'INSPIRATION_FIXED_FEE_DISTRACTOR' }],
+      recentHistory: [{ text: 'Fixed-fee agents book delivery and leave repair labour off the bill.' }]
+    },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(result.firstAttemptRejectedText, firstDraft);
+  assert.equal(inputs.length, 2);
+  const repairSystem = inputs[1].messages[0].content;
+  const repairUser = inputs[1].messages[1].content;
+  assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
+  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
+  assert.match(repairSystem, /If the source does not support a worthwhile reply, return \[SKIP\]/i);
+  assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
+  assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
+  assert.doesNotMatch(repairSystem + repairUser, /I do not buy fixed-fee agents/u,
+    'an output-limited off-topic draft must not be fed back into its repair');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
 test('historical 13:16 editorial failure patterns produce explicit two-repair guidance', () => {
@@ -2156,7 +2254,7 @@ for (const historical of [
     assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons and obey recentStyleGuard’s blocked terms/u);
+    assert.match(repairPrompt, /Apply failed-category lessons and respect recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
