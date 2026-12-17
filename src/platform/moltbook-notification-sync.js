@@ -1048,6 +1048,7 @@ export function createMoltbookNotificationSynchronizer({
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
             summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read.`);
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             break;
           }
         }
@@ -1151,10 +1152,12 @@ export function createMoltbookNotificationSynchronizer({
           if (isD1DailyRowReadLimitError(error)) throw error;
                   summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
                   summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
                   break;
                 }
               }
               summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
               break;
             }
           }
@@ -1172,6 +1175,7 @@ export function createMoltbookNotificationSynchronizer({
         }
           }
           summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
           break;
         }
         summary.postsChecked += 1;
@@ -1629,11 +1633,13 @@ export function createMoltbookNotificationSynchronizer({
             }
             summary.commentPagesRemaining = true;
             summary.postScanIncomplete = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanIncomplete = true;
             if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The saved-notification retry marker for post ${currentPostId} could not be confirmed.`);
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
           }
           if (summary.postScanBlocked) break;
           // We have handled durable notifications only; the full thread remains
@@ -1650,7 +1656,9 @@ export function createMoltbookNotificationSynchronizer({
             summary.warnings.push(`Moltbook reported more comments for post ${currentPostId} without a usable continuation cursor.`);
             summary.pendingWork.push(`Unread comments on post ${currentPostId} remain held until Moltbook supplies a safe next-page cursor.`);
             summary.paginationCursorUnavailable = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePaginationCursorUnavailable = true;
             summary.postScanIncomplete = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanIncomplete = true;
             if (typeof repository.setNotificationCommentPageState === 'function') {
               try {
                 const retryState = {
@@ -1670,9 +1678,11 @@ export function createMoltbookNotificationSynchronizer({
               } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
         }
             } else {
               summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             }
             break;
           }
@@ -1680,6 +1690,7 @@ export function createMoltbookNotificationSynchronizer({
             summary.warnings.push('Comment pagination is available but durable per-post cursor storage is not configured.');
             summary.pendingWork.push('The current notification page remains held until comment continuation can be saved safely.');
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             break;
           }
           try {
@@ -1694,6 +1705,7 @@ export function createMoltbookNotificationSynchronizer({
           if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be saved; the same page will be retried safely.`);
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             break;
           }
           pendingCommentPagePostIds.add(currentPostId);
@@ -1712,6 +1724,7 @@ export function createMoltbookNotificationSynchronizer({
             ' reported unread comments were available on post ' + currentPostId +
             '; the post scan cursor will remain here for a safe later recheck.');
           summary.postScanIncomplete = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanIncomplete = true;
           if (typeof repository.setNotificationCommentPageState === 'function') {
             try {
               const retryState = {
@@ -1725,15 +1738,18 @@ export function createMoltbookNotificationSynchronizer({
             } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
         }
           } else {
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
           }
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
             catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
         }
           }
           if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
@@ -1751,6 +1767,7 @@ export function createMoltbookNotificationSynchronizer({
           if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; a later wake may safely repeat this page.`);
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             break;
           }
         }
@@ -1760,6 +1777,7 @@ export function createMoltbookNotificationSynchronizer({
           if (isD1DailyRowReadLimitError(error)) throw error;
             summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
             summary.postScanBlocked = true;
+            if (currentPagePostIdSet.has(currentPostId)) pagePostScanBlocked = true;
             break;
           }
         }
