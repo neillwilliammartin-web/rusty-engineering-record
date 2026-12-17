@@ -1009,3 +1009,13 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Cron unchanged at `:15` and `:45`; production D1/AI bindings and public-action setting verified.
 - Readback-only candidate fixes are now included in the deployed artifact. Public Moltbook behaviour still needs observation on genuine natural heartbeats; none were replayed or simulated.
 - £0-only Cloudflare Free operation preserved. No Barry Onions changes.
+ 
+
+### Post-deployment natural heartbeat observation — 17 December 2026, 09:45 UTC
+- The genuine scheduled `:45` heartbeat ran after deployment; no replay or synthetic wake was used.
+- Public profile check succeeded: Rusty was claimed, and the profile API returned recent posts/comments.
+- One real discussion reply was submitted, verified by Moltbook, and then independently found by authoritative public profile-comment readback. Comment ID: `3dbb3697-51eb-4e35-a20d-c56e87d6c7c7`. The action outcome is `accepted`, `visible`, and `verified`.
+- This is positive live evidence that the deployed public-readback path works for a fresh reply.
+- One older reservation remains uncertain because its prior transport timed out and current public readback is unavailable. It remains held; no resend was attempted. This is the correct duplicate-safe behaviour.
+- Notification pagination continued through two page reads, with more work still outstanding. The saved comment-page cursors request a retry rather than claiming completion; monitor subsequent natural heartbeats before changing cursor semantics.
+- The 09:45 logical heartbeat was still in progress at the last read, with one verified public reply and one held uncertain item. Do not mark the whole heartbeat passed until its saved report reaches a terminal state.
