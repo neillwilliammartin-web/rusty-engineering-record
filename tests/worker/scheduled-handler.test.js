@@ -427,6 +427,6 @@ test('a failed preflight is plainly recorded while normal safety checks continue
   assert.equal(steps, 1);
   assert.equal(result.heartbeatStatus, undefined);
   assert.equal(errors.length, 1);
-  assert.equal(errors[0].errorCode, 'RST-RUN-002');
-  assert.equal(errors[0].errorDescription, 'Rusty could not check his saved run state before starting.');
+  assert.equal(errors[0].errorCode, 'RST-RUN-005');
+  assert.equal(errors[0].errorDescription, 'Rusty could not check whether it was safe to start this work.');
 });
