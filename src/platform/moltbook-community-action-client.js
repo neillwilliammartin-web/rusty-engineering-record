@@ -37,14 +37,20 @@ function commentRows(response) {
 
 function flattenComments(rows) {
   const output = [];
-  const stack = [...rows];
+  const stack = rows.map(item => ({ item, inheritedParentId: null }));
   const seen = new Set();
-  while (stack.length) {
-    const item = stack.shift();
+  let cursor = 0;
+  while (cursor < stack.length) {
+    const { item, inheritedParentId } = stack[cursor++];
     if (!item || typeof item !== 'object' || seen.has(item)) continue;
     seen.add(item);
-    output.push(item);
-    if (Array.isArray(item.replies)) stack.push(...item.replies);
+    const explicitParentId = item.parent_id ?? item.parentCommentId ?? item.parentId ?? item.parent?.id ?? null;
+    const effectiveParentId = explicitParentId ?? inheritedParentId;
+    output.push(effectiveParentId && !explicitParentId ? { ...item, parent_id: effectiveParentId } : item);
+    const ownId = item.id;
+    if (Array.isArray(item.replies)) {
+      for (const reply of item.replies) stack.push({ item: reply, inheritedParentId: ownId });
+    }
   }
   return output;
 }

@@ -895,8 +895,8 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
-      // Pending notifications remain round-robin targets even when the page cursor moved beyond them.
-      for (const id of pendingNotificationsByPost.keys()) pendingCommentPagePostIds.add(id);
+      // Pending notifications are durable reply jobs; they resume independently.
+      // They must not pin the comment-page scan cursor behind already-read activity.
       const cursorIndex = orderedPostIds.indexOf(lastPostId);
       const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
       const pendingBeforeCursor = cursorIndex >= 0

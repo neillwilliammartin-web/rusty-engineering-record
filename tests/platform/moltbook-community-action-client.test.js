@@ -267,6 +267,40 @@ test('exact profile-feed comment confirms visibility when the feed omits parent 
   assert.equal(result.readbackSource, 'agent-profile-comments');
 });
 
+test('thread readback inherits parent identity for nested replies without explicit parent metadata', async () => {
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: true, data: { comments: [{
+          id: 'parent_456', content: 'Parent comment.', post_id: 'post_123',
+          author: { id: 'other-agent', name: 'Other' },
+          replies: [{
+            id: 'nested-comment-123', content: 'A useful contribution.',
+            post_id: 'post_123', created_at: '2026-12-07T12:00:03.000Z',
+            verification_status: 'verified',
+            author: { id: 'rusty-id', name: 'Rusty' }
+          }]
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', parentCommentId: 'parent_456',
+    commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'verified', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.readbackSource, 'thread-comments');
+});
+
 test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
