@@ -920,3 +920,90 @@ test('comment readback uses documented public profile recentComments when thread
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
+
+
+test('reused action readback uses its separate recovery lane and preserves immediate confirmation capacity', async () => {
+  const action = intent('thread-participation', {
+    threadId: 'post-readback-one',
+    commentText: 'A short public reply.',
+    parentCommentId: null
+  });
+  const submittedAt = '2026-12-16T23:00:00.000Z';
+  const comment = {
+    id: 'comment-readback-one',
+    content: 'A short public reply.',
+    author: { id: 'rusty-id', name: 'Rusty' },
+    post_id: 'post-readback-one',
+    created_at: submittedAt
+  };
+  let immediateReads = 0;
+  let recoveryReads = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() {
+        immediateReads += 1;
+        return { comments: [] };
+      }
+    }),
+    recoveryReadClient: readClient({
+      async getPostComments() {
+        recoveryReads += 1;
+        return { comments: [comment] };
+      }
+    }),
+    fetchImpl: async () => response({ success: true })
+  });
+
+  const result = await client.readback(action, {
+    remoteId: 'comment-readback-one',
+    submittedAt,
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  }, { recovery: true });
+
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(recoveryReads, 1);
+  assert.equal(immediateReads, 0);
+});
+
+test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
+  const action = intent('thread-participation', {
+    threadId: 'post-readback-budget',
+    commentText: 'A short public reply.',
+    parentCommentId: null
+  });
+  const calls = [];
+  const exhausted = Object.assign(new Error('Worker request lane exhausted'), {
+    code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+    failureCategory: 'worker_resource_limit'
+  });
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() { calls.push('thread'); throw exhausted; },
+      async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
+      async getAgentComments() { calls.push('profile-comments'); return { comments: [] }; },
+      async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
+      async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
+    }),
+    fetchImpl: async () => response({ success: true })
+  });
+
+  const result = await client.readback(action, {
+    submittedAt: '2026-12-16T23:00:00.000Z',
+    verificationRequired: true,
+    verificationStatus: 'uncertain',
+    verified: false
+  });
+
+  assert.equal(result.available, false);
+  assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+  assert.deepEqual(calls, ['thread']);
+});

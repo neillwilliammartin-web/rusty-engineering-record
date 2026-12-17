@@ -693,6 +693,43 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return clone(value);
     },
+    async setNotificationContinuationCheckpoint({ pageCursor, scanCursor } = {}) {
+      if (pageCursor !== null && (typeof pageCursor !== 'string' || !pageCursor.trim())) {
+        throw new TypeError('pageCursor must be null or a non-empty string');
+      }
+      if (scanCursor !== null && (typeof scanCursor !== 'string' || !scanCursor.trim())) {
+        throw new TypeError('scanCursor must be null or a non-empty string');
+      }
+      if (typeof db.batch !== 'function') throw new Error('atomic notification checkpoint storage is unavailable');
+      const timestamp = now();
+      const pageValue = { cursor: pageCursor === null ? null : pageCursor.trim(), updatedAt: timestamp };
+      const scanValue = { postId: scanCursor === null ? null : scanCursor.trim(), updatedAt: timestamp };
+      const checkpointStatement = (recordType, payload) => db.prepare(`
+        INSERT INTO rusty_runtime_records
+          (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
+           state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
+        VALUES (?, 'singleton', NULL, NULL, NULL, NULL, NULL, 'active', NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)
+        ON CONFLICT(record_type,record_id) DO UPDATE SET
+          state='active', updated_at=excluded.updated_at, payload_json=excluded.payload_json
+      `).bind(recordType, timestamp, timestamp, JSON.stringify(payload));
+      const results = await db.batch([
+        checkpointStatement('notification_page_cursor', pageValue),
+        checkpointStatement('notification_scan_cursor', scanValue)
+      ]);
+      if (!Array.isArray(results) || results.length !== 2 ||
+          results.some(result => (result?.meta?.changes ?? result?.changes ?? 0) !== 1)) {
+        throw new Error('notification continuation checkpoint batch was not confirmed');
+      }
+      const [savedPage, savedScan] = await Promise.all([
+        get('notification_page_cursor', 'singleton'),
+        get('notification_scan_cursor', 'singleton')
+      ]);
+      if (savedPage?.cursor !== pageValue.cursor || savedScan?.postId !== scanValue.postId) {
+        throw new Error('notification continuation checkpoint readback was not confirmed');
+      }
+      return { pageCursor: savedPage.cursor, scanCursor: savedScan.postId, updatedAt: timestamp };
+    },
+
     async getNotificationDraftPacing() {
       return clone(await get('notification_draft_pacing', 'singleton'));
     },

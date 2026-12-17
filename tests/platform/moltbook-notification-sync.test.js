@@ -2640,3 +2640,74 @@ test('provider rejection diagnostics are retained without storing raw provider m
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerMessageFingerprint, 'deadbeef12345678');
   assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
 });
+
+
+test('failed inbox-page cursor persistence retains the post-scan cursor for safe continuation', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-before');
+  await repository.setNotificationScanCursor('post-before');
+  let scanCursorWrites = 0;
+  repository.setNotificationPageCursor = async () => {
+    throw new Error('temporary D1 cursor write failure');
+  };
+  const originalSetScanCursor = repository.setNotificationScanCursor;
+  repository.setNotificationScanCursor = async value => {
+    scanCursorWrites += 1;
+    return originalSetScanCursor(value);
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-16T22:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [], has_more: true, next_cursor: 'saved-page-after' };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+
+  const result = await sync.sync();
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-before');
+  assert.equal(await repository.getNotificationScanCursor(), 'post-before');
+  assert.equal(scanCursorWrites, 0, 'the post cursor must not be cleared before the page cursor is durable');
+  assert.equal(result.postsRemainingInPage, true);
+  assert.ok(result.pendingWork.some(item => item.includes('page cursor could not be saved')));
+});
+
+
+test('exhausted notification request lane defers comment GET before sending it and retains retry state', async () => {
+  const repository = makeRepository();
+  let commentReads = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-16T23:30:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      getBudgetSnapshot() { return { name: 'notifications', limit: 11, used: 11, remaining: 0 }; },
+      async getNotifications() {
+        return { notifications: [{ id: 'notification-budget-one', post_id: 'post-budget-one' }], has_more: false };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() {
+        commentReads += 1;
+        throw new Error('must not send a comment read after budget exhaustion');
+      }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(commentReads, 0);
+  assert.equal(result.postsChecked, 0);
+  assert.equal(result.postScanBlocked, true);
+  assert.match(result.warnings.join(' '), /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-budget-one'), {
+    cursor: null,
+    processedCommentIds: [],
+    retry: true
+  });
+});

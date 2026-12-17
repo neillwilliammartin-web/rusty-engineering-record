@@ -599,13 +599,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ? settings.maxConversationChecksPerCycle : 20;
       const researchBudget = typeof sources.getBudgetSnapshot === 'function'
         ? sources.getBudgetSnapshot() : null;
-      // Profile B's first responsibility is fresh discussion discovery. Check
-      // at most one joined thread before reserving seven requests for the
-      // three global feeds, two search terms and two rotating submolt feeds.
-      const discussionRequestReserve = workProfile === 'b' ? 7 : 0;
+      // Profile B may check one joined thread from the optional research pool.
+      // Fresh discussion discovery has a separate seven-request client, so this
+      // optional work cannot spend or reduce its capacity.
       const requestsAvailableForConversations = researchBudget &&
         Number.isFinite(researchBudget.remaining)
-        ? Math.max(0, researchBudget.remaining - discussionRequestReserve)
+        ? researchBudget.remaining
         : configuredConversationChecks;
       const profileConversationCap = workProfile === 'b' ? 1 : 100;
       const maxConversationChecksPerCycle = Math.max(0, Math.min(
@@ -907,8 +906,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   }
 
   const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
-  const discussionBudget = typeof sources.getBudgetSnapshot === 'function'
-    ? sources.getBudgetSnapshot() : null;
+  const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+    ? sources.getDiscussionDiscoveryBudgetSnapshot()
+    : typeof sources.getBudgetSnapshot === 'function'
+      ? sources.getBudgetSnapshot() : null;
   if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
       discussionBudget.remaining < 7) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
@@ -1229,9 +1230,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const followPlanningDue = await due('follow-planning');
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
+  // Follow planning runs after fresh discovery and is allowed only when its
+  // optional pool can cover the overview plus two bounded profile checks.
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
-    workProfile !== 'b' || followPlanningBudget.remaining >= 11;
+    workProfile !== 'b' || followPlanningBudget.remaining >= 3;
   if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });

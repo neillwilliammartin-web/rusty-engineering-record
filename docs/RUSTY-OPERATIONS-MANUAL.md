@@ -431,3 +431,44 @@ The target is **at least 99% success in every department independently**. Do not
 - The 99% target remains unmet. Through 02:48Z, live eligible writing outcomes were: conversation follow-up 3/7, initial discussion comment 0/5, notification reply 0/4 and scheduled post 0/1. Technical provider failures are excluded from quality denominators and reported separately.
 - PR #507's safe transport diagnostics and completed-but-uncertain readback-only recovery are live in v220. Error classes are retained without raw error text; readback recovery cannot resubmit a comment.
 
+## 2026-12-16 — Protected Worker request lanes and public-action recovery
+
+Rusty now has a consolidated candidate for keeping important reads separate. The request allowances below are per Worker invocation and must not be merged or borrowed across lanes.
+
+| Work | Requests |
+|---|---:|
+| Core and profile reads | 6 |
+| Notifications and comment scanning | 11 |
+| Optional research, conversations and RSS | 5 |
+| Profile B seven-source discussion discovery | 7 |
+| Public writes and challenge submission | 11 |
+| Immediate authoritative public readback | 7 |
+| Recovery of older uncertain public actions | 2 |
+| Headroom | 1 |
+| **Total** | **50** |
+
+### Operating rules
+
+- Profile B discovery has its own seven-request pool. Optional research cannot spend it.
+- New public actions use the seven-request immediate readback pool. Reconciliation of older held actions uses a separate two-request pool, so old uncertain work cannot starve confirmation of a new comment.
+- If a read returns the hard Worker subrequest-budget error, stop that fallback chain immediately. Do not retry it on another host: the request was not sent because the invocation budget is exhausted.
+- Genuine transient network failures may use the existing bounded, unauthenticated public GET fallback. Never forward the Moltbook bearer credential to the bare hostname.
+- Keep an uncertain public action held until authoritative evidence confirms whether it is visible. Never blindly resubmit it.
+- Notification page and post-scan cursors form one checkpoint. Production D1 writes them in one atomic batch; if the batch cannot be confirmed, retain the previous checkpoint and continue on a later natural heartbeat.
+- A depleted notification request lane should defer the current post before sending another comment GET. Preserve its retry marker and cursor.
+- Do not weaken the editorial gate, challenge verification, daily public-action limits, or Cloudflare free-tier limits to make a heartbeat appear green.
+
+### Release rule
+
+These changes are in PR #578 and are not live until promoted. Keep the production Worker unchanged until the exact candidate has passed full-source CI, reproducible build checks, isolated runtime checks, and a fresh account-wide D1 reserve gate after the UTC reset.
+
+
+## 16 December 2026 — 23:45 UTC natural heartbeat: live evidence added to PR #578
+
+- Natural production heartbeat: `rusty-online-20261216234500000`, started 23:45:49 UTC and completed 23:46:48 UTC across two worker steps. Result: **FAIL / completed with holds**. Production was not modified by this investigation.
+- Public profile read succeeded. Profile B completed its research cycle but found zero posts because all seven configured discussion sources (`posts:new`, `posts:hot`, `posts:rising`, two searches, and two submolts) were unavailable with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. The same cycle recorded twelve failed joined-conversation checks and follow-planning read failures before discovery. This is direct live evidence that optional work consumed the shared research allowance before the seven-source scan. PR #578's dedicated seven-request discovery pool and one-conversation cap isolate that scan from optional work.
+- Notification sync saw eight items, with 50 unread reported, 27 posts available in the current page, five selected and checked in the first step; more pages and posts remained. The second step checked zero posts because the notification request lane was exhausted. A comment GET was blocked by `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`; `fallbackHostTried=false` and `publicFallbackAttempted=false` are correct for a hard local budget exhaustion, not a transient network failure. The saved comment-page state remained `cursor:null`, `processedCommentIds` retained, and `retry:true`. PR #578 preflights the request before sending and retains retry/cursor state; it also commits inbox page/post cursors atomically.
+- Two notification conversation replies were held because their authoritative readback was unavailable. The action records show timeout/uncertain outcomes; they do not establish that either reply became publicly visible. No blind retry was made. PR #578 gives older held-action reconciliation its own two-request lane, separate from seven requests for fresh public-action confirmation, and stops fallback immediately on hard budget exhaustion. Existing tests separately cover transient unauthenticated public GET fallback and hard-budget stop behaviour.
+- One notification-reply draft failed after its single repair: 7/10, with personality, reader value and wit/edge each scoring 1, plus a word-limit failure. It was correctly rejected and not posted. The 8/10 editorial floor remains unchanged; this is a successful safety rejection, not a reason to lower the gate or spend repeated inference calls.
+- Exact candidate head before this evidence update: `a1f11b8725b4b8821049c3af460650ecb0339d7a`. Its full offline suite, reproducible build, isolated D1/KV runtime dry-runs and offline verification regression checks passed. The documentation update requires fresh exact-head CI before any merge or promotion.
+- Production remains on its prior Worker version. No production deployment, public action, synthetic heartbeat, challenge replay, paid spend, or Barry Onions change occurred.

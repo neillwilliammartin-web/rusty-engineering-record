@@ -979,6 +979,14 @@ export function createMoltbookNotificationSynchronizer({
             ? { cursor: commentPageState.cursor } : {})
         };
         try {
+          const requestBudget = typeof readClient.getBudgetSnapshot === 'function'
+            ? readClient.getBudgetSnapshot() : null;
+          if (Number.isFinite(requestBudget?.remaining) && requestBudget.remaining < 1) {
+            const budgetError = new Error('Notification comment read deferred because its protected request lane is exhausted.');
+            budgetError.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+            budgetError.notSent = true;
+            throw budgetError;
+          }
           commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -1685,19 +1693,44 @@ export function createMoltbookNotificationSynchronizer({
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {
-        if (typeof repository.setNotificationPageCursor === 'function') {
-          try { await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null); }
-          catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
-        }
-        }
-        if (typeof repository.setNotificationScanCursor === 'function') {
-          try { await repository.setNotificationScanCursor(null); }
-          catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
-        }
+        const checkpointPageCursor = notificationPagesRemaining ? nextPageCursor : null;
+        if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
+          try {
+            const saved = await repository.setNotificationContinuationCheckpoint({
+              pageCursor: checkpointPageCursor,
+              scanCursor: null
+            });
+            if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.postsRemainingInPage = true;
+            summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
+            summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
+          }
+        } else {
+          // Compatibility path for test adapters and older repository ports.
+          // Production D1 uses the atomic paired-cursor method above.
+          let pageCursorPersisted = true;
+          if (typeof repository.setNotificationPageCursor === 'function') {
+            try {
+              await repository.setNotificationPageCursor(checkpointPageCursor);
+            } catch (error) {
+              if (isD1DailyRowReadLimitError(error)) throw error;
+              pageCursorPersisted = false;
+              summary.postsRemainingInPage = true;
+              summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
+              summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+            }
+          }
+          if (pageCursorPersisted && typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(null); }
+            catch (error) {
+              if (isD1DailyRowReadLimitError(error)) throw error;
+              summary.postsRemainingInPage = true;
+              summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
+              summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+            }
+          }
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered
