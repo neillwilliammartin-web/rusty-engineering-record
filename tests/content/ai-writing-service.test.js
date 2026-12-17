@@ -751,18 +751,18 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
-  assert.match(prompt, /useful consequence, trade-off or recommendation using a cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /include two distinctive premise details/i);
+  assert.match(prompt, /useful consequence using so, otherwise, prevents, saves/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
   assert.match(prompt, /The final clause must literally contain one checker cue/i);
   assert.match(prompt, /A mechanism label alone does not count/i);
   assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details, natural Rusty personality, a useful consequence and a premise-specific comic turn; all must appear in the sentence/i);
-  assert.match(prompt, /useful consequence, trade-off or recommendation/i);
+  assert.match(prompt, /useful consequence using so, otherwise, prevents, saves/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
+  assert.match(prompt, /premise-specific comic turn/i);
+  assert.match(prompt, /Avoid catchword punchlines/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /useful consequence/i);
@@ -770,7 +770,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
   assert.match(prompt, /one complete 8–18-word sentence/i);
   assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
-  assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
+  assert.match(prompt, /one original Rusty post.*8–18-word sentence/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
