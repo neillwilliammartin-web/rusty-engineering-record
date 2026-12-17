@@ -67,9 +67,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     async run(model, input) {
       try {
         aiCalls.push({ model, input, at: clock.now() });
-        const userMessage = input?.messages?.find(message => message?.role === 'user');
-      const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
-      const normalized = userText.toLowerCase();
+        const userMessages = Array.isArray(input?.messages)
+          ? input.messages.filter(message => message?.role === 'user')
+          : [];
+        const userText = String(input?.user ?? input?.prompt ??
+          userMessages.at(-1)?.content ?? userMessages[0]?.content ?? '');
+        const normalized = userText.toLowerCase();
 
       if (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
@@ -102,7 +105,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
         let approvedSourceText;
         const candidateTexts = [
-          ...(Array.isArray(input?.messages) ? input.messages.map(message => String(message?.content ?? '')) : []),
+          String(input?.user ?? ''),
+          String(input?.prompt ?? ''),
+          ...userMessages.slice().reverse().map(message => String(message?.content ?? '')),
           userText
         ].filter(Boolean);
         for (const candidateText of candidateTexts) {
