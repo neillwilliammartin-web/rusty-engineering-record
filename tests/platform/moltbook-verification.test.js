@@ -363,6 +363,59 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('preflights a one-unit total-force question with two exertion clauses and no direction', async () => {
+  const challengeText = 'A lobster dominant claw eXxErTtSs twenty six newtons and the submissive claw eXxErTtSs fourteen; what is the tO tAaL fOrC e?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-one-unit-force-direction-hold',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_one_unit_force_direction_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } }, { actionId: 'one-unit-force-direction-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+});
+
+test('uses the source-level for cue for speed-times-time when model operation evidence only names the unit', async () => {
+  const challengeText = 'A swimmer moves at four meters per second for six seconds. How far did they travel?';
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.99,
+    aE: 'four meters per second', bE: 'six seconds',
+    opE: '*second', qE: 'How far did they travel?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-source-grounded-speed-time',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_source_grounded_speed_time',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
+});
+
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
