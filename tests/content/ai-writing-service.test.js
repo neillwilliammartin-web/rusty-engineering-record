@@ -1008,7 +1008,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
@@ -1081,7 +1081,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /every category|each category/i);
+    assert.match(firstPrompt, /all five categories, each at least one/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
