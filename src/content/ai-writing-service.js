@@ -1197,9 +1197,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           kind: brief.kind,
           instruction: brief.instruction,
           rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
-          writingFeedbackRules: retainedWritingFeedbackRules,
+          writingFeedbackRules: retainedWritingFeedbackRules.slice(0, inputLimit <= 2_500 ? 2 : 4),
           ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
-          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 3) } : {}),
+          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, inputLimit <= 2_500 ? 2 : 3) } : {}),
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
@@ -1487,7 +1487,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 720 : 900;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 460 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
         instructionLimit: inputLimit <= 2_500 ? 160 : 240,
         feedbackLimit: 60, feedbackItems: 4,
