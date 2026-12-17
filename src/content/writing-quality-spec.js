@@ -184,7 +184,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const seedOverlap = seed ? overlap(clean, seed) : 0;
   const concrete = concreteTokens(clean).length;
   const hasQuestion = /\?/u.test(clean);
-  const hasContrast = /\b(?:but|however|instead|whereas|although|yet)\b/iu.test(clean);
+  // The initial-discussion prompt explicitly permits “otherwise” as a practical counterpoint.\n  // Treat it as a contrast cue when scoring, rather than rejecting a valid serious-topic reply\n  // for omitting a second marker such as “but”.\n  const hasContrast = /\\b(?:but|however|instead|whereas|although|yet|otherwise)\\b/iu.test(clean);
   const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
 
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
