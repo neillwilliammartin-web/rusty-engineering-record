@@ -1832,7 +1832,7 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
 });
 
-test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
+test('alternating profiles rotate one optional research feed while discussion discovery runs on both', async t => {
   const { repository } = await temporaryRepository(t);
   const feeds = [
     { id: 'self-a', lane: 'rusty_self', url: 'https://example.com/self-a' },
@@ -1847,19 +1847,21 @@ test('alternating profiles split optional research feeds while discussion discov
     async readFeed({ id }) { feedReads.push(id); return []; }
   };
   const settings = { feeds, discussionScanIntervalMs: 15 * 60_000 };
-  const a = await runAutonomousResearchCycle({
-    now: '2026-12-11T03:15:00Z', settings, sources, repository, workProfile: 'a'
-  });
-  const b = await runAutonomousResearchCycle({
-    now: '2026-12-11T03:45:00Z', settings, sources, repository, workProfile: 'b'
-  });
-  assert.equal(a.discussionsFound, 0);
-  assert.equal(b.discussionsFound, 0);
-  assert.equal(discussionReads, 2, 'core discussion discovery must run in both profiles');
+  for (const [now, workProfile] of [
+    ['2026-12-11T03:15:00Z', 'a'],
+    ['2026-12-11T03:45:00Z', 'b'],
+    ['2026-12-11T04:15:00Z', 'a'],
+    ['2026-12-11T04:45:00Z', 'b']
+  ]) {
+    const result = await runAutonomousResearchCycle({ now, settings, sources, repository, workProfile });
+    assert.equal(result.discussionsFound, 0);
+  }
+  assert.equal(discussionReads, 4, 'core discussion discovery must run on every profile wake');
   assert.deepEqual(feedReads.sort(), ['owner-a', 'owner-b', 'self-a', 'self-b']);
-  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T04:15:00.000Z');
-  assert.equal(await repository.getSchedule('feeds:b'), '2026-12-11T04:45:00.000Z');
+  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T05:15:00.000Z');
+  assert.equal(await repository.getSchedule('feeds:b'), '2026-12-11T05:45:00.000Z');
 });
+
 
 test('agent discovery is profile A only and conversations are profile B only', async t => {
   const { repository } = await temporaryRepository(t);
