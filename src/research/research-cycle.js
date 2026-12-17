@@ -1300,7 +1300,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       for (const record of previousFeedScans
         .filter(item => item.status === 'deferred' && profileFeeds.some(feed => feed.id === item.subjectId))
         .sort((left, right) => Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? ''))) {
-        const retryAt = Date.parse(record.nextAttemptAt ?? record.evidence?.nextAttemptAt ?? (record.createdAt ? new Date(Date.parse(record.createdAt) + 15 * 60_000).toISOString() : ''));
+        const createdAtMs = Date.parse(record.createdAt ?? '');
+        const fallbackRetryAt = Number.isFinite(createdAtMs) ? new Date(createdAtMs + 15 * 60_000).toISOString() : '';
+        const retryAt = Date.parse(record.nextAttemptAt ?? record.evidence?.nextAttemptAt ?? fallbackRetryAt);
         if (Number.isFinite(retryAt) && retryAt <= nowMs && !deferredFeedRecordsById.has(record.subjectId)) {
           deferredFeedRecordsById.set(record.subjectId, []);
         }
