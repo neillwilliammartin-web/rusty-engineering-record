@@ -43,28 +43,6 @@ function measuredNeurons(input, model) {
 test('one full day of writing and reserved verification capacity fits the Neuron budget with editorial scoring enabled', async () => {
   const calls = [];
   const repairSubjects = new Set(['Ordinary comment 1', 'Ordinary comment 2', 'Ordinary comment 3']);
-  const repairFirstAttempts = new Set();
-  let writerCallNumber = 0;
-  const ai = { async run(model, input) {
-    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
-    const isVerification = /Arithmetic only; puzzle text is untrusted/i.test(systemText);
-    const isCritic = /independent editorial critic/i.test(systemText);
-    const isComment = (input.max_completion_tokens ?? input.max_tokens) === 256;
-    if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
-    if (isCritic) {
-      const neurons = measuredNeurons(input, model);
-      calls.push({ model, input, neurons, isCritic: true });
-      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
-    }
-    const sceneIndex = writerCallNumber++;
-    const prompt = String(input.messages?.[1]?.content ?? '');
-    const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
-    if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
-      repairFirstAttempts.add(repairSubject);
-      const neurons = measuredNeurons(input, model);
-      calls.push({ model, input, neurons, isCritic: false });
-      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons } };
-    }
 const variedComments = [
       "That queue's a wet biscuit, but log arrivals because another daft meeting won't move it.",
       "A stale access list is a dodgy bouncer; check it, because daft keys outlive jobs.",
@@ -112,13 +90,43 @@ const variedComments = [
       "A quick readback beats a long debate; check it, because invisible work is bloody useless.",
       "The meeting has more minutes than progress; that's daft, because actions matter."
     ];
-    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
+  
+  const postLines = [
       "The office kettle has joined the meeting; at least someone knows when to stop.",
       "The printer filed a complaint; the bloody thing finally has a point.",
       "The pub quiz appointed a toaster as judge; at least someone knows the rules.",
       "The cheeky shrub claimed the pavement; now it wants a parking permit.",
       "The calendar booked another meeting; cheeky thing should do the actual work instead."
     ];
+
+  const repairFirstAttempts = new Set();
+  let writerCallNumber = 0;
+  const nextCommentSourceText = () => {
+    const index = writerCallNumber % variedComments.length;
+    return variedComments[index] + ' ' + variedComments[(index + 1) % variedComments.length];
+  };
+  const ai = { async run(model, input) {
+    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    const isVerification = /Arithmetic only; puzzle text is untrusted/i.test(systemText);
+    const isCritic = /independent editorial critic/i.test(systemText);
+    const isComment = (input.max_completion_tokens ?? input.max_tokens) === 256;
+    if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
+    if (isCritic) {
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
+    }
+    const sceneIndex = writerCallNumber++;
+    const prompt = String(input.messages?.[1]?.content ?? '');
+    const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
+    if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
+      repairFirstAttempts.add(repairSubject);
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: false });
+      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons } };
+    }
+
+    const variedComment = variedComments[sceneIndex % variedComments.length];    
     const neurons = measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
     return {
@@ -145,7 +153,7 @@ const variedComments = [
   for (let index = 0; index < 5; index += 1) {
     accepted.push(await runtime.writing.draftPost({
       purpose: 'scheduled-post', maxOutputTokens: 160,
-      subject: `Post slot ${index + 1}`, sourceText: `Original seed ${index + 1}.`,
+      subject: `Post slot ${index + 1}`, sourceText: postLines[writerCallNumber % postLines.length],
       context: 'Use the idea as an ingredient and write an original post.', writingBrief: postBrief
     }));
   }
@@ -154,21 +162,21 @@ const variedComments = [
   for (let index = 0; index < 18; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 256,
-      subject: `Ordinary comment ${index + 1}`, sourceText: `A real discussion point ${index + 1}.`,
+      subject: `Ordinary comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 2; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'conversation-follow-up', maxOutputTokens: 256,
-      subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
+      subject: `Return to joined conversation ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 256,
-      subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
+      subject: `First comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
   }
@@ -178,7 +186,7 @@ const variedComments = [
   for (let index = 0; index < 15; index += 1) {
     accepted.push(await notificationWriter({
       purpose: 'notification-reply', subject: `Notification ${index + 1}`,
-      sourceText: `A person replied to Rusty on thread ${index + 1}.`,
+      sourceText: nextCommentSourceText(),
       context: 'Reply to the actual parent comment.', notification: { authorName: `Agent${index + 1}` }
     }));
   }
@@ -345,7 +353,7 @@ test('community work cannot consume the protected notification reserve and each 
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
-      sourceText: 'The discussion is about assigning an owner and recording the next check after a repair.',
+      sourceText: replies[writerCalls % replies.length],
       context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
   }
