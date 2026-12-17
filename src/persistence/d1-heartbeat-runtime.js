@@ -10,8 +10,8 @@ import { createD1CommunityActionBudgetRepository } from '../research/d1-communit
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
-import { D1_DAILY_ROW_READ_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
-import { isD1DailyRowReadLimitError } from './d1-resource-errors.js';
+import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
+import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -69,19 +69,25 @@ function publicActionDescription({ confirmed, actionName, publicWrites, job, res
 
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
-  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
+  const rowWrite = getD1DailyResource(error) === 'write';
+  const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
+  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', resource);
   return {
     action: 'stay-off',
     ran: false,
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     reason: 'daily-resource-allowance-exhausted',
-    detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+    detail: rowWrite
+      ? 'Cloudflare D1 daily row-write allowance exhausted.'
+      : 'Cloudflare D1 daily row-read allowance exhausted.',
     retryAt: offline.offUntil,
     state: offline,
     errorName: String(error?.name ?? 'Error').slice(0, 80),
-    errorCode: 'RST-RES-001',
-    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+    errorDescription: rowWrite
+      ? "Rusty has used all of today's free database saves. He will come back after midnight."
+      : "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,
@@ -111,7 +117,7 @@ async function ensureLiveStartedAt(repository, at, configuredLiveStartedAt = nul
     if (saved?.saved === true && saved.state?.liveStartedAt === target) return target;
     throw new Error('live start time save was not confirmed');
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     // Two first heartbeats can arrive together. The one that saves first owns
     // the launch time; the other must reuse it rather than resetting the clock.
     const latest = await repository.getOperationModeState();
@@ -200,7 +206,7 @@ export function createD1HeartbeatRuntime({
               verifiedVisible = readback?.visible === true;
             }
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             verifiedVisible = false;
           }
           publicReadback = readback;
@@ -371,7 +377,7 @@ export function createD1HeartbeatRuntime({
         if (typeof repository.getBudgetSnapshots === 'function') {
           try { batched = await repository.getBudgetSnapshots(at); }
           catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             batched = null;
           }
         }
@@ -382,14 +388,14 @@ export function createD1HeartbeatRuntime({
           }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
           catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             result[bucket] = { status: 'unknown', used: null, remaining: null };
           }
         }
         if (typeof repository.getAiUsageReport === 'function') {
           try { result.aiUsage = await repository.getAiUsageReport(at); }
           catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
           }
         }
@@ -425,7 +431,7 @@ export function createD1HeartbeatRuntime({
           heartbeatState
         }, ports);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const failedAt = clock.now();
         const failureEvent = {
           id: `${runId}:error`,
@@ -634,7 +640,7 @@ export function createD1HeartbeatRuntime({
       try {
         communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         communityBudgetSnapshot = null;
       }
       const activityCounter = (snapshot, fallbackLimit) => {
@@ -730,7 +736,7 @@ export function createD1HeartbeatRuntime({
       try {
         staleRunRecovery = await this.recoverStaleRun(clock.now());
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now());
+        if (isD1DailyResourceLimitError(error)) return d1OfflineResult(error, clock.now());
         staleRunRecovery = {
           released: false,
           reason: 'stale-run-recovery-failed',
@@ -743,7 +749,7 @@ export function createD1HeartbeatRuntime({
       try {
         liveStartedAt = await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
+        if (isD1DailyResourceLimitError(error)) return d1OfflineResult(error, clock.now(), staleRunRecovery);
         throw error;
       }
       const result = await runScheduledHeartbeatStep({
