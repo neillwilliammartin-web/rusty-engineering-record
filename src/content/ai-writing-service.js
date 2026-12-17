@@ -781,7 +781,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
 
   const research = source.research ?? source.researchContext;
   if (Array.isArray(research)) {
-    compact.research = research.slice(0, compactMode ? 1 : 2).map(item => ({
+    compact.research = research.slice(0, compactDiscussionPrompt ? 2 : compactMode ? 1 : 2).map(item => ({
       title: briefText(item?.title, compactNotificationPrompt ? 64 : compactDiscussionPrompt ? 64 : 60),
       summary: briefText(item?.summary, compactNotificationPrompt ? 64 : compactDiscussionPrompt ? 48 : 120),
       ...(!compactMode ? { source: briefText(item?.source, 60) } : {})
@@ -1205,7 +1205,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, inputLimit <= 2_500 ? 2 : 4),
           ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
           ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, inputLimit <= 2_500 ? 2 : 3) } : {}),
-          ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
+          ...(brief.research?.length ? { research: brief.research.slice(0, 2) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
           ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {}),
