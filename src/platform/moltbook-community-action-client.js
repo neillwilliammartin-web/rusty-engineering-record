@@ -476,28 +476,28 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // The recovery lane is deliberately one request per old reservation.
-        // A profile-comments sample can positively confirm the exact post,
-        // author and text; absence remains uncertain and never permits a resend.
-        if (!ownName || typeof activeReadClient.getAgentComments !== 'function') {
+        // One thread-specific comments read is the authoritative recovery
+        // check for this reservation. Absence remains uncertain and never
+        // permits a resend; the two-request lane can therefore check two jobs.
+        if (typeof activeReadClient.getPostComments !== 'function') {
           return {
             available: false, authoritative: false, visible: false,
-            evidence: 'recovery-profile-comments-capability-unavailable'
+            evidence: 'recovery-thread-comments-capability-unavailable'
           };
         }
         try {
-          const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
-          rows = commentRows(profileCommentsResponse);
-          readbackSource = 'agent-profile-comments';
+          commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
+          rows = commentRows(commentsResponse);
           inspected = rows
             ? inspectCommentRows(rows, {
                 expectedCommentId, content, postId, parentId: expectedParentId,
-                ownId, ownName, submittedAt, profileFeed: true
+                ownId, ownName, submittedAt
               })
             : {};
+          if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
-          profileReadbackError = error;
+          threadReadbackError = error;
         }
       } else {
         try {
