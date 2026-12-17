@@ -1109,7 +1109,7 @@ for (const scenario of [
     assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+      assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
       assert.match(firstPrompt, /practical consequence cue: so/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1167,7 +1167,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
   assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
-  assert.match(prompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make the thread-specific comic turn visible when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
@@ -1896,11 +1896,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
-  assert.match(prompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make the thread-specific comic turn visible when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
-  assert.match(prompt, /on serious\/technical topics use I reckon\/I think\/I do not buy plus but\/however\/instead\/unless/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across originality, specificity, personality, reader value and wit\/edge; every category must score at least one/i);
   assert.match(prompt, /one 8–18-word sentence/i);
