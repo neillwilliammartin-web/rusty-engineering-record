@@ -566,6 +566,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
     lastApprovedPostPrompt,
     lastAiError,
+    writingOutcomes: await finalRuntime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 20 }),
     recentAiCalls: aiCalls.slice(-12).map(call => ({
       model: call.model,
       user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
