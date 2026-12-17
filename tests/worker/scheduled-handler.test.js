@@ -340,3 +340,93 @@ test('a D1 7500 during runtime construction becomes OFFLINE without running a st
   assert.equal(result.offUntil, '2026-12-16T00:00:00.000Z');
   assert.equal(result.stepBatch.stepCount, 0);
 });
+
+
+test('unexpected runtime startup failures are returned and logged with a stable plain-English error code', async () => {
+  const errors = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw new Error('runtime boot exploded'); },
+    logger: {
+      info() {},
+      error(entry) { errors.push(entry); }
+    }
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-RUN-001');
+  assert.equal(result.errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].event, 'rusty-error-detected');
+  assert.equal(errors[0].stage, 'runtime-start');
+  assert.equal(errors[0].errorCode, 'RST-RUN-001');
+});
+
+test('unexpected heartbeat step failures are logged and stop the current wake safely', async () => {
+  const errors = [];
+  let calls = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        calls += 1;
+        throw new Error('step crashed');
+      }
+    }),
+    logger: {
+      info() {},
+      error(entry) { errors.push(entry); }
+    },
+    sleep: async () => {}
+  });
+  const result = await handler(tick(), {});
+  assert.equal(calls, 1);
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-RUN-001');
+  assert.equal(result.stepBatch.stepCount, 1);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].stage, 'heartbeat-step');
+  assert.equal(errors[0].errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+});
+
+test('a confirmed D1 daily read limit is reported as resource exhaustion, not a software fault', async () => {
+  const errors = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      throw new Error("exceeded D1's free tier daily row read limit");
+    },
+    logger: {
+      info() {},
+      error(entry) { errors.push(entry); }
+    }
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.errorCode, 'RST-RES-001');
+  assert.match(result.errorDescription, /free database reads/);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].errorCode, 'RST-RES-001');
+  assert.equal(errors[0].errorCategory, 'resource');
+});
+
+test('a failed preflight is plainly recorded while normal safety checks continue', async () => {
+  const errors = [];
+  let steps = 0;
+  const handler = createScheduledHandler({
+    preflight: async () => { throw new Error('preflight check failed'); },
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        steps += 1;
+        return { ran: false, action: 'wait-for-normal-slot', publicWrites: 0 };
+      }
+    }),
+    logger: {
+      info() {},
+      error(entry) { errors.push(entry); }
+    }
+  });
+  const result = await handler(tick(), {});
+  assert.equal(steps, 1);
+  assert.equal(result.heartbeatStatus, undefined);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].errorCode, 'RST-RUN-002');
+  assert.equal(errors[0].errorDescription, 'Rusty could not check his saved run state before starting.');
+});
