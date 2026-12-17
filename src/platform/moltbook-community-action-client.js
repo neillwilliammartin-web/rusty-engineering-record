@@ -476,31 +476,30 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // One read per held reservation keeps the recovery lane bounded. Use
-        // the unauthenticated public agent-comments route so the evidence
-        // directly proves public visibility without sending credentials to a
-        // public-read endpoint. A positive exact match confirms visibility;
-        // absence remains uncertain and never permits a resend.
-        if (ownName && typeof activeReadClient.getPublicAgentComments === 'function') {
-          try {
-            const publicProfileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
-            rows = commentRows(publicProfileCommentsResponse);
-            if (rows) {
-              inspected = inspectCommentRows(rows, {
-                expectedCommentId, content, postId, parentId: expectedParentId,
-                ownId, ownName, submittedAt, profileFeed: true
-              });
-              readbackSource = 'public-agent-profile-comments';
-            }
-          } catch (error) {
-            if (isHardReadbackBudgetExhaustion(error)) throw error;
-            publicProfileReadbackError = error;
-          }
-        } else {
+        // One public thread-comments read is the authoritative recovery check
+        // for this reservation. It proves public visibility without sending
+        // credentials to the public-read route. Absence remains uncertain and
+        // never permits a resend; the two-request lane can still check two jobs.
+        if (typeof activeReadClient.getPublicPostComments !== 'function') {
           return {
             available: false, authoritative: false, visible: false,
-            evidence: 'recovery-public-profile-comments-capability-unavailable'
+            evidence: 'recovery-public-thread-comments-capability-unavailable'
           };
+        }
+        try {
+          commentsResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+          rows = commentRows(commentsResponse);
+          inspected = rows
+            ? inspectCommentRows(rows, {
+                expectedCommentId, content, postId, parentId: expectedParentId,
+                ownId, ownName, submittedAt
+              })
+            : {};
+          readbackSource = 'public-thread-comments';
+          if (inspected.match) threadReadbackSource = 'public-thread-comments-fallback';
+        } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
+          publicThreadReadbackError = error;
         }
       } else {
         try {
