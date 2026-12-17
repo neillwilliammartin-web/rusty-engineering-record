@@ -273,7 +273,7 @@ export function classifyErrorDetails(type, details) {
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' }
     : type === 'error-detected' && sourceCode === 'CONNECTION_FAILED' && String(details.errorEndpoint ?? '').includes('/notifications')
-      ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not open his notification inbox.', errorCategory: 'network' }
+      ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' }
       : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
       : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
