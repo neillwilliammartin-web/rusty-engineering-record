@@ -63,6 +63,7 @@ jobs:
         id: checkpoint
         env:
           PREVIOUS_RUN_ID: ${{ steps.previous.outputs.run_id }}
+          ANY_SCHEDULED_RUN_ID: ${{ steps.previous.outputs.any_run_id }}
           PREVIOUS_RUN_STATUS: ${{ steps.previous.outputs.run_status }}
           PREVIOUS_RUN_CONCLUSION: ${{ steps.previous.outputs.run_conclusion }}
         run: |
