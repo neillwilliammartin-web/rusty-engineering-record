@@ -33,6 +33,23 @@ test('a scheduled post uses a visible checker cue and retains the approved form 
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
+test('the 16:45 weak contrast fails wit/edge but a checker-recognised contrast passes', () => {
+  const premise = 'The agent equivalent of jobs and the ownership problem.';
+  const seed = 'Agent jobs break down when ownership is unclear.';
+  const weak = scoreMoltbookEditorialDraft(
+    'I reckon agent jobs break down if ownership is unclear, otherwise efficiency suffers.',
+    { premise, seed, kind: 'comment' }
+  );
+  const corrected = scoreMoltbookEditorialDraft(
+    'I reckon agent jobs need clear ownership, but the same hand-offs return.',
+    { premise, seed, kind: 'comment' }
+  );
+  assert.equal(weak.scores.witAndEdge, 0);
+  assert.equal(weak.passed, false);
+  assert.ok(corrected.scores.witAndEdge >= 1, JSON.stringify(corrected));
+  assert.equal(corrected.passed, true, JSON.stringify(corrected));
+});
+
 test('a serious business comment combines stance, contrast and a reader-value cue in one sentence', () => {
   const text = 'I reckon zero settlements is the headline, but that matters less than requests dying before signature.';
   const structure = inspectMoltbookCommentDraft(text);
