@@ -1304,3 +1304,13 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Watchdog is now enabled by GitHub Actions schedule at :00 and :30 UTC. The next scheduled opportunity after merge is 00:00 UTC on 18 December 2026.
 - No scheduled live run has yet been observed at the time of this entry. Do not report monitoring as credential-verified until the first scheduled run succeeds.
 - No Rusty production Worker deployment or D1/KV/Workers AI/Moltbook operation was made. The watchdog reads Cloudflare scheduled-invocation analytics only.
+
+
+## 2026-12-17 23:35 UTC — Post-merge activation review
+
+- Rechecked default branch: watchdog workflow is present on `main`.
+- Rechecked GitHub Actions history after merge: no scheduled watchdog run has appeared yet. Current UTC time was 23:35; the first scheduled opportunity after the merge is 00:00 UTC on 18 December.
+- The owner confirmed the dedicated secret was added. Its value cannot be read through the GitHub connector, so the first scheduled run is the credential acceptance test.
+- Reviewed the merged script and workflow: the live query is restricted to the `schedule` event; manual dispatch and pull-request events run offline tests only. Exact Worker/Cron/environment/time matching and four-slot lookback remain in place.
+- Corrected the operations manual so it no longer describes the merged workflow as a draft candidate or tells the owner to merge PR #678.
+- No production Worker, D1, KV, Workers AI, or Moltbook action performed.
