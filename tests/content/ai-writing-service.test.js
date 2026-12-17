@@ -1175,8 +1175,12 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
+  assert.match(prompt, /the sentence MUST include a stance cue \(I reckon, I think or I do not buy\)/i);
+  assert.match(prompt, /an explicit contrast word \(but, however, instead or otherwise\)/i);
+  assert.match(prompt, /a pointed, fair challenge/i);
+  assert.match(prompt, /a practical reader-value cue \(so, otherwise, prevents, saves or in practice\)/i);
+  assert.match(prompt, /these are the signals the editorial checker recognises/i);
+  assert.match(prompt, /Aim for 8\/10 or better/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
@@ -1852,7 +1856,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
+      return { response: "I reckon checking the original source matters, but it prevents a rumour getting a head start.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
