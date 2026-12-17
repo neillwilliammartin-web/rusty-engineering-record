@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 10 --json databaseId,status,conclusion --jq '[.[] | select(.status == "completed" and .conclusion == "success") | .databaseId][0] // empty')"
+          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --event schedule --limit 100 --json databaseId,status,conclusion --jq '[.[] | select(.status == "completed" and .conclusion == "success") | .databaseId][0] // empty')"
           echo "run_id=$previous_run" >> "$GITHUB_OUTPUT"
       - name: Restore the previous observation checkpoint
         if: ${{ steps.previous.outputs.run_id != '' }}
@@ -57,9 +57,22 @@ jobs:
           path: previous-state
           run-id: ${{ steps.previous.outputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Check whether the previous checkpoint was restored
+        id: checkpoint
+        env:
+          PREVIOUS_RUN_ID: ${{ steps.previous.outputs.run_id }}
+        run: |
+          if [ -f previous-state/next-state.json ]; then
+            echo "status=restored" >> "$GITHUB_OUTPUT"
+          elif [ -n "$PREVIOUS_RUN_ID" ]; then
+            echo "status=unavailable" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=first-run" >> "$GITHUB_OUTPUT"
+          fi
       - name: Read Rusty's public profile and recent activity
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
+          RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
         run: node scripts/rusty-public-activity-watchdog.mjs
       - name: Save compact observation history
         if: ${{ always() && hashFiles('state/next-state.json') != '' }}
