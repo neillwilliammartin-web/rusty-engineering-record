@@ -1049,8 +1049,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ],
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
-      research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
-        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
@@ -1071,7 +1069,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       })),
       ...(recentCommentStyleGuard?.window ? { recentStyleGuard: recentCommentStyleGuard } : {})
     } : compactDiscussionPrompt ? {
-      version: 'moltbook-initial-discussion-comment-compact-v1',
+      version: 'moltbook-initial-discussion-comment-compact-v2',
       kind: 'comment',
       voice: ['Natural, cheeky British voice; Cockney expressions are optional and occasional.'],
       instruction: typeof writingBrief?.instruction === 'string' ? briefText(writingBrief.instruction, repairAttempt > 0 ? 480 : 520) : 'Add one specific new point; skip if there is no worthwhile contribution.',
@@ -1101,13 +1099,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => briefText(item, 110)).filter(Boolean),
       successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
+      // Keep style fingerprints, not previous comment text: historical wording
+      // can leak an unrelated topic into a new discussion reply.
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_500 ? 1 : 4).map(item => ({
-        text: briefText(item?.text, 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
         structureKey: briefText(item?.structureKey, 20),
         openingKey: briefText(item?.openingKey, 20)
-      })),
+      })).filter(item => Object.values(item).some(Boolean)),
       ...(recentCommentStyleGuard?.window ? { recentStyleGuard: recentCommentStyleGuard } : {})
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? {
@@ -1264,7 +1263,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
       const repairInstruction = failureReason === 'ai-response-output-limited'
-        ? 'Complete the selected response; preserve its original point.'
+        ? compactDiscussionPrompt
+          ? 'Discard incomplete text that is not clearly about this exact thread. Start again from the thread source: use one precise detail, a clear view and one useful consequence. Ignore unrelated research and historical wording. Return one complete, on-topic sentence.'
+          : 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
           ? typeof writingBrief?.instruction === 'string'
             ? briefText(writingBrief.instruction, 260)
@@ -1278,7 +1279,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
         writingBrief: {
           ...brief,
-          draftToRepair: briefText(rejectedDraftText, 80),
+          ...(rejectedDraftText && !(compactDiscussionPrompt && failureReason === 'ai-response-output-limited')
+            ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
           instruction: repairInstruction,
           ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
             ? { writingFeedbackRules: repairLessonsForRetry } : {})
