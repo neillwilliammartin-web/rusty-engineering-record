@@ -25,6 +25,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const researchProfiles = [];
   const poolUsage = [];
   const notificationCursors = [];
+  const notificationPageSamples = [];
+  const checkpointAttempts = [];
+  const checkpointErrors = [];
   const notificationSyncSummaries = [];
   const commentPageCursors = [];
   const readbackIds = [];
@@ -95,6 +98,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const page = cursor === 'notification-page-2'
         ? { notifications: pageItems, has_more: false }
         : { notifications: pageItems, has_more: true, next_cursor: 'notification-page-2' };
+      notificationPageSamples.push({ cursor, count: pageItems.length, first: pageItems[0] ?? null, nextCursor: page.next_cursor ?? null });
       return new Response(JSON.stringify({ success: true, data: page }), {
         status: 200, headers: { 'content-type': 'application/json' }
       });
@@ -150,6 +154,18 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_DEFAULT_SUBMOLT: 'general'
     }, { clock, fetchImpl });
     runtime.ports.platform = platform;
+    const originalCheckpoint = runtime.repository.setNotificationContinuationCheckpoint?.bind(runtime.repository);
+    if (originalCheckpoint) {
+      runtime.repository.setNotificationContinuationCheckpoint = async value => {
+        checkpointAttempts.push(value);
+        try {
+          return await originalCheckpoint(value);
+        } catch (error) {
+          checkpointErrors.push({ value, message: error?.message ?? String(error), name: error?.name ?? null });
+          throw error;
+        }
+      };
+    }
     const notificationSync = runtime.ports.notifications.sync.bind(runtime.ports.notifications);
     runtime.ports.notifications = {
       ...runtime.ports.notifications,
@@ -159,6 +175,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           at: input?.now ?? clock.now(),
           notificationPagesRead: result.notificationPagesRead,
           notificationPagesRemaining: result.notificationPagesRemaining,
+          unreadNotificationCount: result.unreadNotificationCount,
+          postsAvailableInPage: result.postsAvailableInPage,
           notificationItemsReceived: result.notificationItemsReceived,
           publicNotificationItems: result.publicNotificationItems,
           notificationPostsAvailable: result.notificationPostsAvailable,
@@ -395,6 +413,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     'the second notification page must be read using the cursor saved by an earlier runtime instance: ' +
       JSON.stringify({
         notificationCursors,
+        notificationPageSamples: notificationPageSamples.slice(0, 4),
+        checkpointAttempts: checkpointAttempts.slice(-8),
+        checkpointErrors: checkpointErrors.slice(-8),
         notificationSyncSummaries: notificationSyncSummaries.slice(-12),
         commentPageCursors,
         savedPageCursor: await finalRuntime.repository.getNotificationPageCursor(),
