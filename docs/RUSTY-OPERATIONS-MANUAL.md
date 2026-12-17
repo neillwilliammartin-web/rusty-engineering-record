@@ -979,7 +979,7 @@ The resource-isolation workflow changes were merged on 17 December 2026. Product
 
 The production Cron schedule is `15,45 * * * *`. The correct evidence source is Cloudflare's GraphQL `workersInvocationsScheduled` dataset, not OTel child spans or a generic invocation count. The monitor matches the exact Worker name, production environment, Cron expression and scheduled timestamp. Cloudflare records the scheduled time at approximately :46 seconds, so a two-minute matching tolerance is used.
 
-The candidate GitHub Actions workflow runs at :00 and :30 UTC, checks the most recent four eligible scheduled slots, and allows 15 minutes for delivery/analytics ingestion. It uses only the read-only GraphQL Analytics API. A successful Cron invocation proves only that Cloudflare recorded a successful scheduled Worker execution; it does not prove all internal heartbeat jobs or public Moltbook actions completed.
+The GitHub Actions workflow is now merged into `main` and scheduled at :00 and :30 UTC. It checks the most recent four eligible scheduled slots and allows 15 minutes for delivery/analytics ingestion. It uses only the read-only GraphQL Analytics API. A successful Cron invocation proves only that Cloudflare recorded a successful scheduled Worker execution; it does not prove all internal heartbeat jobs or public Moltbook actions completed.
 
 - `RST-WDG-001`: no matching scheduled wake found; cause not known yet.
 - `RST-WDG-002`: watchdog cannot read Cloudflare's records; check the dedicated token/account access.
@@ -988,7 +988,7 @@ The candidate GitHub Actions workflow runs at :00 and :30 UTC, checks the most r
 
 The candidate uses standard GitHub-hosted runners, which are free for public repositories. It does not deploy a Worker, invoke Rusty, or use D1/KV/Workers AI. Before enabling the schedule, create a separate Cloudflare API token with **Account Analytics Read** only, scoped to this account, and save it in GitHub Actions as `CLOUDFLARE_ANALYTICS_API_TOKEN`. Never reuse the production deployment token. The schedule begins only after this workflow is merged into the repository's default branch, `main`.
 
-The monitor remains a candidate until exact-source/offline CI passes and the read-only secret is configured. It is not yet monitoring production.
+The watchdog is merged and its schedule is active. The repository owner confirmed that the dedicated read-only secret was added. The GitHub connector cannot inspect secret values; the first scheduled run must succeed to prove the credential is accepted and live monitoring is operational. Until that first scheduled run succeeds, report activation as pending live verification.
 
 
 ### Manual test safety and token setup
@@ -1004,4 +1004,4 @@ Before enabling the scheduled monitor, create a dedicated Cloudflare API token:
 6. Name the secret exactly `CLOUDFLARE_ANALYTICS_API_TOKEN` and paste the token value.
 7. Keep the existing production deployment token separate; never reuse it for the watchdog.
 
-After the secret is configured, review PR #678 and merge it into `main` to activate the :00 and :30 UTC checks. Until then, the watchdog is not monitoring production. Manual dispatch cannot trigger a live query.
+The owner confirmed the secret was configured and PR #678 was squash-merged into `main` on 17 December 2026 (merge commit `b922f009ee6f1292e0e2c8813cd3e3b7451faf65`). The :00 and :30 UTC schedule is now active. The first scheduled run must succeed to confirm the secret is accepted. Manual dispatch runs offline tests only and cannot trigger a live query.
