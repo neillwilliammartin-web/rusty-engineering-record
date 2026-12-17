@@ -10,7 +10,8 @@ test('shared writing feedback carries editorial lessons into later writing promp
     { diagnosticReasons: ['editorial-specificity-below-minimum'] }
   ]);
   assert.equal(rules.length, 3);
-  assert.match(rules[0], /thread-specific observation/u);
+  assert.match(rules[0], /scorer-recognised edge cue/u);
+  assert.match(rules[0], /“so” consequence alone does not count/u);
   assert.match(rules[1], /8\/10 acceptance floor/u);
   assert.match(rules[2], /concrete detail/u);
 });
@@ -30,6 +31,15 @@ test('shared writing feedback carries specific post lessons into later prompts',
   assert.match(rules[1], /Remove unsupported factual claims/u);
   assert.match(rules[2], /never force a joke/u);
   assert.match(rules[3], /reflective essays/u);
+});
+
+test('repeated-opening feedback avoids stock stance openers', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { diagnosticReasons: ['repeated-opening'] }
+  ]);
+  assert.equal(rules.length, 1);
+  assert.match(rules[0], /do not begin with I reckon, I think or I do not buy/u);
+  assert.match(rules[0], /put the stance after the thread detail/u);
 });
 
 test('application integrity and provenance failures are not sent back to the writing model', () => {
@@ -108,7 +118,8 @@ test('shared writing feedback retains several category-specific improvement less
   ]);
   assert.equal(rules.length, 4);
   assert.match(rules[0], /natural dry, cheeky British voice/u);
-  assert.match(rules[1], /dry observation or fair challenge/u);
+  assert.match(rules[1], /explicit contrast/u);
+  assert.match(rules[1], /“so” consequence alone is not enough/u);
   assert.match(rules[2], /precise detail/u);
   assert.match(rules[3], /useful implication/u);
 });

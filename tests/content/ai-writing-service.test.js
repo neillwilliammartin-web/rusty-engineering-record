@@ -1109,12 +1109,14 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
-    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+    assert.match(firstPrompt, scenario.purpose === 'notification-reply'
+      ? /Reply in Rusty’s dry British voice/i
+      : /Write as Rusty in a sharp, cheeky, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /current sourceText is the only authority/i);
-      assert.match(firstPrompt, /one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /Use only current thread sourceText/i);
+      assert.match(firstPrompt, /at least one exact concrete word from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1133,11 +1135,11 @@ for (const scenario of [
       ? /obey recentStyleGuard for style patterns only/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
-      assert.match(firstPrompt, /reader-value cue such as so, prevents, saves or in practice/i);
-      assert.match(firstPrompt, /the sentence MUST include the stance and contrast together/i);
-      assert.match(firstPrompt, /Use otherwise only when it genuinely contrasts outcomes/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /useful reader consequence/i);
+      assert.match(firstPrompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1194,12 +1196,16 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
-  assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
+  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
+  assert.match(prompt, /scorer-recognised edge cue/i);
+  assert.match(prompt, /fair why\/evidence\/unless\/except challenge, or a pointed question/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /the sentence MUST include the stance and contrast together/i);
-  assert.match(prompt, /Use otherwise only when it genuinely contrasts outcomes/i);
+  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /Do not start with I reckon\/I think\/I do not buy; put the stance after the thread detail/i);
+  assert.match(prompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1862,7 +1868,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
-  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /wit and edge/i);
 });
 
@@ -1919,22 +1925,22 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
-  assert.match(prompt, /a useful consequence/i);
-  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
-  assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently verify the source detail and contrast/i);
-  assert.match(prompt, /natural Rusty personality/i);
-  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
+  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /a useful reader consequence/i);
+  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /Use only current thread sourceText/i);
+  assert.match(prompt, /sharp, cheeky, dry British voice/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /Vary the opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
-  assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
+  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /the sentence MUST include the stance and contrast together/i);
-  assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
+  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
@@ -1993,8 +1999,8 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
-  assert.match(systemPrompt, /one precise thread detail.*a first-person stance and a useful consequence/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);

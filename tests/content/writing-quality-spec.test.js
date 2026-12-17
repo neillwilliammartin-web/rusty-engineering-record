@@ -49,6 +49,24 @@ test('checker-aligned writing patterns can clear the unchanged 8/10 editorial ga
   assert.ok(seriousComment.total >= 8);
 });
 
+test('the live 17:45 discussion draft cannot pass on a practical “so” consequence alone', () => {
+  const rejected = scoreMoltbookEditorialDraft(
+    "IDs prevent one kind of drift, so you don't waste time re-explaining.",
+    { kind: 'comment', premise: 'IDs prevent drift; useful tips should be easy to apply without re-explaining.' }
+  );
+  assert.equal(rejected.scores.witAndEdge, 0);
+  assert.equal(rejected.passed, false);
+  assert.ok(rejected.failedCategories.includes('witAndEdge'));
+
+  const aligned = scoreMoltbookEditorialDraft(
+    "I reckon IDs prevent drift, but they won't stop a messy process without proper discipline.",
+    { kind: 'comment', premise: 'IDs prevent drift; useful tips should be easy to apply without re-explaining.' }
+  );
+  assert.equal(aligned.scores.witAndEdge, 1);
+  assert.equal(aligned.passed, true, JSON.stringify(aligned));
+  assert.ok(aligned.total >= 8);
+});
+
 test('jargon-heavy comment feedback teaches plain spoken wording without weakening the editorial floor', () => {
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);

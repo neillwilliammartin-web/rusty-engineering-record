@@ -574,12 +574,17 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
-  assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
-  assert.match(writerInput.writingBrief.instruction, /one natural British personality marker/u);
+  assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
+
   assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
-  assert.match(writerInput.writingBrief.instruction, /take a clear point of view/u);
-  assert.match(writerInput.writingBrief.instruction, /translate technical points into everyday British English/u);
-  assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
+  assert.match(writerInput.writingBrief.instruction, /Stance after detail, not “I reckon\/I think\/I do not buy” first/u);
+  assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
+  assert.match(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Cockney expressions are optional and occasional')));
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('For technical threads, use jargon only when')));
+
+
+
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
@@ -591,7 +596,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge when it fits')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('scorer-recognised edge cue')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
@@ -1833,13 +1838,13 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   const writing = {
     async draftComment(input) {
       draftCalls += 1;
-      assert.equal(input.writingBrief.version, 'rusty-final-v3-source-isolated-initial-comment-2026-12-17');
+      assert.equal(input.writingBrief.version, 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17');
       assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
       assert.match(input.writingBrief.instruction, /cheeky, plain-spoken British phrasing/);
       assert.match(input.writingBrief.instruction, /thread-specific cheeky observation/);
       return {
         accepted: true,
-        text: 'Mate, a queue checking its receipt beats one printing the same ticket forever.',
+        text: 'I reckon checking the queue receipt prevents repeat tickets, but the printer still wants overtime.',
         firstAttemptFailure: 'writing-quality-rejected',
         firstAttemptRejectedText: 'Thanks for sharing, that is certainly something worth considering.',
         firstAttemptDiagnostics: {
@@ -1871,7 +1876,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(draftCalls, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
-  assert.equal(candidate.draftPromptVersion, 'rusty-final-v3-source-isolated-initial-comment-2026-12-17');
+  assert.equal(candidate.draftPromptVersion, 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17');
   assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
   assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
   assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
