@@ -1283,7 +1283,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let feedBudgetExhausted = false;
       // Rotate the starting feed on each profile wake. If only one optional
       // request remains, later feeds still get a turn instead of being starved.
-      const feedWindow = Math.floor(Date.parse(observedAt) / (30 * 60_000));
+      const feedWindow = Math.floor(Date.parse(observedAt) / (60 * 60_000));
       const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
       const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
       for (const feed of orderedProfileFeeds.slice(0, 30)) {
