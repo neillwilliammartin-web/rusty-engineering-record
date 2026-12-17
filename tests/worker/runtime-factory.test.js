@@ -321,7 +321,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /One complete 8–18-word sentence \(max 25\), punctuated/iu);
+  assert.match(postPrompt, /One complete 8–18-word sentence, never more than 25 words, with terminal punctuation/iu);
   assert.match(postPrompt, /Land a premise-fitting comic turn recognised by the checker/u);
   assert.match(postPrompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/u);
   assert.match(postPrompt, /useful consequence with a reader cue: so, otherwise, prevents/u);
