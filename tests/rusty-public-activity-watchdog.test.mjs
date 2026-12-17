@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+const NOW = '2026-12-18T00:15:00.000Z';
+const FIXTURE = {
+  success: true,
+  agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
+  recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
+    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2 }],
+  recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
+    created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: 'post-1', verification_status: 'verified' }]
+};
+function response(payload, status = 200) {
+  return { ok: status >= 200 && status < 300, status,
+    headers: { get: name => name.toLowerCase() === 'x-ratelimit-remaining' ? '55' : null }, json: async () => payload };
+}
+test('extracts full post/comment text, timestamps, IDs and metadata', () => {
+  const result = extractPublicActivity(FIXTURE, NOW);
+  assert.equal(result.ok, true); assert.equal(result.profile.claimed, true);
+  assert.equal(result.posts[0].id, 'post-1'); assert.equal(result.posts[0].content, 'First line\nSecond line');
+  assert.equal(result.posts[0].createdAt, '2026-12-18T00:10:00.000Z'); assert.equal(result.posts[0].metadata.upvotes, 3);
+  assert.equal(result.comments[0].verificationStatus, 'verified'); assert.equal(result.comments[0].metadata.parentId, 'post-1');
+});
+test('unknown profile response shapes are not presented as empty activity', () => {
+  const result = extractPublicActivity({ success: true, result: 'unexpected' }, NOW);
+  assert.equal(result.ok, false); assert.equal(result.error.code, WATCHDOG_ERRORS.UNEXPECTED_SCHEMA.code);
+});
+test('missing recent comments is marked as uncovered, not complete', () => {
+  const result = extractPublicActivity({ agent: { name: 'rustybollocks' }, recentPosts: [] }, NOW);
+  assert.equal(result.ok, true); assert.equal(result.coverage.commentsFieldExposed, false);
+});
+test('history preserves first-seen time and detects edits', () => {
+  const extracted = extractPublicActivity(FIXTURE, NOW), firstSeen = mergeHistory([...extracted.posts, ...extracted.comments], {}, NOW);
+  const later = '2026-12-18T00:30:00.000Z', edited = { ...extracted.posts[0], contentHash: 'edited-hash', observedAt: later };
+  const next = mergeHistory([edited], { items: firstSeen.items }, later), post = next.items.find(item => item.id === 'post-1');
+  assert.equal(post.firstSeenAt, NOW); assert.equal(post.lastSeenAt, later); assert.equal(post.contentChanged, true); assert.ok(post.previousContentHash);
+});
+test('public read is one unauthenticated GET without credentials', async () => {
+  let calls = 0;
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async (url, options) => {
+    calls += 1; assert.equal(url, PROFILE_ENDPOINT); assert.equal(options.method, 'GET');
+    assert.equal(options.headers.authorization, undefined); return response(FIXTURE);
+  }});
+  assert.equal(calls, 1); assert.equal(report.status, 'passed');
+  assert.equal(report.posts[0].content, 'First line\nSecond line'); assert.equal(report.comments[0].id, 'comment-1');
+});
+test('HTTP 429 stops immediately with a dedicated rate-limit error', async () => {
+  let calls = 0;
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { calls += 1; return response({}, 429); } });
+  assert.equal(calls, 1); assert.equal(report.errors[0].code, WATCHDOG_ERRORS.RATE_LIMITED.code);
+});
+test('HTTP errors and network failures remain unknown, not missing activity', async () => {
+  const http = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => response({}, 503) });
+  assert.equal(http.errors[0].code, WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE.code);
+  const network = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { throw new Error('offline'); } });
+  assert.equal(network.errors[0].code, WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE.code); assert.match(network.errors[0].detail, /offline/u);
+});
+test('summary includes evidence timestamp, full content and read-only boundaries', () => {
+  const result = extractPublicActivity(FIXTURE, NOW);
+  const summary = formatSummary({ status: 'passed', checkedAt: NOW,
+    endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200, responseMs: 15 },
+    profile: result.profile, posts: result.posts, comments: result.comments, timeline: [...result.posts, ...result.comments],
+    changes: [], coverage: { complete: true, coverageNote: 'Recent profile window only.' }, errors: [] });
+  assert.match(summary, /Evidence current as of/u); assert.match(summary, /First line\nSecond line/u);
+  assert.match(summary, /No posts, comments, votes/u);
+});
+test('items outside the recent profile window are retained historically, not declared deleted', () => {
+  const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
+  const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
+  assert.equal(result.items[0].currentlyVisible, false); assert.equal(result.changes[0].type, 'not_in_latest_profile_window');
+});
