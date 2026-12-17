@@ -1115,7 +1115,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail/i);
       assert.match(firstPrompt, /Serious\/technical: give a grounded view plus fair contrast/i);
       assert.match(firstPrompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
-      assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
+      assert.match(firstPrompt, /practical cue \(so, otherwise, prevents, saves or in practice\) in the same sentence/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1900,7 +1900,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /silently check fresh angle, exact detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary the opening and angle; change the thought, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
   assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
