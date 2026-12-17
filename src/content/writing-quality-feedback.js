@@ -3,7 +3,7 @@ import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
 const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from recent writing.',
+  'repeated-opening': 'Choose a different opening from recent writing; do not begin with I reckon, I think or I do not buy, and put the stance after the thread detail.',
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Stay within the character and word limits for the current writing task.',
   'too-few-words': 'Meet the minimum word count required for the current writing task.',
