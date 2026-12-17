@@ -920,7 +920,7 @@ test('comment readback uses the unauthenticated public agent-comments list when 
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-thread-comments');
   assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
 
@@ -952,9 +952,10 @@ test('reused action readback uses its separate recovery lane and preserves immed
       }
     }),
     recoveryReadClient: readClient({
-      async getPublicAgentComments(name, options) {
+      async getPublicPostComments(postId, options) {
         recoveryReads += 1;
-        assert.equal(name, 'Rusty');
+        assert.equal(postId, 'post-readback-one');
+        assert.equal(options.sort, 'new');
         assert.equal(options.limit, 100);
         return { comments: [comment] };
       }
