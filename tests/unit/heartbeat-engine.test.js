@@ -2647,6 +2647,98 @@ test('fresh public comments run before a held notification-reply readback recove
   assert.equal(h.platform.writes.length, 1);
 });
 
+test('one held joined-thread recovery consumes at most the dedicated two-request lane', async () => {
+  const now = '2026-12-17T16:00:00.000Z';
+  const h = createHarness({ now });
+  const ids = ['held-thread-recovery-a', 'held-thread-recovery-b'];
+  const intents = new Map();
+  const outcomes = new Map();
+  const jobs = ids.map((id, index) => {
+    const queued = job(id, 'thread-participation', index + 1, now);
+    const intent = createPublicActionIntent({
+      id,
+      idempotencyKey: queued.idempotencyKey,
+      kind: 'thread-participation',
+      sourceId: 'post-' + id,
+      payload: queued.payload,
+      createdAt: now
+    });
+    intents.set(id, intent);
+    h.storage.intents.push(intent);
+    const outcome = {
+      actionId: id,
+      idempotencyKey: queued.idempotencyKey,
+      transportOutcome: 'timeout',
+      publicReadback: 'unavailable',
+      submissionEvidence: { accepted: false, remoteId: 'remote-' + id, submittedAt: now },
+      resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+    };
+    outcomes.set(id, outcome);
+    h.storage.outcomes.push(outcome);
+    return createJob({
+      ...queued,
+      state: 'held',
+      reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+      nextAttemptAt: '2026-12-17T15:45:00.000Z'
+    });
+  });
+
+  h.storage.getPublicActionIntent = async id => intents.get(id) ?? null;
+  h.storage.getPublicOutcome = async id => outcomes.get(id) ?? null;
+  h.storage.getCommunityActionReservation = async key => ({ idempotencyKey: key, status: 'reserved' });
+  h.storage.reserveCommunityAction = async ({ idempotencyKey }) => ({
+    ok: true, reused: true, reservation: { idempotencyKey, status: 'reserved' }
+  });
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.settleCommunityAction = async () => true;
+  h.storage.releaseCommunityAction = async () => true;
+
+  let recoveryRequestsUsed = 0;
+  const readbackCalls = [];
+  let submitCalls = 0;
+  h.ports.communityActions = {
+    async submit() {
+      submitCalls += 1;
+      throw new Error('readback-only recovery must never submit');
+    },
+    async readback(intent, _submission, options) {
+      readbackCalls.push(intent.id);
+      assert.equal(options.recovery, true);
+      if (recoveryRequestsUsed + 2 > 2) {
+        throw Object.assign(new Error('Cloudflare Worker external subrequest budget exhausted (readback-recovery).'), {
+          code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+          notSent: true
+        });
+      }
+      recoveryRequestsUsed += 2;
+      return {
+        available: false,
+        authoritative: false,
+        visible: false,
+        evidence: 'comment-not-observed-is-not-proof-of-absence'
+      };
+    }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'bounded-joined-thread-recovery',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.id, ids[0]);
+  assert.equal(result.job.state, 'held');
+  assert.deepEqual(readbackCalls, [ids[0]],
+    'one reservation may use both public thread and profile requests; the second reservation waits for a later wake');
+  assert.equal(recoveryRequestsUsed, 2);
+  assert.equal(submitCalls, 0);
+  assert.equal(jobs.find(candidate => candidate.id === ids[1]).state, 'held');
+  assert.equal(h.storage.outcomes.filter(outcome => outcome.actionId === ids[1]).length, 1,
+    'the second held reservation must not receive a failed budget-exhaustion outcome');
+});
+
 test('a saved scheduled post recovers by its immutable public payload when creative metadata has drifted', async () => {
   const now = '2026-12-13T15:15:00.000Z';
   const createdAt = '2026-12-13T01:45:47.334Z';
