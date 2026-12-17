@@ -1,9 +1,11 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Proposed implementation standard, 14 December 2026  
+**Status:** Candidate implementation under CI validation; not yet deployed to production, 17 December 2026  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
+
+**Runtime source of truth:** Cloudflare Workers Observability logs and traces. Notion stores report templates and copies; it is not proof that a scheduled heartbeat ran or failed. A missing Notion page must never be treated as proof of a missed Worker wake.
 
 A normal outcome must never be reported as a fault, and a genuine fault must never be hidden inside a normal-looking status. Every genuine error occurrence must have a stable, specific error code and a plain-English description in its historical event record and every future event record.
 
@@ -35,7 +37,7 @@ Every error event must record:
 - `severity`: `warning`, `error`, or `critical`.
 - `retryable`: true only where the existing bounded retry policy permits another attempt.
 - `occurredAt`, `heartbeatId`, `eventId`, and the affected task/profile/endpoint where safe.
-- `resolutionStatus`: `open`, `recovering`, `resolved`, or `unresolved`.
+- `resolutionStatus`: `open`, `recovering`, `resolved`, or `unresolved`.\n- `affectedTask`: the work that was stopped or delayed.\n- `nextStep`: what Rusty will do next, in simple words.
 
 Do not store credentials, tokens, raw prompts, full provider exception messages, or sensitive response bodies. Preserve allow-listed provider codes only.
 
@@ -57,21 +59,29 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-PUB-001 | Rusty could not confirm whether a public post or comment appeared. | public-readback |
 | RST-PUB-002 | Rusty could not verify the public profile. | public-readback |
 | RST-PUB-003 | Rusty's public profile did not show the expected posts section. | public-readback |
-| RST-DB-001 | Rusty could not save an event or activity record. | storage |
+| RST-DB-001 | Rusty could not read or save a record of his work. | storage |
 | RST-DB-002 | Rusty could not load saved activity needed to continue safely. | storage |
 | RST-RUN-001 | Rusty's scheduled heartbeat could not start or finish correctly. | runtime |
 | RST-RUN-002 | An earlier unfinished heartbeat prevented the new heartbeat from continuing. | runtime |
-| RST-RUN-003 | Rusty tried to move a job into a state that was not allowed. | runtime |
+| RST-RUN-003 | Rusty tried to move a job into a step that was not allowed. | runtime |\n| RST-RUN-004 | Rusty could not finish this research task. | runtime |\n| RST-RUN-005 | Rusty could not check whether it was safe to start this work. | runtime |
 | RST-PLAT-001 | Moltbook refused a request because access is restricted; Rusty did not try to bypass it. | platform-access |
 | RST-CFG-002 | The public profile name did not match the Rusty account configured for this worker. | configuration |
 | RST-CFG-003 | The public profile identity did not match the expected Rusty account. | configuration |
 | RST-CFG-001 | A required Rusty setting or service connection is missing or incorrect. | configuration |
-| RST-RES-001 | A genuine Cloudflare free allowance limit prevented this work. | resource |
+| RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |\n| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-WRITE-001 | Rusty's writing steps broke before the draft was ready. | runtime |
 | RST-UNK-001 | A failure occurred, but the available evidence does not identify its cause yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
 
-## 4. Normal and safe-hold labels (not error codes)
+## 4. Runtime logging and missing evidence
+
+Every scheduled invocation must have a Cloudflare log entry showing its scheduled time, whether it ran, how many steps it completed, its final status, and any error code and short description. Any unexpected runtime, preflight, storage, network, provider, verification or resource failure must be classified before it is shown to the operator.
+
+If a failure happens before Rusty can save to D1, the Worker must still write a structured error to Cloudflare logs. Do not pretend a D1 event was saved when it was not.
+
+A confirmed Cloudflare allowance error is a resource lock. A missing Notion report, an absent log entry, a delayed Cron wake, a safe hold and a software exception are different conditions and must not be labelled as resource exhaustion without direct evidence.
+
+## 5. Normal and safe-hold labels (not error codes)
 
 These are outcome labels, not error codes:
 - `NORMAL_NO_MATCH` — no suitable discussion or reply was found.
@@ -85,7 +95,7 @@ These are outcome labels, not error codes:
 
 A safe hold can coexist with a separate error. For example, if the readback request fails, record RST-PUB-001 and retain SAFE_HOLD_READBACK as the action disposition. Do not count the hold itself as a second error.
 
-## 5. Historical records
+## 6. Historical records
 
 - Preserve original event payloads and timestamps byte-for-byte; do not rewrite or delete raw evidence.
 - Store historical classifications in a separate linked record keyed to the original heartbeat event.
@@ -95,9 +105,9 @@ A safe hold can coexist with a separate error. For example, if the readback requ
 - Keep the original provider/network diagnostic (sanitised and allow-listed) as supporting evidence, not as the user-facing description.
 - Historical backfill must be idempotent and must not change public-action state, retry counters, notification cursors, budgets, heartbeat outcomes, or original event payloads.
 
-## 6. Historical backfill status
+## 7. Historical backfill status
 
-A D1 migration (`0006_error_event_classifications.sql`) creates a separate linked classification table for evidenced historical fault events. It leaves original event payloads untouched, preserves their IDs, timestamps, descriptions and retry counts, and leaves normal outcomes and safe holds unclassified. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established receive `RST-UNK-001` only when the original event is clearly a genuine error.\n\nThe production database inventory contained 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 7. Future reporting
+A D1 migration (`0006_error_event_classifications.sql`) creates a separate linked classification table for evidenced historical fault events. It leaves original event payloads untouched, preserves their IDs, timestamps, descriptions and retry counts, and leaves normal outcomes and safe holds unclassified. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established receive `RST-UNK-001` only when the original event is clearly a genuine error.\n\nThe production database inventory contained 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 8. Future reporting
 
 Every new genuine error must be recorded with all required fields in the durable event history. The same event must appear consistently in:
 1. the detailed historical event record;
@@ -105,11 +115,11 @@ Every new genuine error must be recorded with all required fields in the durable
 3. the operator-facing plain-English summary; and
 4. the completion register when it is a release or recurring operational issue.
 
-The main report should show: **what happened**, **what it affected**, **whether Rusty can continue**, and **what happens next**. Keep internal IDs and technical details in the evidence section only.
+The main report should show: **what happened**, **what it affected**, **whether Rusty can continue**, and **what happens next**. Every description and next step must be short enough for a five-year-old to understand. Keep technical names and source codes in the evidence section only. Keep internal IDs and technical details in the evidence section only.
 
 Do not label an entire heartbeat as failed solely because one optional external service was unavailable if unrelated safe work completed. Conversely, do not call a required task successful when its result is unverified. Follow the existing heartbeat PASS / FAIL rules; this catalogue does not weaken them.
 
-## 8. Acceptance checks
+## 9. Acceptance checks
 
 - Every event classified as a genuine error has a non-empty stable `errorCode` and plain-English `errorDescription`.
 - No normal outcome, not-due slot, policy limit, or safe hold is counted as an error unless a separate failure occurred.
