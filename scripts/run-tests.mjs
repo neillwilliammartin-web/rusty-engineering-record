@@ -2,8 +2,9 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join, relative, sep } from 'node:path';
 
+// Keep actual-runtime-24-hour.test.js in the exact-source suite: it uses a local D1 and asserts zero network calls.
+// Exclude the AI-backed integrated challenge replay and long-horizon replays.
 const excluded = new Set([
-  'tests/replay/actual-runtime-24-hour.test.js',
   'tests/replay/integrated-24-hour-workload.test.js',
   'tests/replay/thirty-day-content-selection.test.js',
   'tests/replay/thirty-day-workload.test.js',
