@@ -78,7 +78,7 @@ function d1DailyLimitPreflight(nowMs, resource) {
  * run. A stale pause, malformed row, or transient D1 read failure must not
  * manufacture an OFFLINE state.
  */
-function unavailablePreflight(reason) {
+function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription = 'Rusty could not load the saved details he needs to carry on.') {
   return {
     skip: true,
     result: {
@@ -87,7 +87,12 @@ function unavailablePreflight(reason) {
       operationMode: 'online',
       heartbeatStatus: 'preflight-unavailable',
       publicWrites: 0,
-      reason
+      reason,
+      errorCode,
+      errorDescription,
+      errorCategory: errorCode === 'RST-CFG-001' ? 'configuration' : 'storage',
+      severity: 'error',
+      retryable: true
     }
   };
 }
@@ -96,7 +101,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
+  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
