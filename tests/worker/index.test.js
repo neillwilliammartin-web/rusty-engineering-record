@@ -211,3 +211,49 @@ test('the archived shared Durable Object remains exported but its old work stays
   assert.match(await response.text(), /OLD LIVE RUSTY RETIRED/);
   assert.equal(await object.alarm(), undefined);
 });
+
+
+test('an explicit D1 daily row-write limit puts Rusty OFFLINE with its own code', async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() {
+          return { async first() {
+            throw new Error("Your account has exceeded D1's free tier daily row write limit.");
+          } };
+        } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.result.errorCode, 'RST-RES-004');
+  assert.match(result.result.errorDescription, /free database saves/);
+  assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-write allowance');
+});
+
+test('generic D1 error 7500 does not create a false resource lock', async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() {
+          return { async first() {
+            throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
+          } };
+        } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({
+    env, now: Date.parse('2026-12-15T15:50:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.operationMode, 'online');
+  assert.equal(result.result.heartbeatStatus, 'preflight-unavailable');
+  assert.equal(result.result.errorCode, 'RST-DB-002');
+  assert.notEqual(result.result.heartbeatStatus, 'allowance-exhausted');
+});
