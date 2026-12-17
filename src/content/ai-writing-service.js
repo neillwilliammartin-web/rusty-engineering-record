@@ -354,7 +354,9 @@ function buildRecentCommentStyleGuard(history) {
     .filter(([, occurrences]) => occurrences >= 2)
     .slice(0, 6)
     .map(([id]) => id);
-  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds };
+  const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 6);
+  const avoidMechanisms = [...new Set(comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean))].slice(0, 6);
+  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds, avoidCategories, avoidMechanisms };
 }
 
 async function readRecentPublicCommentHistory(repository) {
@@ -430,7 +432,9 @@ function fitCompactWritingBrief(value, maxChars, {
           compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
           compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
-        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 6, 64)
+        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 6, 64),
+        avoidCategories: briefStrings(source.recentStyleGuard.avoidCategories, 6, 40),
+        avoidMechanisms: briefStrings(source.recentStyleGuard.avoidMechanisms, 6, 40)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
@@ -539,7 +543,9 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
         avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
         avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 6, 40),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40)
       };
     }
   }
@@ -549,7 +555,9 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
       avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
       avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36)
+      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36),
+      avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 18),
+      avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 18)
     };
   }
   if (compactNotificationPrompt && maxChars > 300 && maxChars <= 640) {
@@ -725,9 +733,9 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       sourceText: briefText(source.sourceText, 280)
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
-      compactDiscussionPrompt && repairAttempt > 0 ? 360 :
+      compactDiscussionPrompt && repairAttempt > 0 ? 420 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
-          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 320 :
+          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 520 :
             compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
