@@ -264,7 +264,7 @@ test('the scheduled handler continues after a held action so unrelated work can 
 });
 
 
-test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction', async () => {
+test('a confirmed D1 daily row-read limit thrown by preflight returns OFFLINE before runtime construction', async () => {
   let runtimeCreations = 0;
   const handler = createScheduledHandler({
     createRuntime: async () => {
@@ -293,7 +293,7 @@ test('a D1 7500 thrown by preflight returns OFFLINE before runtime construction'
   assert.equal(result.stepBatch.publicWrites, 0);
 });
 
-test('a D1 7500 during a runtime step becomes OFFLINE and stops the Cron batch', async () => {
+test('a confirmed D1 daily row-read limit during a runtime step becomes OFFLINE and stops the Cron batch', async () => {
   let calls = 0;
   const handler = createScheduledHandler({
     preflight: async () => null,
@@ -322,7 +322,7 @@ test('a D1 7500 during a runtime step becomes OFFLINE and stops the Cron batch',
   assert.equal(result.steps[0].ran, false);
 });
 
-test('a D1 7500 during runtime construction becomes OFFLINE without running a step', async () => {
+test('a confirmed D1 daily row-read limit during runtime construction becomes OFFLINE without running a step', async () => {
   let stepCalls = 0;
   const handler = createScheduledHandler({
     createRuntime: async () => {
@@ -432,4 +432,34 @@ test('a failed preflight is plainly recorded while normal safety checks continue
   assert.equal(errors.length, 1);
   assert.equal(errors[0].errorCode, 'RST-RUN-005');
   assert.equal(errors[0].errorDescription, 'Rusty could not check whether it was safe to start this work.');
+});
+
+
+test('a confirmed D1 daily row-write limit has its own resource code', async () => {
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      throw new Error("D1_ERROR: Your account has exceeded D1's free tier daily row write limit.");
+    },
+    logger: null
+  });
+  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.errorCode, 'RST-RES-004');
+  assert.match(result.errorDescription, /free database saves/);
+  assert.equal(result.resourceLock.resource, 'Cloudflare D1 daily row-write allowance');
+});
+
+test('generic D1 error 7500 is a database fault, not proof of daily exhaustion', async () => {
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
+    },
+    logger: null
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-DB-001');
+  assert.notEqual(result.heartbeatStatus, 'allowance-exhausted');
 });
