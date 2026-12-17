@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   offline-tests:
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -31,7 +31,7 @@ jobs:
         run: node --test tests/rusty-public-activity-watchdog.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -46,8 +46,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --event schedule --limit 100 --json databaseId,status,conclusion --jq '[.[] | select(.status == "completed" and .conclusion == "success") | .databaseId][0] // empty')"
-          echo "run_id=$previous_run" >> "$GITHUB_OUTPUT"
+          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event --jq --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "schedule" or .event == "workflow_dispatch") and (.databaseId | tostring) != $current)][0] // {}')"
+          echo "run_id=$(echo "$previous_run" | jq -r '.databaseId // empty')" >> "$GITHUB_OUTPUT"
+          echo "run_status=$(echo "$previous_run" | jq -r '.status // empty')" >> "$GITHUB_OUTPUT"
+          echo "run_conclusion=$(echo "$previous_run" | jq -r '.conclusion // empty')" >> "$GITHUB_OUTPUT"
       - name: Restore the previous observation checkpoint
         if: ${{ steps.previous.outputs.run_id != '' }}
         continue-on-error: true
@@ -61,13 +63,17 @@ jobs:
         id: checkpoint
         env:
           PREVIOUS_RUN_ID: ${{ steps.previous.outputs.run_id }}
+          PREVIOUS_RUN_STATUS: ${{ steps.previous.outputs.run_status }}
+          PREVIOUS_RUN_CONCLUSION: ${{ steps.previous.outputs.run_conclusion }}
         run: |
-          if [ -f previous-state/next-state.json ]; then
-            echo "status=restored" >> "$GITHUB_OUTPUT"
-          elif [ -n "$PREVIOUS_RUN_ID" ]; then
-            echo "status=unavailable" >> "$GITHUB_OUTPUT"
-          else
+          if [ -z "$PREVIOUS_RUN_ID" ]; then
             echo "status=first-run" >> "$GITHUB_OUTPUT"
+          elif [ "$PREVIOUS_RUN_STATUS" != "completed" ] || [ "$PREVIOUS_RUN_CONCLUSION" != "success" ]; then
+            echo "status=unavailable" >> "$GITHUB_OUTPUT"
+          elif [ -f previous-state/next-state.json ]; then
+            echo "status=restored" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=unavailable" >> "$GITHUB_OUTPUT"
           fi
       - name: Read Rusty's public profile and recent activity
         env:
