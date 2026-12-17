@@ -6,7 +6,6 @@ on:
       - rusty-production-release-20261211
     paths:
       - src/platform/moltbook-verification.js
-      - src/content/ai-writing-service.js
       - src/content/moltbook-comment-draft.js
       - src/content/moltbook-performance-guidance.js
       - src/content/writing-quality-spec.js
@@ -16,7 +15,6 @@ on:
       - tests/content/moltbook-comment-draft.test.js
       - tests/content/writing-quality-spec.test.js
       - tests/worker/runtime-factory.test.js
-      - .github/workflows/challenge-replay-diagnostic.yml
 
 permissions:
   contents: read

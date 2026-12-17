@@ -1,0 +1,38 @@
+name: First-pass writing regression
+
+on:
+  pull_request:
+    branches:
+      - rusty-production-release-20261211
+    paths:
+      - src/content/ai-writing-service.js
+      - tests/unit/first-pass-writing-contract.test.js
+      - .github/workflows/first-pass-writing-regression.yml
+  push:
+    branches:
+      - rusty-production-release-20261211
+      - rusty-one-release-candidate-*
+    paths:
+      - src/content/ai-writing-service.js
+      - tests/unit/first-pass-writing-contract.test.js
+      - .github/workflows/first-pass-writing-regression.yml
+
+permissions:
+  # Read-only checks: no AI calls, live heartbeats or challenge replay.
+  contents: read
+
+jobs:
+  first-pass-writing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out exact candidate source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check writing service syntax
+        run: node --check src/content/ai-writing-service.js
+      - name: Run first-pass writing contract tests
+        run: node --test tests/unit/first-pass-writing-contract.test.js
