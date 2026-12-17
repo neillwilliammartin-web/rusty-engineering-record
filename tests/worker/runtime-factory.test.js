@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -1071,7 +1071,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, RSS, research, examples and inspiration/u);
+  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/u);
   assert.match(firstCommentPrompt, /Current sourceText is the only authority for this thread/u);
   assert.match(firstCommentPrompt, /one exact concrete word from sourceText/u);
   assert.match(firstCommentPrompt, /A thoughtful discussion about agent memory and keeping useful conversations going over several days/u);
@@ -1847,6 +1847,15 @@ test('a held scheduled post can receive one additional safe recovery within six 
 
 
 
+test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
+  const { cloudflareFreeLimit, headroom, ...lanes } = WORKER_SUBREQUEST_BUDGET_PLAN;
+  const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
+  assert.equal(reserved, 49);
+  assert.equal(reserved + headroom, cloudflareFreeLimit);
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
+    'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
+});
+
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
   let calls = 0;
   const fetchWithBudget = createSubrequestBudgetFetch(async () => {
@@ -1876,7 +1885,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return { ok: true };
   });
 
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1896,7 +1905,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 12);
+  assert.equal(sent.length, 11);
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
     name: 'research-discovery', limit: 7, used: 7, remaining: 0
   });
