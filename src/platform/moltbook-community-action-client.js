@@ -533,9 +533,9 @@ export function createMoltbookCommunityActionClient({
           : {};
         if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
       }
-      // Reused-reservation recovery is deliberately one thread-specific
-      // comments read per held action. Keep the larger fallback chain for
-      // fresh readbacks only, so two old reservations fit the two-read lane.
+      // Held-action recovery has already used its one canonical profile-list
+      // read above. Keep the larger fallback chain for fresh readbacks only, so
+      // two old reservations fit the two-request recovery lane.
       if (!recovery && !inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
         try {
           const publicResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
