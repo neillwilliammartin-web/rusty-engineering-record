@@ -472,7 +472,12 @@ function fitCompactWritingBrief(value, maxChars, {
   // Optional research, vocabulary and inspiration yield before the anti-repetition record.
   // Keep Rusty's distinctive vocabulary and anti-repetition fingerprints ahead of optional garnish.
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
-  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 72), summary: briefText(item.summary, 48) }));
+  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 40) }));
+  // A first discussion reply must retain one relevant current research cue;
+  // optional technique cards and vocabulary yield before RSS evidence.
+  if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
+  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
       !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
