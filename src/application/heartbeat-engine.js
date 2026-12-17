@@ -1037,6 +1037,8 @@ export async function runHeartbeat(input, ports) {
         kind: candidate.kind,
         publicReadback: result.publicReadback ?? 'unavailable',
         resolution: result.resolution ?? null,
+        // Preserve bounded, sanitised readback diagnostics without a new request.
+        publicReadbackEvidence: result.publicReadbackEvidence ?? null,
         publicWrites: 0,
         recoveryPoolLimit: 2,
         readbackRequestUsed: result.readbackRequestUsed === true
