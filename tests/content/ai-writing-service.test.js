@@ -793,7 +793,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
     context: 'A kettle boils water; a calendar schedules meetings.',
     sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
   });
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, true, JSON.stringify({ diagnostics: result.draftDiagnostics, firstAttempt: result.firstAttemptDiagnostics, text: result.text }));
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
@@ -1900,7 +1900,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /visible thread-specific checker-recognised turn/i);
   assert.match(prompt, /as-if\/as-though, formal complaint, on strike/i);
-  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
+  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across originality, specificity, personality, reader value and wit\/edge; every category at least one/i);
   assert.match(prompt, /one 8–18-word sentence/i);
