@@ -465,7 +465,8 @@ test('actual Worker runtime protects all seven Profile B discovery reads from op
     headers: { 'content-type': 'application/json' }
   });
   const fetchImpl = async (input, init = {}) => {
-    const url = new URL(typeof input === 'string' ? input : input.url);
+    const rawUrl = typeof input === 'string' || input instanceof URL ? input : input.url;
+    const url = new URL(rawUrl);
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const method = String(init.method ?? 'GET').toUpperCase();
     requests.push({
@@ -476,7 +477,7 @@ test('actual Worker runtime protects all seven Profile B discovery reads from op
       filter: url.searchParams.get('filter'),
       query: url.searchParams.get('q')
     });
-    if (url.hostname !== 'www.moltbook.com') {
+    if (!['www.moltbook.com', 'moltbook.com'].includes(url.hostname)) {
       throw new Error('RSS should be deferred when the five optional requests are exhausted');
     }
     if (path === '/posts' && url.searchParams.has('submolt')) return jsonResponse({ posts: [] });
