@@ -26,8 +26,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const poolUsage = [];
   const notificationCursors = [];
   const notificationPageSamples = [];
-  const checkpointAttempts = [];
-  const checkpointErrors = [];
   const notificationSyncSummaries = [];
   const commentPageCursors = [];
   const readbackIds = [];
@@ -154,18 +152,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_DEFAULT_SUBMOLT: 'general'
     }, { clock, fetchImpl });
     runtime.ports.platform = platform;
-    const originalCheckpoint = runtime.repository.setNotificationContinuationCheckpoint?.bind(runtime.repository);
-    if (originalCheckpoint) {
-      runtime.repository.setNotificationContinuationCheckpoint = async value => {
-        checkpointAttempts.push(value);
-        try {
-          return await originalCheckpoint(value);
-        } catch (error) {
-          checkpointErrors.push({ value, message: error?.message ?? String(error), name: error?.name ?? null });
-          throw error;
-        }
-      };
-    }
     const notificationSync = runtime.ports.notifications.sync.bind(runtime.ports.notifications);
     runtime.ports.notifications = {
       ...runtime.ports.notifications,
@@ -414,8 +400,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       JSON.stringify({
         notificationCursors,
         notificationPageSamples: notificationPageSamples.slice(0, 4),
-        checkpointAttempts: checkpointAttempts.slice(-8),
-        checkpointErrors: checkpointErrors.slice(-8),
         notificationSyncSummaries: notificationSyncSummaries.slice(-12),
         commentPageCursors,
         savedPageCursor: await finalRuntime.repository.getNotificationPageCursor(),
