@@ -1,9 +1,13 @@
 name: Rusty controlled production release
-# Production deployment is manual-only. Isolated runtime validation never promotes production.
-# Owner must dispatch this workflow with the exact release SHA and matching DEPLOY-<SHA> confirmation.
+# Production release is automatic only for a push to the dedicated release branch by the authorised owner.
+# Manual dispatch remains available and requires the exact DEPLOY-<SHA> confirmation.
+# Isolated runtime validation is mandatory and never promotes production by itself.
 # The exact candidate must already have a successful isolated runtime deployment and source-CI artifact.
 
 on:
+  push:
+    branches:
+      - rusty-production-release-20261211
   workflow_dispatch:
     inputs:
       release_sha:
@@ -26,7 +30,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -46,9 +50,15 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] || { echo "::error::Production release is manual-dispatch only."; exit 1; }
-          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Production release was not dispatched by the authorised repository owner."; exit 1; }
+          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Production release was not triggered by the authorised repository owner."; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Production release must originate from the dedicated release branch."; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            echo "Authorised owner push to the dedicated release branch is the release instruction."
+          else
+            echo "::error::Unsupported production release event."; exit 1
+          fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
@@ -67,14 +77,24 @@ jobs:
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
-          matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
-          [[ -n "$matching" ]] || {
-            echo "::error::No isolated runtime deployment exists for exact candidate $CANDIDATE_COMMIT."
-            exit 1
-          }
-          isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
-          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch,jobs)"
+          isolated_run_id=""
+          isolated_run=""
+          for attempt in $(seq 1 90); do
+            runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+            if [[ -n "$matching" ]]; then
+              isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
+              isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch,jobs)"
+              status="$(jq -r '.status' <<< "$isolated_run")"
+              conclusion="$(jq -r '.conclusion // ""' <<< "$isolated_run")"
+              if [[ "$status" == "completed" ]]; then
+                [[ "$conclusion" == "success" ]] || { echo "::error::Isolated validation failed for exact candidate."; exit 1; }
+                break
+              fi
+            fi
+            sleep 10
+          done
+          [[ -n "$isolated_run" ]] || { echo "::error::No isolated runtime deployment appeared for exact candidate."; exit 1; }
           jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
             .status == "completed" and
             .conclusion == "success" and
