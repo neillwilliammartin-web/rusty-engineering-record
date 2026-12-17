@@ -787,6 +787,36 @@ test('public comment reads use the fallback host only without authentication', a
 });
 
 
+test('public profile comment reads never send bearer authentication to either approved host', async () => {
+  const calls = [];
+  const client = createMoltbookReadClient({
+    apiKey: 'must-not-be-sent-to-profile-read',
+    connectionRetries: 1,
+    retryDelayMs: 0,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      if (calls.length <= 3) {
+        const error = new TypeError('fetch failed');
+        error.cause = { code: 'ECONNRESET', message: 'connection reset by peer' };
+        throw error;
+      }
+      return response({ success: true, data: { comments: [{ id: 'public-profile-comment' }] } });
+    }
+  });
+
+  const result = await client.getPublicAgentComments('Rusty', { limit: 100 });
+  assert.equal(result.data.comments[0].id, 'public-profile-comment');
+  assert.deepEqual(calls.map(call => call.url.origin), [
+    'https://www.moltbook.com',
+    'https://www.moltbook.com',
+    'https://moltbook.com',
+    'https://moltbook.com'
+  ]);
+  assert.ok(calls.every(call => call.options.headers.Authorization === undefined));
+  assert.ok(calls.every(call => call.options.method === 'GET'));
+  assert.ok(calls.every(call => call.url.pathname === '/api/v1/agents/Rusty/comments'));
+});
+
 test('Worker subrequest exhaustion is not retried or sent to the bare host', async () => {
   let calls = 0;
   const client = createMoltbookReadClient({

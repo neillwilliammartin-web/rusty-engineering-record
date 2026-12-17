@@ -45,11 +45,11 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v2-initial-comment-2026-12-16';
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v3-initial-comment-2026-12-17';
 
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was too short; write at least four complete words.',
-  'too-many-words': 'The previous draft exceeded 25 words; keep it to one complete sentence of no more than 25 words.',
+  'too-many-words': 'The previous draft exceeded 18 words; rewrite it as one concise 12–16-word sentence, never more than 18 words.',
   'line-break': 'The previous draft contained a line break; write a single clean paragraph.',
   'missing-terminal-punctuation': 'The previous draft lacked terminal punctuation; finish the sentence properly.',
   'trailing-ellipsis': 'The previous draft ended with an ellipsis; finish the thought instead.',

@@ -1028,15 +1028,6 @@ export function createMoltbookHeartbeatPlatform({
         publicReadbackError = error;
       }
     }
-    if (!rows) {
-      return {
-        available: false, visible: false, verificationStatus: 'unknown',
-        evidence: 'comment-list-shape-unavailable', readbackSource,
-        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
-      };
-    }
-
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
@@ -1057,7 +1048,7 @@ export function createMoltbookHeartbeatPlatform({
         authorMatches(item) &&
         matchesTimestamp(item, timestampReference);
     });
-    let matches = matchesFor(rows);
+    let matches = rows ? matchesFor(rows) : [];
     if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
         typeof readbackClient.getPublicPostComments === 'function') {
       try {
@@ -1073,6 +1064,70 @@ export function createMoltbookHeartbeatPlatform({
       }
     }
 
+    // Some public profile tabs expose the same comments when the per-thread
+    // endpoint is unavailable. Verify profile identity through the canonical
+    // authenticated profile route when available (it never falls back to the bare
+    // host), then read the author-filtered comments list without authentication.
+    // The comment must still match the exact thread, parent, text, timestamp and
+    // comment ID where one is already known.
+    let publicProfileIdentityMismatch = false;
+    const profileIdentityReader = typeof readbackClient.getAgentProfile === 'function'
+      ? readbackClient.getAgentProfile
+      : readbackClient.getPublicAgentProfile;
+    if (matches.length === 0 && typeof profileIdentityReader === 'function' &&
+        typeof readbackClient.getPublicAgentComments === 'function') {
+      try {
+        const profileResponse = await profileIdentityReader(expectedAgent);
+        const profileRoot = rootData(profileResponse);
+        const profileAgent = object(profileRoot?.agent) ?? object(profileRoot?.profile) ?? profileRoot;
+        const profileName = typeof profileAgent?.name === 'string' ? profileAgent.name : null;
+        const profileId = idOf(profileAgent) ?? profileAgent?.agent_id ?? null;
+        const identityMatches = profileName === expectedAgent &&
+          (!expectedAgentId || (profileId !== null && String(profileId) === expectedAgentId));
+        if (!identityMatches) {
+          publicProfileIdentityMismatch = true;
+        } else {
+          const profileCommentsResponse = await readbackClient.getPublicAgentComments(expectedAgent, { limit: 100 });
+          const profileRows = rowsOf(profileCommentsResponse, 'comments');
+          if (profileRows) {
+            rows = profileRows;
+            readbackSource = 'public-agent-comments-fallback';
+            matches = flattenComments(profileRows).filter(item => {
+              const itemId = idOf(item);
+              const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
+              const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
+              const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
+              const authorId = author?.id ?? item?.author_id ?? item?.agent_id ?? null;
+              const authorLabel = authorName(item);
+              const hasAuthorEvidence = Boolean(authorId || authorLabel);
+              const authorConfirmed = expectedAgentId
+                ? Boolean(authorId && String(authorId) === expectedAgentId)
+                : authorLabel === expectedAgent;
+              return Boolean(itemId) &&
+                (!expectedCommentId || String(itemId) === String(expectedCommentId)) &&
+                String(itemPostId ?? '') === String(expectedPostId) &&
+                (expectedParent ? String(itemParent ?? '') === String(expectedParent) : !itemParent) &&
+                contentOf(item) === expectedText &&
+                (!hasAuthorEvidence || authorConfirmed) &&
+                matchesTimestamp(item, timestampReference);
+            });
+          }
+        }
+      } catch (error) {
+        publicReadbackError = error;
+      }
+    }
+
+    if (!rows) {
+      return {
+        available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'comment-list-shape-unavailable', readbackSource,
+        ...(publicProfileIdentityMismatch ? { publicProfileIdentityMismatch: true } : {}),
+        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
+        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+      };
+    }
+
     if (matches.length !== 1) {
       return {
         available: true,
@@ -1081,6 +1136,7 @@ export function createMoltbookHeartbeatPlatform({
         evidence: matches.length > 1 ? 'more-than-one-matching-comment' :
           (rows.length >= 100 ? 'comment-page-may-be-incomplete' : 'comment-not-found-in-correct-public-thread'),
         readbackSource,
+        ...(publicProfileIdentityMismatch ? { publicProfileIdentityMismatch: true } : {}),
         ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
         ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
       };
@@ -1098,8 +1154,9 @@ export function createMoltbookHeartbeatPlatform({
       verified,
       remoteId: String(remoteId),
       verificationStatus,
-      threadListed: true,
+      threadListed: readbackSource !== 'public-agent-comments-fallback',
       readbackSource,
+      ...(publicProfileIdentityMismatch ? { publicProfileIdentityMismatch: true } : {}),
       evidence: challengeNotRequired ? 'public-post-comment-and-no-challenge-required-confirmed'
         : (verified ? 'public-post-comment-and-verification-confirmed'
           : 'public-comment-visible-but-verification-not-confirmed'),

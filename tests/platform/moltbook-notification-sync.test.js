@@ -2678,6 +2678,50 @@ test('failed inbox-page cursor persistence retains the post-scan cursor for safe
 });
 
 
+test('notification page cursor advances only after every post on the saved page is scanned', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-before');
+  const pageReadCursors = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 1,
+    clock: { now: () => '2026-12-17T08:00:00.000Z' },
+    readClient: {
+      async getNotifications({ cursor }) {
+        pageReadCursors.push(cursor);
+        return {
+          notifications: [
+            { id: 'page-one-notification', post_id: 'post-page-one' },
+            { id: 'page-two-notification', post_id: 'post-page-two' }
+          ],
+          has_more: true,
+          next_cursor: 'saved-page-after'
+        };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { return { comments: [], has_more: false }; }
+    },
+    async draftReply() { throw new Error('no reply is expected for notifications without comment IDs'); }
+  });
+
+  const first = await sync.sync();
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.postsRemainingInPage, true);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-before',
+    'do not move the API page cursor while posts remain on the saved page');
+  assert.equal(await repository.getNotificationScanCursor(), 'post-page-one');
+
+  const second = await sync.sync();
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.postsRemainingInPage, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-after',
+    'advance to the next API page only after the current page is complete');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.deepEqual(pageReadCursors, ['saved-page-before', 'saved-page-before'],
+    'both bounded wakes must continue from the same saved API page');
+});
+
 test('exhausted notification request lane defers comment GET before sending it and retains retry state', async () => {
   const repository = makeRepository();
   let commentReads = 0;

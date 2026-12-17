@@ -42,7 +42,10 @@ export function countMoltbookCommentWords(value) {
   return (String(value ?? '').match(WORD_PATTERN) ?? []).length;
 }
 
-export function inspectMoltbookCommentDraft(value) {
+export function inspectMoltbookCommentDraft(value, { maxWords = 25 } = {}) {
+  if (!Number.isInteger(maxWords) || maxWords < 4 || maxWords > 100) {
+    throw new TypeError('maxWords must be an integer from 4 to 100');
+  }
   const text = String(value ?? '').trim();
   const wordCount = countMoltbookCommentWords(text);
   const hasLineBreak = /[\r\n]/u.test(text);
@@ -55,7 +58,7 @@ export function inspectMoltbookCommentDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 25) reasons.push('too-many-words');
+  if (wordCount > maxWords) reasons.push('too-many-words');
   if (hasLineBreak) reasons.push('line-break');
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');

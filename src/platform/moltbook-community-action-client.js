@@ -476,31 +476,49 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // One thread-specific comments read is the authoritative recovery
-        // check for this reservation. Absence remains uncertain and never
-        // permits a resend; the two-request lane can therefore check two jobs.
-        if (typeof activeReadClient.getPostComments !== 'function') {
+        // One read per held reservation keeps the recovery lane bounded. Use
+        // the agent-profile comments list on its canonical authenticated host;
+        // a positive exact match proves public-profile visibility, while absence
+        // remains uncertain and never permits a resend. Fall back to one thread
+        // read only for older read clients.
+        if (ownName && typeof activeReadClient.getAgentComments === 'function') {
+          try {
+            const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
+            rows = commentRows(profileCommentsResponse);
+            if (rows) {
+              inspected = inspectCommentRows(rows, {
+                expectedCommentId, content, postId, parentId: expectedParentId,
+                ownId, ownName, submittedAt, profileFeed: true
+              });
+              readbackSource = 'agent-profile-comments';
+            }
+          } catch (error) {
+            if (isHardReadbackBudgetExhaustion(error)) throw error;
+            profileReadbackError = error;
+          }
+        } else if (typeof activeReadClient.getPostComments === 'function') {
+          try {
+            commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
+            rows = commentRows(commentsResponse);
+            inspected = rows
+              ? inspectCommentRows(rows, {
+                  expectedCommentId, content, postId, parentId: expectedParentId,
+                  ownId, ownName, submittedAt
+                })
+              : {};
+            if (inspected.match) {
+              threadReadbackSource = 'authenticated-thread-comments';
+              readbackSource = threadReadbackSource;
+            }
+          } catch (error) {
+            if (isHardReadbackBudgetExhaustion(error)) throw error;
+            threadReadbackError = error;
+          }
+        } else {
           return {
             available: false, authoritative: false, visible: false,
             evidence: 'recovery-thread-comments-capability-unavailable'
           };
-        }
-        try {
-          commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
-          rows = commentRows(commentsResponse);
-          inspected = rows
-            ? inspectCommentRows(rows, {
-                expectedCommentId, content, postId, parentId: expectedParentId,
-                ownId, ownName, submittedAt
-              })
-            : {};
-          if (inspected.match) {
-            threadReadbackSource = 'authenticated-thread-comments';
-            readbackSource = threadReadbackSource;
-          }
-        } catch (error) {
-          if (isHardReadbackBudgetExhaustion(error)) throw error;
-          threadReadbackError = error;
         }
       } else {
         try {
@@ -515,9 +533,9 @@ export function createMoltbookCommunityActionClient({
           : {};
         if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
       }
-      // Reused-reservation recovery is deliberately one thread-specific
-      // comments read per held action. Keep the larger fallback chain for
-      // fresh readbacks only, so two old reservations fit the two-read lane.
+      // Held-action recovery has already used its one canonical profile-list
+      // read above. Keep the larger fallback chain for fresh readbacks only, so
+      // two old reservations fit the two-request recovery lane.
       if (!recovery && !inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
         try {
           const publicResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
@@ -583,13 +601,14 @@ export function createMoltbookCommunityActionClient({
         }
       }
 
-      // The documented public agent profile response includes recentComments.
-      // Use it as positive evidence only; an absent comment remains uncertain.
+      // The dedicated public agent-comments endpoint is the final API fallback.
+      // It is unauthenticated and author-filtered; only a positive exact match
+      // confirms visibility. An absent comment remains uncertain.
       if (!recovery && !inspected.match && !inspected.mismatch && ownName &&
-          typeof activeReadClient.getPublicAgentProfile === 'function') {
+          typeof activeReadClient.getPublicAgentComments === 'function') {
         try {
-          const publicProfileResponse = await activeReadClient.getPublicAgentProfile(ownName);
-          const publicProfileRows = commentRows(publicProfileResponse);
+          const publicProfileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
+          const publicProfileRows = commentRows(publicProfileCommentsResponse);
           if (publicProfileRows) {
             const publicProfileInspection = inspectCommentRows(publicProfileRows, {
               expectedCommentId, content, postId, parentId: expectedParentId,

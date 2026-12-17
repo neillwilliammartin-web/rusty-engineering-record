@@ -873,7 +873,7 @@ test('public post-page readback refuses to attribute another agent\'s matching t
   assert.equal(result.available, false); assert.equal(result.visible, false);
 });
 
-test('comment readback uses documented public profile recentComments when thread and authenticated reads fail', async () => {
+test('comment readback uses the unauthenticated public agent-comments list when other reads fail', async () => {
   let publicProfileCalls = 0;
   const client = createMoltbookCommunityActionClient({
     apiKey: 'key',
@@ -890,17 +890,20 @@ test('comment readback uses documented public profile recentComments when thread
           code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/Rusty/comments'
         });
       },
-      async getPublicAgentProfile(name) {
+      async getPublicPostPage() {
+        throw Object.assign(new Error('public post page unavailable'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicAgentComments(name, options) {
         publicProfileCalls += 1;
         assert.equal(name, 'Rusty');
-        return { success: true, recentComments: [{
+        assert.equal(options.limit, 100);
+        return { success: true, data: { comments: [{
           id: 'c-public-profile',
           content: 'A useful contribution.',
-          post: { id: 'post_123' },
+          post_id: 'post_123',
           created_at: '2026-12-07T12:00:03.000Z',
           verification_status: 'pending'
-          // The public profile recentComments list is scoped to Rusty's profile.
-        }] };
+        }] } };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -949,8 +952,10 @@ test('reused action readback uses its separate recovery lane and preserves immed
       }
     }),
     recoveryReadClient: readClient({
-      async getPostComments() {
+      async getAgentComments(name, options) {
         recoveryReads += 1;
+        assert.equal(name, 'Rusty');
+        assert.equal(options.limit, 100);
         return { comments: [comment] };
       }
     }),
@@ -967,13 +972,20 @@ test('reused action readback uses its separate recovery lane and preserves immed
 
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
+  assert.equal(result.readbackSource, 'agent-profile-comments');
   assert.equal(recoveryReads, 1);
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses one authoritative thread read per held action', async () => {
+test('reused-reservation recovery uses one canonical profile-comments read and absence remains uncertain', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
+    async getAgentComments(name, options) {
+      calls.push('agent-profile-comments');
+      assert.equal(name, 'Rusty');
+      assert.equal(options.limit, 100);
+      return { comments: [] };
+    },
     async getPostComments() {
       calls.push('thread');
       return { comments: [{
@@ -984,7 +996,6 @@ test('reused-reservation recovery uses one authoritative thread read per held ac
         author: { id: 'rusty-id', name: 'Rusty' }
       }] };
     },
-    async getAgentComments() { calls.push('profile'); return { comments: [] }; },
     async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
@@ -1007,10 +1018,13 @@ test('reused-reservation recovery uses one authoritative thread read per held ac
     verificationStatus: 'not-required',
     verified: true
   }, { recovery: true });
-  assert.equal(result.available, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'authenticated-thread-comments');
-  assert.deepEqual(calls, ['thread'], 'two recovery requests can check two separate held reservations');
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.deepEqual(calls, ['agent-profile-comments'],
+    'one profile-list read is used per held action and a missing row never authorises a resend');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
