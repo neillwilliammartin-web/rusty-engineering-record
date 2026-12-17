@@ -1404,7 +1404,37 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 openingKey: briefText(item?.openingKey, 24)
               }))
             }
-        : {
+        : compactScheduledPostPrompt
+          ? {
+              kind: 'post',
+              instruction: briefText(compactBriefSource.instruction, 1_200),
+              voice: Array.isArray(compactBriefSource.voice)
+                ? compactBriefSource.voice.slice(0, 2).map(value => briefText(value, 120)) : [],
+              rules: briefStrings(compactBriefSource.rules, 4, 120),
+              writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 4, 260),
+              successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 2, 120)
+                .map(item => ({ ...item, text: briefText(item.text, 120),
+                  instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.' })),
+              inspiration: inspirationItems.slice(0, 2).map(item => compactItem(item)),
+              research: researchItems.slice(0, 2).map(item => compactItem(item)),
+              cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary)
+                ? compactBriefSource.cockneyVocabulary.slice(0, 2).map(item => compactItem(item)) : [],
+              recentHistory: Array.isArray(compactBriefSource.recentHistory)
+                ? selectRecentWritingHistory(compactBriefSource.recentHistory, 10).map(item => ({
+                    text: briefText(item?.text, 100),
+                    category: briefText(item?.category ?? item?.topicKey, 24),
+                    premise: briefText(item?.premise, 56),
+                    angle: briefText(item?.angle, 48),
+                    angleKey: briefText(item?.angleKey, 24),
+                    jokeMechanism: briefText(item?.jokeMechanism, 24),
+                    openingPattern: briefText(item?.openingPattern, 32),
+                    structureKey: briefText(item?.structureKey ?? item?.structure, 20),
+                    openingKey: briefText(item?.openingKey, 20),
+                    topics: briefStrings(item?.topics, 3, 18),
+                    vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
+                  })) : []
+            }
+          : {
             instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
             voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, briefLimit <= 1500 ? 1 : 2).map(value => String(value).slice(0, briefLimit <= 1500 ? 60 : 90)) : [],
             rules: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.rules) ? compactBriefSource.rules.slice(0, 3).map(value => String(value).slice(0, 100)) : [],
@@ -1502,11 +1532,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Keep editorial lessons and the newest creative fingerprints intact.
       // The approved source card is carried in the user message, so do not
       // duplicate its full JSON inside the system brief.
-      const roomyScheduledPostPrompt = inputLimit > 5_000;
+      const roomyScheduledPostPrompt = inputLimit > 2_000;
       compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 2_400 : 1_000, {
-        instructionLimit: 500, feedbackLimit: 220, feedbackItems: 4,
+        instructionLimit: roomyScheduledPostPrompt ? 1_200 : 500,
+        feedbackLimit: roomyScheduledPostPrompt ? 260 : 220,
+        feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true,
-        compactHistory: !roomyScheduledPostPrompt
+        compactHistory: !roomyScheduledPostPrompt,
+        compactScheduledPostPrompt: true
       });
     }
     const standardSystemPrompt = kind === 'recommendation'
