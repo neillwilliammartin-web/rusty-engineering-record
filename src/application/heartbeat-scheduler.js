@@ -371,10 +371,15 @@ export async function runScheduledHeartbeatStep({
       .replace(/(?:Bearer|token|api[_ -]?key|password|secret|authorization)\s*[:=]?\s*[^\s,;]+/giu, '[hidden]')
       .replace(/https?:\/\/[^\s]+/giu, '[link hidden]')
       .slice(0, 240);
+    const classifiedSourceCode = /D1_ERROR/iu.test(safeReason)
+      ? 'D1_ERROR'
+      : typeof error?.code === 'string' || typeof error?.code === 'number'
+        ? String(error.code).slice(0, 100)
+        : null;
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
       reason: safeReason,
-      ...(typeof error?.code === 'string' ? { sourceErrorCode: error.code.slice(0, 100) } : {}),
+      ...(classifiedSourceCode ? { sourceErrorCode: classifiedSourceCode } : {}),
       task: 'heartbeat step',
       resolutionStatus: 'open'
     });
