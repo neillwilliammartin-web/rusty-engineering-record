@@ -780,7 +780,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('8–18 words')));
   assert.match(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and add one vivid, concrete detail/u);
+  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and include at least two distinctive words or details from its premise or seed/u);
   assert.match(writingInput.writingBrief.instruction, /premise-specific comic turn/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
@@ -3314,6 +3314,7 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(draftCalls, 1, 'only one recovered post is drafted in this heartbeat');
   assert.equal(writingInput.repairAttempt, 0, 'next-day recovery starts with a fresh first draft');
+  assert.equal(result.job.priority, 2, 'previous-day recovery is below today’s due original posts in the work queue');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');

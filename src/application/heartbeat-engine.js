@@ -661,6 +661,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     });
     const recovered = createJob({
       ...transitioned,
+      // Previous-day catch-up must never outrank a due post for today. It is
+      // still recoverable within 24 hours, but shares the normal discussion
+      // work tier so it cannot consume the two post-priority worker steps first.
+      priority: nextDayRecovery ? 2 : candidate.priority,
       payload: {
         ...payload,
         postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
@@ -1500,7 +1504,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise and add one vivid, concrete detail. Give the reader a clear point, useful distinction or definite stance; then land a premise-specific comic turn or sharp opinion in the final clause. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
+        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise and include at least two distinctive words or details from its premise or seed. State a definite point in Rusty’s dry, irreverent British voice. Make the reader value explicit through a consequence, trade-off, reason or practical test. The final clause must land a fresh, premise-specific comic turn: a grounded reversal, mock authority, personification, absurd comparison or dry understatement. The independent acceptance gate checks personality, reader value, wit, specificity, premise alignment and exact sentence format; silently rewrite until every check is satisfied, then return only the final sentence. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
