@@ -1285,7 +1285,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
-  // optional pool can cover the overview plus two bounded profile checks.
+  // optional pool can cover the overview plus one bounded profile check.
   const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
