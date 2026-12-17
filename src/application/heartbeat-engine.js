@@ -997,7 +997,7 @@ export async function runHeartbeat(input, ports) {
   let threadRecoveryChecksRemaining = 2;
   let lastThreadReadbackRecoveryResult = null;
   const runReservedThreadReadbackLane = async () => {
-    if (threadRecoveryChecksRemaining <= 0 ||
+    if (threadRecoveryChecksRemaining <= 0 || heartbeatDeadlineReached(input, ports) ||
         typeof ports.communityActions?.readback !== 'function') return 0;
     const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
       candidate.kind === 'thread-participation' &&
