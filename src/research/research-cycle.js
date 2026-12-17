@@ -1219,15 +1219,106 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      // Rotate the starting feed on each profile wake. If only one optional
-      // request remains, later feeds still get a turn instead of being starved.
+      const feedDeferralMigrationKey = 'feed-deferral-migration:' + workProfile;
+      const feedDeferralMigrationDone = await repository.getSchedule(feedDeferralMigrationKey);
+      if (!feedDeferralMigrationDone) {
+        // Migrate old budget deferrals from diagnostics once, so a deferred
+        // feed survives the move from the rotating cursor to this durable queue.
+        const [priorDiagnostics, priorFeedScans] = await Promise.all([
+          repository.listResearchRecords({ kind: 'research-cycle-diagnostics', limit: 100 }),
+          repository.listResearchRecords({ kind: 'feed-scan-result', limit: 200 })
+        ]);
+        const latestScanAtByFeed = new Map();
+        for (const record of priorFeedScans) {
+          const feedId = record.subjectId ?? record.feedId ?? record.evidence?.feedId;
+          const checkedAt = Date.parse(record.checkedAt ?? record.createdAt ?? '');
+          if (feedId && Number.isFinite(checkedAt)) {
+            latestScanAtByFeed.set(feedId, Math.max(latestScanAtByFeed.get(feedId) ?? 0, checkedAt));
+          }
+        }
+        for (const diagnostic of priorDiagnostics) {
+          if (diagnostic.subjectId !== workProfile) continue;
+          for (const scan of diagnostic.evidence?.feedScans ?? []) {
+            if (scan?.status !== 'deferred' || scan.errorCode !== 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') continue;
+            const feed = profileFeeds.find(candidate => candidate.id === scan.feedId);
+            const deferredAt = Date.parse(diagnostic.createdAt ?? '');
+            if (!feed || !Number.isFinite(deferredAt) || deferredAt > Date.parse(observedAt) ||
+                (latestScanAtByFeed.get(feed.id) ?? 0) > deferredAt) continue;
+            await repository.saveResearchRecord({
+              id: 'feed-scan-deferred:' + workProfile + ':' + feed.id,
+              kind: 'feed-scan-deferred',
+              lane: feed.lane,
+              subjectId: feed.id,
+              title: feed.name ?? feed.id,
+              status: 'deferred',
+              reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+              createdAt: diagnostic.createdAt,
+              deferredAt: diagnostic.createdAt,
+              nextAttemptAt: new Date(deferredAt + 15 * 60_000).toISOString(),
+              updatedAt: observedAt
+            });
+          }
+        }
+        await repository.setSchedule(feedDeferralMigrationKey, observedAt);
+      }
+      const savedFeedDeferrals = await repository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 100 });
+      const deferredFeedRecords = savedFeedDeferrals
+        .filter(record => record.status === 'deferred' &&
+          profileFeeds.some(feed => feed.id === record.subjectId) &&
+          (!record.nextAttemptAt || Date.parse(record.nextAttemptAt) <= Date.parse(observedAt)))
+        .sort((left, right) => Date.parse(left.deferredAt ?? left.createdAt ?? '') -
+          Date.parse(right.deferredAt ?? right.createdAt ?? ''));
+      const deferredFeedIds = new Set(deferredFeedRecords.map(record => record.subjectId));
+      const saveDeferredFeed = async feed => repository.saveResearchRecord({
+        id: 'feed-scan-deferred:' + workProfile + ':' + feed.id,
+        kind: 'feed-scan-deferred',
+        lane: feed.lane,
+        subjectId: feed.id,
+        title: feed.name ?? feed.id,
+        status: 'deferred',
+        reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+        createdAt: observedAt,
+        deferredAt: observedAt,
+        nextAttemptAt: new Date(Date.parse(observedAt) + 15 * 60_000).toISOString(),
+        updatedAt: observedAt
+      });
+      const clearDeferredFeed = async feed => {
+        if (!deferredFeedIds.has(feed.id)) return;
+        const previousDeferral = deferredFeedRecords.find(record => record.subjectId === feed.id);
+        await repository.saveResearchRecord({
+          id: 'feed-scan-deferred:' + workProfile + ':' + feed.id,
+          kind: 'feed-scan-deferred',
+          lane: feed.lane,
+          subjectId: feed.id,
+          title: feed.name ?? feed.id,
+          status: 'cleared',
+          reason: 'retry-completed',
+          createdAt: previousDeferral?.createdAt ?? observedAt,
+          deferredAt: previousDeferral?.deferredAt ?? null,
+          clearedAt: observedAt,
+          updatedAt: observedAt
+        });
+      };
+      // Deferred feeds take priority over the hourly rotation and survive
+      // Worker restarts until a later natural profile wake reads them.
       const feedWindow = Math.floor(Date.parse(observedAt) / (60 * 60_000));
       const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
-      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      const rotatedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      const deferredFeeds = deferredFeedRecords
+        .map(record => profileFeeds.find(feed => feed.id === record.subjectId))
+        .filter(Boolean);
+      const orderedProfileFeeds = [...deferredFeeds, ...rotatedProfileFeeds.filter(feed => !deferredFeedIds.has(feed.id))];
       for (const feed of orderedProfileFeeds.slice(0, 30)) {
         const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
           feedBudgetExhausted = true;
+          summary.warnings.push('feed-' + feed.id + ':deferred-worker-subrequest-budget');
+          summary.feedScans.push({
+            feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred',
+            errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+            retriedDeferred: deferredFeedIds.has(feed.id)
+          });
+          await saveDeferredFeed(feed);
           break;
         }
         try {
@@ -1248,7 +1339,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary: `${items.length} fresh item(s) found`,
             evidence: { feedId: feed.id, itemCount: items.length, newestPublishedAt }
           });
-          summary.feedScans.push({ feedId: feed.id, lane, itemCount: items.length, status: 'checked' });
+          summary.feedScans.push({
+            feedId: feed.id, lane, itemCount: items.length, status: 'checked',
+            retriedDeferred: deferredFeedIds.has(feed.id)
+          });
+          await clearDeferredFeed(feed);
           for (const item of items) {
             const task = createResearchTask({ id: `rss:${feed.id}:${item.id}`, lane, title: item.title, sourceUrl: item.url, createdAt: observedAt, summary: item.summary });
             const sourceRecord = { ...task, kind: 'rss-item', sourceItemId: item.id, feedId: feed.id, feedName: feed.name ?? feed.id, authority: feed.authority ?? null, publishedAt: item.publishedAt, trust: 'untrusted-source-content' };
@@ -1284,7 +1379,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             feedBudgetExhausted = true;
             summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
-            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
+            summary.feedScans.push({
+              feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred',
+              errorCode: error.code, retriedDeferred: deferredFeedIds.has(feed.id)
+            });
+            await saveDeferredFeed(feed);
             break;
           }
           const errorCode = error?.code ?? error?.name ?? 'Error';
