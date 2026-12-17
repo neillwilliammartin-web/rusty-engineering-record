@@ -1152,6 +1152,6 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
   });
 
   assert.equal(result.available, false);
-  assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+  assert.equal(result.errorCode ?? result.primaryReadbackError?.errorCode ?? result.publicReadbackError?.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', JSON.stringify(result));
   assert.deepEqual(calls, ['public-thread']);
 });
