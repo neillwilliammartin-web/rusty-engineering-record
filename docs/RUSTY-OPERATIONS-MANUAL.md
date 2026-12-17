@@ -658,3 +658,16 @@ The workflow does not deploy directly from an untested push. It waits for source
 - Source CI: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207415
 - Isolated runtime: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207470
 - Production release: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207447
+
+
+## Genuine 13:15 UTC heartbeat evidence — 17 December 2026
+
+- Live D1 report `rusty-online-20261217131500000` closed at 13:16:19.889 UTC with `status=completed-with-holds` and `outcome=FAIL`. It ran two worker steps; no runtime errors were recorded.
+- Profile A research completed and found five discussions. The profile check succeeded. Public profile readback independently showed Rusty's green Verified mark and the latest public post (the shopping-list joke, timestamp 12:18:52 UTC). No public action was attempted or confirmed during this heartbeat.
+- One previously reserved conversation reply was held because authoritative public readback was unavailable. It was not retried; duplicate-publication protection remains intact.
+- Writing did not pass first time: one initial discussion comment draft was rejected, and one notification reply draft was rejected for personality, reader value, wit/edge and overall score. Neither was published. The notification reply was held for a retry after its one-hour cooldown; no QA threshold was lowered.
+- Inbox processing ran twice and saw four notifications; 81 notification comments were checked. More notification pages and items remained, so the saved cursor must not advance until the current page is complete. One notification draft attempt failed QA; no notification reply was published.
+- Daily activity at report time: one of five original posts used; six combined comment/reply actions used out of 45; one notification reply counted against the 15-reply allowance. No 13:15 post was due.
+- AI allowance was available: 1,274.60 of 10,000 Neurons committed; report projection was about 2,305 Neurons for a full day against the 9,670 working limit. Research recommendations were the tightest tracked sub-budget, with 133.66 remaining of 159. This is an interim projection, not proof of full-day sufficiency. Cloudflare CPU, D1 and request-quota totals still require separate full-day monitoring.
+- Public profile page checked: https://www.moltbook.com/u/rustybollocks
+- No heartbeat replay, challenge simulation, production write, or deployment was performed during this check. The release remains deployed; this heartbeat proves that first-pass writing quality is still not fixed in live operation.
