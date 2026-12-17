@@ -10,8 +10,8 @@ const NOW = '2026-12-08T23:59:00.000Z';
 
 test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
   const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(gemma.workingLimit, 8_722);
-  assert.equal(gemma.safetyReserve, 1_278);
+  assert.equal(gemma.workingLimit, 8_802);
+  assert.equal(gemma.safetyReserve, 1_198);
 
   assert.throws(
     () => calculateAiDailyBudget('@cf/openai/gpt-oss-20b'),
@@ -212,8 +212,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 9_670, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 330, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 9_750, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 250, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -228,7 +228,7 @@ const variedComments = [
   const communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', NOW);
   const communityChildNames = ['aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments'];
   const communityChildUsage = communityChildNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_506);
+  assert.equal(communityWritingBudget.dailyLimit, 3_586);
   assert.equal(communityWritingBudget.used, communityChildUsage);
   assert.ok(communityWritingBudget.used <= communityWritingBudget.dailyLimit);
   assert.equal(communityBudget.dailyLimit, null, 'ordinary community comments share the pooled allowance');
@@ -336,7 +336,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9670);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 330);
+  assert.equal(report.protectedReserve, 250);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -344,7 +344,7 @@ test('community work cannot consume the protected notification reserve and each 
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_506);
+  assert.equal(communityWritingBudget.dailyLimit, 3_586);
   assert.ok(communityWritingBudget.used > 0);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal(notificationBudget.used, 0);
