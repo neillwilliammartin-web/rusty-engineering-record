@@ -1408,7 +1408,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             }
         : compactDiscussionPrompt
           ? {
-              instruction: briefText(brief.instruction, 240),
+              instruction: briefText(brief.instruction, 520),
               research: researchItems.slice(0, 2).map(item => ({
                 title: briefText(item?.title, 60), summary: briefText(item?.summary, 48)
               })).filter(item => item.title || item.summary),
@@ -1522,9 +1522,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 640 : 900;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 1_200 : 1_200;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
-        instructionLimit: inputLimit <= 2_500 ? 160 : 240,
+        instructionLimit: inputLimit <= 2_500 ? 520 : 520,
         feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
