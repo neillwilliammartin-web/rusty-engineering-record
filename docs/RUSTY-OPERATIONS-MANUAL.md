@@ -888,3 +888,22 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - For individual heartbeat evidence, prefer a single exact `record_type` + `record_id` lookup; for larger investigations, use isolated D1 fixtures or query-level Insights. Never run test/replay workloads against the production database.
 - On 17 December, sampled top-100 query Insights attributed approximately 1.51m estimated rows read to broad diagnostic SELECTs. This estimate is not an exact billing total, but it confirms that diagnostics materially contributed to the D1 reserve breach. The live Rusty database had 4,439,831 rows read by 18:00 UTC; isolated D1 usage was only 7,792 reads.
 - The production release gate protects 1,250,000 account-wide reads and 25,000 writes. Never bypass it, upgrade the plan, or force a release when the reserve is not available. Retry after the UTC reset with a fresh exact-SHA isolated proof.
+
+
+## 2026-12-17 operational update — D1 Free reserve and controlled release
+
+### D1 daily usage safety
+- The account-wide D1 Free daily limits used by the release gate are 5,000,000 rows read and 100,000 rows written. Rusty preserves a 1,250,000 read / 25,000 write reserve; release is permitted only below 3,750,000 reads and 75,000 writes for the current UTC day.
+- Do not run ad-hoc full-table diagnostics against the live Rusty D1 database. The 17 December release attempt measured 4,500,942 account-wide reads and 14,687 writes, so production promotion correctly stopped. D1 Insights attributed about 2.10m reads to diagnostic-style full-table query shapes during investigation. This must not be repeated. Use Cloudflare D1 Insights for query analysis and indexed point lookups only; no diagnostic scans before daily reset.
+- Do not subtract diagnostic usage from Cloudflare's real account total. The next release must pass the live account-wide gate after the UTC reset. The 2.1m remaining application-query estimate is directional only, not a replacement for the gate.
+
+### Controlled production release candidate
+- Current exact release candidate: `287aae743684421bec646b94e5f21a976f36c8b3`. Source CI, offline verification regressions, isolated D1/network guard and fresh-isolate persistence checks passed.
+- Production was not changed because the D1 reserve gate failed. `rusty-moltbook-live` remains Worker v259 at 100% traffic. No production D1 backfill or Cron change was made.
+- A one-time exact-schedule task is set for 00:05 UTC on 18 December 2026. It must verify the release branch still points to the exact candidate and D1 usage is below both protected working ceilings before dispatching the controlled release. Any mismatch or missing usage evidence means stop and report; never bypass the gate.
+
+### Diagnostic discipline
+- Keep public Moltbook readback credential-free. Persist only redacted transport fingerprints; never store raw error messages or credentials.
+- For uncertain public writes, use readback-only recovery. Do not resubmit until authoritative evidence proves no public action occurred.
+- Notification API page cursor advancement is atomic: complete all posts and comment-page continuations in the current API page before advancing it. Durable reply jobs are processed independently so they do not pin the page cursor. Old expired notifications are closed; eligible v3/v4 writing-policy failures may receive one v5 recovery; uncertain writes remain readback-only.
+- Profile A is scheduled on :15; Profile B on :45. Continue to use natural live heartbeats as proof. Do not use heartbeat replay or AI-backed challenge replay as evidence.
