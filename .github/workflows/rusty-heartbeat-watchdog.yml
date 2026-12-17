@@ -89,7 +89,7 @@ jobs:
                 '',
                 'Last checked: ' + new Date().toISOString(),
                 '',
-                'This alert is based on Cloudflare scheduled-invocation history. A missing wake is not labelled as resource exhaustion unless Cloudflare provides evidence for that specific limit.'
+                'This alert is based on Cloudflare scheduled-invocation history. A missing wake is not treated as a used-up allowance unless Cloudflare proves that is what happened.'
               ].join('\n');
 
               if (existing) {
