@@ -1078,7 +1078,16 @@ for (const scenario of [
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
       sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
-      writingBrief: { instruction: 'Answer the actual point in one useful sentence.', recentHistory },
+      writingBrief: {
+        instruction: 'Answer the actual point in one useful sentence.',
+        recentHistory,
+        ...(scenario.purpose === 'initial-discussion-comment' ? {
+          research: [{ title: 'UNRELATED_RESEARCH_TOPIC_MARKER', summary: 'UNRELATED_RESEARCH_SUMMARY_MARKER' }],
+          inspiration: [{ kind: 'unrelated-inspiration', guidance: 'UNRELATED_INSPIRATION_MARKER' }],
+          cockneyVocabulary: [{ phrase: 'UNRELATED_VOCABULARY_MARKER', meaning: 'not the thread topic' }],
+          ideaPromptPool: [{ category: 'UNRELATED_IDEA_MARKER', guidance: 'not the current discussion' }]
+        } : {})
+      },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800
     });
@@ -1097,7 +1106,12 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
+      assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
+      assert.match(firstPrompt, /current sourceText is the only authority/i);
+      assert.match(firstPrompt, /one exact concrete word from sourceText/i);
+    }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
