@@ -495,11 +495,12 @@ export function createMoltbookNotificationSynchronizer({
       // Home activity older than the 72-hour reply window is terminally
       // expired work. It must not keep a per-post retry marker pinning a newer
       // notification API page indefinitely.
-      const homeActivityPostsExpired = homeActivityRows.filter(row =>
-        isNotificationReplyExpired(row.latestAt, checkedAt)
-      ).length;
+      const expiredHomeActivityPostIds = new Set(homeActivityRows
+        .filter(row => isNotificationReplyExpired(row.latestAt, checkedAt))
+        .map(row => row.postId));
+      const homeActivityPostsExpired = expiredHomeActivityPostIds.size;
       homeActivityRows = homeActivityRows.filter(row =>
-        !isNotificationReplyExpired(row.latestAt, checkedAt)
+        !expiredHomeActivityPostIds.has(row.postId)
       );
 
       const notifications = [];
@@ -814,15 +815,18 @@ export function createMoltbookNotificationSynchronizer({
         // Keep only retry/continuation markers backed by a current notification
         // or home-activity row. Old markers with no activity inside the 72-hour
         // reply window are safely retired so they cannot pin the current page.
-        const freshActivityPostIds = new Set([
+        const currentNotificationPostIds = new Set([
           ...scanPublicNotifications.map(item => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
-          ...pendingNotificationScanRecords.map(item => item?.postId ?? null),
-          ...homeActivityPostIds
+          ...pendingNotificationScanRecords.map(item => item?.postId ?? null)
         ].filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()));
         const retainedRetryStates = [];
         for (const state of persistedRetryStates) {
           const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
-          if (!id || freshActivityPostIds.has(id) ||
+          // Only retire a retry when the live home endpoint explicitly proves
+          // its latest activity is outside the reply window. A missing home row
+          // alone is not enough: a durable continuation may still be needed.
+          if (!id || !expiredHomeActivityPostIds.has(id) ||
+              currentNotificationPostIds.has(id) ||
               typeof repository.setNotificationCommentPageState !== 'function') {
             retainedRetryStates.push(state);
             continue;
