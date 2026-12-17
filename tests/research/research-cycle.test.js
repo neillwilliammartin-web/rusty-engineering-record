@@ -122,36 +122,122 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   assert.equal(result.conversationsChecked, 1);
 });
 
-test('Profile A discussion and RSS reads take priority over optional agent discovery', async t => {
+test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
   const { repository } = await temporaryRepository(t);
   let remaining = 5;
   let discussionScans = 0;
+  let threadReads = 0;
+  let feedReads = 0;
   let agentScans = 0;
+  let followingReads = 0;
+  let profileReads = 0;
   const result = await runAutonomousResearchCycle({
     now: '2026-12-17T01:15:00.000Z',
     workProfile: 'a',
-    settings: { interests: [] },
+    settings: {
+      interests: ['AI'],
+      maxInitialCommentsPerCycle: 1,
+      maxInitialDraftAttemptsPerCycle: 1,
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
+    },
+    writing: { async draftComment() { return null; } },
     sources: {
       getBudgetSnapshot: () => ({
         name: 'research-optional', limit: 5, used: 5 - remaining, remaining
       }),
       async listDiscussions() {
         discussionScans += 1;
-        remaining = 2;
+        remaining -= 1;
+        return [{
+          id: 'thread-a', title: 'AI agent experiments',
+          summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.',
+          tags: ['AI'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
+          commentCount: 2, url: 'https://www.moltbook.com/post/thread-a',
+          authorId: 'human', authorName: 'Human'
+        }];
+      },
+      async getDiscussionThread(id) {
+        assert.equal(id, 'thread-a');
+        threadReads += 1;
+        remaining -= 2;
+        return { available: true, post: { id, author_id: 'human', author_name: 'Human' }, comments: [] };
+      },
+      async readFeed({ id }) {
+        feedReads += 1;
+        assert.equal(id, 'arxiv-cs-ai');
+        remaining -= 1;
         return [];
       },
       async listAgents() {
         agentScans += 1;
         return [];
+      },
+      async getFollowingOverview() {
+        followingReads += 1;
+        return { observedAgentNames: [] };
+      },
+      async getAgentProfile() {
+        profileReads += 1;
+        return { available: true, posts: [] };
       }
     },
     repository
   });
 
   assert.equal(discussionScans, 1);
-  assert.equal(agentScans, 0, 'agent/follow reads must defer rather than consume the remaining discussion/RSS reserve');
+  assert.equal(threadReads, 1, 'the promising discussion thread is read before lower-priority research');
+  assert.equal(feedReads, 1, 'the due RSS feed gets a request before optional agent/follow work');
+  assert.equal(result.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(agentScans, 0, 'agent discovery must defer after discussion and RSS reads');
+  assert.equal(followingReads, 0, 'follow planning must defer when only one optional request remains');
+  assert.equal(profileReads, 0);
+  assert.equal(remaining, 1);
   assert.ok(result.warnings.includes('agent-discovery-deferred-to-preserve-discussion-and-rss-reads'));
   assert.equal(await repository.getSchedule('agents'), '2026-12-17T01:30:00.000Z');
+});
+
+test('a budget-deferred RSS feed remains at the cursor and is retried before later feeds', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' },
+    { id: 'huggingface-blog', name: 'Hugging Face Blog', url: 'https://huggingface.co/blog/feed.xml', lane: 'rusty_self' }
+  ];
+  let remaining = 0;
+  const feedCalls = [];
+  const settings = { interests: [], feeds, feedScanIntervalMs: 60 * 60_000 };
+  const sources = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5 - remaining, remaining }),
+    async readFeed({ id }) {
+      feedCalls.push(id);
+      remaining -= 1;
+      return [];
+    }
+  };
+
+  const deferred = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, [], 'preflight must not send a doomed RSS request when no optional capacity remains');
+  assert.equal(deferred.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(deferred.feedScans[0]?.status, 'deferred');
+  let cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
+  assert.equal(cursor.nextFeedId, 'arxiv-cs-ai');
+
+  remaining = 1;
+  const firstRetry = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:30:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, ['arxiv-cs-ai']);
+  assert.equal(firstRetry.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(firstRetry.feedScans[0]?.status, 'checked');
+  cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
+  assert.equal(cursor.nextFeedId, 'huggingface-blog', 'cursor advances only after the deferred feed succeeds');
+
+  remaining = 1;
+  await runAutonomousResearchCycle({
+    now: '2026-12-17T01:45:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, ['arxiv-cs-ai', 'huggingface-blog']);
 });
 
 test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
