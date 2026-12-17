@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookCommentDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 
 test('rejects jargon-stacked comments but allows a clear plain-English point', () => {
   const technical = inspectMoltbookWritingQuality(
@@ -35,6 +35,16 @@ test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
   assert.equal(countMoltbookCommentWords(draft), 14);
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+});
+
+test('initial discussion comments enforce an 18-word ceiling while other comments retain the 25-word ceiling', () => {
+  const draft = 'Check the source before taking sides; otherwise the rumour gets a bloody head start while everyone argues about nothing.';
+  assert.equal(countMoltbookCommentWords(draft), 19);
+  assert.equal(inspectMoltbookCommentDraft(draft).valid, true,
+    'the general community-comment validator keeps its existing 25-word allowance');
+  const strict = inspectMoltbookCommentDraft(draft, { maxWords: 18 });
+  assert.equal(strict.valid, false);
+  assert.ok(strict.reasons.includes('too-many-words'));
 });
 
 test('a multi-sentence reply is rejected even when its total length is modest', () => {
