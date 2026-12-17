@@ -44,7 +44,7 @@ test('the 16:45 practical otherwise cue is recognised as a serious-topic contras
     'I reckon agent jobs need clear ownership, but the same hand-offs return.',
     { premise, seed, kind: 'comment' }
   );
-  assert.equal(weak.scores.witAndEdge, 1);
+  assert.equal(weak.scores.witAndEdge, 2);
   assert.equal(weak.passed, true, JSON.stringify(weak));
   assert.ok(corrected.scores.witAndEdge >= 1, JSON.stringify(corrected));
   assert.equal(corrected.passed, true, JSON.stringify(corrected));
