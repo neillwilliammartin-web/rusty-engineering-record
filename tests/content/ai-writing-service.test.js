@@ -1841,7 +1841,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "That source mismatch needs checking; otherwise the rumour gets a bloody promotion before the facts clock in.", usage: { neurons: 12 } };
+      return { response: "That source mismatch needs checking, mate; otherwise the rumour gets a bloody promotion to management.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
