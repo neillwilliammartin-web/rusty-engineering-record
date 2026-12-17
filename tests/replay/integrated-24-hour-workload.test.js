@@ -126,7 +126,6 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const clock = { now: () => new Date(simulatedNow).toISOString() };
   const aiCalls = [];
   let scheduledPostDrafts = 0;
-  let lastAiDebug = null;
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
@@ -134,11 +133,6 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
       const isScheduledPost = /scheduled post:/iu.test(prompt);
       const postIndex = isScheduledPost ? ++scheduledPostDrafts : aiCalls.length;
       const response = verificationAnswer(input, aiCalls.length, postIndex);
-      lastAiDebug = {
-        isScheduledPost,
-        promptPreview: prompt.slice(0, 1200),
-        response
-      };
       return { response, usage: { neurons: measuredNeurons(input, model) } };
     }
   };
@@ -277,7 +271,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
             }
           });
         }
-        assert.equal(draft?.accepted, true, `${item.id} must pass the guarded AI writing checks: ${JSON.stringify({ draft, lastAiDebug })}`);
+        assert.equal(draft?.accepted, true, `${item.id} must pass the guarded AI writing checks`);
         completed.add(item.id);
         if (item.id === 'community-12-recovery') attempts.set(item.id, 2);
         const at = clock.now();
