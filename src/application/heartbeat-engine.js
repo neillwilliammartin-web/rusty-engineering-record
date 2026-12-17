@@ -1526,6 +1526,9 @@ export async function runHeartbeat(input, ports) {
           // the first pass as well as the one bounded technical retry; this is
           // not an editorial rewrite and cannot create another public action.
           maxOutputTokens: 512,
+          // Use the bounded scheduled-post prompt so the approved idea card
+          // remains intact when the system brief grows across a full-day run.
+          compactPrompt: 'scheduled-post',
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
           repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
