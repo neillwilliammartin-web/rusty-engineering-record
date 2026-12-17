@@ -112,7 +112,7 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   assert.equal(heartbeatPayload.lastRun.status, 'completed');
 });
 
-test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
+test('isolated network proof checks one bounded profile read without inbox or research work', async () => {
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
@@ -134,11 +134,12 @@ test('isolated network proof endpoint exercises profile, notification and resear
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.communityActionsDisabled, true);
   assert.equal(result.profileAvailable, false);
-  assert.equal(result.inboxAvailable, false);
+  assert.equal(result.profileRequestBlocked, true);
   assert.equal(result.networkGuardEnabled, true);
   assert.ok(result.blockedOutboundAttempts > 0);
   assert.equal(result.injectedFetchCalls, 0);
-  assert.deepEqual(result.errors, []);
+  assert.equal(Object.hasOwn(result, 'inboxAvailable'), false);
+  assert.equal(Object.hasOwn(result, 'researchWarnings'), false);
   const rateLimited = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(rateLimited.status, 429);
 });
