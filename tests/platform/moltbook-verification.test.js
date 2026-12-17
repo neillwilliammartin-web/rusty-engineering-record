@@ -1550,7 +1550,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
- assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
+ assert.match(prompt, /Use two distinct finite operands\\. aE\\/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -2036,9 +2036,9 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, 'low',
     'GPT-OSS must keep hidden reasoning from consuming the short structured-answer allowance');
-  assert.match(captured.input.messages[0].content, /Use two distinct finite operands from complete source phrases/u);
+  assert.match(captured.input.messages[0].content, /Use two distinct finite operands\\. aE\\/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
-  assert.match(captured.input.messages[0].content, /quote numbers, units and counted nouns/u);
+  assert.match(captured.input.messages[0].content, /quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
   assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
 });
 
@@ -3255,8 +3255,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /Use two distinct finite operands from complete source phrases/u);
-  assert.match(prompt, /quote numbers, units and counted nouns/u);
+  assert.match(prompt, /Use two distinct finite operands\\. aE\\/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
+  assert.match(prompt, /quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
   assert.match(prompt, /units alone are not operands/i);
   assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
