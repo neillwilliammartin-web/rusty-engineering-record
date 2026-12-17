@@ -2718,8 +2718,8 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
         evidence: 'comment-not-observed-is-not-proof-of-absence',
         readbackSource: 'public-thread-comments',
         primaryReadbackError: {
-          code: 'CONNECTION_FAILED',
-          endpoint: '/api/v1/posts/' + intent.sourceId + '/comments',
+          errorCode: 'CONNECTION_FAILED',
+          errorEndpoint: '/api/v1/posts/' + intent.sourceId + '/comments',
           retryAttempts: 3,
           fallbackHostTried: true
         }
