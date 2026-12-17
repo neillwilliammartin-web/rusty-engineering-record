@@ -1400,20 +1400,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
+              // Retain style fingerprints only; previous wording can leak a different topic.
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
-                text: briefText(item?.text, 52),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
                 structureKey: briefText(item?.structureKey ?? item?.structure, 24),
                 openingKey: briefText(item?.openingKey, 24)
-              }))
+              })).filter(item => Object.values(item).some(Boolean))
             }
         : compactDiscussionPrompt
           ? {
               instruction: briefText(brief.instruction, 520),
-              research: researchItems.slice(0, 2).map(item => ({
-                title: briefText(item?.title, 60), summary: briefText(item?.summary, 48)
-              })).filter(item => item.title || item.summary),
+              // Initial discussion comments are grounded only in the live thread.
+              // Do not inject unrelated RSS/research items into a public reply.
               inspiration: inspirationItems.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
               })).filter(item => item.kind || item.guidance),
