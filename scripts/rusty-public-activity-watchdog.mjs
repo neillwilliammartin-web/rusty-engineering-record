@@ -81,7 +81,7 @@ export function extractPublicActivity(payload, observedAt) {
 }
 
 
-function candidateHeartbeatSlot(createdAt) {
+export function candidateHeartbeatSlot(createdAt) {
   if (!createdAt) return null;
   const date = new Date(createdAt);
   if (!Number.isFinite(date.getTime())) return null;
