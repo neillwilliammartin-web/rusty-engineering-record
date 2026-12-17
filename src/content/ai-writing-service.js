@@ -1221,7 +1221,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               text: briefText(item.text, 48), category: briefText(item.category, 16),
               jokeMechanism: briefText(item.jokeMechanism, 18), openingKey: briefText(item.openingKey, 18)
             } : item) } : {}),
-          ...(brief.research?.length ? { research: brief.research.slice(0, 1).map(item => ({
+          ...(brief.research?.length ? { research: brief.research.slice(0, tightDiscussionBrief ? 2 : 1).map(item => ({
             title: briefText(item.title, tightDiscussionBrief ? 40 : 64),
             summary: briefText(item.summary, tightDiscussionBrief ? 24 : 48)
           })) } : {}),
