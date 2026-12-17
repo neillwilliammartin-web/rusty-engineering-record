@@ -6,12 +6,18 @@ import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createAccountedAiRunner } from '../../src/content/ai-writing-service.js';
 import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
 import { createD1 } from '../helpers/d1.js';
-import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const DAY = '2026-12-09';
 const FREE_DAILY_NEURONS = 10_000;
 const SHARED_OTHER_WORKER_RESERVE = 1_500;
 const PUBLIC_WRITE_GAP_MS = 21_000;
+const DISTINCT_POSTS = [
+  "The council's premium pavements are a daft upgrade, mate. The crater still gets a starring role, but the brochure calls it an urban feature; the useful bit is apparently the price tag.",
+  "Our office's inspirational leadership app sends managers daily reminders of what staff have said for years. The useful bit is that even the kettle reckons it's taking the mick, but the subscription still needs approving.",
+  "A pigeon nicked my train ticket, mate, but that daft bird had a better chance of a seat than I did. The useful bit? It knew the timetable better than the railway.",
+  "The takeaway promised twenty minutes, but the driver stopped to negotiate with a roundabout. That's taking the mick, mate; the tracking app now calls it a strategic pause, which is the useful bit.",
+  "Denzel supervises the household, contributes bugger-all to the rent, yet somehow I need permission to sit down. The cheeky sod's got the job title and the sofa; the problem is he's never paid a bill."
+];
 
 function measuredNeurons(input, model) {
   const characters = (input.messages ?? []).reduce(
@@ -41,7 +47,7 @@ function makeEnvironment(ai, db) {
   };
 }
 
-function verificationAnswer(input, callNumber = 1) {
+function verificationAnswer(input, callNumber = 1, postIndex = callNumber) {
   const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\\n');
   if (prompt.includes('2 + 2') || prompt.includes('final arithmetic only')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
@@ -57,10 +63,10 @@ function verificationAnswer(input, callNumber = 1) {
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   const subject = String(payload.subject ?? '');
-  if (/^Scheduled post:/iu.test(subject)) {
-    // Reuse the proven premise-aligned fixture from the actual-runtime 24-hour test.
-    // It passes the unchanged production editorial gates; no score or rule is relaxed.
-    return makePremiseAlignedPost(input, callNumber);
+  if (/scheduled post:/iu.test(prompt) || /^Scheduled post:/iu.test(subject)) {
+    // These five distinct posts already pass the unchanged production editorial
+    // gate in the actual-runtime 24-hour acceptance test.
+    return DISTINCT_POSTS[(Math.max(1, postIndex) - 1) % DISTINCT_POSTS.length];
   }
 
   // These are deterministic test fixtures, not model outputs. Each is built
@@ -117,10 +123,17 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   let simulatedNow = Date.parse('2026-12-08T23:59:00.000Z');
   const clock = { now: () => new Date(simulatedNow).toISOString() };
   const aiCalls = [];
+  let scheduledPostDrafts = 0;
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      return { response: verificationAnswer(input, aiCalls.length), usage: { neurons: measuredNeurons(input, model) } };
+      const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\\n');
+      const isScheduledPost = /scheduled post:/iu.test(prompt);
+      const postIndex = isScheduledPost ? ++scheduledPostDrafts : aiCalls.length;
+      return {
+        response: verificationAnswer(input, aiCalls.length, postIndex),
+        usage: { neurons: measuredNeurons(input, model) }
+      };
     }
   };
   const db = createD1();
