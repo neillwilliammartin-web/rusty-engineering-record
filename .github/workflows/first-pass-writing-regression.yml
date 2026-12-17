@@ -16,6 +16,7 @@ on:
     paths:
       - src/content/ai-writing-service.js
       - tests/unit/first-pass-writing-contract.test.js
+      - tests/content/ai-writing-service.test.js
       - .github/workflows/first-pass-writing-regression.yml
 
 permissions:
