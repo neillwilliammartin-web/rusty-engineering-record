@@ -1807,9 +1807,21 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
   );
+  const speedEvidence = dimensionA === 'speed' ? rawEvidence.operandA : rawEvidence.operandB;
+  const durationEvidence = dimensionA === 'time' ? rawEvidence.operandA : rawEvidence.operandB;
+  const speedNeedle = normalizeEvidence(speedEvidence);
+  const durationNeedle = normalizeEvidence(durationEvidence);
+  const speedStart = speedNeedle && countOccurrences(source, speedNeedle) === 1
+    ? source.indexOf(speedNeedle) : -1;
+  const durationStart = durationNeedle && countOccurrences(source, durationNeedle) === 1
+    ? source.indexOf(durationNeedle) : -1;
+  // Require one exact speed span, one exact duration span and the source's
+  // nearby "for" relation. Dimensions alone never imply multiplication.
+  const explicitDurationRelation = speedStart >= 0 && durationStart > speedStart &&
+    source.slice(Math.max(speedStart + speedNeedle.length, durationStart - 24), durationStart).endsWith('for');
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
-    normalizeCueTokens(challengeText).includes('for') &&
+    explicitDurationRelation &&
     /(?:howfar|distance|travel)/u.test(normalizeEvidence(evidence.question + ' ' + challengeText));
   // The explicit torque formula "force * distance" is a grounded scalar
   // product, not a same-dimension addition/subtraction. Both operands and
