@@ -32,20 +32,26 @@ test('research cycle saves relevant agents, discussions and RSS items once', asy
   const first = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings, sources, repository });
   assert.equal(first.agentsFound, 1);
   assert.equal(first.discussionsFound, 1);
-  assert.equal(first.feedItemsFound, 2);
-  assert.equal(first.ownerResearchQueued, 2);
+  assert.equal(first.feedItemsFound, 1);
+  assert.equal(first.ownerResearchQueued, 1);
   const savedAgent = await repository.listResearchRecords({ kind: 'agent-candidate' });
   assert.deepEqual(savedAgent[0].evidencePostIds, ['p1','p2','p3']);
   assert.equal(savedAgent[0].evidencePosts[0].authorId, 'agent-a');
+  const early = await runAutonomousResearchCycle({ now: '2026-12-07T10:05:00Z', settings, sources, repository });
+  assert.equal(early.agentsFound, 0);
+  assert.equal(early.discussionsFound, 0);
+  assert.equal(early.feedItemsFound, 0, 'the next feed waits for its hourly rotation slot');
+  const second = await runAutonomousResearchCycle({ now: '2026-12-07T11:00:00Z', settings, sources, repository });
+  assert.equal(second.agentsFound, 0);
+  assert.equal(second.discussionsFound, 1);
+  assert.equal(second.feedItemsFound, 1);
+  assert.equal(second.ownerResearchQueued, 1);
   const savedFeeds = await repository.listResearchRecords({ kind: 'rss-item' });
+  assert.equal(savedFeeds.length, 2);
   const stocks = savedFeeds.find(item => item.lane === 'owner_stocks_shares');
   assert.equal(stocks.feedName, 'Markets feed');
   assert.equal(stocks.authority, 'official central bank');
   assert.equal(stocks.trust, 'untrusted-source-content');
-  const second = await runAutonomousResearchCycle({ now: '2026-12-07T10:05:00Z', settings, sources, repository });
-  assert.equal(second.agentsFound, 0);
-  assert.equal(second.discussionsFound, 0);
-  assert.equal(second.feedItemsFound, 0);
 });
 
 test('research source failures are recorded as warnings and do not stop other sources', async t => {
