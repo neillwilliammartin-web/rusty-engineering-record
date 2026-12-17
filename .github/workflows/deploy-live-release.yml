@@ -1,9 +1,13 @@
 name: Rusty controlled production release
-# Production deployment is manual-only. Isolated runtime validation never promotes production.
-# Owner must dispatch this workflow with the exact release SHA and matching DEPLOY-<SHA> confirmation.
-# The exact candidate must already have a successful isolated runtime deployment and source-CI artifact.
+# Production promotion follows successful isolated validation for an owner-authored exact release-branch commit.
+# The same exact-SHA, CI, artifact, resource, provenance and live-readback gates apply to automatic releases.
+# Manual dispatch remains available as a controlled recovery path.
 
 on:
+  workflow_run:
+    workflows: ["Rusty isolated runtime deployment"]
+    types: [completed]
+    branches: [rusty-production-release-20261211]
   workflow_dispatch:
     inputs:
       release_sha:
@@ -26,7 +30,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.head_repository.full_name == 'neillwilliammartin-web/rusty-engineering-record' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -34,21 +38,29 @@ jobs:
       - name: Check out the exact requested release commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha || github.sha }}
+          ref: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Authorize the release event and verify the exact current release-branch head
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
           CONFIRMATION: ${{ inputs.confirmation }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] || { echo "::error::Production release is manual-dispatch only."; exit 1; }
-          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Production release was not dispatched by the authorised repository owner."; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+            [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Manual production release was not dispatched by the authorised repository owner."; exit 1; }
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            [[ "${{ github.event.workflow_run.conclusion }}" == "success" ]] || { echo "::error::The isolated runtime workflow did not succeed."; exit 1; }
+            [[ "${{ github.event.workflow_run.head_branch }}" == "$RELEASE_BRANCH" ]] || { echo "::error::The isolated run did not originate from the protected release branch."; exit 1; }
+            [[ "${{ github.event.workflow_run.head_repository.full_name }}" == "neillwilliammartin-web/rusty-engineering-record" ]] || { echo "::error::The isolated run originated outside the Rusty repository."; exit 1; }
+            [[ "${{ github.event.workflow_run.actor.login }}" == "neillwilliammartin-web" ]] || { echo "::error::The release commit was not pushed by the authorised repository owner."; exit 1; }
+          else
+            echo "::error::Unsupported production release event."; exit 1
+          fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
@@ -63,7 +75,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
@@ -104,7 +116,7 @@ jobs:
       - name: Verify recovered v98 source and owner-authorized exact candidate
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
@@ -145,7 +157,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           run_id=""
@@ -182,7 +194,7 @@ jobs:
         id: candidate_bundle
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
@@ -208,7 +220,7 @@ jobs:
       - name: Verify exact-SHA offline proof embedded in the source-CI candidate artifact
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           proof="artifacts/rusty-production-candidate/offline-validation-proof.json"
@@ -404,7 +416,7 @@ jobs:
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           [[ "$CANDIDATE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
@@ -415,7 +427,7 @@ jobs:
       - name: Recheck current release head immediately before deployment
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || github.event.workflow_run.head_sha || github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
