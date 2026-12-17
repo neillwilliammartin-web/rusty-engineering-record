@@ -771,6 +771,8 @@ async function finish(input, ports, now, status, details = {}) {
     notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
+    ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
+      ? { readbackRecoveries: input.readbackRecoveries } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
@@ -1024,29 +1026,16 @@ export async function runHeartbeat(input, ports) {
       heldReadbackRecoveryIds.delete(candidate.id);
       lastThreadReadbackRecoveryResult = result;
       processed += 1;
-      if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
-        const visible = result.publicReadback === 'visible';
-        const visibleUnverified = result.publicReadback === 'visible-unverified';
-        await ports.storage.recordHeartbeatEvent({
-          id: `${input.runId}:readback-recovery:${candidate.id}`,
-          heartbeatId: input.logicalHeartbeatId,
-          at: now,
-          type: 'older-reply-readback-recovery',
-          description: visible
-            ? 'Rusty confirmed an older reply is publicly visible by readback only; it was not resent.'
-            : visibleUnverified
-              ? 'Rusty found an older reply in the public thread, but challenge verification remains pending; it was not resent.'
-              : 'Rusty rechecked an older reply without resending it, but public visibility remains unconfirmed.',
-          details: {
-            workerRunId: input.runId,
-            jobId: candidate.id,
-            publicReadback: result.publicReadback ?? 'unavailable',
-            resolution: result.resolution ?? null,
-            publicWrites: 0,
-            recoveryPoolLimit: 2
-          }
-        });
-      }
+      if (!Array.isArray(input.readbackRecoveries)) input.readbackRecoveries = [];
+      input.readbackRecoveries.push({
+        jobId: candidate.id,
+        kind: candidate.kind,
+        publicReadback: result.publicReadback ?? 'unavailable',
+        resolution: result.resolution ?? null,
+        publicWrites: 0,
+        recoveryPoolLimit: 2,
+        readbackRequestUsed: result.readbackRequestUsed === true
+      });
       now = refreshClock();
       nowMs = Date.parse(now);
     }
