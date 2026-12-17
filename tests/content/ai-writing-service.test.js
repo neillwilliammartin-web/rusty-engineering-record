@@ -1878,7 +1878,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       openingKey: 'that-bit-about'
     };
   });
-  const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
