@@ -971,12 +971,11 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses one authoritative profile read per held action', async () => {
+test('reused-reservation recovery uses one authoritative thread read per held action', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
-    async getPostComments() { calls.push('thread'); return { comments: [] }; },
-    async getAgentComments() {
-      calls.push('profile');
+    async getPostComments() {
+      calls.push('thread');
       return { comments: [{
         id: 'recovered-comment',
         content: 'A short public reply.',
@@ -985,6 +984,7 @@ test('reused-reservation recovery uses one authoritative profile read per held a
         author: { id: 'rusty-id', name: 'Rusty' }
       }] };
     },
+    async getAgentComments() { calls.push('profile'); return { comments: [] }; },
     async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
@@ -1009,8 +1009,8 @@ test('reused-reservation recovery uses one authoritative profile read per held a
   }, { recovery: true });
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'agent-profile-comments');
-  assert.deepEqual(calls, ['profile'], 'two recovery requests can now reconcile two separate reservations');
+  assert.equal(result.readbackSource, 'authenticated-thread-comments');
+  assert.deepEqual(calls, ['thread'], 'two recovery requests can check two separate held reservations');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
