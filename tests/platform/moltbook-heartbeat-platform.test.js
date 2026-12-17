@@ -559,6 +559,93 @@ test('comment readback accepts nested agent.recentComments from the unauthentica
   assert.equal(result.readbackSource, 'public-thread-comments-fallback');
 });
 
+test('comment readback falls back to identity-checked unauthenticated public profile comments', async () => {
+  let profileReads = 0;
+  let profileCommentReads = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        throw Object.assign(new Error('authenticated thread read unavailable'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicPostComments() {
+        throw Object.assign(new Error('public thread read unavailable'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicAgentProfile(name) {
+        profileReads += 1;
+        assert.equal(name, 'Rusty');
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' } } };
+      },
+      async getPublicAgentComments(name, options) {
+        profileCommentReads += 1;
+        assert.equal(name, 'Rusty');
+        assert.equal(options.limit, 100);
+        return { success: true, data: { comments: [{
+          id: 'comment-profile-public',
+          post_id: 'post-profile-public',
+          content: 'The exact public profile comment.',
+          verification_status: 'verified',
+          created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('thread-participation', 'post-profile-public', {
+    threadId: 'post-profile-public', commentText: 'The exact public profile comment.'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-profile-public', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(profileReads, 1);
+  assert.equal(profileCommentReads, 1);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'comment-profile-public');
+  assert.equal(result.readbackSource, 'public-agent-comments-fallback');
+  assert.equal(result.threadListed, false, 'the profile list is public evidence but is not mislabelled as a thread-list read');
+});
+
+test('public profile comment fallback refuses a name match when the stable agent ID differs', async () => {
+  let profileCommentReads = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        throw Object.assign(new Error('authenticated thread read unavailable'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicPostComments() {
+        throw Object.assign(new Error('public thread read unavailable'), { code: 'CONNECTION_FAILED' });
+      },
+      async getPublicAgentProfile() {
+        return { success: true, data: { agent: { id: 'different-agent', name: 'Rusty' } } };
+      },
+      async getPublicAgentComments() {
+        profileCommentReads += 1;
+        return { success: true, data: { comments: [{
+          id: 'comment-profile-public',
+          post_id: 'post-profile-public',
+          content: 'The exact public profile comment.',
+          verification_status: 'verified',
+          created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('thread-participation', 'post-profile-public', {
+    threadId: 'post-profile-public', commentText: 'The exact public profile comment.'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-profile-public', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(profileCommentReads, 0, 'do not read or trust comments for a mismatched profile identity');
+  assert.equal(result.available, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.publicProfileIdentityMismatch, true);
+});
+
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
