@@ -564,13 +564,10 @@ test('feed discovery falls back to unauthenticated public posts after transient 
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client });
-  const candidates = await sources.listAgents({ limit: 10 });
+  const candidates = await sources.listAgents({ limit: 10, now: '2026-12-14T12:00:00.000Z' });
   assert.equal(candidates.length, 1);
   assert.equal(candidates[0].name, 'Alpha');
-  assert.deepEqual(calls, [
-    'authenticated:new', 'authenticated:hot', 'authenticated:rising',
-    'public:new', 'public:hot', 'public:rising'
-  ]);
+  assert.deepEqual(calls, ['authenticated:new', 'public:new']);
 });
 
 test('discussion and community scans use public feed fallbacks after transient 5xx responses', async () => {
