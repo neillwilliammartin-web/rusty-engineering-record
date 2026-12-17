@@ -29,7 +29,7 @@ test('research source extracts distinct agents from public posts without inventi
   assert.equal(agents[1].id, 'Beta');
 });
 
-test('agent discovery mixes new, hot and rising posts and deduplicates repeated evidence', async () => {
+test('agent discovery rotates new, hot and rising across due scans without spending three requests at once', async () => {
   const sorts = [];
   const post = (id, authorId, authorName, createdAt) => ({
     id, title: 'AI agent notes', content: 'A useful AI agent observation',
@@ -51,29 +51,35 @@ test('agent discovery mixes new, hot and rising posts and deduplicates repeated 
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agents'] });
-  const agents = await sources.listAgents({ limit: 5 });
+  const start = Date.parse('2026-12-14T12:00:00.000Z');
+  const scans = [];
+  for (let index = 0; index < 3; index += 1) {
+    scans.push(await sources.listAgents({ limit: 5, now: start + index * 2 * 60 * 60_000 }));
+  }
+  const agents = scans.flat();
   assert.deepEqual(sorts, ['new', 'hot', 'rising']);
-  assert.deepEqual(agents.map(agent => agent.id), ['new-agent', 'hot-agent', 'rising-agent']);
+  assert.deepEqual(agents.map(agent => agent.id), ['new-agent', 'new-agent', 'hot-agent', 'rising-agent']);
   assert.deepEqual(agents[0].evidencePostIds, ['new-1']);
   assert.equal(agents[0].evidencePosts.length, 1);
 });
 
-test('agent discovery continues when one feed sort is unavailable', async () => {
+test('an unavailable rotating agent feed is deferred to the next scan rather than spending the other two requests', async () => {
   const sorts = [];
   const client = {
     async getPosts({ sort }) {
       sorts.push(sort);
       if (sort === 'new') throw new Error('temporary feed failure');
-      if (sort === 'hot') return { posts: [{ id: 'hot-1', title: 'AI', content: 'AI agent', author: { id: 'hot-agent', name: 'HotAgent' } }] };
-      throw new Error('rising unavailable');
+      return { posts: [{ id: sort + '-1', title: 'AI', content: 'AI agent', author: { id: sort + '-agent', name: sort + 'Agent' } }] };
     },
     getFollowingOverview: async () => ({ observedAgentNames: [] }),
     getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI'] });
-  const agents = await sources.listAgents({ limit: 5 });
-  assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  const start = Date.parse('2026-12-14T12:00:00.000Z');
+  await assert.rejects(sources.listAgents({ limit: 5, now: start }), /agent-discovery-feed-unavailable:new/u);
+  const agents = await sources.listAgents({ limit: 5, now: start + 2 * 60 * 60_000 });
+  assert.deepEqual(sorts, ['new', 'hot']);
   assert.equal(agents.length, 1);
   assert.equal(agents[0].id, 'hot-agent');
 });
@@ -213,24 +219,24 @@ test('joined discussion snapshots reverse newest-first results when the API omit
   assert.deepEqual(snapshot.comments.map(comment => comment.id), ['older', 'newest']);
 });
 
-test('joined discussion snapshots preserve parent links in nested replies and read bounded cursor pages', async () => {
+test('joined discussion snapshots preserve nested replies and defer older cursor pages to protect the request budget', async () => {
   const calls = [];
   const client = {
     async getPosts() { return { posts: [] }; },
     async getPost(id) { return { post: { id, title: 'Thread' } }; },
     async getPostComments(_id, options) {
       calls.push(options);
-      if (!options.cursor) return { data: { comments: [{ id: 'root', content: 'Root', created_at: '2026-12-08T01:00:00Z', replies: [{ id: 'nested', content: 'Nested', created_at: '2026-12-08T02:00:00Z' }] }], has_more: true, next_cursor: 'page-2' } };
-      return { data: { comments: [{ id: 'second-root', content: 'Second page', created_at: '2026-12-08T03:00:00Z' }], has_more: false, next_cursor: null } };
+      return { data: { comments: [{ id: 'root', content: 'Root', created_at: '2026-12-08T01:00:00Z', replies: [{ id: 'nested', content: 'Nested', created_at: '2026-12-08T02:00:00Z' }] }], has_more: true, next_cursor: 'page-2' } };
     },
     getFollowingOverview: async () => ({}), getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const snapshot = await createMoltbookResearchSources({ client }).getDiscussionThread('thread-pages');
   assert.equal(snapshot.available, true);
-  assert.deepEqual(calls, [{ sort: 'new', limit: 100 }, { sort: 'new', limit: 100, cursor: 'page-2' }]);
-  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['root', 'nested', 'second-root']);
+  assert.deepEqual(calls, [{ sort: 'new', limit: 100 }]);
+  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['root', 'nested']);
   assert.equal(snapshot.comments.find(comment => comment.id === 'nested').parent_id, 'root');
+  assert.equal(snapshot.complete, false, 'the newest page is useful context but not a claim of complete history');
 });
 
 
