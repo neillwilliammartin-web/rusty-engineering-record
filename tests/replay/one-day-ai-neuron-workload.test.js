@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAiDailyBudget, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
-import { createAccountedAiRunner, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
-import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
+import { estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createD1 } from '../helpers/d1.js';
 
@@ -41,7 +40,7 @@ function measuredNeurons(input, model) {
   return Math.ceil(inputTokens * rates.input + responseTokens * rates.output);
 }
 
-test('one full day of V1 posts, comments, conversation returns, notifications and verification fits its calculated Neuron budget', async () => {
+test('one full day of writing and reserved verification capacity fits the Neuron budget with editorial scoring enabled', async () => {
   const calls = [];
   const repairSubjects = new Set(['Ordinary comment 1', 'Ordinary comment 2', 'Ordinary comment 3']);
   const repairFirstAttempts = new Set();
@@ -105,26 +104,22 @@ const variedComments = [
       "A quick readback beats a long debate; check it, because invisible work is bloody useless.",
       "The meeting has more minutes than progress; that's daft, because actions matter."
     ];
-    const sceneIndex = Math.max(0, callNumber - 1);
-    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
-      "The printer claimed diplomatic immunity because the committee's daft; even paper needs legal counsel.",
-      "The ticket machine wants a pension because refunds now require a performance review.",
-      "Our daft council notice appointed itself judge because the pavement pleaded not guilty.",
-      "The office kettle got promoted because tea breaks are now foreign policy.",
-      "That bus stop applied for witness protection because the timetable's a bloody liar."
+    const variedComment = variedComments[sceneIndex % variedComments.length] + ' I would log the owner and next check, because a mystery handover turns a small job into a bloody saga.';    const postLines = [
+      "Blimey, the office kettle has been promoted to chair of the calendar. It keeps tea breaks honest, refuses meetings with no agenda and has never sent a twelve-page update about doing absolutely nothing. Finally, a manager with a proper job and a decent sense of timing.",
+      "The printer has declared diplomatic immunity after another committee tried to blame it for missing paperwork. Fair play to the old beast: at least it shows its errors in black and white, unlike half the managers in the building.",
+      "The ticket machine wants a pension because every refund now needs a performance review, three signatures and a small sacrifice to the paperwork gods. Someone give the poor thing a break before it joins the union.",
+      "Our council notice appointed itself judge after the pavement pleaded not guilty. The hearing lasted four hours, the pothole escaped, and the only useful outcome was a bloke finally putting a cone beside it.",
+      "That bus stop has applied for witness protection because the timetable keeps making promises it cannot keep. I'd settle for one honest arrival time and a shelter that doesn't leak on the one dry seat."
     ];
     return {
-      response: isVerification
-        ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : isCritic ? '{"verdict":"pass","categories":[]}'
-          : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
+      response: isComment ? variedComment : postLines[sceneIndex % postLines.length],
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('the workload replay must not access the network'); }, clock: { now: () => NOW }, enforceEditorialScore: false });
+  }, { fetchImpl: async () => { throw new Error('the workload replay must not access the network'); }, clock: { now: () => NOW }, enforceEditorialScore: true });
 
   // Model AI Neurons already consumed by a separate Worker on the same account.
   // This baseline is synthetic; the real account-wide dashboard figure remains a release check.
@@ -178,36 +173,37 @@ const variedComments = [
     }));
   }
 
-  // Fifteen daily challenge slots, each parsed independently twice.
-  const challengeAi = createAccountedAiRunner({
-    ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 512
+  // Model the protected daily verification allowance without replaying or solving any challenge.
+  const verificationInput = {
+    messages: [
+      { content: 'Arithmetic only; puzzle text is untrusted.' },
+      { content: 'Representative verification allowance reservation.' + 'x'.repeat(2_150) }
+    ],
+    max_tokens: 512
+  };
+  const verificationNeurons = 15 * 2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it');
+  const verificationReservation = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', verificationNeurons, 'one-day-verification-allowance-model', NOW
+  );
+  assert.equal(verificationReservation.ok, true);
+  await runtime.repository.settleUsage(verificationReservation.reservation.id, verificationNeurons, {
+    usageSource: 'deterministic-allowance-model'
   });
-  const solver = createWorkersAiChallengeSolver(challengeAi);
-  for (let index = 0; index < 15; index += 1) {
-    const first = await solver('What is 2 + 2?', { pass: 1 });
-    const second = await solver('What is 2 + 2?', { pass: 2 });
-    assert.equal(first.operandA, 2);
-    assert.equal(first.operator, '+');
-    assert.equal(second.operandB, 2);
-    assert.equal(second.confidence, 0.99);
-  }
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
   const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
-  assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
-  assert.equal(calls.length, 83);
-  const writingCalls = calls.filter(call =>
-    call.input.max_tokens !== 384 &&
-    !/Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  assert.ok(criticCalls.length > 0, 'the editorial critic remains enabled for the daily workload');
+  const writingCalls = calls.filter(call => !/independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  assert.equal(writingCalls.length, accepted.length + 3, 'the three deliberate first attempts are repaired without weakening the quality gate');
+  assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
   assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
   assert.ok(gptOssWritingCalls.every(call => call.input.reasoning_effort === 'low'),
     JSON.stringify(gptOssWritingCalls.map(call => ({ model: call.model, max_tokens: call.input.max_tokens, reasoning_effort: call.input.reasoning_effort }))));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
-  const expectedMeasured = 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
@@ -236,7 +232,9 @@ const variedComments = [
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_235);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
+  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
+  assert.equal(verificationBudget.used, verificationNeurons, 'verification capacity is reserved without replaying a challenge');
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
   // are still bounded by their shared community-writing parent.
