@@ -751,17 +751,17 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /two distinctive premise\/seed details in the sentence/i);
+  assert.match(prompt, /Add a useful consequence with so, otherwise, prevents, saves/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
-  assert.match(prompt, /two premise details, the practical consequence and the comic turn all appear in the sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so/i);
+  assert.match(prompt, /Fresh angle; no forced device or stock catchwords/i);
+  assert.match(prompt, /Add a useful consequence with so/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /Add a useful consequence with so/i);
   assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
-  assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
+  assert.match(prompt, /no forced device or stock catchwords/i);
   assert.match(prompt, /Keep the approved premise and include two distinctive details in the sentence/i);
-  assert.match(prompt, /natural Rusty personality/i);
+  assert.match(prompt, /cheeky, dry British voice/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-fitting comic turn/i);
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
@@ -1087,7 +1087,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard.*inspiration IDs/i
+      ? /Respect recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
@@ -1110,9 +1110,9 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from the thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-      assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+      assert.match(firstPrompt, /practical consequence cue: so\\/otherwise\\/prevents\\/saves/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1171,8 +1171,8 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /visible thread-specific checker-recognised turn/i);
+  assert.match(prompt, /as-if\\/as-though, formal complaint, on strike/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1739,7 +1739,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
+  assert.match(inputs[0].messages[0].content, /Respect recentStyleGuard; vary the opening and angle/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1892,8 +1892,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one precise detail/i);
-  assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
+  assert.match(prompt, /Take a clear, fair stance/i);
+  assert.match(prompt, /Use one precise thread detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
@@ -1905,7 +1905,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across originality, specificity, personality, reader value and wit\/edge; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
+  assert.match(prompt, /one 8–18-word sentence/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -2003,7 +2003,7 @@ for (const historical of [
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /every category (?:must score )?at least one/u);
+      assert.match(repairPrompt, /every category at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
