@@ -8,7 +8,7 @@ It waits five minutes beyond each slot before checking, then looks back 26 hours
 
 ## Plain-English alerts
 
-- `RST-SCHED-001` — Cloudflare did not show the expected scheduled wake. The cause is unknown; the watchdog does not guess that resources ran out.
+- `RST-SCHED-001` — Cloudflare did not show the expected scheduled wake. The cause is unknown; we do not guess that Rusty's free allowance ran out.
 - `RST-RES-003` — Cloudflare recorded a compute-resource limit.
 - `RST-RUN-001` — Cloudflare recorded a scheduled invocation exception.
 - `RST-RUN-006` / `RST-RUN-007` — Cloudflare recorded a cancelled or timed-out invocation.
