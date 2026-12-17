@@ -17,9 +17,6 @@ on:
       - "wrangler*.jsonc"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/rusty-source-ci.yml"
-      - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/deploy-isolated-runtime.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
   workflow_dispatch:
@@ -43,7 +40,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-# Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
+# Workflow-only maintenance does not trigger a production deployment.
     if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
