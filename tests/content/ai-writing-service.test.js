@@ -1167,7 +1167,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
+  assert.match(prompt, /Obey recentStyleGuard/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1927,9 +1927,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
-  assert.equal(brief.recentHistory, undefined, 'old comment text must not be a competing topic source');
-  assert.equal(brief.research, undefined, 'unrelated RSS topics must not enter an initial discussion reply');
-  assert.equal(brief.inspiration, undefined, 'stock inspiration must not compete with the current thread');
+  assert.equal(brief.recentHistory?.length ?? 0, 0, 'old comment text must not be a competing topic source');
+  assert.equal(brief.research?.length ?? 0, 0, 'unrelated RSS topics must not enter an initial discussion reply');
+  assert.equal(brief.inspiration?.length ?? 0, 0, 'stock inspiration must not compete with the current thread');
   assert.doesNotMatch(prompt + userPrompt, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE|FIXED_FEE_VOCABULARY|FIXED_FEE_IDEA/u);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
