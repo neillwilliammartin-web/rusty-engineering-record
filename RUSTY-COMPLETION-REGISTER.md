@@ -5,6 +5,10 @@
 - **Resource diagnosis:** This was not a missed heartbeat and there is no evidence that KV or D1 daily allowance exhaustion stopped this wake. D1 reads and writes visible in the heartbeat trace succeeded. The separate Cloudflare D1 free-tier exception issue was last observed on 15 December, not during this 22:15 wake. The detailed reasons for the held items still need the saved heartbeat report to be read; no extra production D1 query was made during this investigation.
 - **Candidate PR:** [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675) adds structured error codes and child-simple explanations for scheduled preflight, runtime-start and heartbeat-step failures; it also extends heartbeat error details with affected task, next step and resolution state.
 - **Safety:** Draft PR only. No production deployment, isolated Worker, synthetic heartbeat, challenge replay, public Moltbook action or direct production D1 query was used. Production remains unchanged.
+- **Production configuration check:** `wrangler.production-live.jsonc` has D1 and Workers AI bindings and no KV namespace. A KV daily allowance cannot explain this production heartbeat.
+- **Resource error coverage added to the candidate:** separate D1 daily read (`RST-RES-001`) and row-write (`RST-RES-004`) exhaustion; generic D1 error 7500 is no longer treated as quota exhaustion; Workers AI daily writing allowance is a resource warning (`RST-RES-005`) and does not fail safe non-AI work.
+- **Test status:** fast PR feedback passed on the exact application/test candidate. Full source CI has not completed; its runner is still pending/in progress. This is not a production-ready or deployed change.
+- **Remaining monitoring gap:** if Cloudflare never delivers a Cron invocation, Rusty's own code cannot log that missing wake because it never ran. An independent watchdog is still needed; no such watchdog has been deployed.
 - **Acceptance still required:** exact-source CI must pass; all new failure paths must produce the correct code and simple description; then the existing production gates must pass before promotion.
 
 ---
