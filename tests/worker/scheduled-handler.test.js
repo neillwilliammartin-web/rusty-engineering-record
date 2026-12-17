@@ -359,6 +359,9 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   assert.equal(errors[0].event, 'rusty-error-detected');
   assert.equal(errors[0].stage, 'runtime-start');
   assert.equal(errors[0].errorCode, 'RST-RUN-001');
+  assert.equal(errors[0].affectedTask, 'runtime-start');
+  assert.match(errors[0].nextStep, /next safe heartbeat/);
+  assert.equal(errors[0].resolutionStatus, 'open');
 });
 
 test('unexpected heartbeat step failures are logged and stop the current wake safely', async () => {
