@@ -880,3 +880,25 @@ test('unknown genuine errors are labelled unknown instead of being given a guess
   assert.match(report.errorDetails[0].errorDescription, /does not identify its exact cause/);
   assert.match(report.errorDetails[0].nextStep, /cause needs checking/);
 });
+
+
+test('a rejected Moltbook verification answer has its own clear error code', () => {
+  const event = createHeartbeatEvent({
+    id: 'verification-rejected', heartbeatId: 'hb-verification-rejected',
+    at: '2026-12-17T22:15:30.000Z', type: 'error-detected',
+    description: 'Moltbook rejected a verification answer.',
+    details: { reason: 'verification-answer-rejected', task: 'verification challenge' }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-verification-rejected',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'failed',
+    events: [event]
+  });
+  assert.equal(report.errorDetails.length, 1);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-VER-001');
+  assert.equal(report.errorDetails[0].errorDescription, "Moltbook said Rusty's verification answer was wrong.");
+  assert.equal(report.errorDetails[0].affectedTask, 'verification challenge');
+  assert.match(report.errorDetails[0].nextStep, /safely held/);
+});
