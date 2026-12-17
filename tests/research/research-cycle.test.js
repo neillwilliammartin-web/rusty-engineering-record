@@ -574,7 +574,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
-  assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
+  assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
 
   assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
   assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
@@ -1837,7 +1837,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   const writing = {
     async draftComment(input) {
       draftCalls += 1;
-      assert.equal(input.writingBrief.version, 'rusty-final-v3-source-isolated-initial-comment-2026-12-17');
+      assert.equal(input.writingBrief.version, 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17');
       assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
       assert.match(input.writingBrief.instruction, /cheeky, plain-spoken British phrasing/);
       assert.match(input.writingBrief.instruction, /thread-specific cheeky observation/);
