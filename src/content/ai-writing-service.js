@@ -1358,34 +1358,69 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactScheduledPostPrompt
-        ? {
-            kind: 'post',
-            instruction: briefText(brief.instruction, 1_200),
-            voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 2).map(value => briefText(value, 120)) : [],
-            rules: briefStrings(brief.rules, 4, 120),
-            writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 260),
-            successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 2, 120)
-              .map(item => ({ ...item, text: briefText(item.text, 120),
-                instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.' })),
-            inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 2).map(item => ({
-              kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 120), tags: briefStrings(item?.tags, 3, 16)
-            })) : [],
-            research: Array.isArray(brief.research) ? brief.research.slice(0, 2).map(item => ({
-              title: briefText(item?.title, 72), summary: briefText(item?.summary, 70)
-            })).filter(item => item.title || item.summary) : [],
-            cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 2).map(item => ({
-              phrase: briefText(item?.phrase, 24), meaning: briefText(item?.meaning, 40)
-            })) : [],
-            recentHistory: Array.isArray(compactBriefSource.recentHistory) ? selectRecentWritingHistory(compactBriefSource.recentHistory, inputLimit <= 2_000 ? 1 : inputLimit <= 5_000 ? 4 : 10).map(item => ({
-              text: briefText(item?.text, 100), category: briefText(item?.category ?? item?.topicKey, 24),
-              premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
-              angleKey: briefText(item?.angleKey, 24), jokeMechanism: briefText(item?.jokeMechanism, 24),
-              openingPattern: briefText(item?.openingPattern, 32),
-              structureKey: briefText(item?.structureKey ?? item?.structure, 20),
-              openingKey: briefText(item?.openingKey, 20),
-              topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
-            })) : []
-          }
+        ? inputLimit <= 2_000
+          ? {
+              kind: 'post',
+              instruction: briefText(brief.instruction, 120),
+              writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 80),
+              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 1).map(item => ({
+                text: briefText(item?.text, 32), openingKey: briefText(item?.openingKey, 12)
+              }))
+            }
+          : inputLimit <= 5_000
+            ? {
+                kind: 'post',
+                instruction: briefText(brief.instruction, 220),
+                voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1).map(value => briefText(value, 60)) : [],
+                rules: briefStrings(brief.rules, 2, 72),
+                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 100),
+                successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 1, 70)
+                  .map(item => ({ ...item, text: briefText(item.text, 70),
+                    instruction: 'Verified craft only; never copy.' })),
+                recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map((item, index) => index === 0
+                  ? {
+                      text: briefText(item?.text, 50),
+                      category: briefText(item?.category ?? item?.topicKey, 24),
+                      premise: briefText(item?.premise, 40),
+                      angle: briefText(item?.angle, 30),
+                      angleKey: briefText(item?.angleKey, 20),
+                      jokeMechanism: briefText(item?.jokeMechanism, 24),
+                      openingPattern: briefText(item?.openingPattern, 24),
+                      structureKey: briefText(item?.structureKey ?? item?.structure, 20),
+                      openingKey: briefText(item?.openingKey, 20),
+                      topics: briefStrings(item?.topics, 2, 16),
+                      vocabularyTags: briefStrings(item?.vocabularyTags, 2, 16)
+                    }
+                  : { text: briefText(item?.text, 50) })
+              }
+            : {
+                kind: 'post',
+                instruction: briefText(brief.instruction, 1_200),
+                voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 2).map(value => briefText(value, 120)) : [],
+                rules: briefStrings(brief.rules, 4, 120),
+                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 260),
+                successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 2, 120)
+                  .map(item => ({ ...item, text: briefText(item.text, 120),
+                    instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.' })),
+                inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 2).map(item => ({
+                  kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 120), tags: briefStrings(item?.tags, 3, 16)
+                })) : [],
+                research: Array.isArray(brief.research) ? brief.research.slice(0, 2).map(item => ({
+                  title: briefText(item?.title, 72), summary: briefText(item?.summary, 70)
+                })).filter(item => item.title || item.summary) : [],
+                cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 2).map(item => ({
+                  phrase: briefText(item?.phrase, 24), meaning: briefText(item?.meaning, 40)
+                })) : [],
+                recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 10).map(item => ({
+                  text: briefText(item?.text, 100), category: briefText(item?.category ?? item?.topicKey, 24),
+                  premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
+                  angleKey: briefText(item?.angleKey, 24), jokeMechanism: briefText(item?.jokeMechanism, 24),
+                  openingPattern: briefText(item?.openingPattern, 32),
+                  structureKey: briefText(item?.structureKey ?? item?.structure, 20),
+                  openingKey: briefText(item?.openingKey, 20),
+                  topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
+                }))
+              }
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
@@ -1555,13 +1590,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Keep editorial lessons and the newest creative fingerprints intact.
       // The approved source card is carried in the user message, so do not
       // duplicate its full JSON inside the system brief.
-      const roomyScheduledPostPrompt = inputLimit > 2_000;
-      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : 400, {
-        instructionLimit: roomyScheduledPostPrompt ? 1_200 : 120,
-        feedbackLimit: roomyScheduledPostPrompt ? 260 : 80,
+      const roomyScheduledPostPrompt = inputLimit > 5_000;
+      const mediumScheduledPostPrompt = inputLimit > 2_000 && inputLimit <= 5_000;
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : mediumScheduledPostPrompt ? 1_800 : 400, {
+        instructionLimit: roomyScheduledPostPrompt ? 1_200 : mediumScheduledPostPrompt ? 220 : 120,
+        feedbackLimit: roomyScheduledPostPrompt ? 260 : mediumScheduledPostPrompt ? 100 : 80,
         feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true,
-        compactHistory: !roomyScheduledPostPrompt,
+        compactHistory: !roomyScheduledPostPrompt && !mediumScheduledPostPrompt,
         compactScheduledPostPrompt: true
       });
     }
