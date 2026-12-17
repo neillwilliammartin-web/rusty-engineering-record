@@ -477,47 +477,29 @@ export function createMoltbookCommunityActionClient({
       let inspected = {};
       if (recovery) {
         // One read per held reservation keeps the recovery lane bounded. Use
-        // the agent-profile comments list on its canonical authenticated host;
-        // a positive exact match proves public-profile visibility, while absence
-        // remains uncertain and never permits a resend. Fall back to one thread
-        // read only for older read clients.
-        if (ownName && typeof activeReadClient.getAgentComments === 'function') {
+        // the unauthenticated public agent-comments route so the evidence
+        // directly proves public visibility without sending credentials to a
+        // public-read endpoint. A positive exact match confirms visibility;
+        // absence remains uncertain and never permits a resend.
+        if (ownName && typeof activeReadClient.getPublicAgentComments === 'function') {
           try {
-            const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
-            rows = commentRows(profileCommentsResponse);
+            const publicProfileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
+            rows = commentRows(publicProfileCommentsResponse);
             if (rows) {
               inspected = inspectCommentRows(rows, {
                 expectedCommentId, content, postId, parentId: expectedParentId,
                 ownId, ownName, submittedAt, profileFeed: true
               });
-              readbackSource = 'agent-profile-comments';
+              readbackSource = 'public-agent-profile-comments';
             }
           } catch (error) {
             if (isHardReadbackBudgetExhaustion(error)) throw error;
-            profileReadbackError = error;
-          }
-        } else if (typeof activeReadClient.getPostComments === 'function') {
-          try {
-            commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
-            rows = commentRows(commentsResponse);
-            inspected = rows
-              ? inspectCommentRows(rows, {
-                  expectedCommentId, content, postId, parentId: expectedParentId,
-                  ownId, ownName, submittedAt
-                })
-              : {};
-            if (inspected.match) {
-              threadReadbackSource = 'authenticated-thread-comments';
-              readbackSource = threadReadbackSource;
-            }
-          } catch (error) {
-            if (isHardReadbackBudgetExhaustion(error)) throw error;
-            threadReadbackError = error;
+            publicProfileReadbackError = error;
           }
         } else {
           return {
             available: false, authoritative: false, visible: false,
-            evidence: 'recovery-thread-comments-capability-unavailable'
+            evidence: 'recovery-public-profile-comments-capability-unavailable'
           };
         }
       } else {
