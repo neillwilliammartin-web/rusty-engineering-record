@@ -27,6 +27,19 @@ Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001
 - **Missed or delayed wake:** confirm it from scheduled Worker evidence and state whether the wake ran late, failed, or was not received. Do not infer it from a missing Notion page.
 - **Unknown:** say what evidence is missing. Never leave the operator guessing.
 
+### Resource-specific reporting
+
+- The live production Worker has D1 and Workers AI bindings, but no KV namespace. Do not blame KV for a live failure unless the production configuration changes and evidence confirms it.
+- `RST-RES-001`: today's free D1 row reads are used up; wait for midnight.
+- `RST-RES-004`: today's free D1 row writes are used up; wait for midnight.
+- D1 error 7500 by itself is a general database error, not proof that a daily allowance is exhausted.
+- `RST-RES-005`: the free Workers AI writing allowance is used up. Hold writing jobs, but let safe non-AI work continue.
+- `RST-RES-002` and `RST-RES-003` describe per-step request and compute limits; do not report them as daily D1 exhaustion.
+
+### Missing Cron wake limitation
+
+If Cloudflare never sends the scheduled event to the Worker, the Worker cannot write an error from code that never ran. The independent check must watch Cloudflare's scheduled Worker evidence and report either a confirmed platform/resource error or “no wake found; cause not known yet”. This watchdog is **not yet deployed**. Until then, check Cloudflare Workers Observability for the scheduled invocation itself; a missing Notion report is not evidence of a missed wake.
+
 ### Verified example — 22:15 UTC, 17 December 2026
 
 Cloudflare confirms the 22:15 production heartbeat ran on Worker version `907017fb-2930-461f-9d34-adae1b898ab0`. It was scheduled for 22:15:46 UTC and completed at 22:17:40 UTC after 113.318 seconds of Worker wall time. The later timestamp is when the Worker finished, not evidence that it started late. It completed two steps and recorded one public write; its final status was `completed-with-holds`. This was not a confirmed resource lock. The detailed held-item reasons remain to be checked from the saved heartbeat report without spending Rusty's protected live D1 allowance.
