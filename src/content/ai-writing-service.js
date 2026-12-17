@@ -343,17 +343,24 @@ function buildRecentCommentStyleGuard(history) {
   if (texts.filter(text => /^\s*that\b/iu.test(text)).length >= 3) avoidOpenings.push('That-opening');
   if (texts.filter(text => /^\s*that\s+bit\s+about\b/iu.test(text)).length >= 2) avoidOpenings.push('That bit about opening');
   const inspirationCounts = new Map();
-  for (const item of comments) {
+  comments.forEach((item, index) => {
     // The first ID is the selected inspiration card; later IDs can be
     // supporting techniques/authors and must not crowd out newer cards.
-    for (const id of briefStrings(item?.inspirationIds, 1, 64)) {
-      inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
-    }
-  }
-  // Cool down the two newest repeated cards. Frequency must not let an older
-  // card displace a newer repeated card from the rolling ten-comment window.
+    const id = briefStrings(item?.inspirationIds, 1, 64)[0];
+    if (!id) return;
+    const parsedTimestamp = Date.parse(item?.createdAt ?? item?.created_at ?? '');
+    const lastSeenAt = Number.isFinite(parsedTimestamp) ? parsedTimestamp : -index;
+    const current = inspirationCounts.get(id) ?? { count: 0, lastSeenAt, firstIndex: index };
+    current.count += 1;
+    current.lastSeenAt = Math.max(current.lastSeenAt, lastSeenAt);
+    current.firstIndex = Math.min(current.firstIndex, index);
+    inspirationCounts.set(id, current);
+  });
+  // Cool down the two most recently seen repeated cards, not the two with
+  // the largest frequency. An older card must not displace a newer one.
   const avoidInspirationIds = [...inspirationCounts.entries()]
-    .filter(([, occurrences]) => occurrences >= 2)
+    .filter(([, stats]) => stats.count >= 2)
+    .sort((a, b) => b[1].lastSeenAt - a[1].lastSeenAt || a[1].firstIndex - b[1].firstIndex)
     .slice(0, 2)
     .map(([id]) => id);
   const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 3);
