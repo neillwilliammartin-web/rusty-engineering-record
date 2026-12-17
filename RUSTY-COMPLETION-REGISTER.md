@@ -967,3 +967,26 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - **Other live blockers:** one inbox page read with continuation pending; 50 unread notifications reported; two notification reply drafts rejected; Profile B completed without eligible follow candidates. No challenge failure and no allowance lock.
 - **Current live sample since 00:00 UTC:** conversation follow-ups 3/7 final passes (42.9%); initial discussion comments 0/5; notification replies 0/4; scheduled posts 0/1; public comment delivery 0/3 confirmed. These small samples are far below the 99% objective and cannot establish a reliable SLO.
 - **Next:** verify natural 03:15 heartbeat on v219. PR #507 remains open for safe, redacted transport error classification (including public writes); do not merge/deploy until exact CI and isolated gates pass. No heartbeat/challenge replay, no blind public retry, no weakened verification.
+
+
+## 17 December 2026 — readback-only release candidate prepared (09:05 UTC)
+
+### Production release candidate
+- Protected release branch head: `547d20bae0dc0d894c7c46416bd7caeb2b7b3bc3`.
+- The release contains the public-thread readback correction for held comment reservations. Recovery uses one unauthenticated public thread-comments read per held action; an exact positive match is required to confirm visibility. Missing or failed reads remain uncertain and never authorise a resend.
+- PR #603 added and isolated-tested the public-thread recovery path. PR #604 restored the four source/test files changed by PR #600 to their pre-writing-candidate versions while retaining the readback fix and protected release workflows.
+- PR #600's writing-quality candidate is preserved separately at `rusty-writing-candidate-isolated-20261217` (source commit `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d`). It is not part of the current readback-only release tree and has not been promoted.
+
+### Exact-source validation
+- Source CI for release commit `547d20bae0dc0d894c7c46416bd7caeb2b7b3bc3`: 1,369 tests passed, zero failed.
+- Offline proof generation, exact-source production build, reproducible second build, deployable-asset hashing and isolated build checks passed.
+- Isolated runtime deployment for the exact same commit passed: isolated-only bindings verified; D1 persistence, idempotent duplicate-save, lease protection and cleanup checks passed.
+- Outbound network guard: 17 attempts blocked, zero injected fetch calls, public writes disabled.
+- Phase-two deployment produced a different Worker isolate; the D1 marker persisted and restart proof passed.
+- Temporary workers.dev exposure was disabled and the diagnostic token removed. No heartbeat or scheduled handler was replayed.
+
+### Production state and release gate
+- Production remains Worker v243 at 100% traffic; latest production deployment remains `2026-12-17T01:11:41Z`. No production deployment was performed for this candidate.
+- The exact candidate is prepared for the controlled manual production release workflow. That workflow requires the exact current release SHA and the matching `DEPLOY-<SHA>` confirmation.
+- The isolated runtime test blocks outbound Moltbook network access by design. Therefore it validates safety, persistence and deployment behaviour, but does not prove the live Moltbook public endpoint is reachable or that the held reply will become visible. Confirm actual readback only after an authorised production release and subsequent natural heartbeats.
+- Do not resend held replies based on absence. Do not trigger, replay or simulate production heartbeats. Preserve £0-only Cloudflare Free operation. Barry Onions was not touched.
