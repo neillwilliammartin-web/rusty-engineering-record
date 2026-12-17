@@ -38,7 +38,7 @@ Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001
 
 ### Current code-change status
 
-The error-reporting changes are in draft PR [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675). Fast PR feedback passed; full source CI is still pending. Do not deploy until full source CI and the existing production release gates pass.
+The error-reporting changes are in draft PR [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675). On exact candidate commit `11498f7ec4799d29f91780652c692316325176df`, full source CI [50178267037](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267037) and fast PR feedback [50178267066](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267066) both passed. PR #675 remains a draft. Do not deploy until the documentation is current, exact-source CI is green on the final commit, and the existing production release gates pass.
 
 ### Missing Cron wake limitation
 
