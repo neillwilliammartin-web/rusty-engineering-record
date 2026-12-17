@@ -18,6 +18,7 @@ on:
       - .github/workflows/first-pass-writing-regression.yml
 
 permissions:
+  # Read-only checks: no AI calls, live heartbeats or challenge replay.
   contents: read
 
 jobs:
