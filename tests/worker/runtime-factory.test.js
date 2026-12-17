@@ -1071,9 +1071,11 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion commen/u);
-  assert.match(firstCommentPrompt, /comedian-technique|comedy-technique/u);
-  assert.match(firstCommentPrompt, /Cockney/u);
+  assert.match(firstCommentPrompt, /Use only the current thread in sourceText as subject matter/u);
+  assert.match(firstCommentPrompt, /A thoughtful discussion about agent memory and keeping useful conversations going over several days/u);
+  assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
+    'unrelated RSS items must not compete with the current discussion source');
+  assert.match(firstCommentPrompt, /Cockney expressions are optional and occasional/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);
