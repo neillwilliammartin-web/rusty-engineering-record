@@ -1239,7 +1239,10 @@ test('one saved v3 or v4 quality, format or provider failure gets one v5 recover
       draftFailureReason: 'writing-quality-rejected' },
     { suffix: 'format-v4', policyVersion: 'notification-reply-draft-v4',
       reason: 'notification-draft-content-rejected', draftOutcome: 'content-rejected',
-      draftFailureReason: 'notification-reply-incomplete-or-too-long' }
+      draftFailureReason: 'notification-reply-incomplete-or-too-long' },
+    { suffix: 'retryable-quality-v4', policyVersion: 'notification-reply-draft-v4',
+      reason: 'notification-draft-rejected-retryable', draftOutcome: 'transient-failure',
+      draftFailureReason: 'writing-quality-rejected' }
   ]) {
     const repository = makeRepository();
     const commentId = 'comment-policy-upgrade-' + fixture.suffix;
