@@ -28,6 +28,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const commentPageCursors = [];
   const readbackIds = [];
   let feedReads = 0;
+  const feedReadWakes = [];
   let agentScans = 0;
   let followingOverviewReads = 0;
 
@@ -186,7 +187,15 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
               for (let request = 0; request < 7; request += 1) spend(discovery, 1, 'discussion-discovery');
               return hasFreshDiscussion ? [discussion] : [];
             },
-            async listJoinedDiscussions() { return []; },
+            async listJoinedDiscussions() {
+              // On the first A wake, existing joined-thread checks consume
+              // three optional requests; the useful fresh thread still gets
+              // its protected two-request read, so RSS must defer safely.
+              if (workProfile === 'a' && wakeIndex === 0) {
+                spend(optional, 3, 'joined-discussion-review');
+              }
+              return [];
+            },
             async getDiscussionThread(id) {
               spend(optional, 2, 'discussion-thread');
               return {
@@ -217,6 +226,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             },
             async readFeed({ id }) {
               feedReads += 1;
+              feedReadWakes.push({ wakeIndex, profile: workProfile });
               spend(optional, 1, 'rss-feed');
               assert.equal(id, 'official-engineering-feed');
               return [{
@@ -327,6 +337,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(agentScans > 0, 'deferred agent discovery must make progress on later eligible wakes');
   assert.ok(followingOverviewReads > 0, 'follow planning must make progress without exceeding the optional pool');
   assert.ok(feedReads > 0, 'deferred RSS work must be retried and make progress on later natural wakes');
+  assert.equal(feedReadWakes[0].wakeIndex, 2,
+    'the first A wake defers RSS after protecting its useful thread read; the next natural A wake retries the feed');
   assert.ok(notificationCursors.includes('notification-page-2'),
     'the second notification page must be read using the cursor saved by an earlier runtime instance');
   assert.ok(commentPageCursors.some(item => item.postId === 'notice-post-1' && item.cursor === 'comment-page-2'),
