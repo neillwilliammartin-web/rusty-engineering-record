@@ -309,7 +309,7 @@ test('community work cannot consume the protected notification reserve and each 
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const isPost = input.messages?.some(message => String(message.content ?? '').includes('Retry the missed original post slot'));
-    const isNotification = input.messages?.some(message => String(message.content ?? '').includes('A direct notification reply'));
+    const isNotification = input.messages?.some(message => String(message.content ?? '').includes('Reply to the last comment'));
     const neurons = isNotification ? 18.25
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     return { response: isPost ? "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons } };
