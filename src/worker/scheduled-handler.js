@@ -1,4 +1,4 @@
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -6,28 +6,33 @@ const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
 
-function d1DailyRowReadLimitResult(scheduledTime) {
+function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const current = new Date(scheduledTime);
   const resetAt = new Date(Date.UTC(
     current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
   )).toISOString();
+  const rowWrite = resourceType === 'write';
+  const resource = rowWrite
+    ? 'Cloudflare D1 daily row-write allowance'
+    : 'Cloudflare D1 daily row-read allowance';
   return {
     ran: false,
     action: 'stay-off',
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     publicWrites: 0,
-    reason: 'Cloudflare D1 daily row-read allowance exhausted',
-    errorCode: 'RST-RES-001',
-    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+    reason: rowWrite
+      ? 'Cloudflare D1 daily row-write allowance exhausted'
+      : 'Cloudflare D1 daily row-read allowance exhausted',
+    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+    errorDescription: rowWrite
+      ? "Rusty has used all of today's free database saves. He will come back after midnight."
+      : "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,
     offUntil: resetAt,
-    resourceLock: {
-      resource: 'Cloudflare D1 daily row-read allowance',
-      resetAt
-    }
+    resourceLock: { resource, resetAt }
   };
 }
 
@@ -35,10 +40,14 @@ function classifyScheduledError(error, stage) {
   const name = String(error?.name ?? 'Error').slice(0, 80);
   const sourceCode = typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code).slice(0, 100) : null;
   const message = String(error?.message ?? error ?? '').slice(0, 300);
-  if (isD1DailyRowReadLimitError(error)) {
+  const d1ResourceType = getD1DailyResource(error);
+  if (d1ResourceType) {
+    const rowWrite = d1ResourceType === 'write';
     return {
-      errorCode: 'RST-RES-001',
-      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+      errorDescription: rowWrite
+        ? "Rusty has used all of today's free database saves. He will come back after midnight."
+        : "Rusty has used all of today's free database reads. He will come back after midnight.",
       errorCategory: 'resource',
       severity: 'warning',
       retryable: false
@@ -110,7 +119,7 @@ function classifyScheduledError(error, stage) {
 
 function recordScheduledError(logger, error, stage, context = {}) {
   const classified = classifyScheduledError(error, stage);
-  const nextStep = classified.errorCode === 'RST-RES-001'
+  const nextStep = ['RST-RES-001', 'RST-RES-004'].includes(classified.errorCode)
     ? 'Rusty will wait until the daily allowance resets.'
     : classified.errorCategory === 'resource'
       ? 'Rusty will try again at his next heartbeat.'
@@ -236,8 +245,8 @@ export function createScheduledHandler({
       } catch (error) {
         // A D1 daily row-read limit is a real resource lock, not a failed
         // optimisation. Do not construct the runtime after error 7500.
-        if (isD1DailyRowReadLimitError(error)) {
-          const result = d1DailyRowReadLimitResult(scheduledTime);
+        if (getD1DailyResource(error)) {
+          const result = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
           recordScheduledError(logger, error, 'preflight', {
             cron: controller.cron, scheduledTime, heartbeatId: null
           });
@@ -287,7 +296,7 @@ export function createScheduledHandler({
     try {
       runtime = await createRuntime(env);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) {
+      if (getD1DailyResource(error)) {
         recordScheduledError(logger, error, 'runtime-start', {
           cron: controller.cron, scheduledTime, heartbeatId: null
         });
@@ -324,7 +333,7 @@ export function createScheduledHandler({
         }
         return { ...last, stepBatch: batch, steps: [] };
       }
-      const last = d1DailyRowReadLimitResult(scheduledTime);
+      const last = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
       const batch = {
         stepCount: 0,
         publicWrites: 0,
@@ -396,12 +405,12 @@ export function createScheduledHandler({
         // a later runtime read may then be the one that receives error 7500.
         // Catch it here too, stop this Cron batch and expose a clean OFFLINE
         // resource lock rather than letting the scheduled invocation crash.
-        if (isD1DailyRowReadLimitError(error)) {
+        if (getD1DailyResource(error)) {
           recordScheduledError(logger, error, 'heartbeat-step', {
             cron: controller.cron, scheduledTime, stepIndex,
             heartbeatId: null
           });
-          result = d1DailyRowReadLimitResult(scheduledTime);
+          result = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
         } else {
           const details = recordScheduledError(logger, error, 'heartbeat-step', {
             cron: controller.cron, scheduledTime, stepIndex,
