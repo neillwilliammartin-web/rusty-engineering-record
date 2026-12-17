@@ -492,6 +492,16 @@ export function createMoltbookNotificationSynchronizer({
           homeReadStatus = 'failed';
         }
       }
+      // Home activity older than the 72-hour reply window is terminally
+      // expired work. It must not keep a per-post retry marker pinning a newer
+      // notification API page indefinitely.
+      const expiredHomeActivityPostIds = new Set(homeActivityRows
+        .filter(row => isNotificationReplyExpired(row.latestAt, checkedAt))
+        .map(row => row.postId));
+      const homeActivityPostsExpired = expiredHomeActivityPostIds.size;
+      homeActivityRows = homeActivityRows.filter(row =>
+        !expiredHomeActivityPostIds.has(row.postId)
+      );
 
       const notifications = [];
       const seenNotificationKeys = new Set();
@@ -629,9 +639,19 @@ export function createMoltbookNotificationSynchronizer({
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
       const privateNotificationsIgnored = notifications.length - publicNotifications.length;
+      const scanPublicNotifications = publicNotifications.filter(item =>
+        !isNotificationReplyExpired(
+          iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
+          checkedAt
+        )
+      );
+      const currentPagePostIds = [...new Set(scanPublicNotifications.map(item =>
+        item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null
+      ).filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()))];
+      const currentPagePostIdSet = new Set(currentPagePostIds);
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
-        ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+        ...scanPublicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
         ...pendingNotificationScanRecords.map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
@@ -641,7 +661,7 @@ export function createMoltbookNotificationSynchronizer({
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
       const notifiedCommentIdsByPost = new Map();
-      for (const item of publicNotifications) {
+      for (const item of scanPublicNotifications) {
         const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
         const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
         if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
@@ -667,6 +687,8 @@ export function createMoltbookNotificationSynchronizer({
         available: !notificationInboxReadFailed,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
+        homeActivityPostsExpired,
+        staleCommentPageStatesCleared: 0,
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
@@ -794,9 +816,49 @@ export function createMoltbookNotificationSynchronizer({
           summary.postScanIncomplete = true;
           return summary;
         }
-        retryPostIds = persistedRetryStates
-          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-          .filter(Boolean);
+        // Keep only retry/continuation markers backed by a current notification
+        // or home-activity row. Old markers with no activity inside the 72-hour
+        // reply window are safely retired so they cannot pin the current page.
+        const currentNotificationPostIds = new Set([
+          ...scanPublicNotifications.map(item => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+          ...pendingNotificationScanRecords.map(item => item?.postId ?? null)
+        ].filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()));
+        const retainedRetryStates = [];
+        for (const state of persistedRetryStates) {
+          const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+          // Only retire a retry when the live home endpoint explicitly proves
+          // its latest activity is outside the reply window. A missing home row
+          // alone is not enough: a durable continuation may still be needed.
+          if (!id || !expiredHomeActivityPostIds.has(id) ||
+              currentNotificationPostIds.has(id) ||
+              typeof repository.setNotificationCommentPageState !== 'function') {
+            retainedRetryStates.push(state);
+            continue;
+          }
+          try {
+            const cleared = await repository.setNotificationCommentPageState(id, null);
+            if (cleared === false) throw new Error('stale-comment-page-state-clear-not-confirmed');
+            summary.staleCommentPageStatesCleared += 1;
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            retainedRetryStates.push(state);
+            summary.warnings.push('An expired comment-page retry marker could not be cleared; the saved page cursor remains held safely.');
+          }
+        }
+        persistedRetryStates = retainedRetryStates;
+        retryPostIds = [...new Set([
+          // /home activity remains first priority, but is independent of the
+          // notifications page cursor even when the same post is in both feeds.
+          ...homeActivityPostIds,
+          ...persistedRetryStates
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean),
+          // Saved notification replies are durable work; revisit their posts
+          // even after the forward page cursor has moved beyond them.
+          ...pendingNotificationScanRecords
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean)
+        ])];
         postIds = [...new Set([...postIds, ...retryPostIds])];
         orderedPostIds = postIds.slice().sort((a, b) =>
           Number(homePriority.has(b)) - Number(homePriority.has(a))
@@ -895,12 +957,13 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
-      // Pending notifications are durable reply jobs; they resume independently.
-      // They must not pin the comment-page scan cursor behind already-read activity.
-      const cursorIndex = orderedPostIds.indexOf(lastPostId);
-      const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      // The forward cursor belongs only to the live notifications API page.
+      // Saved notification replies, /home activity and comment-page retries
+      // use the bounded independent retry lane and cannot pin that cursor.
+      const cursorIndex = currentPagePostIds.indexOf(lastPostId);
+      const afterCursor = cursorIndex >= 0 ? currentPagePostIds.slice(cursorIndex + 1) : currentPagePostIds;
       const pendingBeforeCursor = cursorIndex >= 0
-        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
+        ? currentPagePostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
       // D1 returns retry markers oldest-first. Interleave a bounded retry
       // after every two normal posts so failed reads cannot sit behind a
@@ -909,6 +972,10 @@ export function createMoltbookNotificationSynchronizer({
         .filter(id => orderedPostIds.includes(id)))]
         .slice(0, maxPosts > 2 ? Math.floor(maxPosts / 3) : 1);
       const retryPrioritySet = new Set(retryPriorityPostIds);
+      const durableRetryPostIdSet = new Set([
+        ...persistedRetryStates.map(item => typeof item?.postId === 'string' ? item.postId.trim() : ''),
+        ...pendingNotificationScanRecords.map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+      ].filter(Boolean));
       const normalScanOrder = [
         ...afterCursor.filter(id => !retryPrioritySet.has(id)),
         ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
@@ -916,7 +983,12 @@ export function createMoltbookNotificationSynchronizer({
       const scanOrder = [];
       let retryIndex = 0;
       let normalPostsSinceRetry = 0;
-      if (maxPosts <= 1 && retryPriorityPostIds.length > 0) {
+      const firstHomePriorityRetry = retryPriorityPostIds.find(id => homePriority.has(id)) ?? null;
+      if (firstHomePriorityRetry) {
+        scanOrder.push(firstHomePriorityRetry);
+        retryIndex = retryPriorityPostIds.indexOf(firstHomePriorityRetry) + 1;
+      }
+      if (maxPosts <= 1 && retryIndex === 0 && retryPriorityPostIds.length > 0) {
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       const normalPostsBeforeRetry = maxPosts > 2 ? 2 : 1;
@@ -933,11 +1005,20 @@ export function createMoltbookNotificationSynchronizer({
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       summary.retryPostsPrioritized = retryIndex;
+      const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;
-      summary.postsAvailableInPage = orderedPostIds.length;
+      summary.postsAvailableInPage = currentPagePostIds.length;
       summary.postsSelected = postsToCheck.length;
-      summary.postsRemainingInPage = scanOrder.length > postsToCheck.length;
+      summary.postsRemainingInPage = pageScanOrder.length > pagePostsSelected;
+      let pagePostScanBlocked = summary.postScanBlocked;
+      let pagePostScanIncomplete = summary.postScanIncomplete;
+      let pagePaginationCursorUnavailable = summary.paginationCursorUnavailable;
+      if (scanPublicNotifications.length > 0 && currentPagePostIds.length === 0) {
+        pagePostScanIncomplete = true;
+        summary.postScanIncomplete = true;
+      }
 
       if (notifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push('The notification list contained items without a usable post ID.');
@@ -946,7 +1027,8 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        const isPrioritizedRetry = retryPrioritySet.has(currentPostId);
+        const isPrioritizedRetry = retryPrioritySet.has(currentPostId) &&
+          (!currentPagePostIdSet.has(currentPostId) || durableRetryPostIdSet.has(currentPostId));
         let commentPageState = commentPageStates.get(currentPostId) ?? null;
         if (cursorReadFailures.has(currentPostId) && typeof repository.getNotificationCommentPageState === 'function') {
           try {
@@ -1685,10 +1767,12 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;
-      const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
-        !pendingNotificationReadFailed && !notificationInboxReadFailed && !summary.postScanBlocked &&
-        !summary.postScanIncomplete && !summary.commentPagesRemaining &&
-        !paginationCursorUnavailable;
+      const pagePendingCommentPagePostIds = [...pendingCommentPagePostIds]
+        .filter(id => currentPagePostIdSet.has(id));
+      const pageFullyProcessed = pageScanOrder.length <= pagePostsSelected &&
+        !pendingNotificationReadFailed && !notificationInboxReadFailed && !pagePostScanBlocked &&
+        !pagePostScanIncomplete && pagePendingCommentPagePostIds.length === 0 &&
+        !pagePaginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
