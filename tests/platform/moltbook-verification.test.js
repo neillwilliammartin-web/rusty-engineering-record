@@ -1268,6 +1268,34 @@ test('an explicit verification-required flag without a challenge is held and rec
 });
 
 
+test('uses the source-level for cue for speed-times-time when model operation evidence only names the unit', async () => {
+  const challengeText = 'A swimmer moves at four meters per second for six seconds. How far did they travel?';
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.99,
+    aE: 'four meters per second', bE: 'six seconds',
+    opE: '*second', qE: 'How far did they travel?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-source-grounded-speed-time',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_source_grounded_speed_time',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
+});
+
 test('accepts a noisy rate-times-duration challenge when the model quotes one duration and the source operation cue', async () => {
   const challengeText = String.raw`Lo]bSt-Er SwImS^ aT/ FoUr \\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?`;
   const passes = [];
