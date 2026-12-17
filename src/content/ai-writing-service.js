@@ -725,9 +725,9 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       sourceText: briefText(source.sourceText, 280)
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
-      compactDiscussionPrompt && repairAttempt > 0 ? 260 :
+      compactDiscussionPrompt && repairAttempt > 0 ? 420 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
-          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 140 :
+          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 520 :
             compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
@@ -1168,7 +1168,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 320 : 360 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
@@ -1210,10 +1210,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: briefText(brief.instruction, tightDiscussionBrief ? 100 : 160),
-          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 36 : 48),
+          instruction: briefText(brief.instruction, tightDiscussionBrief ? (repairAttempt > 0 ? 420 : 520) : 160),
+          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 48),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, tightDiscussionBrief ? 4 : 4)
-            .map(item => briefText(item, tightDiscussionBrief ? 32 : 60)),
+            .map(item => briefText(item, 60)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
