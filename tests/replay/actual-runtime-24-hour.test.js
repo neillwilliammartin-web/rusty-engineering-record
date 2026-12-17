@@ -215,8 +215,7 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
   const jobs = await Promise.all(slots.map((slot) => runtime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)));
   assert.equal(results.length, 48);
   assert.equal(jobs.length, 5);
-  assert.ok(jobs.every((job) => job?.state === 'completed'));
-  assert.ok(jobs.every((job) => job?.state === 'completed'));
+  assert.ok(jobs.every((job) => job?.state === 'completed'), 'scheduled post jobs: ' + JSON.stringify(jobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason}))));
   assert.equal(platform.writes.length, 5, 'recovery must not create a sixth or duplicate post');
   assert.equal(new Set(platform.writes.map((write) => write.id ?? write.sourceId)).size, 5);
   assert.equal(aiCalls, 6, 'one failed draft attempt followed by five successful drafts');
