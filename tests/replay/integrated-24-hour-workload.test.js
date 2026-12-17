@@ -234,8 +234,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     runtime.ports.research = {
       async runCycle({ now, workProfile }) {
         const wakeIndex = researchRuns++;
+        const profileWakeIndex = researchProfiles.filter(profile => profile === workProfile).length;
         researchProfiles.push(workProfile);
-        const optional = { limit: 5, used: 0, remaining: 5 };
+        // On each profile's first wake, the useful discussion read consumes the
+        // last two optional requests and forces its due RSS feed to remain at the
+        // persistent cursor. The next natural profile wake must retry that feed.
+        const optional = { limit: 5, used: 0, remaining: profileWakeIndex === 0 ? 2 : 5 };
         const discovery = { limit: 7, used: 0, remaining: 7 };
         let budgetErrors = 0;
         const spend = (pool, amount, lane) => {
@@ -262,7 +266,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           authorId: 'other-agent',
           authorName: 'OtherAgent'
         };
-        const hasFreshDiscussion = workProfile === 'b' || wakeIndex % 4 === 0;
+        const hasFreshDiscussion = workProfile === 'b' || profileWakeIndex % 2 === 0;
         const summary = await runAutonomousResearchCycle({
           now,
           workProfile,
@@ -355,6 +359,34 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     createdAt: '2026-12-17T00:30:00.000Z',
     evidence: { workProfile: 'b', feedScans: [{ feedId: 'openai-news', lane: 'owner_factory', status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }] }
   });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'feed-scan-cursor:a',
+    kind: 'feed-scan-cursor',
+    lane: 'rusty_self',
+    subjectId: 'a',
+    title: 'RSS feed scan cursor (a)',
+    status: 'active',
+    nextFeedId: 'arxiv-cs-ai',
+    lastScannedFeedId: 'huggingface-blog',
+    createdAt: '2026-12-16T23:45:00.000Z',
+    updatedAt: '2026-12-16T23:45:00.000Z',
+    summary: 'Next RSS feed: arxiv-cs-ai',
+    evidence: { nextFeedId: 'arxiv-cs-ai', lastScannedFeedId: 'huggingface-blog', feedBudgetExhausted: true }
+  });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'feed-scan-cursor:b',
+    kind: 'feed-scan-cursor',
+    lane: 'owner_other',
+    subjectId: 'b',
+    title: 'RSS feed scan cursor (b)',
+    status: 'active',
+    nextFeedId: 'openai-news',
+    lastScannedFeedId: 'official-engineering-feed',
+    createdAt: '2026-12-17T00:30:00.000Z',
+    updatedAt: '2026-12-17T00:30:00.000Z',
+    summary: 'Next RSS feed: openai-news',
+    evidence: { nextFeedId: 'openai-news', lastScannedFeedId: 'official-engineering-feed', feedBudgetExhausted: true }
+  });
   for (let index = 1; index <= 30; index += 1) {
     await seedRuntime.repository.saveJob(createJob({
       id: `community-comment-${index}`,
@@ -436,11 +468,16 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(followingOverviewReads > 0, 'follow planning must make progress without exceeding the optional pool');
   assert.ok(feedReads.some(item => item.profile === 'a' && item.id === 'arxiv-cs-ai'), 'Profile A must retry the deferred arXiv feed before its rotated feeds');
   assert.ok(feedReads.some(item => item.profile === 'b' && item.id === 'openai-news'), 'Profile B must retry the deferred OpenAI feed before its rotated feeds');
-  assert.ok(feedScanSummaries.some(item => item.profile === 'a' && item.scans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.retriedDeferred === true)));
-  assert.ok(feedScanSummaries.some(item => item.profile === 'b' && item.scans.some(scan => scan.feedId === 'openai-news' && scan.retriedDeferred === true)));
-  const deferredFeedRecords = await finalRuntime.researchRepository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 100 });
-  assert.equal(deferredFeedRecords.find(record => record.subjectId === 'arxiv-cs-ai')?.status, 'cleared');
-  assert.equal(deferredFeedRecords.find(record => record.subjectId === 'openai-news')?.status, 'cleared');
+  const profileAScans = feedScanSummaries.filter(item => item.profile === 'a').flatMap(item => item.scans);
+  const profileBScans = feedScanSummaries.filter(item => item.profile === 'b').flatMap(item => item.scans);
+  assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'deferred'),
+    'Profile A must persist the arXiv cursor when the five-request pool is exhausted after its discussion read');
+  assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked'),
+    'a later natural Profile A wake must retry and complete the deferred arXiv feed after a runtime restart');
+  assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'deferred'),
+    'Profile B must preserve the deferred OpenAI feed cursor without borrowing its seven discovery requests');
+  assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'checked'),
+    'a later natural Profile B wake must retry the deferred OpenAI feed after a runtime restart');
   assert.ok(notificationCursors.includes('notification-page-2'),
     'the second notification page must be read using the cursor saved by an earlier runtime instance: ' +
       JSON.stringify({
