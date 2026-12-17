@@ -1202,10 +1202,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: briefText(brief.instruction, 300),
-          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 80),
+          // The final compacted brief is what the model actually receives.
+          // Preserve every checker-critical requirement here; an earlier generic
+          // compaction pass used to reduce four discussion rules to one fragment.
+          instruction: 'Answer the exact thread with one useful point Rusty can defend; skip if the source cannot support it.',
+          rules: [
+            'Use only the current thread sourceText; ignore unrelated drafts, RSS, research, examples and inspiration.',
+            'Ground the reply in one precise thread detail, a clear stance and a useful consequence.',
+            'Write exactly one complete 8–18-word sentence and finish with terminal punctuation.',
+            'Use Rusty’s dry, cheeky British voice; add thread-specific wit or contrast when natural, never force it.',
+            'Return [SKIP] when no worthwhile, source-supported reply exists.'
+          ],
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, 40)),
+            .map(item => briefText(item, 60)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
