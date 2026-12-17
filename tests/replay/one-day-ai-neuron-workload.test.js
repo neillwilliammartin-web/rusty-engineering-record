@@ -51,7 +51,11 @@ test('one full day of writing and reserved verification capacity fits the Neuron
     const isCritic = /independent editorial critic/i.test(systemText);
     const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
     if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
-    if (isCritic) return { response: '{"verdict":"pass","categories":[]}', usage: { neurons: measuredNeurons(input, model) } };
+    if (isCritic) {
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
+    }
     const sceneIndex = writerCallNumber++;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
