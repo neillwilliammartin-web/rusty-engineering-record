@@ -1101,9 +1101,8 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /RECENT_COMMENT_TEXT_|CAT_MARKER|MEC_MARKER/,
         'previous discussion text must not compete with the current thread');
     } else {
-      assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
-      assert.ok(firstPrompt.includes('CAT_MARKER'));
-      assert.ok(firstPrompt.includes('MEC_MARKER'));
+      assert.doesNotMatch(firstPrompt, /RECENT_COMMENT_TEXT_|CAT_MARKER|MEC_MARKER/,
+        'compact notification prompts should use the style guard, not old reply text');
     }
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
@@ -1910,7 +1909,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /current discussion sourceText is the only authority/i);
   assert.match(prompt, /one precise source detail/i);
   assert.match(prompt, /one useful consequence/i);
-  assert.match(prompt, /Vary openings and sentence shape/i);
+  assert.match(prompt, /Vary the opening and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view and fair contrast in plain English/i);
   assert.match(prompt, /practical cue such as so, otherwise, prevents, saves or in practice/i);
