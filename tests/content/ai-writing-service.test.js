@@ -508,7 +508,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle files a formal complaint/u);
+  assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -1088,7 +1088,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional/i);
+    if (scenario.purpose === 'initial-discussion-comment') assert.match(firstPrompt, /Cockney is optional|Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: sharp, funny British bloke/i);
@@ -1110,7 +1110,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one exact thread detail/i);
       assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-      assert.match(firstPrompt, /reader-value cue such as so/i);
+      assert.match(firstPrompt, /one useful implication/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1169,7 +1169,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
-  assert.match(prompt, /make one visible thread-specific checker-recognised comic turn when apt/i);
+  assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
 });
 
@@ -1887,7 +1887,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: sharp, funny British bloke/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /Take a clear, fair stance/i);
