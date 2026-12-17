@@ -952,7 +952,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
       }
     }),
     recoveryReadClient: readClient({
-      async getAgentComments(name, options) {
+      async getPublicAgentComments(name, options) {
         recoveryReads += 1;
         assert.equal(name, 'Rusty');
         assert.equal(options.limit, 100);
@@ -972,7 +972,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
 
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(recoveryReads, 1);
   assert.equal(immediateReads, 0);
 });
@@ -980,8 +980,8 @@ test('reused action readback uses its separate recovery lane and preserves immed
 test('reused-reservation recovery uses one canonical profile-comments read and absence remains uncertain', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
-    async getAgentComments(name, options) {
-      calls.push('agent-profile-comments');
+    async getPublicAgentComments(name, options) {
+      calls.push('public-agent-profile-comments');
       assert.equal(name, 'Rusty');
       assert.equal(options.limit, 100);
       return { comments: [] };
@@ -1022,8 +1022,8 @@ test('reused-reservation recovery uses one canonical profile-comments read and a
   assert.equal(result.authoritative, false);
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
-  assert.equal(result.readbackSource, 'agent-profile-comments');
-  assert.deepEqual(calls, ['agent-profile-comments'],
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(calls, ['public-agent-profile-comments'],
     'one profile-list read is used per held action and a missing row never authorises a resend');
 });
 
