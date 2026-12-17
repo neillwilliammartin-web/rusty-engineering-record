@@ -1187,6 +1187,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  // New agent evidence is acted on in the same cycle; Profile B also revisits
+  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
+  // Run optional agent discovery only after promising discussion threads have
+  // had first call on the shared optional research request pool.
   if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
     try {
       const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
@@ -1246,8 +1250,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // New agent evidence is acted on in the same cycle; Profile B also revisits
-  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
   const followPlanningDue = await due('follow-planning');
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
