@@ -169,11 +169,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_DEFAULT_SUBMOLT: 'general'
     }, { clock, fetchImpl });
     runtime.ports.platform = platform;
-    const notificationSync = runtime.ports.notifications.sync.bind(runtime.ports.notifications);
+    const notificationSync = runtime.ports.notifications.sync;
     runtime.ports.notifications = {
       ...runtime.ports.notifications,
       async sync(input) {
-        const result = await notificationSync(input);
+        const result = await notificationSync.call(this, input);
         notificationSyncSummaries.push({
           at: input?.now ?? clock.now(),
           notificationPagesRead: result.notificationPagesRead,
