@@ -1118,7 +1118,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
       assert.match(firstPrompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
-      assert.match(firstPrompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
+      assert.match(firstPrompt, /This stance-plus-contrast is the personality and wit\/edge signal; no joke is needed/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1179,7 +1179,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible, thread-specific checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit\/edge signal; no joke is needed/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1852,7 +1852,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
+      return { response: "I reckon checking the original evidence matters, but it prevents a rumour getting a head start.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1913,11 +1913,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible, thread-specific checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit\/edge signal; no joke is needed/i);
   assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
+  assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -1975,7 +1975,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
   assert.match(systemPrompt, /one precise thread detail, one exact concrete word from sourceText, a first-person stance and one useful implication or consequence/i);
-  assert.match(systemPrompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
+  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10 or better; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, add a visible, thread-specific checker-recognised turn when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
