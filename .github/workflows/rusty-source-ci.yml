@@ -207,15 +207,21 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          if set(release_workflow["on"].keys()) != {"workflow_dispatch"}:
-              raise SystemExit("Production promotion must be manual-dispatch only; isolated success cannot auto-promote.")
-          if "workflow_run" in release_workflow["on"]:
-              raise SystemExit("Production promotion must not use a completion-event trigger.")
+          if set(release_workflow["on"].keys()) != {"workflow_dispatch", "workflow_run"}:
+              raise SystemExit("Production promotion must retain manual recovery and the isolated-completion trigger.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          for required_gate in ["github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
+          for required_gate in [
+              "github.event_name == 'workflow_dispatch'",
+              "github.ref == 'refs/heads/rusty-production-release-20261211'",
+              "github.actor == 'neillwilliammartin-web'",
+              "github.event.workflow_run.conclusion == 'success'",
+              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
+              "github.event.workflow_run.head_repository.full_name == 'neillwilliammartin-web/rusty-engineering-record'",
+              "github.event.workflow_run.actor.login == 'neillwilliammartin-web'",
+          ]:
               if required_gate not in release_condition:
-                  raise SystemExit(f"Production promotion is missing its manual owner-authorisation gate.")
+                  raise SystemExit("Production promotion is missing an owner-authored exact-branch event authorisation gate.")
           if "Authorize the release event and verify the exact current release-branch head" not in [step.get("name", "") for step in release_job["steps"]]:
               raise SystemExit("Production promotion must authorise the owner dispatch and recheck the exact current branch head.")
           dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
