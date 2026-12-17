@@ -972,6 +972,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
 
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
+  assert.equal(result.readbackSource, 'agent-profile-comments');
   assert.equal(recoveryReads, 1);
   assert.equal(immediateReads, 0);
 });
