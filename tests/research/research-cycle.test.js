@@ -196,6 +196,7 @@ test('Profile A discussion and RSS reads take priority over optional agent disco
   let remaining = 5;
   let discussionScans = 0;
   let agentScans = 0;
+  let feedReads = 0;
   const result = await runAutonomousResearchCycle({
     now: '2026-12-17T01:15:00.000Z',
     workProfile: 'a',
@@ -213,6 +214,7 @@ test('Profile A discussion and RSS reads take priority over optional agent disco
         return [];
       },
       async readFeed() {
+        feedReads += 1;
         remaining -= 1;
         return [];
       },
@@ -228,6 +230,7 @@ test('Profile A discussion and RSS reads take priority over optional agent disco
   });
 
   assert.equal(discussionScans, 1);
+  assert.equal(feedReads, 1, 'one due RSS feed must be read before optional agent discovery');
   assert.equal(agentScans, 0, 'agent/follow reads must defer rather than consume the remaining discussion/RSS reserve');
   assert.ok(result.warnings.includes('agent-discovery-deferred-to-preserve-discussion-and-rss-reads'));
   assert.equal(await repository.getSchedule('agents'), '2026-12-17T01:30:00.000Z');
