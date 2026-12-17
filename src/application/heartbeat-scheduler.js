@@ -1,4 +1,4 @@
-import { buildHeartbeatReport } from './heartbeat-reporting.js';
+import { buildHeartbeatReport, classifyErrorDetails } from './heartbeat-reporting.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
 import {
   decideWorkerSchedule,
@@ -150,7 +150,12 @@ export async function runScheduledHeartbeatStep({
       detail: 'Cloudflare D1 daily row-read allowance exhausted.',
       retryAt: offline.offUntil,
       state: offline,
-      errorName: String(error?.name ?? 'Error').slice(0, 80)
+      errorName: String(error?.name ?? 'Error').slice(0, 80),
+      errorCode: 'RST-RES-001',
+      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false
     };
   }
   let active = original.activeLogicalHeartbeat ?? null;
@@ -297,7 +302,6 @@ export async function runScheduledHeartbeatStep({
       deadlineReason
     });
   } catch (error) {
-    const reason = String(error?.message ?? 'unknown error').slice(0, 240);
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
     if (isD1DailyRowReadLimitError(error)) {
       // Use the state already loaded before the failed work step. Do not issue
@@ -334,11 +338,23 @@ export async function runScheduledHeartbeatStep({
         detail: 'Cloudflare D1 daily row-read allowance exhausted.',
         retryAt: saved.offUntil,
         state: saved,
-        errorName
+        errorName,
+        errorCode: 'RST-RES-001',
+        errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+        errorCategory: 'resource',
+        severity: 'warning',
+        retryable: false
       };
     }
     // An unexpected step failure must be visible in the durable heartbeat
-    // history. Ordinary platform/network errors do not take Rusty offline.
+    // history. Keep the raw exception message out of the user-facing record.
+    const classified = classifyErrorDetails('worker-step-failed', {
+      error: true,
+      reason: 'worker-step-failed',
+      ...(typeof error?.code === 'string' ? { sourceErrorCode: error.code.slice(0, 100) } : {}),
+      task: 'heartbeat step',
+      resolutionStatus: 'open'
+    });
     if (typeof repository.recordHeartbeatEvent === 'function') {
       try {
         await repository.recordHeartbeatEvent({
@@ -346,25 +362,26 @@ export async function runScheduledHeartbeatStep({
           heartbeatId: heartbeat.id,
           at: now,
           type: 'worker-step-failed',
-          description: 'Rusty recorded a heartbeat-step error and remains online: ' + reason,
+          description: classified.errorDescription,
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
-            errorName, reason, operationMode: heartbeat.mode
+            errorName, operationMode: heartbeat.mode,
+            ...classified
           }
         });
-      } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      /* Error telemetry must not hide the original failure. */
-    }
+      } catch (recordError) {
+        if (isD1DailyRowReadLimitError(recordError)) throw recordError;
+        /* The Worker summary log records the same error if durable storage is unavailable. */
+      }
     }
     return {
       action: 'step-error-kept-online',
       ran: false,
       logicalHeartbeatId: heartbeat.id,
       operationMode: 'online',
-      reason,
+      reason: 'worker-step-failed',
       errorName,
-      error
+      ...classified
     };
   }
 
