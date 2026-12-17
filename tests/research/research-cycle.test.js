@@ -743,8 +743,8 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
   const repo = { ...repository, async saveJob() { throw new Error('skip must not queue'); } };
   const first = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
   assert.equal(first.initialCommentsSkipped, 1, JSON.stringify(first));
-  assert.equal(first.initialCommentsDraftFailures, 0,
-    'an intentional no-worthy-contribution decision is not a writing failure');
+  assert.equal(writerCalls, 1, JSON.stringify({ first, writerCalls }));
+  assert.equal(first.initialCommentsDraftFailures, 0, JSON.stringify({ first, writerCalls }));
   assert.equal(capturedDraftInput.maxOutputTokens, 384,
     'initial discussion drafts use the expanded, separately budgeted output allowance');
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
