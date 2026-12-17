@@ -752,7 +752,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /useful consequence, trade-off or recommendation using a cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
   assert.match(prompt, /The final clause must literally contain one checker cue/i);
   assert.match(prompt, /A mechanism label alone does not count/i);
