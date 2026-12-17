@@ -153,8 +153,12 @@ export function mergeHistory(currentItems, previousState = {}, observedAt) {
   for (const current of currentItems) {
     if (!current.id) { changes.push({ type: 'unmatchable', itemType: current.type, observedAt, reason: 'No stable public content ID was supplied.' }); continue; }
     const key = current.type + ':' + current.id, old = previous.get(key);
+    const contentChanged = Boolean(old && old.contentHash !== current.contentHash);
+    const contentHistory = [...(old?.contentHistory ?? [])];
+    if (contentChanged) contentHistory.push({ content: old.content ?? null, title: old.title ?? null,
+      contentHash: old.contentHash, observedAt: old.lastSeenAt ?? old.firstSeenAt ?? null });
     items.push({ ...current, currentlyVisible: true, firstSeenAt: old?.firstSeenAt ?? observedAt, lastSeenAt: observedAt,
-      contentChanged: Boolean(old && old.contentHash !== current.contentHash), previousContentHash: old?.contentHash ?? null });
+      contentChanged, previousContentHash: old?.contentHash ?? null, contentHistory: contentHistory.slice(-3) });
     if (!old) changes.push({ type: 'first_seen', itemType: current.type, id: current.id, observedAt });
     else if (old.contentHash !== current.contentHash) changes.push({ type: 'content_changed', itemType: current.type, id: current.id, observedAt });
     previous.delete(key);
