@@ -757,7 +757,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /The final clause must literally contain one checker cue/i);
   assert.match(prompt, /A mechanism label alone does not count/i);
   assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
-  assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details, natural Rusty personality, a useful consequence and a premise-specific comic turn; all must appear in the sentence/i);
+  assert.match(prompt, /Before writing, check that two premise details, the practical consequence and the comic turn all appear in the sentence/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
@@ -778,7 +778,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.', usage: { neurons: 10 } }
+    { response: 'The kettle filed a formal complaint, so the newest hire gets tea breaks back.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -808,7 +808,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
+  assert.match(repairPrompt, /useful consequence using so, otherwise, prevents, saves/i);
   assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
@@ -1172,11 +1172,11 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
+  assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
+  assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
+  assert.match(prompt, /visible turn when apt/i);
+  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
+  assert.match(prompt, /Keep stance, contrast and practical cue together in the same sentence/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1897,17 +1897,17 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
+  assert.match(prompt, /silently check fresh angle, exact detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
+  assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
+  assert.match(prompt, /visible turn when apt/i);
+  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
+  assert.match(prompt, /Keep stance, contrast and practical cue together in the same sentence/i);
+  assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
