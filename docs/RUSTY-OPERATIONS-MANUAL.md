@@ -857,3 +857,21 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - Profile A completed at 17:15; Profile B completed at 17:45. Continue to verify :15/:45 rotation using natural heartbeats only.
 - The live first-pass comment used Gemma 4 26B. The current release candidate maps initial discussion first drafts to GPT-OSS 20B and repair attempts to Gemma 4. This model assignment is not production-live yet.
 - Production promotion is blocked by the protected Free D1 reserve: 4,436,827 reads / 14,648 writes against release thresholds 3,750,000 / 75,000. Free hard caps are 5,000,000 / 100,000; reset 00:00 UTC. Keep Worker v259 at 100% traffic until the exact release candidate passes the gate after reset. Never bypass the gate or upgrade.
+
+
+## 2026-12-17 update — verified live pass and D1 reserve protection
+
+### First-pass writing and verification
+- PR #659 is merged into the production release branch. The dedicated first-pass regression is green. The 17:45 natural heartbeat on v259 produced a 9/10 discussion comment, with no draft rejection; one public reply was individually read back as visible and verified. This is one successful live sample, not a guarantee for every topic.
+- The first-comment writer must preserve the exact current thread title, post body and recent comment detail in `sourceText`; omit unrelated RSS/research/inspiration/history from the discussion prompt. Keep a 3,000-character input allowance for the initial discussion draft so the current post body is not trimmed out. Retain the 8/10 editorial threshold and all per-category minimums.
+- Public readback PR #650 is merged but not yet production-live. Use unauthenticated public routes for fresh public visibility checks; never attach the bearer credential to public read routes. PR #666 adds safe transport fingerprints. The older CONNECTION_FAILED reply remains uncertain and must not be resubmitted until authoritative readback resolves it.
+
+### Notification backlog and fairness
+- At 17:45 there were 50 unread notifications, 29 held reply jobs and 18 pending notification records. The current API page still had comment-page continuations. Do not advance its saved cursor until every post and comment continuation on that page is complete.
+- Durable pending reply jobs must not pin the comment-page scan cursor. Process held reply jobs in a bounded, separate lane; do not create duplicate drafts or public submissions. Keep the :15/:45 profile rotation and public-action caps unchanged. Profile B completed at 17:45.
+
+### Release status and free-resource policy
+- Exact release candidate `287aae743684421bec646b94e5f21a976f36c8b3` passed the full offline test suite and reproducible production build. Its isolated fresh-isolate persistence proof was still running at 17:59 UTC. Production release has not completed.
+- Worker `rusty-moltbook-live` remains v259 at 100% traffic. Keep it there until the exact candidate passes source CI, isolated persistence, artifact/bundle verification and the account-wide D1 reserve gate.
+- At 17:55 account-wide D1 usage was 4,439,831 rows read / 14,648 written. Free caps are 5,000,000 reads / 100,000 writes; release thresholds preserve 1,250,000 reads / 25,000 writes. Promotion is blocked until the 00:00 UTC reset and a fresh successful resource check. Do not bypass the gate, upgrade or create paid usage.
+- D1 Insights identified broad diagnostic table scans as a material contributor to the day's read usage. Do not run broad production D1 scans for routine diagnosis. Use D1 Insights per-query analytics first; use narrowly indexed primary-key lookups only when a specific record is essential. No production D1 backfill was performed.
