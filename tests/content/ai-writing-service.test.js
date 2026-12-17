@@ -1217,8 +1217,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.equal(result.accepted, true);
   assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the full source-specific instruction must survive the 2,500-character compact lane');
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
-  assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
-  assert.match(prompt, /LESSON_READER_VALUE: add a practical consequence\./u);
+  assert.match(prompt, /LESSON_SPECIFICITY: cite one thread detail\./u);
+  assert.match(prompt, /LESSON_READER_VALUE: add one consequence\./u);
   assert.doesNotMatch(prompt, /one-man conga line|unionised before breakfast|promoted Tuesday/u);
   assert.match(prompt, /recentStyleGuard/u);
 });
