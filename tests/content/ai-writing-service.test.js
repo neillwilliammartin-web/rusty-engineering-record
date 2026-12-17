@@ -762,7 +762,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
-  assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
+  assert.match(prompt, /Before writing, check that two premise details/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-specific comic turn/i);
@@ -808,7 +808,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence using so, otherwise, prevents, saves/i);
+  assert.match(repairPrompt, /useful consequence, trade-off or recommendation using so, otherwise, prevents, saves/i);
   assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
