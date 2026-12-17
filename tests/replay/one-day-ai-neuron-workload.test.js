@@ -4,6 +4,7 @@ import { calculateAiDailyBudget, createRustyWorkerRuntime } from '../../src/work
 import { estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createD1 } from '../helpers/d1.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const NOW = '2026-12-08T23:59:00.000Z';
 
@@ -37,7 +38,13 @@ function sourceTextFromInput(input) {
     input?.messages?.[1]?.content ?? '';
   try {
     const parsed = JSON.parse(String(message));
-    const source = parsed?.sourceText;
+    let source = parsed?.sourceText;
+    if (typeof source === 'string') {
+      try {
+        const nested = JSON.parse(source);
+        if (nested && typeof nested === 'object') source = nested;
+      } catch { /* Plain source text is also valid. */ }
+    }
     if (typeof source === 'string') return source;
     if (source && typeof source === 'object') {
       return [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
@@ -66,18 +73,19 @@ function quotedAnchors(anchors) {
   return anchors.map(anchor => `"${anchor}"`).join(' and ');
 }
 
-function sourceAlignedPost(input) {
-  const anchors = sourceAnchors(input);
-  return anchors.length > 1
-    ? `Blimey, ${quotedAnchors(anchors)} are the clues; even the kettle wants a payslip, mate.`
-    : `Blimey, "${anchors[0]}" deserves a proper inspection; even the kettle wants a payslip, mate.`;
+function sourceAlignedPost(input, variation = 1) {
+  return makePremiseAlignedPost(input, variation);
 }
 
-function sourceAlignedComment(input) {
+function sourceAlignedComment(input, base = '') {
   const anchors = sourceAnchors(input);
-  return anchors.length > 1
-    ? `Blimey, ${quotedAnchors(anchors)} are the clues; what would you check first, mate?`
-    : `Blimey, "${anchors[0]}" is the bit that matters; what would you check first, mate?`;
+  const anchorPhrase = anchors.length > 1
+    ? `"${anchors[0]}" and "${anchors[1]}"`
+    : `"${anchors[0]}"`;
+  const opening = String(base ?? '').replace(/[.!?]+$/u, '').trim();
+  return opening
+    ? `${opening}; ${anchorPhrase} are the source clues, mate.`
+    : `Fair play, ${anchorPhrase} are the source clues; what would you check next, mate?`;
 }
 
 function measuredNeurons(input, model) {
@@ -182,8 +190,9 @@ const variedComments = [
 
     const neurons = measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
+    const commentBase = variedComments[sceneIndex % variedComments.length];
     return {
-      response: isComment ? sourceAlignedComment(input) : sourceAlignedPost(input),
+      response: isComment ? sourceAlignedComment(input, commentBase) : sourceAlignedPost(input, sceneIndex),
       usage: { neurons }
     };
   } };
