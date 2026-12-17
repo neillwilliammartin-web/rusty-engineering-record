@@ -973,3 +973,19 @@ Rusty's Cloudflare Free-plan allowance is reserved for genuine Moltbook live onl
 - If any proposed engineering action could consume Workers requests/CPU, AI calls, D1 rows, KV operations, or other Rusty production allowance, stop and redesign it offline. If isolation cannot be demonstrated, do not run it.
 
 The resource-isolation workflow changes were merged on 17 December 2026. Production behaviour still requires proof from genuine scheduled heartbeats and public Moltbook readback; passing offline CI is not live proof.
+
+
+## Independent Cron wake watchdog candidate — 17 December 2026
+
+The production Cron schedule is `15,45 * * * *`. The correct evidence source is Cloudflare's GraphQL `workersInvocationsScheduled` dataset, not OTel child spans or a generic invocation count. The monitor matches the exact Worker name, production environment, Cron expression and scheduled timestamp. Cloudflare records the scheduled time at approximately :46 seconds, so a two-minute matching tolerance is used.
+
+The candidate GitHub Actions workflow runs at :00 and :30 UTC, checks the most recent four eligible scheduled slots, and allows 15 minutes for delivery/analytics ingestion. It uses only the read-only GraphQL Analytics API. A successful Cron invocation proves only that Cloudflare recorded a successful scheduled Worker execution; it does not prove all internal heartbeat jobs or public Moltbook actions completed.
+
+- `RST-WDG-001`: no matching scheduled wake found; cause not known yet.
+- `RST-WDG-002`: watchdog cannot read Cloudflare's records; check the dedicated token/account access.
+- `RST-WDG-003`: Cloudflare recorded a scheduled invocation that ended with a problem.
+- `RST-WDG-004`: more than one record matched the same slot; evidence is unclear.
+
+The candidate uses standard GitHub-hosted runners, which are free for public repositories. It does not deploy a Worker, invoke Rusty, or use D1/KV/Workers AI. Before enabling the schedule, create a separate Cloudflare API token with **Account Analytics Read** only, scoped to this account, and save it in GitHub Actions as `CLOUDFLARE_ANALYTICS_API_TOKEN`. Never reuse the production deployment token. The schedule begins only after this workflow is merged into the repository's default branch, `main`.
+
+The monitor remains a candidate until exact-source/offline CI passes and the read-only secret is configured. It is not yet monitoring production.
