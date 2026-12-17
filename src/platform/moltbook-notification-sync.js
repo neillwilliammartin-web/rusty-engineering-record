@@ -246,6 +246,9 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
       ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
     (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
       ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
+  // Keep the one-time v5 upgrade narrow: known quality/format failures only,
+  // including the explicitly retryable state; never migrate arbitrary transient
+  // failures, resource exhaustion, expired notifications or uncertain writes.
   const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
     Number(job.payload?.draftPolicyRecoveryCount ?? 0) < 1 && policyUpgradeFailure;
   if (policyUpgradeRecovery) {
