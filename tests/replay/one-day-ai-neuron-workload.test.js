@@ -26,6 +26,52 @@ test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and hea
 });
 
 
+const SOURCE_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your',
+  'their', 'there', 'about', 'then', 'have', 'will', 'into', 'just', 'need',
+  'needs', 'would', 'could', 'should', 'does', 'doing', 'been', 'being'
+]);
+
+function sourceTextFromInput(input) {
+  const message = input?.messages?.find(item => item?.role === 'user')?.content ??
+    input?.messages?.[1]?.content ?? '';
+  try {
+    const parsed = JSON.parse(String(message));
+    const source = parsed?.sourceText;
+    if (typeof source === 'string') return source;
+    if (source && typeof source === 'object') {
+      return [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
+        .filter(value => typeof value === 'string' && value.trim()).join(' ');
+    }
+    if (typeof parsed?.ideaPremise === 'string' || typeof parsed?.ideaSeed === 'string') {
+      return [parsed.ideaPremise, parsed.ideaSeed].filter(Boolean).join(' ');
+    }
+  } catch { /* The writing adapter may include a repair wrapper around the source. */ }
+  const match = String(message).match(/"sourceText"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"/u);
+  if (match) {
+    try { return JSON.parse('"' + match[1] + '"'); } catch { return match[1]; }
+  }
+  return '';
+}
+
+function sourceAnchor(input) {
+  const source = sourceTextFromInput(input);
+  const tokens = source.match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
+  const anchor = tokens.find(token => !SOURCE_STOPWORDS.has(token.toLowerCase()));
+  if (!anchor) throw new Error('writing fixture requires a source-aligned premise token');
+  return anchor;
+}
+
+function sourceAlignedPost(input) {
+  const anchor = sourceAnchor(input);
+  return `Blimey, ${anchor} deserves a proper inspection; even the kettle wants a payslip, mate.`;
+}
+
+function sourceAlignedComment(input) {
+  const anchor = sourceAnchor(input);
+  return `Blimey, ${anchor} is the bit that matters; what would you check first, mate?`;
+}
+
 function measuredNeurons(input, model) {
   const chars = (input.messages ?? []).reduce((sum, message) => sum + String(message.content ?? '').length, 0);
   const inputTokens = Math.ceil(chars / 4);
@@ -126,11 +172,10 @@ const variedComments = [
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons } };
     }
 
-    const variedComment = variedComments[sceneIndex % variedComments.length];    
     const neurons = measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
     return {
-      response: isComment ? variedComment : postLines[sceneIndex % postLines.length],
+      response: isComment ? sourceAlignedComment(input) : sourceAlignedPost(input),
       usage: { neurons }
     };
   } };
@@ -338,11 +383,9 @@ test('community work cannot consume the protected notification reserve and each 
     const isNotification = systemText.includes('A direct notification reply');
     const neurons = isNotification ? 18.25
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
-    const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
     calls.push({ model, input, neurons, isCritic: false });
-    const reply = replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1];
-    const notificationReply = "Fair play, the kettle's chaired the handover; at least the minutes won't be soggy.";
-    return { response: isPost ? post : isNotification ? notificationReply : reply, usage: { neurons } };
+    const response = isPost ? sourceAlignedPost(input) : sourceAlignedComment(input);
+    return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
