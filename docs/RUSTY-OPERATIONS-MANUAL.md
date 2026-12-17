@@ -706,3 +706,10 @@ The workflow does not deploy directly from an untested push. It waits for source
 ### 15:45 Profile B first-pass failure evidence
 
 - The selected candidate `four sentences, source unknown` concerned a writing rule and a failed trace. Its first attempt failed as `ai-response-output-limited`; the exact first text and score were not persisted. The repair (`I do not buy fixed-fee agents, but labor costs must remain separate to prevent massive losses.`) was unrelated to the source and scored 7/10 (2,2,1,1,1), failing premise alignment, personality, reader value and wit/edge. It was terminal-skipped and never published. This is another pre-v254 example of cross-thread context contamination.
+
+### 16:38 UTC correction — test-only regression guard
+
+- PR #627's initial runtime-prompt expansion was rejected by CI because it duplicated the static system rubric and pushed the compact discussion request over its 2,500-character reservation. It was never merged or deployed; runtime source was restored to the v255 release base.
+- The merged PR #627 is test-only (`48df99a3`). It verifies the actual system prompt contains the source-isolation rule, one precise detail and useful consequence, one punctuated 8–18-word sentence, the 8/10 gate, the optional checker-recognised humour cue and `[SKIP]`. It also checks that unrelated history/research/examples are absent and the current source marker is delivered.
+- Validation: 87/87 first-pass writing tests passed, fast PR feedback passed, full offline source CI passed, and production/isolated builds were reproducible. No Worker deployment was required; v255 remains production.
+- Do not call first-pass writing live-proven until the next natural heartbeat after v255 confirms a candidate passes on its first attempt.
