@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -21,6 +21,13 @@ test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   assert.equal(result.posts[0].createdAt, '2026-12-18T00:10:00.000Z'); assert.equal(result.posts[0].metadata.upvotes, 3);
   assert.equal(result.comments[0].verificationStatus, 'verified'); assert.equal(result.comments[0].metadata.parentId, 'post-1');
 });
+
+test('timestamp grouping labels a nearby heartbeat slot without claiming causation', () => {
+  assert.equal(candidateHeartbeatSlot('2026-12-18T00:17:00.000Z'), '2026-12-18T00:15:00.000Z');
+  assert.equal(candidateHeartbeatSlot('2026-12-18T00:51:00.000Z'), '2026-12-18T00:45:00.000Z');
+  assert.equal(candidateHeartbeatSlot('2026-12-18T00:32:00.000Z'), null);
+});
+
 test('unknown profile response shapes are not presented as empty activity', () => {
   const result = extractPublicActivity({ success: true, result: 'unexpected' }, NOW);
   assert.equal(result.ok, false); assert.equal(result.error.code, WATCHDOG_ERRORS.UNEXPECTED_SCHEMA.code);
