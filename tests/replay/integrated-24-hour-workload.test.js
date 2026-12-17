@@ -109,9 +109,14 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           let parsed = {};
           try { parsed = JSON.parse(candidateText); } catch { continue; }
           let sourceText = parsed?.sourceText;
-          if (typeof sourceText !== 'string' && typeof parsed?.discussionContext === 'string') {
+          if (typeof sourceText !== 'string') {
             try {
-              sourceText = JSON.parse(parsed.discussionContext)?.sourceText;
+              const discussionContext = typeof parsed?.discussionContext === 'string'
+                ? JSON.parse(parsed.discussionContext)
+                : parsed?.discussionContext;
+              sourceText = discussionContext?.sourceText ??
+                discussionContext?.sharedCreativeContext?.sourceText ??
+                parsed?.sharedCreativeContext?.sourceText;
             } catch { /* malformed nested context must fail closed */ }
           }
           if (typeof sourceText === 'string') {
