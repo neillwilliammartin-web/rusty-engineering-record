@@ -185,7 +185,8 @@ export function createMoltbookReadClient({
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   // The retry loop below is GET-only; keep its default ceiling aligned with validation.
   connectionRetries = 3,
-  retryDelayMs = 500
+  retryDelayMs = 500,
+  allowPublicFallbackHost = true
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
@@ -200,6 +201,9 @@ export function createMoltbookReadClient({
   }
   if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 2_000) {
     throw new TypeError('retryDelayMs must be between 0 and 2000');
+  }
+  if (typeof allowPublicFallbackHost !== 'boolean') {
+    throw new TypeError('allowPublicFallbackHost must be a boolean');
   }
 
   async function get(path, params = {}, { authenticated = true } = {}) {
@@ -217,7 +221,7 @@ export function createMoltbookReadClient({
     let hostRetryAttempts = 0;
     let fallbackHostTried = false;
     const switchToPublicFallback = () => {
-      if (authenticated || fallbackHostTried) return false;
+      if (authenticated || fallbackHostTried || !allowPublicFallbackHost) return false;
       requestUrl = new URL(url.href);
       requestUrl.hostname = 'moltbook.com';
       fallbackHostTried = true;
