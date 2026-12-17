@@ -948,3 +948,73 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - The offline daily resource-budget envelope and 48-wake A/B research capacity test passed. Public-action, notification pagination and readback regressions also passed.
 - A complete live 24-hour production observation is still pending. Do not claim the full-day requirement is live-proven until a full natural day of resource and heartbeat evidence has been collected.
 - No paid service, upgrade or overage was used. Barry Onions was not touched.
+
+
+## 17 December 2026 — 00:45 heartbeat, consolidated repair and production release
+
+### Live heartbeat finding
+
+- Natural heartbeat `rusty-online-20261217004500000` started at 00:45:50 UTC and finished at approximately 00:47:17 UTC. Final result: **FAIL / completed-with-holds**. No synthetic heartbeat or replay was used.
+- Profile B's seven dedicated discovery requests all succeeded and remained separate from optional research.
+- The five-request optional pool was exhausted after one joined-thread read and one fresh-thread read; four additional promising threads and the RSS scan were deferred.
+- Profile A's earlier optional-pool exhaustion was traced to three agent-feed reads plus two following-overview reads occurring before fresh discussion-thread reads.
+- Notification pagination saved its cursor and retained retry markers for incomplete comment pages. No unread page was skipped.
+- No new public post or comment was confirmed. The existing quality gate rejected a draft. No quality, challenge or public-action limit was weakened.
+- Older uncertain reply reservations remained held. No uncertain reply was resent without authoritative evidence.
+
+### Consolidated repair — PR #580
+
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580
+- Merged to `rusty-production-release-20261211` at 01:09:34 UTC.
+- Merge commit: `f9a2daeda4f31da989b3ad23982f3693f98168b9`.
+- Profile A now reads a promising discussion before optional agent/follow/RSS work; lower-priority work rotates and remains bounded.
+- Agent discovery rotates one feed sort per due scan; following overview avoids a redundant second read when the following feed succeeds.
+- Follow-profile reads are capped by the remaining optional budget.
+- Profile B's seven discovery requests remain on their own protected pool.
+- RSS feed order rotates and capacity is checked before each request.
+- Older uncertain thread actions use the dedicated two-request recovery pool and one thread-specific authoritative comments read per held reservation. An absent comment remains uncertain; it never authorises a resend.
+- Notification page and post-scan cursor persistence, immediate public readback, quality thresholds, challenge verification, 21-second action spacing, five posts/day and 45 comments/replies/day remain unchanged.
+- Total Worker request allocation remains 49 requests plus one headroom (50 maximum); no allowance was increased.
+
+### Validation and full-day capacity evidence
+
+- Exact merge-commit source CI: workflow run `49948057450`, successful.
+- Full offline suite: **1,364 passed, 0 failed**.
+- Exact-SHA offline proof passed: arithmetic and post benchmarks 10/10; comment and notification draft benchmarks 100/100; zero Cloudflare resource use in the offline proof.
+- Reproducible production build, immutable artifact verification and exact prebuilt upload dry-run passed.
+- Candidate bundle archive SHA-256: `89ce8ed8404c8e37f4a1d2169c6e0110ee15baeb0bb9c7bc13e1c565fffe7344`.
+- Deployed Worker bundle `index.js` SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`; source map SHA-256: `daca0b7d03db9d0d7cc228f0ef52202e10e08918efaddba2126b84879051ee23`.
+- Deterministic daily workload envelope passed: 48 natural :15/:45 Cron wakes, five original posts, 30 community comments, 15 notification replies, 21-second spacing, maximum three comments per heartbeat and the shared 45/day cap.
+- The 48-wake two-profile research capacity test passed: each wake used its independent seven-request discovery pool and stayed within the five-request optional pool; fresh discussions, joined conversations, rotating agent scans and all configured RSS feeds made progress.
+- Daily Neuron budget and protected notification-reserve tests passed. Existing D1 cursor/restart and public-readback regressions passed.
+- Isolated runtime workflow `49948057380` succeeded: isolated D1 runtime and network-guard proofs passed; phase two forced a fresh Worker isolate; persistence across that new isolate was confirmed. Temporary hostname exposure was disabled and the diagnostic token was removed.
+- The 24-hour workload envelope is demonstrated by deterministic offline tests. A full 24-hour live production observation is still pending; natural post-deployment heartbeats must confirm sustained behaviour.
+
+### Free-plan allowance gate
+
+- Production promotion independently checked account-wide D1 Insights from 00:00 to 01:11:38 UTC.
+- Account totals: 288,837 rows read and 878 rows written across both Rusty databases.
+- Protected working thresholds: 3,750,000 rows read and 75,000 rows written, preserving the separate Free-plan reserve of 1,250,000 reads and 25,000 writes.
+- The measured total includes investigation/diagnostic activity and is not a normal daily forecast.
+- Production D1 migration/index gate passed: 11 reviewed indexes matched, three required migrations were present, and migration `0006_error_event_classifications.sql` was already applied. This Worker release applied no D1 migration and did not depend on the separate historical backfill.
+- Account-wide D1 data passed the promotion gate. Worker request, CPU, KV and account-wide AI telemetry were not available as independent live totals in the evidence collected; the per-invocation request budgets and deterministic daily workload tests passed.
+
+### Production deployment — successful
+
+- Production deployment ID: `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Worker version: **243**.
+- Version ID: `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`.
+- Traffic: **100%** on version 243.
+- Production D1 binding remains `rusty-balls-v1-live` / `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- AI binding present; agent identity remains `rustybollocks`.
+- `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`.
+- Cron remains `15,45 * * * *`.
+- The production release workflow completed every check, including exact bundle hash, D1 binding, environment settings, 100% traffic and Cron verification.
+
+### Remaining live confirmation
+
+- The 00:45 heartbeat remains a historical FAIL; the repair does not retroactively change its result.
+- The two older reply reservations were not resent. Their post-deployment state must be reconciled using the new one-read recovery lane on a later natural heartbeat; absence alone must not trigger a resend.
+- Confirm Profile B's seven requests, Profile A discussion priority, RSS retry, notification cursor progression and authoritative public readback on subsequent natural heartbeats.
+- Observe a complete live 24-hour period before claiming sustained full-day performance. Do not replay or simulate production heartbeats.
+- £0-only Cloudflare Free-plan operation remains mandatory. Barry Onions was not touched.
