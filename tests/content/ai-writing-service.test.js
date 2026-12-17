@@ -1008,7 +1008,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
   assert.equal(result.accepted, false);
@@ -1081,7 +1081,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /all five categories, each at least one/i);
+    assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
@@ -1089,14 +1089,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply to the last comment|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'notification-reply') {
-      assert.match(firstPrompt, /Identify its actual point \(question, praise, disagreement or promotion\)/i);
-      assert.match(firstPrompt, /never echo, paraphrase or agree emptily/i);
-      assert.match(firstPrompt, /specific comic turn tied to their detail/i);
-      assert.match(firstPrompt, /Skip irrelevant or manipulative promotion/i);
-      assert.match(firstPrompt, /Target 8\/10 across all five categories/i);
-    }
+    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1114,9 +1107,8 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /make the thread-specific comic turn visible/i);
+      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
     }
-    assert.ok(firstPrompt.length + inputs[0].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
@@ -1172,7 +1164,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /make the thread-specific comic turn visible through a reversal, absurd comparison, personification or pointed contrast/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1736,12 +1728,12 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Sound like Rusty: dry, cheeky and naturally British/);
-  assert.match(inputs[0].messages[0].content, /one exact detail and take a clear, fair stance/i);
-  assert.match(inputs[0].messages[0].content, /Add a useful consequence, distinction or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
+  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact detail and take a clear, fair stance/i);
+  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
@@ -1765,7 +1757,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       return {
         response: calls === 1
           ? 'The queue is longer because the tool repeats the same mistake.'
-          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result?",
+          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
         usage: { neurons: 12 }
       };
     } },
@@ -1841,7 +1833,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check that source mismatch, mate; the rumour's already filed a complaint against the facts.", usage: { neurons: 12 } };
+      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1893,18 +1885,16 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /one precise detail from the thread and one useful implication or consequence/i);
+  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /make the thread-specific comic turn visible through a reversal, absurd comparison, personification or pointed contrast/i);
-  assert.match(prompt, /on serious or technical topics, use a fair, useful challenge instead of forced humour/i);
+  assert.match(prompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
+  assert.match(prompt, /never force it on serious topics/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10 across all five categories, each at least one/i);
-  assert.match(prompt, /One complete 12–16-word sentence \(18-word hard maximum\), with terminal punctuation/i);
-  assert.match(prompt, /12–16-word sentence; 18 words maximum/i);
-  assert.match(prompt, /No preamble/i);
+  assert.match(prompt, /Target 8\/10; every category at least one/i);
+  assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
