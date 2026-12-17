@@ -1,0 +1,192 @@
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+export const AGENT_NAME = 'rustybollocks';
+export const PROFILE_ENDPOINT = 'https://www.moltbook.com/api/v1/agents/profile?name=rustybollocks';
+export const WATCHDOG_ERRORS = Object.freeze({
+  ENDPOINT_UNAVAILABLE: { code: 'RST-PUB-001', description: "Moltbook's public profile could not be read. We cannot refresh Rusty's public activity." },
+  RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
+  UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
+  MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." }
+});
+const REQUEST_TIMEOUT_MS = 8000;
+const MAX_ITEMS_PER_TYPE = 100;
+const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '');
+const iso = value => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+};
+const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+function normalizeItem(item, type, observedAt) {
+  const id = first(item?.id, item?._id, item?.comment_id, item?.post_id);
+  const author = item?.author ?? {};
+  const content = first(item?.content, item?.body, item?.text, item?.title);
+  return {
+    id: id == null ? null : String(id), type,
+    url: first(item?.url, item?.permalink, item?.public_url) ?? null,
+    author: first(author?.name, author?.handle, item?.author_name, item?.author) ?? null,
+    createdAt: iso(first(item?.created_at, item?.createdAt, item?.published_at)),
+    observedAt, content: content == null ? null : String(content), title: item?.title ?? null,
+    verificationStatus: first(item?.verification_status, item?.verificationStatus,
+      item?.is_verified === true ? 'verified' : undefined, item?.is_verified === false ? 'not_verified' : undefined,
+      item?.verified === true ? 'verified' : undefined, item?.verified === false ? 'not_verified' : undefined) ?? 'unknown',
+    metadata: {
+      upvotes: first(item?.upvotes, item?.upvote_count) ?? null,
+      downvotes: first(item?.downvotes, item?.downvote_count) ?? null,
+      score: first(item?.score) ?? null,
+      commentCount: first(item?.comment_count, item?.comments_count, item?.reply_count) ?? null,
+      parentId: first(item?.parent_id, item?.parentId) ?? null,
+      postId: first(item?.post_id, item?.postId) ?? null,
+      community: first(item?.submolt?.display_name, item?.submolt?.name, item?.community?.name, item?.submolt_name) ?? null
+    },
+    sourceFields: { created_at: item?.created_at ?? null, author: author?.name ?? author?.handle ?? item?.author_name ?? null,
+      parent_id: item?.parent_id ?? null, submolt: item?.submolt ?? null },
+    contentHash: hash({ content: content ?? null, title: item?.title ?? null })
+  };
+}
+
+export function extractPublicActivity(payload, observedAt) {
+  const agent = payload?.agent ?? payload?.data?.agent ?? payload?.data ?? null;
+  if (!agent || typeof agent !== 'object') return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The response did not contain an agent profile.' } };
+  const posts = payload?.recentPosts ?? payload?.recent_posts ?? payload?.data?.recentPosts ?? agent?.recentPosts ?? agent?.recent_posts;
+  const comments = payload?.recentComments ?? payload?.recent_comments ?? payload?.data?.recentComments ?? agent?.recentComments ?? agent?.recent_comments;
+  if (posts !== undefined && !Array.isArray(posts)) return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The recent-posts field was not a list.' } };
+  if (comments !== undefined && !Array.isArray(comments)) return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The recent-comments field was not a list.' } };
+  const normalizedPosts = (posts ?? []).slice(0, MAX_ITEMS_PER_TYPE).map(item => normalizeItem(item, 'post', observedAt));
+  const normalizedComments = (comments ?? []).slice(0, MAX_ITEMS_PER_TYPE).map(item => normalizeItem(item, 'comment', observedAt));
+  return {
+    ok: true,
+    profile: {
+      name: agent.name ?? AGENT_NAME,
+      claimed: typeof agent.is_claimed === 'boolean' ? agent.is_claimed : (typeof agent.claimed === 'boolean' ? agent.claimed : null),
+      active: typeof agent.is_active === 'boolean' ? agent.is_active : (typeof agent.active === 'boolean' ? agent.active : null),
+      karma: first(agent.karma, agent.reputation) ?? null,
+      postsCount: first(agent.posts_count, agent.post_count) ?? null,
+      commentsCount: first(agent.comments_count, agent.comment_count) ?? null,
+      followers: first(agent.follower_count, agent.followers_count) ?? null,
+      following: first(agent.following_count, agent.following) ?? null,
+      lastActive: iso(first(agent.last_active, agent.lastActive)), createdAt: iso(agent.created_at)
+    },
+    posts: normalizedPosts, comments: normalizedComments,
+    coverage: {
+      postsFieldExposed: Array.isArray(posts), commentsFieldExposed: Array.isArray(comments),
+      postsReturned: normalizedPosts.length, commentsReturned: normalizedComments.length,
+      truncated: (posts?.length ?? 0) > MAX_ITEMS_PER_TYPE || (comments?.length ?? 0) > MAX_ITEMS_PER_TYPE
+    }
+  };
+}
+
+export function mergeHistory(currentItems, previousState = {}, observedAt) {
+  const previous = new Map((previousState.items ?? []).filter(item => item?.id).map(item => [item.type + ':' + item.id, item]));
+  const items = [], changes = [];
+  for (const current of currentItems) {
+    if (!current.id) { changes.push({ type: 'unmatchable', itemType: current.type, observedAt, reason: 'No stable public content ID was supplied.' }); continue; }
+    const key = current.type + ':' + current.id, old = previous.get(key);
+    items.push({ ...current, firstSeenAt: old?.firstSeenAt ?? observedAt, lastSeenAt: observedAt,
+      contentChanged: Boolean(old && old.contentHash !== current.contentHash), previousContentHash: old?.contentHash ?? null });
+    if (!old) changes.push({ type: 'first_seen', itemType: current.type, id: current.id, observedAt });
+    else if (old.contentHash !== current.contentHash) changes.push({ type: 'content_changed', itemType: current.type, id: current.id, observedAt });
+    previous.delete(key);
+  }
+  for (const old of previous.values()) { items.push({ ...old, currentlyVisible: false }); changes.push({ type: 'not_in_latest_profile_window', itemType: old.type, id: old.id, observedAt }); }
+  return { items, changes };
+}
+
+function endpointEvidence(response, startedMs) {
+  return { url: PROFILE_ENDPOINT, method: 'GET', authenticated: false, httpStatus: response?.status ?? null,
+    responseMs: Date.now() - startedMs, rateLimit: {
+      limit: response?.headers?.get?.('x-ratelimit-limit') ?? null,
+      remaining: response?.headers?.get?.('x-ratelimit-remaining') ?? null,
+      reset: response?.headers?.get?.('x-ratelimit-reset') ?? null
+    } };
+}
+function failedReport(errorType, startedAt, detail, response = null) {
+  return { ok: false, status: 'failed', startedAt, checkedAt: new Date().toISOString(),
+    endpoint: { url: PROFILE_ENDPOINT, method: 'GET', authenticated: false, httpStatus: response?.status ?? null },
+    errors: [{ ...errorType, detail, nextStep: errorType.code === 'RST-PUB-002' ? 'Wait for the next scheduled check; do not retry now.' : 'Keep the result unknown and inspect the public endpoint before changing Rusty.' }],
+    profile: null, posts: [], comments: [], timeline: [], changes: [],
+    coverage: { complete: false, reason: 'Public readback was not available; previous data must not be presented as current.' } };
+}
+
+export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+  const startedAt = new Date(now).toISOString(), startedMs = Date.now();
+  if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.');
+  let response, payload;
+  try {
+    response = await fetchImpl(PROFILE_ENDPOINT, { method: 'GET',
+      headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
+      signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
+    if (response.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', response);
+    if (!response.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + response.status + '.', response);
+    payload = await response.json();
+  } catch (error) {
+    const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240));
+  }
+  const observedAt = new Date().toISOString(), extracted = extractPublicActivity(payload, observedAt);
+  if (!extracted.ok) return { ok: false, status: 'failed', startedAt, checkedAt: observedAt, durationMs: Date.now() - startedMs,
+    endpoint: endpointEvidence(response, startedMs), errors: [extracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
+    coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' } };
+  const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
+  const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
+  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
+  const errors = missingIds ? [{ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' }] : [];
+  const checkedAt = new Date().toISOString();
+  return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
+    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
+    posts, comments, timeline, changes: merged.changes,
+    coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
+      coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
+    errors, nextState: { version: 1, checkedAt, items: merged.items } };
+}
+
+export function formatSummary(report) {
+  const lines = ['# Rusty public activity watchdog', '',
+    '**Result:** ' + (report.status === 'passed' ? 'PASS' : report.status === 'partial' ? 'PARTIAL' : 'FAIL'),
+    '**Evidence current as of:** ' + (report.checkedAt ?? 'unknown'),
+    '**Endpoint:** ' + (report.endpoint?.method ?? 'GET') + ' ' + (report.endpoint?.url ?? PROFILE_ENDPOINT),
+    '**Authentication:** ' + (report.endpoint?.authenticated === false ? 'None (public read only)' : 'Unknown'),
+    '**HTTP status:** ' + (report.endpoint?.httpStatus ?? 'not available'),
+    '**Response time:** ' + (report.endpoint?.responseMs ?? 'not measured') + ' ms', ''];
+  if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
+    '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
+    '; totals: ' + (report.profile.postsCount ?? 'not exposed') + ' posts / ' + (report.profile.commentsCount ?? 'not exposed') + ' comments.', '');
+  lines.push('**Items in latest profile window:** ' + (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
+    ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
+  lines.push('**Coverage:** ' + (report.coverage?.complete ? 'complete for fields returned by this endpoint' : 'partial or unavailable') +
+    '; ' + (report.coverage?.coverageNote ?? report.coverage?.reason ?? 'See endpoint and schema evidence.'), '');
+  if (report.timeline?.length) {
+    lines.push('## Public activity timeline (UTC)');
+    for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
+      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+    lines.push('');
+  }
+  if (report.changes?.length) { lines.push('## Changes since previous observation'); for (const change of report.changes) lines.push('- ' + change.type + ': ' + (change.itemType ?? '') + ' ' + (change.id ?? '') + ' ' + (change.reason ?? '')); lines.push(''); }
+  if (report.errors?.length) { lines.push('## What needs attention'); for (const error of report.errors) {
+    lines.push('- **' + error.code + '** — ' + error.description);
+    if (error.detail) lines.push('  - Evidence: ' + error.detail);
+    if (error.nextStep) lines.push('  - Next step: ' + error.nextStep);
+  } lines.push(''); }
+  lines.push('## Evidence boundaries', '- This is independent public readback, not proof of an internal action attempt or acceptance response.',
+    '- The profile endpoint may expose only a recent activity window. Missing from that window does not mean deleted or never published.',
+    '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
+    '- One unauthenticated GET request only. No posts, comments, votes, follows, verification or retries.');
+  return lines.join('\n');
+}
+
+async function main() {
+  const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'state/previous-state.json';
+  let previousState = {};
+  if (existsSync(previousPath)) { try { previousState = JSON.parse(readFileSync(previousPath, 'utf8')); } catch { previousState = {}; } }
+  const report = await runPublicWatchdog({ previousState }), summary = formatSummary(report);
+  process.stdout.write(JSON.stringify(report) + '\n');
+  if (report.nextState) writeFileSync('state/next-state.json', JSON.stringify(report.nextState, null, 2) + '\n');
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+  else process.stdout.write('\n' + summary + '\n');
+  process.exitCode = report.status === 'failed' ? 1 : 0;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
