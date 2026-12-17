@@ -1223,6 +1223,36 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /unionised before breakfast/u);
 });
 
+test('output-limited initial discussion repair discards off-topic partial text and starts from the exact thread', async () => {
+  const repo = repository();
+  const prompts = [];
+  const outputs = [
+    { response: 'I do not buy fixed-fee agents', finish_reason: 'length', usage: { neurons: 4 } },
+    { response: 'That missing source line matters because an unsourced rule cannot be checked, mate.', usage: { neurons: 6 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: four sentences, source unknown',
+    context: 'The author traced a rule about answers under four sentences and found no source.',
+    sourceText: 'The author traced a rule about answers under four sentences and found no source. The discussion asks how an agent should handle an unsourced preference.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    writingBrief: { instruction: 'Use the exact thread detail and a useful consequence.' }
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(prompts.length, 2);
+  const repairPrompt = prompts[1].messages[0].content;
+  assert.match(repairPrompt, /Discard incomplete text that is not clearly about this exact thread/u);
+  assert.doesNotMatch(repairPrompt, /fixed-fee agents/u);
+  assert.match(prompts[1].messages[1].content, /answers under four sentences/u);
+});
+
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
   const repo = repository();
   const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
