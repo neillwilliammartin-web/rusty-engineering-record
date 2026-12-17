@@ -492,6 +492,15 @@ export function createMoltbookNotificationSynchronizer({
           homeReadStatus = 'failed';
         }
       }
+      // Home activity older than the 72-hour reply window is terminally
+      // expired work. It must not keep a per-post retry marker pinning a newer
+      // notification API page indefinitely.
+      const homeActivityPostsExpired = homeActivityRows.filter(row =>
+        isNotificationReplyExpired(row.latestAt, checkedAt)
+      ).length;
+      homeActivityRows = homeActivityRows.filter(row =>
+        !isNotificationReplyExpired(row.latestAt, checkedAt)
+      );
 
       const notifications = [];
       const seenNotificationKeys = new Set();
@@ -629,9 +638,15 @@ export function createMoltbookNotificationSynchronizer({
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
       const privateNotificationsIgnored = notifications.length - publicNotifications.length;
+      const scanPublicNotifications = publicNotifications.filter(item =>
+        !isNotificationReplyExpired(
+          iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
+          checkedAt
+        )
+      );
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
-        ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+        ...scanPublicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
         ...pendingNotificationScanRecords.map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
@@ -641,7 +656,7 @@ export function createMoltbookNotificationSynchronizer({
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
       const notifiedCommentIdsByPost = new Map();
-      for (const item of publicNotifications) {
+      for (const item of scanPublicNotifications) {
         const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
         const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
         if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
@@ -667,6 +682,8 @@ export function createMoltbookNotificationSynchronizer({
         available: !notificationInboxReadFailed,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
+        homeActivityPostsExpired,
+        staleCommentPageStatesCleared: 0,
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
@@ -794,6 +811,33 @@ export function createMoltbookNotificationSynchronizer({
           summary.postScanIncomplete = true;
           return summary;
         }
+        // Keep only retry/continuation markers backed by a current notification
+        // or home-activity row. Old markers with no activity inside the 72-hour
+        // reply window are safely retired so they cannot pin the current page.
+        const freshActivityPostIds = new Set([
+          ...scanPublicNotifications.map(item => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+          ...pendingNotificationScanRecords.map(item => item?.postId ?? null),
+          ...homeActivityPostIds
+        ].filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()));
+        const retainedRetryStates = [];
+        for (const state of persistedRetryStates) {
+          const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+          if (!id || freshActivityPostIds.has(id) ||
+              typeof repository.setNotificationCommentPageState !== 'function') {
+            retainedRetryStates.push(state);
+            continue;
+          }
+          try {
+            const cleared = await repository.setNotificationCommentPageState(id, null);
+            if (cleared === false) throw new Error('stale-comment-page-state-clear-not-confirmed');
+            summary.staleCommentPageStatesCleared += 1;
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            retainedRetryStates.push(state);
+            summary.warnings.push('An expired comment-page retry marker could not be cleared; the saved page cursor remains held safely.');
+          }
+        }
+        persistedRetryStates = retainedRetryStates;
         retryPostIds = persistedRetryStates
           .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
           .filter(Boolean);
