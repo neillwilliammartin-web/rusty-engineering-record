@@ -1009,7 +1009,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           structureKey: matchingBriefEntry?.structureKey ?? item.structureKey,
           openingKey: matchingBriefEntry?.openingKey ?? item.openingKey,
           inspirationIds: item.inspirationIds?.length
-            ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
+            ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64),
+          category: matchingBriefEntry?.category ?? item.category ?? null,
+          jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism ?? null,
+          structureKey: matchingBriefEntry?.structureKey ?? item.structureKey ?? null,
+          openingKey: matchingBriefEntry?.openingKey ?? item.openingKey ?? null
         };
       }),
       ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
@@ -1202,8 +1206,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             avoidFrames: briefStrings(guard.avoidFrames, 3, 26),
             avoidOpenings: briefStrings(guard.avoidOpenings, 2, 24),
             avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 40),
-            avoidCategories: briefStrings(guard.avoidCategories, 4, 40),
-            avoidMechanisms: briefStrings(guard.avoidMechanisms, 4, 40)
+            avoidCategories: briefStrings(guard.avoidCategories, 2, 18),
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, 2, 18)
           } : guard } : {})
         };
       }
