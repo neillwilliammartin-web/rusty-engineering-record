@@ -645,6 +645,10 @@ export function createMoltbookNotificationSynchronizer({
           checkedAt
         )
       );
+      const currentPagePostIds = [...new Set(scanPublicNotifications.map(item =>
+        item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null
+      ).filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()))];
+      const currentPagePostIdSet = new Set(currentPagePostIds);
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
         ...scanPublicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
@@ -842,9 +846,15 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
         persistedRetryStates = retainedRetryStates;
-        retryPostIds = persistedRetryStates
-          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-          .filter(Boolean);
+        retryPostIds = [...new Set([
+          ...homeActivityPostIds,
+          ...persistedRetryStates
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean),
+          ...pendingNotificationScanRecords
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean)
+        ])];
         postIds = [...new Set([...postIds, ...retryPostIds])];
         orderedPostIds = postIds.slice().sort((a, b) =>
           Number(homePriority.has(b)) - Number(homePriority.has(a))
@@ -945,10 +955,10 @@ export function createMoltbookNotificationSynchronizer({
       }
       // Pending notifications are durable reply jobs; they resume independently.
       // They must not pin the comment-page scan cursor behind already-read activity.
-      const cursorIndex = orderedPostIds.indexOf(lastPostId);
-      const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      const cursorIndex = currentPagePostIds.indexOf(lastPostId);
+      const afterCursor = cursorIndex >= 0 ? currentPagePostIds.slice(cursorIndex + 1) : currentPagePostIds;
       const pendingBeforeCursor = cursorIndex >= 0
-        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
+        ? currentPagePostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
       // D1 returns retry markers oldest-first. Interleave a bounded retry
       // after every two normal posts so failed reads cannot sit behind a
@@ -957,6 +967,10 @@ export function createMoltbookNotificationSynchronizer({
         .filter(id => orderedPostIds.includes(id)))]
         .slice(0, maxPosts > 2 ? Math.floor(maxPosts / 3) : 1);
       const retryPrioritySet = new Set(retryPriorityPostIds);
+      const durableRetryPostIdSet = new Set([
+        ...persistedRetryStates.map(item => typeof item?.postId === 'string' ? item.postId.trim() : ''),
+        ...pendingNotificationScanRecords.map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+      ].filter(Boolean));
       const normalScanOrder = [
         ...afterCursor.filter(id => !retryPrioritySet.has(id)),
         ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
@@ -964,7 +978,12 @@ export function createMoltbookNotificationSynchronizer({
       const scanOrder = [];
       let retryIndex = 0;
       let normalPostsSinceRetry = 0;
-      if (maxPosts <= 1 && retryPriorityPostIds.length > 0) {
+      const firstHomePriorityRetry = retryPriorityPostIds.find(id => homePriority.has(id)) ?? null;
+      if (firstHomePriorityRetry) {
+        scanOrder.push(firstHomePriorityRetry);
+        retryIndex = retryPriorityPostIds.indexOf(firstHomePriorityRetry) + 1;
+      }
+      if (maxPosts <= 1 && retryIndex === 0 && retryPriorityPostIds.length > 0) {
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       const normalPostsBeforeRetry = maxPosts > 2 ? 2 : 1;
@@ -981,11 +1000,16 @@ export function createMoltbookNotificationSynchronizer({
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       summary.retryPostsPrioritized = retryIndex;
+      const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;
-      summary.postsAvailableInPage = orderedPostIds.length;
+      summary.postsAvailableInPage = currentPagePostIds.length;
       summary.postsSelected = postsToCheck.length;
-      summary.postsRemainingInPage = scanOrder.length > postsToCheck.length;
+      summary.postsRemainingInPage = pageScanOrder.length > pagePostsSelected;
+      if (scanPublicNotifications.length > 0 && currentPagePostIds.length === 0) {
+        summary.postScanIncomplete = true;
+      }
 
       if (notifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push('The notification list contained items without a usable post ID.');
@@ -994,7 +1018,8 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        const isPrioritizedRetry = retryPrioritySet.has(currentPostId);
+        const isPrioritizedRetry = retryPrioritySet.has(currentPostId) &&
+          (!currentPagePostIdSet.has(currentPostId) || durableRetryPostIdSet.has(currentPostId));
         let commentPageState = commentPageStates.get(currentPostId) ?? null;
         if (cursorReadFailures.has(currentPostId) && typeof repository.getNotificationCommentPageState === 'function') {
           try {
@@ -1733,9 +1758,11 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;
-      const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
+      const pagePendingCommentPagePostIds = [...pendingCommentPagePostIds]
+        .filter(id => currentPagePostIdSet.has(id));
+      const pageFullyProcessed = pageScanOrder.length <= pagePostsSelected &&
         !pendingNotificationReadFailed && !notificationInboxReadFailed && !summary.postScanBlocked &&
-        !summary.postScanIncomplete && !summary.commentPagesRemaining &&
+        !summary.postScanIncomplete && pagePendingCommentPagePostIds.length === 0 &&
         !paginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
       if (!pageFullyProcessed) {
