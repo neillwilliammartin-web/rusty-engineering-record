@@ -146,7 +146,7 @@ test('legacy or Workers AI allowance locks cannot take the whole Worker offline'
     '2026-12-15T15:50:00.000Z',
     'allowance-exhausted',
     'Cloudflare Workers AI daily Neuron allowance'
-  ), /only an account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
+  ), /only an account-wide D1 daily read or write allowance may put Rusty OFFLINE/u);
 });
 
 test('resource exhaustion cannot be unlocked by a stale or malformed stored reset', () => {
