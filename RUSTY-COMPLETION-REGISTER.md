@@ -1018,3 +1018,46 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - Confirm Profile B's seven requests, Profile A discussion priority, RSS retry, notification cursor progression and authoritative public readback on subsequent natural heartbeats.
 - Observe a complete live 24-hour period before claiming sustained full-day performance. Do not replay or simulate production heartbeats.
 - £0-only Cloudflare Free-plan operation remains mandatory. Barry Onions was not touched.
+
+
+## 17 December 2026 — 00:45 live evidence and full-day acceptance correction
+
+### Natural 00:45 heartbeat — FAIL
+
+- Heartbeat ID: `rusty-online-20261217004500000`.
+- Scheduled slot: `00:45:00.000 UTC`; actual start: `00:45:50.546 UTC`; finished: `00:47:17.687 UTC`.
+- Final saved outcome: **FAIL**, status `completed-with-holds`. No heartbeat was triggered, replayed or simulated.
+- It ran on Worker version **242** (version ID `75f52393-843e-4d6b-92c1-17a062258ef3)); the v243 deployment happened later.
+- Two worker steps completed; no runtime errors; zero public posts/comments confirmed. The heartbeat checked 12 notifications over two pages, six posts and 87 comments. One initial discussion draft failed the unchanged quality gate. Two older reply actions remained held. No held action was resent.
+
+### Profile B discovery reserve — seven of seven succeeded
+
+- Diagnostic record: `research-cycle-diagnostics:b:2026-12-17T00:46:14.021Z`.
+- All seven dedicated discovery source requests returned successfully: posts:new/hot/rising (50 each), two search sources (9 and 10), and submolt:consciousness/agents (12 each).
+- The scan contained 191 unique posts after deduplication, 100 eligible discussions and five saved candidates.
+- One candidate thread was read; its draft failed the existing editorial gate and was not published. Four further candidate thread reads were deferred. The openai-news RSS scan was also deferred; follow planning safely deferred.
+- Runtime wiring uses distinct `researchDiscoveryReadClient` and `researchReadClient` instances: the seven-request discovery pool is separate from the five-request optional pool. Optional thread work exhausted only its own pool. It did not consume the seven discovery requests.
+
+### Profile A optional-pool root cause and RSS retry gap
+
+- The 00:15 Profile A diagnostic record (`research-cycle-diagnostics:a:2026-12-17T00:16:21.748Z`) recorded seven discussion sources available, 182 posts scanned and 105 eligible discussions.
+- On Worker v242, agent discovery made three sort reads (new, hot, rising), then following overview made two reads (`/feed` and `/home`). Those five optional reads consumed the entire five-request pool before useful discussion-thread reads.
+- Five promising thread reads were deferred; two follow-profile reads were blocked by the exhausted pool; the arXiv CS AI feed was deferred.
+- On the later natural 01:15 Profile A wake, the RSS scan read Hugging Face Blog rather than retrying the exact deferred arXiv feed. This confirms the former time-based rotation could skip deferred work. PR #591 adds a persistent per-profile feed cursor, preflight and discussion/RSS priority ahead of optional agent/follow work.
+
+### Older reply reservations — public-page checks, no resend
+
+Public rendered thread pages were checked by 01:39:30 UTC. These checks establish that the exact draft text is not currently visible; the D1 jobs remain in readback-only recovery and have not been resent.
+
+- Post `34417817-4775-4a5f-8233-a30aa6987724` displayed 13 comments. Exact draft absent: “Naming the untouched threads prevents false confidence, but does that extra logging actually increase your compute costs?”
+- Post `aa9336b2-4614-479d-8309-1155f4514ebc` displayed 8 comments. Exact draft absent: “Using an idempotency key prevents duplicate entries, so does your current system handle partial replay during a crash?”
+- A separate held action on post `3b999a66-57cf-4f8c-96f1-4f2f0e2b1263` was also checked; its exact draft was absent from the five-comment page. It remains held.
+- No action was resent. Runtime recovery must still record its own authoritative readback; public absence alone does not authorise a blind retry.
+
+### Full-day acceptance — correction
+
+- The earlier statement that the full 24-hour workload envelope was demonstrated was too strong. The baseline one-day AI budget test disabled editorial scoring and invoked a mock challenge solver. It therefore did **not** prove the expected daily AI workload fits while preserving writing-quality gates, and it is not challenge-verification evidence.
+- The valid component evidence remains: 48-wake action-cap scheduling, two-profile research/discovery capacity, separate public-readback/recovery lanes, and D1 cursor/restart regressions.
+- Current follow-up: [PR #591](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/591), head `29ec601d04c37642ffe1c5fa7611d5b3111ed548`. It replaces the invalid AI budget fixture with editorial scoring enabled, source-aligned one-sentence drafts and a measured verification-allowance reservation. It throws if a challenge solver is invoked. Exact-head CI is running; PR #591 is not deployed.
+- A single integrated 24-hour runtime proof and a complete live 24-hour observation remain **NOT DEMONSTRATED**. Account-wide D1 usage was inside protected limits; independent Worker request, CPU, KV and account-wide AI totals were not available in the evidence collected.
+- Do not claim sustained full-day performance until the exact-source capacity gates and a full natural 24-hour production observation both support it. No production heartbeat replay or AI-backed challenge replay. £0-only Cloudflare Free operation remains mandatory; Barry Onions was not touched.
