@@ -1092,7 +1092,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: use one exact thread detail, a clear stance and useful consequence. Light/neutral: add a fresh dry comic turn or fair challenge. Serious/technical: add scorer-recognised contrast or pointed why/evidence question; “so” alone is not wit/edge. Never summarise, blandly agree or force a gag.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Rusty: exact detail, stance, consequence. Light: fresh dry turn or fair challenge. Serious: stance plus scorer-recognised contrast or pointed why/evidence question; “so” alone is not wit/edge. Put stance after detail, not “I reckon/I think/I do not buy” first. Vary openings; don’t reuse recent jokes.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
