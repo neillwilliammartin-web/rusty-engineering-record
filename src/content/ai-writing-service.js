@@ -481,8 +481,15 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
       text: briefText(item.text, maxChars <= 400 ? 32 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
-      jokeMechanism: briefText(item.jokeMechanism, maxChars <= 300 ? 20 : 24),
-      openingKey: briefText(item.openingKey, maxChars <= 300 ? 12 : 24)
+      premise: briefText(item.premise, 36),
+      angle: briefText(item.angle, 32),
+      angleKey: briefText(item.angleKey, 20),
+      jokeMechanism: briefText(item.jokeMechanism, 24),
+      openingPattern: briefText(item.openingPattern, 24),
+      structureKey: briefText(item.structureKey, 20),
+      openingKey: briefText(item.openingKey, 24),
+      topics: briefStrings(item.topics, 2, 14),
+      vocabularyTags: briefStrings(item.vocabularyTags, 2, 14)
     }));
   } else if (JSON.stringify(compact).length > maxChars &&
       Array.isArray(compact.recentHistory) && compact.recentHistory.length > 2) {
@@ -492,11 +499,14 @@ function fitCompactWritingBrief(value, maxChars, {
           text: briefText(item.text, 54),
           category: briefText(item.category, 14),
           premise: briefText(item.premise, 30),
+          angle: briefText(item.angle, 28),
           angleKey: briefText(item.angleKey, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
+          openingPattern: briefText(item.openingPattern, 20),
           structureKey: briefText(item.structureKey, 14),
           openingKey: briefText(item.openingKey, 14),
-          topics: briefStrings(item.topics, 2, 12)
+          topics: briefStrings(item.topics, 2, 12),
+          vocabularyTags: briefStrings(item.vocabularyTags, 2, 12)
         }))
       : compact.recentHistory.slice(0, 2);
   }
@@ -708,8 +718,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? (compactDiscussionPrompt ? 180 : 48) : 70),
     ...(compactScheduledPostPrompt ? {
       subject: briefText(source.subject, 120),
-      context: briefText(source.context, 180),
-      sourceText: briefText(source.sourceText, 280)
+      context: briefText(source.context, 180)
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 260 :
@@ -1490,11 +1499,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactDiscussionPrompt: true
       });
     } else if (compactScheduledPostPrompt) {
-      // Keep the post's system brief bounded so the approved source card
-      // retains a substantial, parseable share of the reserved input.
-      compactBrief = fitCompactWritingBrief(compactBrief, 1_000, {
-        instructionLimit: 120, feedbackLimit: 60, feedbackItems: 3,
-        preserveFeedback: true, preserveHistory: true, compactHistory: true
+      // Keep editorial lessons and the newest creative fingerprints intact.
+      // The approved source card is carried in the user message, so do not
+      // duplicate its full JSON inside the system brief.
+      const roomyScheduledPostPrompt = inputLimit > 5_000;
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 2_400 : 1_000, {
+        instructionLimit: 500, feedbackLimit: 220, feedbackItems: 4,
+        preserveFeedback: true, preserveHistory: true,
+        compactHistory: !roomyScheduledPostPrompt
       });
     }
     const standardSystemPrompt = kind === 'recommendation'
@@ -1533,8 +1545,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
-    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.05 : 0.08;
-    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
+    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.05 : compactDiscussionPrompt ? 0.05 : 0.08;
+    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : compactScheduledPostPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
     // Context wrappers can carry creative history and research that are already
     // supplied separately in the writing brief. Keep only the actual task
     // context so an older opening cannot override the newest accepted history.
