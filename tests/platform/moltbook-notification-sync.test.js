@@ -2426,9 +2426,9 @@ test('saved notification posts behind the inbox cursor resume independently with
   await repository.setNotificationScanCursor('page-one');
   const backlog = ['one', 'two', 'three'];
   for (const suffix of backlog) {
-    const notificationId = 'moltbook-notification:backlog-' + suffix;
-    const jobId = 'notification-reply:backlog-' + suffix;
     const commentId = 'backlog-comment-' + suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
+    const jobId = 'notification-reply:' + commentId;
     const receivedAt = '2026-12-17T10:00:00.000Z';
     repository.notifications.set(notificationId, {
       id: notificationId, receivedAt, source: 'moltbook-post-comment',
@@ -2462,7 +2462,7 @@ test('saved notification posts behind the inbox cursor resume independently with
     clock: { now: () => '2026-12-17T16:40:00.000Z' },
     readClient: {
       async getNotifications() {
-        return { notifications: [{ post_id: 'page-one' }], has_more: true, next_cursor: 'page-after' };
+        return { notifications: [{ post_id: 'page-one', created_at: '2026-12-17T16:39:00.000Z' }], has_more: true, next_cursor: 'page-after' };
       },
       async getHomeActivity() { return { posts: [] }; },
       async getPostComments(postId) {
@@ -2498,8 +2498,8 @@ test('saved notification posts behind the inbox cursor resume independently with
   const resumedReply = repository.jobs.get(result.replyJobIds[0]);
   assert.equal(resumedReply?.state, 'queued', 'the bounded retry lane persists the resumed reply job');
   assert.equal(resumedReply?.payload?.postId, 'backlog-post-one');
-  assert.equal(repository.jobs.get('notification-reply:backlog-two').state, 'held');
-  assert.equal(repository.jobs.get('notification-reply:backlog-three').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:backlog-comment-two').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:backlog-comment-three').state, 'held');
 });
 
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
