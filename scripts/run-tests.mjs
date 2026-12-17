@@ -5,6 +5,9 @@ import { join, relative, sep } from 'node:path';
 // Keep the longer 30/60-day replays separate, but run both 24-hour
 // runtime/capacity suites in the exact-source CI gate.
 const excluded = new Set([
+  // This integrated replay includes challenge-solver replay; keep it out of
+  // this capacity gate because live verification must be established naturally.
+  'tests/replay/integrated-24-hour-workload.test.js',
   'tests/replay/thirty-day-content-selection.test.js',
   'tests/replay/thirty-day-workload.test.js',
   'tests/replay/sixty-day-content-selection.test.js',
