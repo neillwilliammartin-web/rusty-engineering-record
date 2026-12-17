@@ -1092,10 +1092,10 @@ for (const scenario of [
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney optional/i);
+    assert.match(firstPrompt, /Cockney expressions optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
-    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: sharp, funny British bloke; natural Rusty personality and dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
