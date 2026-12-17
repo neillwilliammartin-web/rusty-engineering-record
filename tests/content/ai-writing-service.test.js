@@ -777,29 +777,29 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const repo = repository();
   const prompts = [];
   const outputs = [
-    { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: "The kettle has more authority than the calendar, so it filed a formal complaint about stolen tea breaks.", usage: { neurons: 10 } }
+    { response: 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.', usage: { neurons: 8 } },
+    { response: 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
     repository: repo, clock, enforceEditorialScore: true
   });
-  const task = 'Write about the kettle having more authority than the work calendar because it knows when everyone needs a proper break.';
+  const task = 'Write about the office leaving kettle duty to the newest employee.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
     maxInputChars: 1_800, writingBrief: {
       kind: 'post', instruction: task,
       rules: ['Use the approved premise and do not invent evidence.']
     },
-    subject: 'A kettle has more authority than the work calendar because it knows when everyone needs a proper break.',
-    context: 'A kettle boils water; a calendar schedules meetings.',
-    sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
+    subject: 'The office keeps leaving kettle duty to the newest employee.',
+    context: 'The kettle has filed a formal complaint about unpaid tea breaks.',
+    sourceText: 'The kettle has filed a formal complaint about unpaid tea breaks.'
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
-  assert.ok(firstPrompt.includes('A kettle has more authority than the work calendar'), 'first pass must retain the approved premise');
+  assert.ok(firstPrompt.includes('The office keeps leaving kettle duty to the newest employee'), 'first pass must retain the approved premise');
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
