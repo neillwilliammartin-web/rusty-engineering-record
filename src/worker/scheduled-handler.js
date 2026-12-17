@@ -33,12 +33,31 @@ function d1DailyRowReadLimitResult(scheduledTime) {
 
 function classifyScheduledError(error, stage) {
   const name = String(error?.name ?? 'Error').slice(0, 80);
-  const sourceCode = typeof error?.code === 'string' ? error.code.slice(0, 100) : null;
+  const sourceCode = typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code).slice(0, 100) : null;
   const message = String(error?.message ?? error ?? '').slice(0, 300);
   if (isD1DailyRowReadLimitError(error)) {
     return {
       errorCode: 'RST-RES-001',
       errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false
+    };
+  }
+  if (['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'CONNECTION_FAILED'].includes(sourceCode) ||
+      /fetch failed|network error|connection timed out/iu.test(message)) {
+    return {
+      errorCode: 'RST-NET-003',
+      errorDescription: 'Rusty could not connect to a website he needed.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === '1102' || /CPU time limit exceeded/iu.test(message)) {
+    return {
+      errorCode: 'RST-RES-003',
+      errorDescription: 'Rusty used all the computer time allowed for this work step.',
       errorCategory: 'resource',
       severity: 'warning',
       retryable: false
@@ -91,8 +110,10 @@ function classifyScheduledError(error, stage) {
 
 function recordScheduledError(logger, error, stage, context = {}) {
   const classified = classifyScheduledError(error, stage);
-  const nextStep = classified.errorCategory === 'resource'
+  const nextStep = classified.errorCode === 'RST-RES-001'
     ? 'Rusty will wait until the daily allowance resets.'
+    : classified.errorCategory === 'resource'
+      ? 'Rusty will try again at his next heartbeat.'
     : classified.errorCategory === 'storage'
       ? 'Rusty will try again when his saved work can be read or saved.'
       : stage === 'preflight'
