@@ -73,8 +73,8 @@ function classifyScheduledError(error, stage) {
   }
   if (stage === 'preflight') {
     return {
-      errorCode: 'RST-RUN-002',
-      errorDescription: 'Rusty could not check his saved run state before starting.',
+      errorCode: 'RST-RUN-005',
+      errorDescription: 'Rusty could not check whether it was safe to start this work.',
       errorCategory: 'runtime',
       severity: 'warning',
       retryable: true
@@ -90,7 +90,20 @@ function classifyScheduledError(error, stage) {
 }
 
 function recordScheduledError(logger, error, stage, context = {}) {
-  const details = classifyScheduledError(error, stage);
+  const classified = classifyScheduledError(error, stage);
+  const nextStep = classified.errorCategory === 'resource'
+    ? 'Rusty will wait until the daily allowance resets.'
+    : classified.errorCategory === 'storage'
+      ? 'Rusty will try again when his saved work can be read or saved.'
+      : stage === 'preflight'
+        ? 'Rusty will continue only through the normal safety checks.'
+        : 'Rusty will stop this step and try again at the next safe heartbeat.';
+  const details = {
+    ...classified,
+    affectedTask: context.task ?? stage,
+    nextStep,
+    resolutionStatus: 'open'
+  };
   const write = typeof logger?.error === 'function' ? logger.error : logger?.info;
   if (typeof write === 'function') {
     write.call(logger, {
