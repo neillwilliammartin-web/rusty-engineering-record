@@ -1802,11 +1802,16 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
   );
-  // Rate × duration requires an explicit source cue ("for") as opE,
-  // grounded speed/time operands and a how-far/distance/travel question.
+  // Rate × duration requires grounded speed/time operands and a how-far
+  // question. Accept "for" either as the model's operation evidence or
+  // immediately before the quoted duration in the source; never accept a
+  // merely nearby "for example" or other unrelated use of the word.
+  const normalizedDurationEvidence = normalizeEvidence(rawEvidence.operandB);
+  const sourceForDurationCue = normalizedDurationEvidence &&
+    (normalizedDurationEvidence.startsWith('for') || source.includes('for' + normalizedDurationEvidence));
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
-    /for/u.test(evidence.operation) &&
+    (/for/u.test(evidence.operation) || sourceForDurationCue) &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
   // The explicit torque formula "force * distance" is a grounded scalar
   // product, not a same-dimension addition/subtraction. Both operands and
