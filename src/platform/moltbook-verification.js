@@ -1394,8 +1394,9 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  if (physicalDimension(challengeText) !== 'force' ||
-      !question || !normalizeEvidence(question).includes('totalforce')) return false;
+  const asksTotalForce = Boolean(question && normalizeEvidence(question).includes('totalforce')) ||
+    source.includes('totalforce');
+  if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
