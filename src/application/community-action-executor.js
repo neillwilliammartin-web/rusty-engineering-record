@@ -104,9 +104,39 @@ function replacePayload(job, payload) {
   return createJob({ ...job, payload });
 }
 
+function safeReadbackErrorEvidence(value) {
+  if (!value || typeof value !== 'object') return null;
+  const result = {};
+  for (const key of ['errorCode', 'errorCategory', 'errorEndpoint', 'transportErrorName',
+    'transportErrorCode', 'transportErrorMessageClass', 'platformError', 'platformHint',
+    'responseBodyKind', 'responsePreview']) {
+    if (typeof value[key] === 'string' && value[key].trim()) result[key] = value[key].slice(0, 240);
+  }
+  for (const key of ['errorStatus', 'retryAttempts']) {
+    if (Number.isInteger(value[key]) && value[key] >= 0) result[key] = value[key];
+  }
+  if (typeof value.fallbackHostTried === 'boolean') result.fallbackHostTried = value.fallbackHostTried;
+  if (typeof value.transportErrorFingerprint === 'string' &&
+      /^[a-f0-9]{8}$/u.test(value.transportErrorFingerprint)) {
+    result.transportErrorFingerprint = value.transportErrorFingerprint;
+  }
+  return Object.keys(result).length ? result : null;
+}
+
 function communityCommentReadbackEvidence(readback) {
   if (!readback || typeof readback !== 'object') return null;
   const remoteId = readback.remoteId ?? readback.commentId;
+  const readbackErrors = {};
+  for (const [key, field] of [
+    ['primary', 'primaryReadbackError'],
+    ['publicThread', 'publicReadbackError'],
+    ['authenticatedProfile', 'fallbackReadbackError'],
+    ['publicProfile', 'publicProfileReadbackError'],
+    ['publicPostPage', 'publicPostPageReadbackError']
+  ]) {
+    const safe = safeReadbackErrorEvidence(readback[field]);
+    if (safe) readbackErrors[key] = safe;
+  }
   return {
     available: readback.available === true,
     visible: readback.visible === true,
@@ -115,7 +145,8 @@ function communityCommentReadbackEvidence(readback) {
     ...(typeof readback.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
     ...(typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) ? { remoteId } : {}),
     ...(typeof readback.verificationStatus === 'string' ? { verificationStatus: readback.verificationStatus } : {}),
-    ...(typeof readback.evidence === 'string' ? { evidence: readback.evidence.slice(0, 240) } : {})
+    ...(typeof readback.evidence === 'string' ? { evidence: readback.evidence.slice(0, 240) } : {}),
+    ...(Object.keys(readbackErrors).length ? { readbackErrors } : {})
   };
 }
 
