@@ -64,6 +64,14 @@ test('summary includes evidence timestamp, full content and read-only boundaries
   assert.match(summary, /Evidence current as of/u); assert.match(summary, /First line\nSecond line/u);
   assert.match(summary, /No posts, comments, votes/u);
 });
+
+test('missing activity fields produce a partial report, never a false PASS', async () => {
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => response({ agent: { name: 'rustybollocks' }, recentPosts: [] }) });
+  assert.equal(report.status, 'partial');
+  assert.equal(report.coverage.complete, false);
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.UNEXPECTED_SCHEMA.code));
+});
+
 test('items outside the recent profile window are retained historically, not declared deleted', () => {
   const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
   const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
