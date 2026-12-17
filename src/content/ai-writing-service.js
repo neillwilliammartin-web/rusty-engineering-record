@@ -474,15 +474,15 @@ function fitCompactWritingBrief(value, maxChars, {
   // Keep Rusty's distinctive vocabulary and anti-repetition fingerprints ahead of optional garnish.
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 40) }));
-  // A first discussion reply must retain one relevant current research cue;
-  // optional technique cards and vocabulary yield before RSS evidence.
+  // Scheduled posts and first discussion replies retain one relevant current
+  // RSS cue; optional garnish yields before source evidence and anti-repetition.
   if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
       !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
-    const historyLimit = maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4;
+    const historyLimit = maxChars <= 300 ? 1 : maxChars <= 700 ? 2 : maxChars <= 900 ? 3 : 4;
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
       text: briefText(item.text, maxChars <= 400 ? 32 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
@@ -508,8 +508,8 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
-  if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
-  if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length && !keepPostComedyTechnique) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length && !compactDiscussionPrompt && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
   if (compactNotificationPrompt && maxChars <= 300) {
