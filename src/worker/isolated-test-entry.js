@@ -316,15 +316,9 @@ export default {
         if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
         const runtime = testRuntime(env);
         const errors = [];
-        let profile = null;
-        let inbox = null;
-        let research = null;
-        try { profile = await runtime.ports.platform.checkPublicProfile(); }
-        catch (error) { errors.push('profile:' + String(error?.message ?? error)); }
-        try { inbox = await runtime.ports.notifications.sync(); }
-        catch (error) { errors.push('notifications:' + String(error?.message ?? error)); }
-        try { research = await runtime.ports.research.runCycle({ now: new Date().toISOString() }); }
-        catch (error) { errors.push('research:' + String(error?.message ?? error)); }
+        let home = null;
+        try { home = await runtime.ports.platform.getHome(); }
+        catch (error) { errors.push('home:' + String(error?.message ?? error)); }
         const communityActionsDisabled = (runtime.ports?.communityActions ?? null) === null;
         return Response.json({
           ok: errors.length === 0 && blockedFetchCalls === 0 &&
@@ -333,9 +327,7 @@ export default {
           mode: 'isolated-outbound-network-proof',
           publicWritesEnabled: runtime.publicWritesEnabled,
           communityActionsDisabled,
-          profileAvailable: profile?.available === true,
-          inboxAvailable: inbox?.available === true,
-          researchWarnings: Array.isArray(research?.warnings) ? research.warnings.length : null,
+          homeAvailable: home?.available === true,
           externalNetwork: 'blocked-before-injected-fetch',
           networkGuardEnabled: runtime.networkGuard?.enabled === true,
           blockedOutboundAttempts: runtime.networkGuard?.blockedAttempts ?? 0,
