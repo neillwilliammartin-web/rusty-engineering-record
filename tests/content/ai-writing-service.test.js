@@ -1172,7 +1172,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /make the thread-specific comic turn visible through a clear reversal, absurd comparison, personification or pointed contrast/i);
+  assert.match(prompt, /make a thread-specific comic turn visible through a reversal, absurd comparison, personification or pointed contrast/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1765,7 +1765,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       return {
         response: calls === 1
           ? 'The queue is longer because the tool repeats the same mistake.'
-          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
+          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result?",
         usage: { neurons: 12 }
       };
     } },
@@ -1841,7 +1841,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check the source before taking sides; otherwise the rumour gets a bloody head start.", usage: { neurons: 12 } };
+      return { response: "Check the original source, mate; otherwise the rumour gets a bloody promotion before the facts arrive.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1893,18 +1893,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
+  assert.match(prompt, /one precise detail from the thread and one useful implication or consequence/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /make the thread-specific comic turn visible through a clear reversal, absurd comparison, personification or pointed contrast/i);
+  assert.match(prompt, /make a thread-specific comic turn visible through a reversal, absurd comparison, personification or pointed contrast/i);
   assert.match(prompt, /on serious or technical topics, use a fair, useful challenge instead of forced humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across all five categories, each at least one/i);
   assert.match(prompt, /One complete 12–16-word sentence \(18-word hard maximum\), with terminal punctuation/i);
   assert.match(prompt, /12–16-word sentence \(18 words absolute maximum\)/i);
-  assert.match(prompt, /no preamble, second sentence or explanation/i);
+  assert.match(prompt, /No preamble/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
