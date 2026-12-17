@@ -950,3 +950,12 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Current release
 - Release candidate `c6ad94765966cebcfaafc470143182ebb1ce26f8` includes notification first-pass alignment and accurate visible-versus-verified reporting. Source CI, first-pass regression, fast feedback and exact production build reproducibility passed. Isolated runtime proof and the production D1 reserve gate remain mandatory before promotion.
 - Last confirmed production version remains v259 until a controlled release reports the exact candidate hash, intended bindings and 100% traffic. Do not describe a merged candidate as deployed.
+
+
+### 2026-12-17 21:17 UTC — release candidate ready, Free D1 gate still active
+
+- Candidate `c6ad94765966cebcfaafc470143182ebb1ce26f8` has passed full source CI, first-pass writing regression, fast feedback, production build reproducibility, isolated runtime/network checks and fresh-isolate persistence. The isolated diagnostic token and hostname were removed.
+- The controlled production workflow verifies the exact source artifact, recovered v98 provenance, 11 reviewed indexes, required migration records, and no D1 backfill. It then checks current account-wide D1 Insights. At 21:16 UTC it measured 4,820,950 rows read and 16,832 rows written, exceeding the 3.75m-read protected-reserve threshold. It skipped deployment. This is the intended safety outcome.
+- Cloudflare confirms live Worker version 259 still receives 100% traffic. Do not describe the candidate as deployed until the production workflow confirms the exact deployed bundle hash, intended bindings and 100% traffic.
+- At the 21:16 snapshot, 179,050 hard Free D1 reads and 83,168 writes remained before the 5m/100k daily limits. Do not consume that reserve on broad diagnostics. Re-run release only after 00:00 UTC and a fresh account-wide usage check.
+- The 20:55–21:12 spike was largely caused by approximately 85,120 rows read from the assistant's broad diagnostics; the production-only remainder was about 11,642. The earlier imminent-exhaustion projection was corrected. Do not repeat those queries. Use D1 Insights aggregate endpoints for usage/query ranking; avoid full-table scans, broad time windows and record-ID-only lookups.
