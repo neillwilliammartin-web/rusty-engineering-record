@@ -123,7 +123,8 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
 });
 
 test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
-  const { repository } = await temporaryRepository(t);
+  const { repository: researchStore } = await temporaryRepository(t);
+  const repository = { ...researchStore, async saveJob() { return true; } };
   let remaining = 5;
   let discussionScans = 0;
   let threadReads = 0;
@@ -138,6 +139,7 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
       interests: ['AI'],
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 1,
+      maxCommentReplyAttemptsPerDay: 45,
       feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
     },
     writing: { async draftComment() { return null; } },
@@ -152,15 +154,14 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
           id: 'thread-a', title: 'AI agent experiments',
           summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.',
           tags: ['AI'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
-          commentCount: 2, url: 'https://www.moltbook.com/post/thread-a',
-          authorId: 'human', authorName: 'Human'
+          commentCount: 2
         }];
       },
       async getDiscussionThread(id) {
         assert.equal(id, 'thread-a');
         threadReads += 1;
         remaining -= 2;
-        return { available: true, post: { id, author_id: 'human', author_name: 'Human' }, comments: [] };
+        return { available: true, post: { id }, comments: [] };
       },
       async readFeed({ id }) {
         feedReads += 1;
