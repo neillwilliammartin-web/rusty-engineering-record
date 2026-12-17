@@ -1,8 +1,9 @@
 import { buildHeartbeatReport, classifyErrorDetails } from './heartbeat-reporting.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { getD1DailyResource, isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import {
   decideWorkerSchedule,
   D1_DAILY_ROW_READ_RESOURCE,
+  D1_DAILY_ROW_WRITE_RESOURCE,
   lockOperationModeUntilMidnight,
   normalizeOperationModeState
 } from './operation-mode.js';
@@ -93,7 +94,7 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
         });
       }
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* A report problem must not block the normal timetable. */
     }
   }
@@ -113,7 +114,7 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
         }
       });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* Event history must not block the normal timetable. */
     }
   }
@@ -137,22 +138,29 @@ export async function runScheduledHeartbeatStep({
   try {
     original = normalizeOperationModeState(await repository.getOperationModeState(), now);
   } catch (error) {
-    if (!isD1DailyRowReadLimitError(error)) throw error;
+    if (!isD1DailyResourceLimitError(error)) throw error;
     // The durable state cannot be read once D1's daily row-read quota is
     // exhausted. Fail closed in memory; every later wake repeats this gate
     // until midnight restores D1 access.
-    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
+    const resourceType = getD1DailyResource(error);
+    const rowWrite = resourceType === 'write';
+    const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', resource);
     return {
       action: 'stay-off',
       ran: false,
       operationMode: 'offline',
       reason: 'daily-resource-allowance-exhausted',
-      detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+      detail: rowWrite
+        ? 'Cloudflare D1 daily row-write allowance exhausted.'
+        : 'Cloudflare D1 daily row-read allowance exhausted.',
       retryAt: offline.offUntil,
       state: offline,
       errorName: String(error?.name ?? 'Error').slice(0, 80),
-      errorCode: 'RST-RES-001',
-      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+      errorDescription: rowWrite
+        ? "Rusty has used all of today's free database saves. He will come back after midnight."
+        : "Rusty has used all of today's free database reads. He will come back after midnight.",
       errorCategory: 'resource',
       severity: 'warning',
       retryable: false
@@ -308,9 +316,12 @@ export async function runScheduledHeartbeatStep({
       'Profile check failed',
       'Moltbook public profile could not be checked'
     ].includes(rawErrorReason) ? rawErrorReason : 'worker-step-failed';
-    if (isD1DailyRowReadLimitError(error)) {
+    if (isD1DailyResourceLimitError(error)) {
       // Use the state already loaded before the failed work step. Do not issue
       // another D1 read after the platform has confirmed daily exhaustion.
+      const resourceType = getD1DailyResource(error);
+      const rowWrite = resourceType === 'write';
+      const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
       const locked = lockOperationModeUntilMidnight({
         ...persisted,
         activeLogicalHeartbeat: null,
@@ -318,9 +329,9 @@ export async function runScheduledHeartbeatStep({
           ...(persisted.activeLogicalHeartbeat ?? heartbeat),
           status: 'allowance-exhausted',
           finishedAt: now,
-          reason: 'd1-daily-row-read-limit'
+          reason: rowWrite ? 'd1-daily-row-write-limit' : 'd1-daily-row-read-limit'
         }
-      }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
+      }, now, 'allowance-exhausted', resource);
       let saved = locked;
       // Never call the normal saver here: it reads before and after its CAS.
       // Use the repository's single version-checked write when available. If
@@ -340,12 +351,14 @@ export async function runScheduledHeartbeatStep({
         logicalHeartbeatId: heartbeat.id,
         operationMode: 'offline',
         reason: 'daily-resource-allowance-exhausted',
-        detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+        detail: rowWrite ? 'Cloudflare D1 daily row-write allowance exhausted.' : 'Cloudflare D1 daily row-read allowance exhausted.',
         retryAt: saved.offUntil,
         state: saved,
         errorName,
-        errorCode: 'RST-RES-001',
-        errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+        errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+        errorDescription: rowWrite
+          ? "Rusty has used all of today's free database saves. He will come back after midnight."
+          : "Rusty has used all of today's free database reads. He will come back after midnight.",
         errorCategory: 'resource',
         severity: 'warning',
         retryable: false
@@ -381,7 +394,7 @@ export async function runScheduledHeartbeatStep({
           }
         });
       } catch (recordError) {
-        if (isD1DailyRowReadLimitError(recordError)) throw recordError;
+        if (isD1DailyResourceLimitError(recordError)) throw recordError;
         /* The Worker summary log records the same error if durable storage is unavailable. */
       }
     }
@@ -595,7 +608,7 @@ export async function runScheduledHeartbeatStep({
       });
       finalHeartbeatReport = await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* Research telemetry must not stop the scheduled timetable. */
     }
   }
