@@ -1335,8 +1335,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
+  // Discussion-thread and due RSS reads have already had first call on this
+  // five-request pool. Agent discovery now reserves only its own bounded work:
+  // one agent-list request and, when supported, one following-overview request.
+  // Follow-profile reads are preflighted separately and can wait for a later wake.
+  const agentDiscoveryMinimumRequests =
+    typeof sources.getFollowingOverview === 'function' ? 2 : 1;
   const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
-    !Number.isFinite(agentDiscoveryBudget.remaining) || agentDiscoveryBudget.remaining >= 5;
+    !Number.isFinite(agentDiscoveryBudget.remaining) ||
+    agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
   if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
     summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
   } else if (agentDiscoveryDue) {
