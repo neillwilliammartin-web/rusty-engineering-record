@@ -287,7 +287,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional research is resumable and strictly bounded to six requests.
+    // Optional research is resumable and strictly bounded to five requests.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({

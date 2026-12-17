@@ -499,10 +499,12 @@ test('stale lease is released automatically only when no job or reservation is i
 test('scheduled steps recover stale queued public actions before acquiring a new heartbeat lease', async () => {
   const clock = createFakeClock('2026-12-07T18:00:00.000Z');
   const readbacks = [];
+  const recoveryFlags = [];
   const platform = createFakePlatform();
   const communityActions = {
-    async readback(intent) {
+    async readback(intent, _submission, options) {
       readbacks.push(intent.id);
+      recoveryFlags.push(options?.recovery === true);
       return { available: false, authoritative: false, visible: false };
     },
     async submit() {
@@ -541,6 +543,7 @@ test('scheduled steps recover stale queued public actions before acquiring a new
 
   assert.equal(result.staleRunRecovery.released, true, JSON.stringify(result.staleRunRecovery));
   assert.deepEqual(readbacks, [job.id]);
+  assert.deepEqual(recoveryFlags, [true], 'stale action reconciliation must use the reserved recovery lane');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getCommunityActionReservation(communityKey)).status, 'uncertain');
@@ -1405,8 +1408,11 @@ test('runtime uses the curated feed list when feed settings are not overridden',
     }
   });
   await runtime.run({ runId: 'default-feed-list', leaseMs: 60000 });
-  assert.deepEqual(calls.map(feed => feed.id), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id));
-  assert.deepEqual(calls.map(feed => feed.url), DEFAULT_RESEARCH_FEEDS.map(feed => feed.url));
+  assert.deepEqual(calls.map(feed => feed.id).sort(), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id).sort());
+  assert.deepEqual(
+    Object.fromEntries(calls.map(feed => [feed.id, feed.url])),
+    Object.fromEntries(DEFAULT_RESEARCH_FEEDS.map(feed => [feed.id, feed.url]))
+  );
 });
 
 

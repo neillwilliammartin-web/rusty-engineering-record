@@ -165,49 +165,43 @@ test('public post and comment readbacks use the documented endpoints without req
   assert.equal(fake.calls[1].options.method, 'GET');
 });
 
-test('following overview reports observed accounts without pretending the list is complete', async () => {
+test('following overview uses one successful feed read and never pretends the sample is complete', async () => {
   const fake = fakeFetch([
     response({ posts: [{ author_name: 'Beta' }, { author_name: 'Alpha' }] }),
     response({ posts_from_accounts_you_follow: { total_following: 9, posts: [{ author_name: 'Alpha' }] } })
   ]);
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   const result = await client.getFollowingOverview();
-  assert.equal(result.totalFollowing, 9);
-  assert.deepEqual(result.observedAgentNames, ['Alpha', 'Beta']);
+  assert.equal(result.totalFollowing, null);
+  assert.deepEqual(result.observedAgentNames, ['Beta', 'Alpha']);
   assert.equal(result.complete, false);
-  assert.match(result.note, /neither guarantees a complete list/u);
+  assert.match(result.note, /partial positive-match sample/u);
+  assert.deepEqual(fake.calls.map(call => call.url.pathname), ['/api/v1/feed']);
   assert.equal(MOLTBOOK_READ_CAPABILITIES.followedAccountEnumeration, false);
   assert.equal(MOLTBOOK_READ_CAPABILITIES.publicProfilePostsTab, true);
   assert.equal(MOLTBOOK_READ_CAPABILITIES.publicProfileCommentsTab, true);
 });
 
 test('following overview never labels a recent-post sample as a complete follow list', async () => {
-  const fake = fakeFetch([
-    response({ posts: [{ author_name: 'ActiveOne' }] }),
-    response({ posts_from_accounts_you_follow: { total_following: 1, posts: [{ author_name: 'ActiveOne' }] } })
-  ]);
+  const fake = fakeFetch([response({ posts: [{ author_name: 'ActiveOne' }] })]);
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   const result = await client.getFollowingOverview();
   assert.equal(result.observedAgentNames.length, 1);
-  assert.equal(result.totalFollowing, 1);
+  assert.equal(result.totalFollowing, null);
   assert.equal(result.complete, false);
 });
 
 
-
-test('following feed still provides positive follow evidence when /home is unavailable', async () => {
-  const fake = fakeFetch([
-    response({ posts: [{ author_name: 'FeedOnlyAgent' }] }),
-    new Error('temporary /home connection failure')
-  ]);
+test('following feed positive evidence needs only one request when it succeeds', async () => {
+  const fake = fakeFetch([response({ posts: [{ author_name: 'FeedOnlyAgent' }] })]);
   const client = createMoltbookReadClient({
     apiKey: 'key', fetchImpl: fake.fetchImpl, connectionRetries: 0
   });
   const result = await client.getFollowingOverview();
   assert.deepEqual(result.observedAgentNames, ['FeedOnlyAgent']);
   assert.equal(result.totalFollowing, null);
-  assert.deepEqual(result.readWarnings, ['home-read-unavailable']);
-  assert.deepEqual(fake.calls.map(call => call.url.pathname), ['/api/v1/feed', '/api/v1/home']);
+  assert.deepEqual(result.readWarnings, []);
+  assert.deepEqual(fake.calls.map(call => call.url.pathname), ['/api/v1/feed']);
   assert.equal(fake.calls.every(call => call.options.headers.Authorization === 'Bearer key'), true);
 });
 

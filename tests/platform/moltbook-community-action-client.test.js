@@ -971,6 +971,48 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
+test('reused-reservation recovery uses one authoritative thread read per held action', async () => {
+  const calls = [];
+  const recoveryReadClient = readClient({
+    async getPostComments() {
+      calls.push('thread');
+      return { comments: [{
+        id: 'recovered-comment',
+        content: 'A short public reply.',
+        post_id: 'post-recovery',
+        created_at: '2026-12-16T23:00:00.000Z',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] };
+    },
+    async getAgentComments() { calls.push('profile'); return { comments: [] }; },
+    async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
+    async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
+    async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
+  });
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient(),
+    recoveryReadClient,
+    fetchImpl: async () => response({ success: true })
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post-recovery',
+    commentText: 'A short public reply.'
+  }), {
+    remoteId: 'recovered-comment',
+    submittedAt: '2026-12-16T23:00:00.000Z',
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  }, { recovery: true });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.readbackSource, 'authenticated-thread-comments');
+  assert.deepEqual(calls, ['thread'], 'two recovery requests can check two separate held reservations');
+});
+
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
   const action = intent('thread-participation', {
     threadId: 'post-readback-budget',

@@ -244,8 +244,12 @@ async function planDiscoveredFollowJobs({
     ...sortedFollowRecords.slice(rotationIndex),
     ...sortedFollowRecords.slice(0, rotationIndex)
   ];
-  const maxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
-    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 2;
+  const configuredMaxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
+    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 1;
+  const profileReadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+  const maxProfilesPerCycle = Number.isFinite(profileReadBudget?.remaining)
+    ? Math.min(configuredMaxProfilesPerCycle, Math.max(0, Math.floor(profileReadBudget.remaining)))
+    : configuredMaxProfilesPerCycle;
   for (const record of rotatedFollowRecords) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
@@ -521,65 +525,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   };
   let aiBudgetUnavailable = false;
   let observedFollowingNamesForCycle = null;
-
-  if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
-    try {
-      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50 });
-      const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
-      const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
-      const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
-      if (typeof sources.getFollowingOverview === 'function') {
-        try {
-          const following = await sources.getFollowingOverview({ limit: 50 });
-          if (Array.isArray(following?.observedAgentNames)) {
-            observedFollowingNamesForCycle = following.observedAgentNames;
-          } else {
-            summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
-          }
-        } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
-        }
-      }
-      const ranked = rankAgents(agents, {
-        interests: settings.interests ?? [],
-        followedIds: followed.map(x => x.subjectId),
-        followedNames: observedFollowingNamesForCycle ?? [],
-        blockedIds: settings.blockedAgentIds ?? [],
-        ownAgentId: settings.ownAgentId ?? null,
-        ownAgentName,
-        followsToday: settings.followsToday ?? 0,
-        maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
-        candidateLimit: settings.agentCandidateDiscoveryLimit ?? 30
-      });
-      for (const agent of ranked) {
-        const prior = priorById.get(String(agent.id));
-        const postsById = new Map();
-        for (const post of [...(prior?.evidencePosts ?? []), ...(agent.evidencePosts ?? [])]) {
-          if (typeof post?.id === 'string' && post.id.trim()) postsById.set(post.id.trim(), post);
-        }
-        const evidencePosts = [...postsById.values()]
-          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).slice(0, 50);
-        const evidencePostIds = [...new Set([...(agent.evidencePostIds ?? []), ...evidencePosts.map(post => post.id)])];
-        const evidenceDays = [...new Set([...(agent.evidenceDays ?? []), ...evidencePosts
-          .filter(post => Number.isFinite(Date.parse(post.createdAt ?? '')))
-          .map(post => new Date(post.createdAt).toISOString().slice(0, 10))])];
-        await repository.saveResearchRecord({
-          id: 'agent-candidate:' + agent.id, kind: 'agent-candidate', lane: 'moltbook',
-          subjectId: agent.id, title: String(agent.name ?? agent.handle ?? agent.id).slice(0, 160),
-          score: agent.relevanceScore, status: 'discovered', createdAt: observedAt,
-          evidence: { interests: agent.interests ?? [], activityScore: agent.activityScore ?? null },
-          evidencePostIds, evidenceDays, evidencePosts, lastActive: agent.lastActive ?? null
-        });
-      }
-      summary.agentsFound = ranked.length;
-      summary.agentCandidatesSaved = ranked.length;
-      await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.warnings.push(`agent-discovery:${error.message}`);
-    }
-  }
 
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
@@ -1014,8 +959,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
       const recentDraftHistory = [];
+      const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
+      const initialThreadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      const maxInitialThreadReads = Number.isFinite(initialThreadBudget?.remaining)
+        ? (initialThreadBudget.remaining >= 2 ? 1 : 0)
+        : maxDraftAttempts;
+      let initialThreadReadsAttempted = 0;
       for (const item of ranked) {
-        const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
@@ -1039,6 +989,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         };
         await repository.saveResearchRecord(candidateRecord);
         if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        const currentThreadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+        if (initialThreadReadsAttempted >= maxInitialThreadReads ||
+            (Number.isFinite(currentThreadBudget?.remaining) && currentThreadBudget.remaining < 2)) {
+          summary.initialThreadsDeferredByPriorityBudget = (summary.initialThreadsDeferredByPriorityBudget ?? 0) + 1;
+          continue;
+        }
+        initialThreadReadsAttempted += 1;
         try {
           const snapshot = await sources.getDiscussionThread(item.id);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
@@ -1203,20 +1160,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      try {
-        await recordOneCarefulVote({
-          now: observedAt,
-          discussions: ranked,
-          settings,
-          sources,
-          repository,
-          summary,
-          ownAgentName,
-          publicActionState
-        });
-      } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-        summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+      const voteBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
+        try {
+          await recordOneCarefulVote({
+            now: observedAt,
+            discussions: ranked,
+            settings,
+            sources,
+            repository,
+            summary,
+            ownAgentName,
+            publicActionState
+          });
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+        }
+      } else {
+        summary.voteDeferredByPriorityResearch = true;
       }
       await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
@@ -1227,14 +1189,76 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
 
   // New agent evidence is acted on in the same cycle; Profile B also revisits
   // saved candidates on its regular wake so follow planning cannot go quiet for hours.
+  // Run optional agent discovery only after promising discussion threads have
+  // had first call on the shared optional research request pool.
+  if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
+    try {
+      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
+      const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
+      const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
+      const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
+      if (typeof sources.getFollowingOverview === 'function') {
+        try {
+          const following = await sources.getFollowingOverview({ limit: 50 });
+          if (Array.isArray(following?.observedAgentNames)) {
+            observedFollowingNamesForCycle = following.observedAgentNames;
+          } else {
+            summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
+          }
+        } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
+        }
+      }
+      const ranked = rankAgents(agents, {
+        interests: settings.interests ?? [],
+        followedIds: followed.map(x => x.subjectId),
+        followedNames: observedFollowingNamesForCycle ?? [],
+        blockedIds: settings.blockedAgentIds ?? [],
+        ownAgentId: settings.ownAgentId ?? null,
+        ownAgentName,
+        followsToday: settings.followsToday ?? 0,
+        maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
+        candidateLimit: settings.agentCandidateDiscoveryLimit ?? 30
+      });
+      for (const agent of ranked) {
+        const prior = priorById.get(String(agent.id));
+        const postsById = new Map();
+        for (const post of [...(prior?.evidencePosts ?? []), ...(agent.evidencePosts ?? [])]) {
+          if (typeof post?.id === 'string' && post.id.trim()) postsById.set(post.id.trim(), post);
+        }
+        const evidencePosts = [...postsById.values()]
+          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).slice(0, 50);
+        const evidencePostIds = [...new Set([...(agent.evidencePostIds ?? []), ...evidencePosts.map(post => post.id)])];
+        const evidenceDays = [...new Set([...(agent.evidenceDays ?? []), ...evidencePosts
+          .filter(post => Number.isFinite(Date.parse(post.createdAt ?? '')))
+          .map(post => new Date(post.createdAt).toISOString().slice(0, 10))])];
+        await repository.saveResearchRecord({
+          id: 'agent-candidate:' + agent.id, kind: 'agent-candidate', lane: 'moltbook',
+          subjectId: agent.id, title: String(agent.name ?? agent.handle ?? agent.id).slice(0, 160),
+          score: agent.relevanceScore, status: 'discovered', createdAt: observedAt,
+          evidence: { interests: agent.interests ?? [], activityScore: agent.activityScore ?? null },
+          evidencePostIds, evidenceDays, evidencePosts, lastActive: agent.lastActive ?? null
+        });
+      }
+      summary.agentsFound = ranked.length;
+      summary.agentCandidatesSaved = ranked.length;
+      await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`agent-discovery:${error.message}`);
+    }
+  }
+
   const followPlanningDue = await due('follow-planning');
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
   // optional pool can cover the overview plus two bounded profile checks.
+  const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
-    workProfile !== 'b' || followPlanningBudget.remaining >= 3;
+    followPlanningBudget.remaining >= followPlanningRequiredRequests;
   if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
@@ -1271,7 +1295,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      for (const feed of profileFeeds.slice(0, 30)) {
+      // Rotate the starting feed on each profile wake. If only one optional
+      // request remains, later feeds still get a turn instead of being starved.
+      const feedWindow = Math.floor(Date.parse(observedAt) / (60 * 60_000));
+      const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
+      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      for (const feed of orderedProfileFeeds.slice(0, 30)) {
+        const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+        if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
+          feedBudgetExhausted = true;
+          break;
+        }
         try {
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
           const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });

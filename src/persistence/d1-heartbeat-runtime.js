@@ -187,7 +187,7 @@ export function createD1HeartbeatRuntime({
           let readback = null;
           try {
             if (['follow-agent','thread-participation'].includes(action.intent.kind)) {
-              if (communityActions?.readback) readback = await communityActions.readback(action.intent);
+              if (communityActions?.readback) readback = await communityActions.readback(action.intent, null, { recovery: true });
               verifiedVisible = readback?.available === true &&
                 readback?.authoritative === true && readback?.visible === true;
             } else if (typeof platform.readPublic === 'function') {
