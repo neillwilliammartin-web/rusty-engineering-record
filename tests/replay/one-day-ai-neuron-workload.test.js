@@ -54,22 +54,30 @@ function sourceTextFromInput(input) {
   return '';
 }
 
-function sourceAnchor(input) {
+function sourceAnchors(input) {
   const source = sourceTextFromInput(input);
   const tokens = source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
-  const anchor = tokens.find(token => !SOURCE_STOPWORDS.has(token.toLowerCase()));
-  if (!anchor) throw new Error('writing fixture requires a source-aligned premise token');
-  return anchor;
+  const anchors = [...new Set(tokens.filter(token => !SOURCE_STOPWORDS.has(token.toLowerCase())))].slice(0, 2);
+  if (!anchors.length) throw new Error('writing fixture requires a source-aligned premise token');
+  return anchors;
+}
+
+function quotedAnchors(anchors) {
+  return anchors.map(anchor => `"${anchor}"`).join(' and ');
 }
 
 function sourceAlignedPost(input) {
-  const anchor = sourceAnchor(input);
-  return `Blimey, ${anchor} deserves a proper inspection; even the kettle wants a payslip, mate.`;
+  const anchors = sourceAnchors(input);
+  return anchors.length > 1
+    ? `Blimey, ${quotedAnchors(anchors)} are the clues; even the kettle wants a payslip, mate.`
+    : `Blimey, "${anchors[0]}" deserves a proper inspection; even the kettle wants a payslip, mate.`;
 }
 
 function sourceAlignedComment(input) {
-  const anchor = sourceAnchor(input);
-  return `Blimey, ${anchor} is the bit that matters; what would you check first, mate?`;
+  const anchors = sourceAnchors(input);
+  return anchors.length > 1
+    ? `Blimey, ${quotedAnchors(anchors)} are the clues; what would you check first, mate?`
+    : `Blimey, "${anchors[0]}" is the bit that matters; what would you check first, mate?`;
 }
 
 function measuredNeurons(input, model) {
@@ -254,7 +262,10 @@ const variedComments = [
   });
 
   assert.equal(accepted.length, 50);
-  assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
+  assert.ok(accepted.every(result => result.accepted === true), JSON.stringify({
+    rejected: accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }]),
+    recentWriterInputs: calls.filter(call => !call.isCritic).slice(-10).map(call => call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200))
+  }));
   const criticCalls = calls.filter(call => call.isCritic);
   assert.ok(criticCalls.length > 0, 'the editorial critic remains enabled for the daily workload');
   const writingCalls = calls.filter(call => !call.isCritic);
