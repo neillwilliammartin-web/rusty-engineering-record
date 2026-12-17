@@ -1226,12 +1226,20 @@ test('legacy notification drafts held only for missing AI proof can be safely re
 });
 
 
-test('one saved v3 quality or provider failure gets one v4 recovery without advancing a failed inbox cursor', async () => {
+test('one saved v3 or v4 quality, format or provider failure gets one v5 recovery without advancing a failed inbox cursor', async () => {
   for (const fixture of [
-    { suffix: 'quality', reason: 'notification-draft-content-rejected',
-      draftOutcome: 'content-rejected', draftFailureReason: 'writing-quality-rejected' },
-    { suffix: 'provider', reason: 'notification-draft-rejected-daily-cap',
-      draftOutcome: 'transient-failure', draftFailureReason: 'ai-provider-error' }
+    { suffix: 'quality-v3', policyVersion: 'notification-reply-draft-v3',
+      reason: 'notification-draft-content-rejected', draftOutcome: 'content-rejected',
+      draftFailureReason: 'writing-quality-rejected' },
+    { suffix: 'provider-v3', policyVersion: 'notification-reply-draft-v3',
+      reason: 'notification-draft-rejected-daily-cap', draftOutcome: 'transient-failure',
+      draftFailureReason: 'ai-provider-error' },
+    { suffix: 'quality-v4', policyVersion: 'notification-reply-draft-v4',
+      reason: 'notification-draft-content-rejected', draftOutcome: 'content-rejected',
+      draftFailureReason: 'writing-quality-rejected' },
+    { suffix: 'format-v4', policyVersion: 'notification-reply-draft-v4',
+      reason: 'notification-draft-content-rejected', draftOutcome: 'content-rejected',
+      draftFailureReason: 'notification-reply-incomplete-or-too-long' }
   ]) {
     const repository = makeRepository();
     const commentId = 'comment-policy-upgrade-' + fixture.suffix;
@@ -1254,7 +1262,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
         notificationId, postId, parentCommentId: commentId,
         originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
-        draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: 'notification-reply-draft-v3',
+        draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: fixture.policyVersion,
         draftPolicyRecoveryCount: 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
       }
     }));
@@ -1291,7 +1299,7 @@ test('one saved v3 quality or provider failure gets one v4 recovery without adva
     assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor', 'a failed inbox read must not advance its saved cursor');
     assert.equal(savedJob.state, 'queued', fixture.suffix);
     assert.equal(savedJob.idempotencyKey, jobId, fixture.suffix);
-    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v4', fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v5', fixture.suffix);
     assert.equal(savedJob.payload.draftPolicyRecoveryCount, 1, fixture.suffix);
     assert.equal(savedJob.payload.draftAttemptCount, 3, fixture.suffix);
 
