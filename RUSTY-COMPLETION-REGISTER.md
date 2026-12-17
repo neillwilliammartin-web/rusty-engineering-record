@@ -1221,3 +1221,13 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - Removed workflow-only files from the automatic production-release path filter, so workflow maintenance alone cannot deploy a Worker.
 - Changes reviewed and merged through PR #671 (main) and PR #672 (production release branch). Both release-branch offline CI and fast PR feedback passed. The main-branch policy check passed; its application tests were skipped because that baseline has no package lockfile.
 - No production Worker, D1, KV, or Moltbook action was changed by this work. The next genuine heartbeat remains the production behaviour proof.
+
+
+## 2026-12-17 23:06 UTC — Exact-source error reporting CI and independent wake-watchdog research
+
+- The documentation-only head was manually dispatched through **Rusty source CI run 50179157131 (#6430)**. It completed successfully against exact commit `3b156ef644af733153e4cada32c8d7a0c1ecf02d`. Full offline tests, exact-commit proof, production build reproducibility, candidate artifact checks and isolated-build dry-runs passed. One optional source-test step was skipped because this baseline has no npm lockfile.
+- PR #675 remains open and draft; passing CI is not permission to merge or deploy. Production was not changed.
+- Cloudflare's live architecture readback at 23:04 UTC confirmed Worker `rusty-moltbook-live`, version `907017fb-2930-461f-9d34-adae1b898ab0` at 100% traffic, with Cron `15,45 * * * *`.
+- The Worker cannot report a scheduled event Cloudflare never delivered. Opened issue [#677 — independent, £0 Cron wake watchdog](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/677) with the evidence rules, error code, safety constraints and acceptance tests.
+- Watchdog research found Cloudflare's Observability telemetry query endpoint requires the `Workers Observability Write` permission despite being used for reads. One 30-minute, 10-result OTel query scanned 98,165 rows / 89,295,146 bytes and returned child D1 spans rather than a complete root Cron invocation. This query shape is too expensive for frequent polling and is not sufficient proof of a Cron wake. The watchdog remains **not deployed**; identify a cheaper, exact scheduled-event evidence source and minimum permission before implementation.
+- No production Worker invocation, D1/KV operation, Workers AI call, public Moltbook action, deployment or paid service was used for this check. One bounded Cloudflare Observability API read was performed; do not repeat broad or frequent telemetry scans.
