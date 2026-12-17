@@ -662,6 +662,9 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
+        notificationItemsReceived: notifications.length,
+        publicNotificationItems: publicNotifications.length,
+        notificationPostsAvailable: postIds.length,
         // Durable saved records may still be processed after an inbox outage,
         // but the live inbox itself is not available until its read succeeds.
         available: !notificationInboxReadFailed,
@@ -895,8 +898,7 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
-      // Pending notifications remain round-robin targets even when the page cursor moved beyond them.
-      for (const id of pendingNotificationsByPost.keys()) pendingCommentPagePostIds.add(id);
+      // Pending notifications are durable jobs; do not treat them as unfinished comment-page cursors.
       const cursorIndex = orderedPostIds.indexOf(lastPostId);
       const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
       const pendingBeforeCursor = cursorIndex >= 0
