@@ -185,7 +185,7 @@ test('Profile A reads a fresh discussion before optional agent, following and RS
     },
     repository
   });
-  assert.deepEqual(order, ['discovery', 'thread-read', 'agent-scan', 'following-overview', 'rss-scan']);
+  assert.deepEqual(order, ['discovery', 'thread-read', 'rss-scan', 'agent-scan', 'following-overview']);
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialThreadsDeferredByPriorityBudget ?? 0, 0);
   assert.equal(remaining, 0);
