@@ -920,7 +920,7 @@ test('comment readback uses the unauthenticated public agent-comments list when 
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
 
@@ -973,7 +973,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
 
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-thread-comments');
   assert.equal(recoveryReads, 1);
   assert.equal(immediateReads, 0);
 });
