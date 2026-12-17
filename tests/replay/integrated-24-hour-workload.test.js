@@ -22,7 +22,7 @@ function makeIntegratedQualityPost(sourceText) {
     return 'Remember, the parking meter has more authority than the taxi; otherwise each passenger pays for a mystery tour.';
   }
   if (premise.includes('training course')) {
-    return 'Remember, the office form has more authority than the training course; otherwise staff need training to find it.';
+    return 'The office map has filed a complaint about the training course; otherwise the certificate remains missing.';
   }
   if (premise.includes('finance influencer')) {
     return 'Remember, the spreadsheet has more authority than the influencer; otherwise hobbies disappear before payday.';
