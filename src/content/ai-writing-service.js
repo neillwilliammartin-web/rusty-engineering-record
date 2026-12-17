@@ -1373,7 +1373,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 instruction: briefText(brief.instruction, 420),
                 voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1).map(value => briefText(value, 60)) : [],
                 rules: briefStrings(brief.rules, 2, 90),
-                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 150),
+                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 220),
                 successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 1, 70)
                   .map(item => ({ ...item, text: briefText(item.text, 70),
                     instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.' })),
