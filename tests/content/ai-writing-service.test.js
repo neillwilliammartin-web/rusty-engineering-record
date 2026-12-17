@@ -1109,12 +1109,14 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
-    assert.match(firstPrompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
+    assert.match(firstPrompt, scenario.purpose === 'notification-reply'
+      ? /Reply in Rusty’s dry British voice/i
+      : /Write as Rusty in a sharp, cheeky, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only current thread sourceText/i);
-      assert.match(firstPrompt, /use at least one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /at least one exact concrete word from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
