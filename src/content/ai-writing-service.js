@@ -1196,7 +1196,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: briefText(brief.instruction, 300),
           rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 80),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, 42)),
+            .map(item => briefText(item, 40)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
@@ -1482,7 +1482,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const discussionBriefLimit = inputLimit <= 2_500 ? 640 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
         instructionLimit: 300,
-        feedbackLimit: 42, feedbackItems: 4,
+        feedbackLimit: 40, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
