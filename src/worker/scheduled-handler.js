@@ -176,9 +176,23 @@ export function createScheduledHandler({
   if (typeof sleep !== 'function') throw new TypeError('sleep must be a function');
 
   return async function scheduled(controller, env) {
-    const scheduledTime = validateController(controller);
+    let scheduledTime;
+    try {
+      scheduledTime = validateController(controller);
+    } catch (error) {
+      recordScheduledError(logger, error, 'scheduled-controller', {
+        cron: controller?.cron ?? null,
+        scheduledTime: controller?.scheduledTime ?? null,
+        heartbeatId: null
+      });
+      throw error;
+    }
     if (!env || typeof env !== 'object' || Array.isArray(env)) {
-      throw new TypeError('Worker environment bindings are required');
+      const error = new TypeError('Worker environment bindings are required');
+      recordScheduledError(logger, error, 'worker-environment', {
+        cron: controller.cron, scheduledTime, heartbeatId: null
+      });
+      throw error;
     }
 
     if (preflight) {
@@ -226,6 +240,8 @@ export function createScheduledHandler({
             status: last.heartbeatStatus ?? last.status ?? 'waiting',
             reason: last.reason ?? last.pauseReason ?? null,
             heartbeatId: null,
+            errorCode: last.errorCode ?? null,
+            errorDescription: last.errorDescription ?? null,
             preflight: true
           });
         }
@@ -295,6 +311,8 @@ export function createScheduledHandler({
           operationMode: last.operationMode,
           status: last.heartbeatStatus,
           reason: last.reason,
+          errorCode: last.errorCode ?? null,
+          errorDescription: last.errorDescription ?? null,
           heartbeatId: null,
           preflight: false
         });
