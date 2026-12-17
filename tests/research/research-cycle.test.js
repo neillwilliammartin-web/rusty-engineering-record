@@ -130,7 +130,7 @@ test('Profile A reads a fresh discussion before optional agent, following and RS
   const { repository: researchStore } = await temporaryRepository(t);
   // The production runtime composes separate frozen stores; compose them here
   // rather than mutating the immutable research repository.
-  const repository = { ...researchStore, async saveJob() { return true; } };
+  const repository = { ...researchStore, getBudgetSnapshot: undefined, getCommunityActionBudgetSnapshot: undefined, async saveJob() { return true; } };
   const now = '2026-12-17T01:15:00.000Z';
   let remaining = 5;
   const order = [];
@@ -355,7 +355,8 @@ test('48 natural A/B research wakes stay within the five-request optional budget
 });
 
 test('unverified public outcomes cannot teach the learning system', async t => {
-  const { repository } = await temporaryRepository(t);
+  const { repository: researchStore } = await temporaryRepository(t);
+  const repository = { ...researchStore, getBudgetSnapshot: undefined, getCommunityActionBudgetSnapshot: undefined };
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });
   assert.equal(result.recorded, false);
   assert.equal((await repository.listLearningRecords()).length, 0);
