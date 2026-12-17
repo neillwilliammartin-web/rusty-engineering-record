@@ -996,7 +996,6 @@ test('reused-reservation recovery uses one canonical profile-comments read and a
         author: { id: 'rusty-id', name: 'Rusty' }
       }] };
     },
-    async getAgentComments() { calls.push('profile'); return { comments: [] }; },
     async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
