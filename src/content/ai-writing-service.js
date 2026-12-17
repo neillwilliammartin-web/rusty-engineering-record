@@ -1370,13 +1370,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           : inputLimit <= 5_000
             ? {
                 kind: 'post',
-                instruction: briefText(brief.instruction, 220),
+                instruction: briefText(brief.instruction, 420),
                 voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1).map(value => briefText(value, 60)) : [],
-                rules: briefStrings(brief.rules, 2, 72),
-                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 100),
+                rules: briefStrings(brief.rules, 2, 90),
+                writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 150),
                 successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 1, 70)
                   .map(item => ({ ...item, text: briefText(item.text, 70),
-                    instruction: 'Verified craft only; never copy.' })),
+                    instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.' })),
+                inspiration: Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
+                  kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 90), tags: briefStrings(item?.tags, 2, 16)
+                })) : [],
+                research: researchItems.slice(0, 1).map(item => ({
+                  title: briefText(item?.title, 64), summary: briefText(item?.summary, 88)
+                })).filter(item => item.title || item.summary),
+                cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
+                  phrase: briefText(item?.phrase, 24), meaning: briefText(item?.meaning, 36)
+                })) : [],
                 recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map((item, index) => index === 0
                   ? {
                       text: briefText(item?.text, 50),
@@ -1592,9 +1601,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // duplicate its full JSON inside the system brief.
       const roomyScheduledPostPrompt = inputLimit > 5_000;
       const mediumScheduledPostPrompt = inputLimit > 2_000 && inputLimit <= 5_000;
-      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : mediumScheduledPostPrompt ? 1_800 : 400, {
-        instructionLimit: roomyScheduledPostPrompt ? 1_200 : mediumScheduledPostPrompt ? 220 : 120,
-        feedbackLimit: roomyScheduledPostPrompt ? 260 : mediumScheduledPostPrompt ? 100 : 80,
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : mediumScheduledPostPrompt ? 2_000 : 400, {
+        instructionLimit: roomyScheduledPostPrompt ? 1_200 : mediumScheduledPostPrompt ? 420 : 120,
+        feedbackLimit: roomyScheduledPostPrompt ? 260 : mediumScheduledPostPrompt ? 150 : 80,
         feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true,
         compactHistory: !roomyScheduledPostPrompt && !mediumScheduledPostPrompt,
