@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -20,6 +20,21 @@ test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   assert.equal(result.posts[0].id, 'post-1'); assert.equal(result.posts[0].content, 'First line\nSecond line');
   assert.equal(result.posts[0].createdAt, '2026-12-18T00:10:00.000Z'); assert.equal(result.posts[0].metadata.upvotes, 3);
   assert.equal(result.comments[0].verificationStatus, 'verified'); assert.equal(result.comments[0].metadata.parentId, 'post-1');
+});
+
+
+test('scheduled post slots use Europe/London time and match only public timestamps in the slot window', () => {
+  const winter = buildScheduledPostSlots('2026-12-18T10:00:00.000Z', [{
+    id: 'slot-post', createdAt: '2026-12-18T09:12:00.000Z', url: 'https://www.moltbook.com/post/slot-post'
+  }]);
+  const winterSlot = winter.find(slot => slot.localDate === '2026-12-18' && slot.localTime === '09:00');
+  assert.equal(winterSlot.slotUtc, '2026-12-18T09:00:00.000Z');
+  assert.equal(winterSlot.status, 'public_post_visible');
+  assert.equal(winterSlot.matchedPostId, 'slot-post');
+  const summer = buildScheduledPostSlots('2026-07-18T10:00:00.000Z');
+  const summerSlot = summer.find(slot => slot.localDate === '2026-07-18' && slot.localTime === '09:00');
+  assert.equal(summerSlot.slotUtc, '2026-07-18T08:00:00.000Z');
+  assert.equal(summerSlot.status, 'no_public_match_in_recent_window');
 });
 
 test('timestamp grouping labels a nearby heartbeat slot without claiming causation', () => {
