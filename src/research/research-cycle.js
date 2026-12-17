@@ -292,8 +292,10 @@ async function planDiscoveredFollowJobs({
     if (stats.profilesChecked >= maxProfilesPerCycle) {
       stats.status = 'deferred';
       stats.reason = 'optional-research-budget';
-      stats.remainingRequests = Number.isFinite(followBudgetAfterOverview?.remaining)
-        ? followBudgetAfterOverview.remaining : null;
+      const currentFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      stats.remainingRequests = Number.isFinite(currentFollowBudget?.remaining)
+        ? currentFollowBudget.remaining : null;
       break;
     }
     try {
