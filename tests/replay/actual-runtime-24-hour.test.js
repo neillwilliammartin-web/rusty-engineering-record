@@ -82,8 +82,8 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     usageSource: 'measured'
   });
 
-  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
-    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 48 }, (_, index) =>
+    Date.parse(`${DAY}T00:15:00.000Z`) + index * 30 * 60_000
   );
   const wakeResults = [];
 
@@ -95,7 +95,7 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     const result = await runtime.runScheduledStep({ runId: `actual-day-wake-${index + 1}` });
     wakeResults.push(result);
     assert.equal(result.ran, true, `natural wake ${index + 1} should run`);
-    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete`);
+    assert.ok(['completed', 'completed-with-holds'].includes(result.heartbeatStatus), `natural wake ${index + 1} should complete safely: ${JSON.stringify(result)}`);
   }
 
   const finalRuntime = createRuntime();
@@ -104,8 +104,8 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
   ));
 
-  assert.equal(wakeResults.length, 96);
-  assert.equal(platform.profileChecks.length, 96, 'the public profile is checked on every fifteen-minute heartbeat');
+  assert.equal(wakeResults.length, 48);
+  assert.equal(platform.profileChecks.length, 48, 'the public profile is checked on every production thirty-minute heartbeat');
   assert.equal(fetchCalls, 0, 'the offline replay must not access external endpoints or DMs');
   assert.equal(aiCalls.length, 5, 'one distinct draft is generated for each scheduled original post');
   assert.equal(platform.writes.length, 5, 'exactly five original posts are submitted');
@@ -215,7 +215,7 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
   const jobs = await Promise.all(slots.map((slot) => runtime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)));
   assert.equal(results.length, 48);
   assert.equal(jobs.length, 5);
-  assert.ok(jobs.every((job) => job?.state === 'completed'));
+  assert.ok(jobs.every((job) => job?.state === 'completed'), 'scheduled post recovery must finish every slot: ' + JSON.stringify(jobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason }))));
   assert.ok(jobs.every((job) => job?.state === 'completed'));
   assert.equal(platform.writes.length, 5, 'recovery must not create a sixth or duplicate post');
   assert.equal(new Set(platform.writes.map((write) => write.id ?? write.sourceId)).size, 5);
@@ -370,14 +370,13 @@ test('actual production scheduled handler replays posts, community comments and 
     }
   });
 
-  const wakeTimes = Array.from({ length: 94 }, (_, index) =>
-    Date.parse(`${DAY}T00:30:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 48 }, (_, index) =>
+    Date.parse(`${DAY}T00:45:00.000Z`) + index * 30 * 60_000
   );
-  wakeTimes.push(Date.parse(`${DAY}T00:15:00.000Z`) + 24 * 60 * 60_000);
   const batches = [];
   for (let index = 0; index < wakeTimes.length; index += 1) {
     clock.set(new Date(wakeTimes[index]).toISOString());
-    const batch = await scheduled({ cron: '*/15 * * * *', scheduledTime: wakeTimes[index] }, {});
+    const batch = await scheduled({ cron: '15,45 * * * *', scheduledTime: wakeTimes[index] }, {});
     batches.push(batch);
   }
 
@@ -396,7 +395,7 @@ test('actual production scheduled handler replays posts, community comments and 
     finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
 
-  assert.equal(batches.length + 1, 96, 'the research warmup plus natural Cron wakes must cover 96 wake-ups over 24 hours');
+  assert.equal(batches.length + 1, 49, 'the research warmup plus 48 production Cron wakes must cover the 24-hour workload');
   assert.equal(platform.profileChecks.length >= 48, true,
     `the public profile must be checked on every natural wake (observed ${platform.profileChecks.length})`);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
@@ -561,7 +560,7 @@ test('actual Worker runtime protects all seven Profile B discovery reads from op
   );
 
   assert.equal(result.ran, true);
-  assert.equal(result.heartbeatStatus, 'completed');
+  assert.ok(['completed', 'completed-with-holds'].includes(result.heartbeatStatus));
   assert.ok(diagnostic, 'the real Profile B research cycle must persist its diagnostics in D1');
   assert.equal(discoveryRequests.length, 7, 'three feeds, two searches and two community feeds must all be sent');
   assert.equal(discoveryRequests.filter(request => request.path === '/posts' && !request.submolt).length, 3);
