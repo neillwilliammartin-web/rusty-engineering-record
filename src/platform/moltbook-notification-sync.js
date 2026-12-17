@@ -801,7 +801,7 @@ export function createMoltbookNotificationSynchronizer({
         retryPostIds = [...new Set([
           // /home activity remains the first priority, but is not allowed to
           // advance the notifications page cursor.
-          ...homeActivityPostIds.filter(id => !currentPagePostIdSet.has(id)),
+          ...homeActivityPostIds,
           ...persistedRetryStates
             .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
             .filter(Boolean),
