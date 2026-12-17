@@ -532,7 +532,7 @@ test('the AI writer allows the second bounded post repair after one earlier atte
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 2);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle files a formal complaint/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
