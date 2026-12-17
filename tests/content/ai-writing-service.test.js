@@ -750,7 +750,11 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
-  assert.match(prompt, /preserve the approved idea card’s central premise/i);
+  assert.match(prompt, /Preserve the approved premise/i);
+  assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
+  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
+  assert.match(prompt, /two premise details, the practical consequence and the comic turn all appear in the sentence/i);
   assert.match(prompt, /useful consequence, trade-off or recommendation/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
@@ -1107,7 +1111,8 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal or absurd comparison/i);
+      assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+      assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1164,7 +1169,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal or absurd comparison/i);
+  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /visible checker-recognised turn when apt/i);
+  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1890,8 +1898,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /When humour fits, use a thread-specific reversal or absurd comparison/i);
-  assert.match(prompt, /On serious topics, make the edge a clear stance plus a fair contrast/i);
+  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /visible checker-recognised turn when apt/i);
+  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
