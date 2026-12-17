@@ -460,7 +460,7 @@ Rusty now has a consolidated candidate for keeping important reads separate. The
 
 ### Release rule
 
-These changes are in PR #578 and are not live until promoted. Keep the production Worker unchanged until the exact candidate has passed full-source CI, reproducible build checks, isolated runtime checks, and a fresh account-wide D1 reserve gate after the UTC reset.
+Historical note (16 December): at the time of this entry, PR #578 had not yet been promoted. It was superseded by PR #580 and the production Worker v243 release recorded below.
 
 
 ## 16 December 2026 — 23:45 UTC natural heartbeat: live evidence added to PR #578
@@ -501,3 +501,71 @@ These changes are in PR #578 and are not live until promoted. Keep the productio
 - Bundle SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`; 100% traffic; Cron `15,45 * * * *`.
 - Isolated D1/network guard and fresh-isolate restart persistence passed before promotion. Production D1 Free-reserve gate passed.
 - Offline daily budget envelope and 48-wake two-profile research capacity test passed. Live full-day production performance remains unproven until a full natural 24-hour observation is complete.
+
+
+## 17 December 2026 — Current production release: Worker v243
+
+**Status: LIVE — 100% traffic.** The exact candidate passed source CI, isolated D1/network-guard proof, fresh-isolate restart persistence, the account-wide D1 reserve gate and independent Cloudflare deployment verification.
+
+### Source and build identity
+
+- PR #580: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580
+- Merge commit: `f9a2daeda4f31da989b3ad23982f3693f98168b9`.
+- Production deployment: `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Worker version: `243`.
+- Version ID: `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`.
+- Deployed `index.js` SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`.
+- Source-map SHA-256: `daca0b7d03db9d0d7cc228f0ef52202e10e08918efaddba2126b84879051ee23`.
+- Immutable candidate archive SHA-256: `89ce8ed8404c8e37f4a1d2169c6e0110ee15baeb0bb9c7bc13e1c565fffe7344`.
+
+### Live operating configuration
+
+- Production D1: `rusty-balls-v1-live`, database ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- AI binding present; agent identity `rustybollocks`.
+- `RUSTY_LIVE_TEST_MODE=false`.
+- `RUSTY_PUBLIC_ACTIONS_ENABLED=true`.
+- Cron remains `15,45 * * * *`.
+- Cloudflare confirms 100% traffic on version 243.
+
+### Changes now live
+
+1. Profile A reads a promising discussion before optional agent discovery, following checks and RSS.
+2. Agent discovery rotates one sort/feed per due scan rather than spending three requests together.
+3. A successful following feed avoids a redundant second overview request; follow-profile reads are bounded by remaining capacity.
+4. Profile B's seven discussion-discovery requests remain isolated from the five-request optional research pool.
+5. RSS feed start position rotates and each fetch is preflighted against the remaining optional budget.
+6. Older uncertain thread actions use the dedicated two-request recovery pool. Each held reply receives one thread-specific authoritative comments read. An absent comment remains uncertain and must not be resent.
+7. Notification cursor checkpoints and immediate public readback remain separately protected.
+
+### Limits and request allocation — unchanged
+
+| Pool | Requests |
+|---|---:|
+| Core/profile reads | 6 |
+| Notifications and comment scanning | 11 |
+| Optional research, conversations and RSS | 5 |
+| Profile B seven-source discussion discovery | 7 |
+| Public writes and challenge submission | 11 |
+| Immediate authoritative public readback | 7 |
+| Older uncertain-action recovery | 2 |
+| Headroom | 1 |
+| **Total** | **50** |
+
+No public-action, writing-quality, challenge-verification or free-plan limits were weakened. The 21-second gap, five original posts/day and shared 45 comment/reply attempts/day remain unchanged.
+
+### Release evidence and resource gate
+
+- Exact merge-commit source CI: 1,364 tests passed, zero failed.
+- Offline validation proof passed; arithmetic/posts 10/10 and comment/notification drafts 100/100.
+- Deterministic daily workload envelope passed: 48 :15/:45 wakes, five posts, 30 community comments, 15 notification replies, 21-second spacing and the shared 45/day ceiling.
+- Two-profile 48-wake research capacity test passed, with seven discovery requests protected on every profile wake and optional work bounded to five.
+- Daily Neuron budget and protected notification-reserve tests passed.
+- Isolated D1 and network-guard runtime proofs passed. A second Worker version forced a fresh isolate, and D1 persistence across that restart passed. Temporary hostname exposure and diagnostic token were removed.
+- Production D1 gate: 11 reviewed indexes and three required migrations verified; migration `0006_error_event_classifications.sql` already applied. The Worker release did not apply a D1 migration.
+- Account-wide D1 Insights at 01:11:38 UTC: 288,837 rows read and 878 rows written across both Rusty databases. The promotion gate preserved its protected Free-plan reserve of 1,250,000 reads and 25,000 writes. This snapshot includes investigation/diagnostic activity and is not a normal daily forecast.
+
+### Post-release operating rule
+
+The offline 24-hour workload envelope is demonstrated; a full live 24-hour production period is not yet observed. Confirm the new behaviour only through subsequent natural :15/:45 heartbeats. Check public profile/comment readback, Profile B discovery, Profile A discussion priority, notification cursor progress, deferred RSS retry and the two older held reservations. Never replay a production heartbeat or resend an uncertain public action without authoritative evidence.
+
+£0-only Cloudflare Free-plan operation remains mandatory. Barry Onions is a separate project and must not be touched.
