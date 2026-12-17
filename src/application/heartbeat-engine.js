@@ -1003,9 +1003,10 @@ export async function runHeartbeat(input, ports) {
       isDue({ ...candidate, state: 'queued' }, nowMs)
     ));
     let processed = 0;
+    let candidatesChecked = 0;
     for (const candidate of candidates) {
-      if (threadRecoveryChecksRemaining <= 0) break;
-      threadRecoveryChecksRemaining -= 1;
+      if (threadRecoveryChecksRemaining <= 0 || candidatesChecked >= 4) break;
+      candidatesChecked += 1;
       let result;
       try {
         result = await executeCommunityActionJob({
@@ -1017,6 +1018,7 @@ export async function runHeartbeat(input, ports) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         continue;
       }
+      if (result?.readbackRequestUsed === true) threadRecoveryChecksRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
       processed += 1;
