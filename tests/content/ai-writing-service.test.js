@@ -1204,6 +1204,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
   assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /Do not start with I reckon\/I think\/I do not buy; put the stance after the thread detail/i);
   assert.match(prompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
 });
 
