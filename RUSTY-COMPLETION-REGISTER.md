@@ -1293,3 +1293,14 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Existing Rusty source CI [run #6441](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50182355218) passed its `test-and-dry-run` job on the same exact head.
 - Both checks therefore cover the latest documentation and workflow safety changes, not just the earlier application-code commit.
 - PR #678 remains draft and unmerged. The separate Cloudflare Account Analytics Read token is still the only user-side activation prerequisite. No production Worker, D1, KV, Workers AI, or Moltbook action was used.
+
+
+## 2026-12-17 23:34 UTC — Independent Cron watchdog activated on main
+
+- Owner confirmed the dedicated `CLOUDFLARE_ANALYTICS_API_TOKEN` GitHub Actions secret was added. Secret values are not readable through the GitHub connector; the first scheduled run will prove whether GitHub supplied a valid token to the workflow.
+- PR [#678](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/678) was marked ready and squash-merged after both exact-head CI workflows passed.
+- Merge commit: `b922f009ee6f1292e0e2c8813cd3e3b7451faf65`.
+- Verified the workflow file exists on default branch `main` after merge.
+- Watchdog is now enabled by GitHub Actions schedule at :00 and :30 UTC. The next scheduled opportunity after merge is 00:00 UTC on 18 December 2026.
+- No scheduled live run has yet been observed at the time of this entry. Do not report monitoring as credential-verified until the first scheduled run succeeds.
+- No Rusty production Worker deployment or D1/KV/Workers AI/Moltbook operation was made. The watchdog reads Cloudflare scheduled-invocation analytics only.
