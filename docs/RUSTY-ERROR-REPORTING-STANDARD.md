@@ -33,7 +33,7 @@ Every error event must record:
 - `errorCode`: stable, unique code from the catalogue; never a raw provider string.
 - `sourceErrorCode`: optional allow-listed upstream code retained separately so the original diagnostic is not lost when `errorCode` is normalised.
 - `errorDescription`: one short sentence in plain English, describing what failed.
-- `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `platform-access`, `storage`, `runtime`, `resource`, `configuration`, or `unknown`.
+- `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `platform-access`, `storage`, `runtime`, `writing-pipeline`, `resource`, `configuration`, or `unknown`.
 - `severity`: `warning`, `error`, or `critical`.
 - `retryable`: true only where the existing bounded retry policy permits another attempt.
 - `occurredAt`, `heartbeatId`, `eventId`, and the affected task/profile/endpoint where safe.
@@ -68,7 +68,7 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-CFG-002 | The public profile name did not match the Rusty account configured for this worker. | configuration |
 | RST-CFG-003 | The public profile identity did not match the expected Rusty account. | configuration |
 | RST-CFG-001 | A required Rusty setting or service connection is missing or incorrect. | configuration |
-| RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |\n| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-WRITE-001 | Rusty's writing steps broke before the draft was ready. | runtime |
+| RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |\n| RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |\n| RST-WRITE-001 | Rusty's writing steps broke before the draft was ready. | writing-pipeline |
 | RST-UNK-001 | A failure occurred, but the available evidence does not identify its cause yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
