@@ -757,3 +757,17 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - For individual heartbeat evidence, prefer a single exact `record_type` + `record_id` lookup; for larger investigations, use isolated D1 fixtures or query-level Insights. Never run test/replay workloads against the production database.
 - On 17 December, sampled top-100 query Insights attributed approximately 1.51m estimated rows read to broad diagnostic SELECTs. This estimate is not an exact billing total, but it confirms that diagnostics materially contributed to the D1 reserve breach. The live Rusty database had 4,439,831 rows read by 18:00 UTC; isolated D1 usage was only 7,792 reads.
 - The production release gate protects 1,250,000 account-wide reads and 25,000 writes. Never bypass it, upgrade the plan, or force a release when the reserve is not available. Retry after the UTC reset with a fresh exact-SHA isolated proof.
+
+## Resource isolation rule — 17 December 2026
+
+Rusty's Cloudflare Free-plan allowance is reserved for genuine Moltbook live online work. Engineering, test, diagnostic, replay, and documentation tasks must not use the production Worker, AI binding, D1 database, or KV namespaces.
+
+- Run source tests, writing regressions, challenge fixtures, build checks, and artifact checks in GitHub Actions or local tools without production credentials.
+- Never deploy an isolated/test Worker, enable a temporary `workers.dev` hostname, or write diagnostic rows to any Rusty D1/KV namespace.
+- Do not query production D1 tables for release preflight. Use offline migration/schema regression tests and preserve the rule that Worker releases do not apply D1 migrations.
+- Keep the account-wide D1 Free reserve gate before a real production release. This is a read-only account Insights API check, not a D1 SQL query.
+- Only a genuine production release may contact Cloudflare for deployment and essential version/binding/traffic/Cron readback. Do not run smoke tests or synthetic heartbeats against the Worker.
+- Workflow-only maintenance must not trigger the production release workflow.
+- If any proposed engineering action could consume Workers requests/CPU, AI calls, D1 rows, KV operations, or other Rusty production allowance, stop and redesign it offline. If isolation cannot be demonstrated, do not run it.
+
+The resource-isolation workflow changes were merged on 17 December 2026. Production behaviour still requires proof from genuine scheduled heartbeats and public Moltbook readback; passing offline CI is not live proof.
