@@ -472,3 +472,32 @@ These changes are in PR #578 and are not live until promoted. Keep the productio
 - One notification-reply draft failed after its single repair: 7/10, with personality, reader value and wit/edge each scoring 1, plus a word-limit failure. It was correctly rejected and not posted. The 8/10 editorial floor remains unchanged; this is a successful safety rejection, not a reason to lower the gate or spend repeated inference calls.
 - Exact candidate head before this evidence update: `a1f11b8725b4b8821049c3af460650ecb0339d7a`. Its full offline suite, reproducible build, isolated D1/KV runtime dry-runs and offline verification regression checks passed. The documentation update requires fresh exact-head CI before any merge or promotion.
 - Production remains on its prior Worker version. No production deployment, public action, synthetic heartbeat, challenge replay, paid spend, or Barry Onions change occurred.
+
+
+## 17 December 2026 — deployed research fairness and held-action recovery
+
+### Request lanes and priorities
+- Keep the total Worker request allocation unchanged. The dedicated pools remain: optional research 5, Profile B discovery 7, immediate public readback 7, held-action recovery 2, plus the existing protected core/notification/write allocations and one headroom request.
+- Profile B discovery uses its own seven-request pool. Optional work must never borrow from it.
+- Joined-conversation checks retain their existing priority. Fresh discussion thread reads are limited to one per profile wake when the five-request optional pool is active. Additional promising candidates must remain saved for later natural wakes; do not discard them or raise the total request allowance.
+- Agent discovery uses one feed sort per due scan, rotating through new, hot and rising. Do not issue all three sorts in one cycle.
+- Following overview uses one successful `/feed` request. Use `/home` only when the feed request fails or returns an unusable shape.
+- Follow-profile reads must be preflighted against remaining optional capacity and capped at one by default.
+- RSS feed scans rotate their starting feed by profile cycle. Preflight capacity before every fetch and leave deferred feeds queued for a later natural heartbeat.
+
+### Held-action recovery and pagination
+- Old/uncertain thread-participation actions must use the dedicated two-request recovery pool, not the immediate-readback fallback chain.
+- Recovery performs one authenticated, thread-specific comments read per held reservation. A positive exact match can confirm visibility. A missing comment is inconclusive: keep the action held and never resend it on absence alone.
+- Notification page cursors and comment-page retry markers must be persisted together. Do not advance past failed or unread pages; continue pagination on later natural heartbeats.
+- Preserve restart safety and verify the saved cursor after a fresh Worker isolate.
+
+### Unchanged public and editorial safeguards
+- Keep the 8/10 writing-quality floor, verification/challenge requirements, 21-second public-action spacing, maximum three comments/replies per heartbeat, hard 45/day comment/reply cap and five scheduled original posts/day.
+- No private messaging. No weakening of quality, challenge, public-action or resource gates.
+- Use only natural heartbeats for live confirmation. Do not replay or manufacture production heartbeats or use AI-backed challenge replay as evidence.
+
+### Deployment and acceptance record
+- Production Worker version 243; version ID `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`; deployment ID `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Bundle SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`; 100% traffic; Cron `15,45 * * * *`.
+- Isolated D1/network guard and fresh-isolate restart persistence passed before promotion. Production D1 Free-reserve gate passed.
+- Offline daily budget envelope and 48-wake two-profile research capacity test passed. Live full-day production performance remains unproven until a full natural 24-hour observation is complete.
