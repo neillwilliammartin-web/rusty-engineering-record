@@ -747,6 +747,34 @@ test('an attempted public comment with unavailable readback reports FAIL and ret
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
+test('a visible comment with an unresolved challenge is visible but not verified and fails the heartbeat', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-visible-unverified-comment',
+    startedAt: '2026-12-17T19:15:00.000Z',
+    updatedAt: '2026-12-17T19:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'visible-unverified-comment', heartbeatId: 'hb-visible-unverified-comment',
+      at: '2026-12-17T19:16:00.000Z', type: 'public-action-confirmed',
+      description: 'The comment is publicly visible, but its verification badge is not confirmed.',
+      details: {
+        actionKind: 'thread-participation', attempted: true, confirmed: true,
+        resolution: 'visible', verificationRequired: true,
+        verificationStatus: 'quarantined', publicVerificationStatus: 'unknown',
+        verificationReason: 'force-direction-ambiguous'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.verificationChallengeFailures, 1);
+  assert.match(formatHeartbeatReport(report), /comments verified: 0/u);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
+
+
 test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-challenge-and-comment',
@@ -769,7 +797,8 @@ test('a failed challenge does not fail the heartbeat when another comment is vis
         description: 'A separate community comment was confirmed visible.',
         details: {
           actionKind: 'ordinary-comment', attempted: true, confirmed: true,
-          resolution: 'visible'
+          resolution: 'visible', verificationRequired: false,
+          verificationStatus: 'not-required', publicVerificationStatus: 'not-required'
         }
       })
     ]
