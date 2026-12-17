@@ -1300,7 +1300,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       for (const record of previousFeedScans
         .filter(item => item.status === 'deferred' && profileFeeds.some(feed => feed.id === item.subjectId))
         .sort((left, right) => Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? ''))) {
-        const retryAt = Date.parse(recordRetryAt(record));
+        const retryAt = Date.parse(record.nextAttemptAt ?? record.evidence?.nextAttemptAt ?? (record.createdAt ? new Date(Date.parse(record.createdAt) + 15 * 60_000).toISOString() : ''));
         if (Number.isFinite(retryAt) && retryAt <= nowMs && !deferredFeedRecordsById.has(record.subjectId)) {
           deferredFeedRecordsById.set(record.subjectId, []);
         }
@@ -1315,10 +1315,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const deferredFirst = [...deferredFeedRecordsById.keys()]
         .map(id => profileFeeds.find(feed => feed.id === id))
         .filter(Boolean);
-      const orderedProfileFeeds = [
-        ...deferredFirst,
-        ...rotatedProfileFeeds.filter(feed => !deferredFeedRecordsById.has(feed.id))
-      ];
+      const latestFeedScanAt = new Map();
+      for (const record of previousFeedScans
+        .filter(item => profileFeeds.some(feed => feed.id === item.subjectId))
+        .sort((left, right) => Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? ''))) {
+        if (!latestFeedScanAt.has(record.subjectId)) {
+          const checkedAt = Date.parse(record.checkedAt ?? record.createdAt ?? '');
+          latestFeedScanAt.set(record.subjectId, Number.isFinite(checkedAt) ? checkedAt : 0);
+        }
+      }
+      const rotatedStaleFirst = rotatedProfileFeeds
+        .filter(feed => !deferredFeedRecordsById.has(feed.id))
+        .sort((left, right) => (latestFeedScanAt.get(left.id) ?? 0) - (latestFeedScanAt.get(right.id) ?? 0));
+      const orderedProfileFeeds = [...deferredFirst, ...rotatedStaleFirst];
       const saveDeferredFeedScan = async (feed, reason) => {
         const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane)
           ? feed.lane : 'owner_other';
