@@ -199,7 +199,10 @@ test('Profile A discussion and RSS reads take priority over optional agent disco
   const result = await runAutonomousResearchCycle({
     now: '2026-12-17T01:15:00.000Z',
     workProfile: 'a',
-    settings: { interests: [] },
+    settings: {
+      interests: [],
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', lane: 'rusty_self', url: 'https://example.org/arxiv.xml' }]
+    },
     sources: {
       getBudgetSnapshot: () => ({
         name: 'research-optional', limit: 5, used: 5 - remaining, remaining
@@ -208,6 +211,13 @@ test('Profile A discussion and RSS reads take priority over optional agent disco
         discussionScans += 1;
         remaining = 2;
         return [];
+      },
+      async readFeed() {
+        remaining -= 1;
+        return [];
+      },
+      async getFollowingOverview() {
+        return { complete: true, observedAgentNames: [] };
       },
       async listAgents() {
         agentScans += 1;
