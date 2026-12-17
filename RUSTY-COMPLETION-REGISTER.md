@@ -1335,3 +1335,10 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Dedicated public-watchdog offline suite passed **11/11** tests on GitHub Actions run [50187284680](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284680). The scheduled live-read job was correctly skipped on the pull request.
 - Existing Rusty source-CI workflow completed successfully on exact head in run [50187284654](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284654). This repository baseline has no npm lockfile, so its application test/build stages were skipped; its workflow-YAML and branch-definition checks passed. The 11 dedicated watchdog tests are the actual code-level offline proof.
 - PR #680 remains draft and unmerged. Anonymous Moltbook endpoint access/schema and the first scheduled artifact checkpoint are still unverified. Do not activate or claim public readback is working until the first scheduled live GET confirms the response fields.
+
+
+## On-demand heartbeat report refresh
+
+When a heartbeat report is requested and the last scheduled observation is not fresh enough, use the GitHub Actions **Run workflow** control for `Rusty public activity watchdog` on the default branch. A `workflow_dispatch` run performs one fresh unauthenticated public GET and publishes a new Actions summary and JSON report. It does not wake Rusty or consume any of Rusty's production allowances. The scheduled and manually requested runs share the bounded observation checkpoint.
+
+The `:15` and `:45` scheduled checks can race the heartbeat itself; they are not proof that the heartbeat has finished. The `:00` and `:30` scheduled checks are the post-slot public readbacks. For a user-requested report, always check the newest report's actual `checkedAt`, HTTP status, history status and coverage. If it is stale, use a manual refresh before reporting. If the GitHub Actions workflow cannot be triggered from the current connected tools, state that the latest public readback is stale/unavailable rather than claiming it is current.
