@@ -76,7 +76,7 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |
 | RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |
 | RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |
-| RST-RES-004 | Rusty has used all of today's free database saves. He will come back after midnight. | resource |
+| RST-RES-004 | Rusty has used all of today's free database saves. He will come back after midnight. | resource |\n| RST-RES-005 | Rusty has used today's free writing allowance. He can still do work that does not need his writing helper. | resource |
 | RST-UNK-001 | A failure happened, but the available evidence does not show why yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
