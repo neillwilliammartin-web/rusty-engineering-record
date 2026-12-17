@@ -86,19 +86,35 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
   return budgetedFetch;
 }
 
+// Cloudflare Workers Free permits 50 external subrequests per invocation.
+// Keep every protected lane inside 49 requests so one request remains as
+// headroom. The previous lane limits accidentally summed to 55, which meant
+// individually protected pools could still collide with the platform ceiling.
+export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
+  cloudflareFreeLimit: 50,
+  headroom: 1,
+  coreReads: 5,
+  notifications: 10,
+  researchOptional: 4,
+  researchDiscovery: 7,
+  publicActions: 8,
+  authoritativeReadback: 7,
+  readbackRecovery: 8
+});
+
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
-    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 5, name: 'research-optional' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'research-discovery' })
+    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' })
   });
 }
 
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
-    immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'authoritative-readback' }),
+    immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
     // Two reservations may each need thread + profile reads, with a safe
     // public-host fallback for either read: 2 jobs × 2 endpoints × 2 hosts.
-    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 8, name: 'readback-recovery' })
+    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
 
@@ -252,19 +268,17 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
-  // Workers Free permits 50 external subrequests per invocation. Split 49
-  // requests into protected lanes: core/profile reads (6), notifications (11),
-  // optional research (5), dedicated discussion discovery (7), public writes/
-  // challenge submission (11), immediate authoritative readback (7), and held
-  // action recovery readback (2). One request remains as headroom.
-  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 6, name: 'core-reads' });
-  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'notifications' });
+  // The protected lane plan totals 49, leaving one request of platform headroom.
+  // Recovery keeps eight requests so two held actions can use both public endpoints
+  // and their alternate-host fallback without stealing fresh readback capacity.
+  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
+  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
   // the five-request optional pool; they cannot consume discovery capacity.
   const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
     createResearchSubrequestBudgetPools(runtimeFetch);
-  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: 11, name: 'public-actions' });
+  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
@@ -305,7 +319,10 @@ export function createRustyWorkerRuntime(env, {
   });
   const readbackRecoveryClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackRecoveryFetch,
-    // Reconciliation of older uncertain actions cannot spend fresh confirmation capacity.
+    // Older uncertain actions get one attempt on each public host per endpoint.
+    // Bound each attempt so two read routes cannot consume the whole 50-second
+    // action window when Moltbook's edge is dropping connections.
+    timeoutMs: 4_000,
     connectionRetries: 0
   });
   let verificationHandler = null;
