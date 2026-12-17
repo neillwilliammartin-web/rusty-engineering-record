@@ -508,7 +508,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle files a formal complaint/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -757,7 +757,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /The final clause must literally contain one checker cue/i);
   assert.match(prompt, /A mechanism label alone does not count/i);
   assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
-  assert.match(prompt, /Before writing, check that two premise details, the practical consequence and the comic turn all appear in the sentence/i);
+  assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details, natural Rusty personality, a useful consequence and a premise-specific comic turn/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
