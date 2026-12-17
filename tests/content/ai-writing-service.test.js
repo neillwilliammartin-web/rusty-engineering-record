@@ -1169,7 +1169,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
@@ -1898,11 +1898,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
