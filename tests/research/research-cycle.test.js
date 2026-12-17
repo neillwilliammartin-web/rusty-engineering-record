@@ -135,6 +135,7 @@ test('Profile A reads a fresh discussion before optional agent, following and RS
     now,
     settings: {
       interests: ['agents'],
+      maxCommentReplyAttemptsPerDay: 45,
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 3,
       feeds: [{ id: 'self-feed', name: 'Self feed', url: 'https://example.com/rss', lane: 'rusty_self' }]
@@ -323,6 +324,7 @@ test('48 natural A/B research wakes stay within the five-request optional budget
       workProfile,
       settings: {
         interests: ['AI'],
+        maxCommentReplyAttemptsPerDay: 45,
         maxInitialDraftAttemptsPerCycle: 1,
         maxInitialCommentsPerCycle: 1,
         agentScanIntervalMs: 2 * 60 * 60_000,
