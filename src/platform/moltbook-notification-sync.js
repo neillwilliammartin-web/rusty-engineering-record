@@ -897,6 +897,21 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
+      // Completed comment markers alone are not retries. Revisit a post only
+      // when it has an unfinished cursor/retry, a saved reply still to draft,
+      // a newly notified comment, or /home reports more unread comments.
+      for (const [postId, savedNotifications] of pendingNotificationsByPost) {
+        if (savedNotifications.length > 0) pendingCommentPagePostIds.add(postId);
+      }
+      for (const row of homeActivityRows) {
+        const processed = new Set(commentPageStates.get(row.postId)?.processedCommentIds ?? []);
+        if (row.newNotificationCount > processed.size) pendingCommentPagePostIds.add(row.postId);
+      }
+      for (const [postId, notifiedIds] of notifiedCommentIdsByPost) {
+        const processed = new Set(commentPageStates.get(postId)?.processedCommentIds ?? []);
+        if ([...notifiedIds].some(id => !processed.has(id))) pendingCommentPagePostIds.add(postId);
+      }
+
       // Pending notifications are durable jobs; do not treat them as unfinished comment-page cursors.
       const cursorIndex = orderedPostIds.indexOf(lastPostId);
       const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
