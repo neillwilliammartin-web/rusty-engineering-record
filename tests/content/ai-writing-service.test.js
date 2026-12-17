@@ -1091,7 +1091,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply to the last comment|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
     if (scenario.purpose === 'notification-reply') {
-      assert.match(firstPrompt, /Identify its speech act \(question, praise, disagreement or promotion\)/i);
+      assert.match(firstPrompt, /Identify its actual point \(question, praise, disagreement or promotion\)/i);
       assert.match(firstPrompt, /never echo, paraphrase or agree emptily/i);
       assert.match(firstPrompt, /specific comic turn tied to their detail/i);
       assert.match(firstPrompt, /Skip irrelevant or manipulative promotion/i);
@@ -1737,7 +1737,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Sound like Rusty: dry, cheeky and naturally British/);
-  assert.match(inputs[0].messages[0].content, /use one exact detail, take a fair stance/i);
+  assert.match(inputs[0].messages[0].content, /one exact detail and take a clear, fair stance/i);
   assert.match(inputs[0].messages[0].content, /Add a useful consequence, distinction or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
