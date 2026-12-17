@@ -1028,8 +1028,8 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 - PR #680 remains draft and unmerged. Anonymous Moltbook endpoint access/schema and the first scheduled artifact checkpoint are still unverified. Do not activate or claim public readback is working until the first scheduled live GET confirms the response fields.
 
 
-## On-demand heartbeat report refresh
+## Report-time freshness
 
-When a heartbeat report is requested and the last scheduled observation is not fresh enough, use the GitHub Actions **Run workflow** control for `Rusty public activity watchdog` on the default branch. A `workflow_dispatch` run performs one fresh unauthenticated public GET and publishes a new Actions summary and JSON report. It does not wake Rusty or consume any of Rusty's production allowances. The scheduled and manually requested runs share the bounded observation checkpoint.
+PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. The live public read is restricted to scheduled runs at :00, :15, :30 and :45 UTC.
 
-The `:15` and `:45` scheduled checks can race the heartbeat itself; they are not proof that the heartbeat has finished. The `:00` and `:30` scheduled checks are the post-slot public readbacks. For a user-requested report, always check the newest report's actual `checkedAt`, HTTP status, history status and coverage. If it is stale, use a manual refresh before reporting. If the GitHub Actions workflow cannot be triggered from the current connected tools, state that the latest public readback is stale/unavailable rather than claiming it is current.
+When a heartbeat report is requested, inspect the newest scheduled public-watchdog report and use its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
