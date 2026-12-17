@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Find the latest successful public activity checkpoint
+      - name: Find the latest scheduled or on-demand public activity checkpoint
         id: previous
         env:
           GH_TOKEN: ${{ github.token }}
