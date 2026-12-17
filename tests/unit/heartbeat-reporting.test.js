@@ -540,7 +540,7 @@ test('historical fault events are classified by evidence and normal holds stay o
     details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
   });
   assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
-  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+  assert.match(blocked.details.errorDescription, /did not try to get around it/);
 
   const identity = createHeartbeatEvent({
     id: 'historic-identity', heartbeatId: 'hb-history',
@@ -877,7 +877,7 @@ test('unknown genuine errors are labelled unknown instead of being given a guess
   });
   assert.equal(report.errorDetails[0].errorCode, 'RST-UNK-001');
   assert.equal(report.errorDetails[0].errorCategory, 'unknown');
-  assert.match(report.errorDetails[0].errorDescription, /does not identify its exact cause/);
+  assert.match(report.errorDetails[0].errorDescription, /do not know why yet/);
   assert.match(report.errorDetails[0].nextStep, /cause needs checking/);
 });
 
