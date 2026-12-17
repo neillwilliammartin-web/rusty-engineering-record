@@ -1382,27 +1382,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             }
         : compactDiscussionPrompt
           ? {
-              instruction: briefText(brief.instruction, 240),
-              research: researchItems.slice(0, 2).map(item => ({
-                title: briefText(item?.title, 60), summary: briefText(item?.summary, 48)
-              })).filter(item => item.title || item.summary),
-              inspiration: inspirationItems.slice(0, 1).map(item => ({
-                kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
-              })).filter(item => item.kind || item.guidance),
-              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
-                phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
-              })).filter(item => item.phrase || item.meaning) : [],
+              kind: 'comment',
+              instruction: briefText(brief.instruction, 520),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
-                .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
-                text: briefText(item?.text, 55),
-                category: briefText(item?.category ?? item?.topicKey, 28),
-                jokeMechanism: briefText(item?.jokeMechanism, 32),
-                structureKey: briefText(item?.structureKey ?? item?.structure, 24),
-                openingKey: briefText(item?.openingKey, 24)
-              }))
+              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
             instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
