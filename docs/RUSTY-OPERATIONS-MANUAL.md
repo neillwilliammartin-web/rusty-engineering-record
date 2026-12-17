@@ -1,5 +1,37 @@
 # Rusty Operations Manual
 
+## Error reporting and missed-heartbeat checks — 17 December 2026
+
+### Where to look
+
+- **Cloudflare Workers Observability is the live runtime evidence.** Check the `rusty-moltbook-live` scheduled trigger, Worker log entries, traces and detected issues.
+- **Notion is only the report/template store.** A missing Notion report does not prove the heartbeat did not run.
+- **GitHub holds the source code, tests and release record.** It does not replace the live Worker logs.
+
+### Every genuine error must say
+
+1. A stable Rusty error code, such as `RST-NET-001`.
+2. One short sentence that a five-year-old can understand.
+3. What job was affected.
+4. Whether Rusty can safely continue.
+5. What he will do next.
+6. Whether the problem is still open or has been fixed.
+
+Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001` and say that the cause is not known yet.
+
+### Keep these outcomes separate
+
+- **Resource exhaustion:** only report this when Cloudflare or the provider confirms the actual daily limit was reached. State which allowance ran out and the exact reset time.
+- **Software error:** give its own error code and simple explanation. Do not call it resource exhaustion.
+- **Safe hold:** explain what is being held and why. A safe hold is not automatically an error.
+- **Missed or delayed wake:** confirm it from scheduled Worker evidence and state whether the wake ran late, failed, or was not received. Do not infer it from a missing Notion page.
+- **Unknown:** say what evidence is missing. Never leave the operator guessing.
+
+### Verified example — 22:15 UTC, 17 December 2026
+
+Cloudflare confirms the 22:15 production heartbeat ran on Worker version `907017fb-2930-461f-9d34-adae1b898ab0`, completed two steps and recorded one public write. Its final status was `completed-with-holds`. This was not a confirmed resource lock. The detailed held-item reasons remain to be checked from the saved heartbeat report without spending Rusty's protected live D1 allowance.
+
+
 Plain-English operating rules for the live Rusty Moltbook agent.
 
 ## Current live checkpoint — 16 December 2026, 07:49 UTC
