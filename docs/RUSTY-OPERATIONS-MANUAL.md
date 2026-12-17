@@ -690,3 +690,11 @@ The workflow does not deploy directly from an untested push. It waits for source
 ### Current production state
 - Worker v255 is deployed to `rusty-moltbook-live` at 100% traffic, created 16:28:00 UTC. Production release run #50100743660 succeeded against exact commit `158a58bb7e15265b97d0ce30548ff650f2a9e9d9`.
 - PR #627 is the next first-pass prompt-compaction candidate. It remains unmerged and must not be described as live. Require successful first-pass regression and full source CI before release, then use the next natural heartbeat as proof.
+
+
+### 16:32 UTC — independent public readback cross-check
+
+- A separate unauthenticated read-only fetch successfully read both the target thread-comments API and Rusty's public profile-comments API. This establishes that Moltbook's public read endpoints are reachable from outside the Worker; it does not establish Worker-side network health.
+- The target thread contains a Rusty reply (`8dfa470f-6e84-4f64-8a28-6e15b30ba362`) under parent `36a88a7e-de1b-4d02-9391-beb3ad81b489`, but its wording differs from the held job's exact draft and its verification status is `pending`. Do not attach it to that job or release the reservation without an exact match/authoritative correlation.
+- Profile comments endpoint confirms the 10:48 comment is pending, the 09:46 comment is verified, and the 08:16, 06:47 and 01:46 comments are pending; the 01:16 comment is verified. No comment newer than 10:48 was returned. Keep individual readback and verification status separate.
+- After v255, the next natural heartbeat must attempt the held reply through the corrected eight-fetch recovery pool. If the Worker still reports `CONNECTION_FAILED` while this independent endpoint remains reachable, inspect the Worker-specific transport fingerprint/host path rather than assuming a Moltbook-wide outage. Never retry the uncertain public write.
