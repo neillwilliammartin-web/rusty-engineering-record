@@ -70,8 +70,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const userMessages = Array.isArray(input?.messages)
           ? input.messages.filter(message => message?.role === 'user')
           : [];
-        const userText = String(input?.user ?? input?.prompt ??
-          userMessages.at(-1)?.content ?? userMessages[0]?.content ?? '');
+        const asPromptText = value => typeof value === 'string'
+          ? value
+          : value && typeof value === 'object' ? JSON.stringify(value) : '';
+        const userText = asPromptText(input?.user) || asPromptText(input?.prompt) ||
+          String(userMessages.at(-1)?.content ?? userMessages[0]?.content ?? '');
         const normalized = userText.toLowerCase();
 
       if (normalized.includes('notification-reply') ||
@@ -105,8 +108,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
         let approvedSourceText;
         const candidateTexts = [
-          String(input?.user ?? ''),
-          String(input?.prompt ?? ''),
+          asPromptText(input?.user),
+          asPromptText(input?.prompt),
           ...userMessages.slice().reverse().map(message => String(message?.content ?? '')),
           userText
         ].filter(Boolean);
