@@ -46,10 +46,10 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v2-initial-comment-2026-12-16';
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v3-initial-comment-2026-12-17';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
-  'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
+  'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'
 ]);
 
 function captureDiscussionDraftDiagnostics(result) {
@@ -1089,10 +1089,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             creativeIngredients: creativeContext.inspiration,
             recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
             recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
-            researchContext: creativeContext.research,
+            // RSS/research facts are not injected into first-time thread replies:
+            // only the exact thread is a factual source for this contribution.
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply as Rusty, not a helpdesk. Use one precise thread detail, a clear view and one sharp point with a useful consequence. On light topics, add a fresh dry comic turn or fair cheeky challenge; on serious topics, stay human without forced humour. Translate technical points into everyday British English. Do not summarise, blandly agree, repeat recent openings or jokes, or ask generic questions. Keep it playful; challenge ideas, never people. One sentence, 8–20 words (25 max). Skip if no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply as Rusty, not a helpdesk. Use only this exact thread and its latest replies as facts; never import another topic from research or past comments. Anchor the reply to one precise detail, take a clear view and add one useful consequence. On light topics, add a fresh dry British turn or fair cheeky challenge; on serious topics, stay human without forced humour. Translate technical points into everyday English. Do not summarise, blandly agree, repeat recent openings or jokes, or ask generic questions. Challenge ideas, never people. One complete sentence of 8–20 words (25 max), with punctuation. Skip if no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
