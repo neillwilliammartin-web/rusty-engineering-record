@@ -1294,7 +1294,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
-      const previousFeedScans = await repository.listResearchRecords({ kind: 'feed-scan-result', limit: 500 });
+      const previousFeedScans = await repository.listResearchRecords({ kind: 'feed-scan-result', limit: 100 });
       const nowMs = Date.parse(observedAt);
       const deferredFeedRecordsById = new Map();
       for (const record of previousFeedScans
