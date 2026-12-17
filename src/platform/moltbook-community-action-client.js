@@ -476,17 +476,18 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // One thread-specific comments read is the authoritative recovery
-        // check for this reservation. Absence remains uncertain and never
-        // permits a resend; the two-request lane can therefore check two jobs.
-        if (typeof activeReadClient.getPostComments !== 'function') {
+        // One public thread-comments read is the authoritative recovery check
+        // for this reservation. It proves public visibility without sending
+        // credentials to the public-read route. Absence remains uncertain and
+        // never permits a resend; the two-request lane can still check two jobs.
+        if (typeof activeReadClient.getPublicPostComments !== 'function') {
           return {
             available: false, authoritative: false, visible: false,
-            evidence: 'recovery-thread-comments-capability-unavailable'
+            evidence: 'recovery-public-thread-comments-capability-unavailable'
           };
         }
         try {
-          commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
+          commentsResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
           rows = commentRows(commentsResponse);
           inspected = rows
             ? inspectCommentRows(rows, {
@@ -494,13 +495,11 @@ export function createMoltbookCommunityActionClient({
                 ownId, ownName, submittedAt
               })
             : {};
-          if (inspected.match) {
-            threadReadbackSource = 'authenticated-thread-comments';
-            readbackSource = threadReadbackSource;
-          }
+          readbackSource = 'public-thread-comments';
+          if (inspected.match) threadReadbackSource = 'public-thread-comments-fallback';
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
-          threadReadbackError = error;
+          publicThreadReadbackError = error;
         }
       } else {
         try {
