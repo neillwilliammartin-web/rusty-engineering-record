@@ -1118,7 +1118,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
       assert.match(firstPrompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
-      assert.match(firstPrompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
+      assert.match(firstPrompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1179,7 +1179,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible, thread-specific checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1913,7 +1913,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /practical reader-value cue (so, prevents, saves, without or in practice)/i);
   assert.match(prompt, /visible, thread-specific checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
+  assert.match(prompt, /This stance-plus-contrast is the personality and wit\\/edge signal; no joke is needed/i);
   assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
