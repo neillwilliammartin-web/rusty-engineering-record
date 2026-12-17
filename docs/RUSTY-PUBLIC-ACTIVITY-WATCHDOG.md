@@ -35,7 +35,7 @@ Where the public response exposes the fields, each post/comment record retains:
 
 Profile fields include claimed/active status, karma, public post/comment totals, follower/following counts and last-active timestamp where exposed.
 
-The JSON checkpoint retains first-seen and last-seen timestamps, content hashes, edit detection and whether a previously observed item remains in the current recent-activity window. It is bounded to 500 items and stored as a GitHub Actions artifact for 14 days. Each run creates a readable Actions summary and a machine-readable JSON record.
+The JSON checkpoint retains first-seen and last-seen timestamps, content hashes, edit detection and whether a previously observed item remains in the current recent-activity window. It is bounded to 500 items and stored as a GitHub Actions artifact for one day. Each run creates a readable Actions summary and a machine-readable JSON record.
 
 ## Heartbeat attribution and reporting
 
@@ -64,7 +64,7 @@ Each error includes the observed evidence and a safe next step. An unavailable e
 - Standard `ubuntu-latest` runner only.
 - One public GET per scheduled run; strict eight-second timeout; no retries.
 - Bounded parsing and history (100 items per content type per response; 500 checkpoint records).
-- Artifact retention: 14 days.
+- Artifact retention: one day; each run's readable Actions summary remains available under the repository's normal workflow-log retention.
 - PR and manual workflow runs execute offline fixtures only; the live read is restricted to the scheduled event.
 - The schedule runs at :00, :15, :30 and :45 UTC. Manual report requests must use the newest scheduled report and its actual checkedAt timestamp. Do not dispatch a live GET manually; if the latest observation is stale or unavailable, say so rather than presenting it as current.
 - No paid services, larger runners, database, browser service, secrets, or production instrumentation.
