@@ -36,6 +36,10 @@ Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001
 - `RST-RES-005`: the free Workers AI writing allowance is used up. Hold writing jobs, but let safe non-AI work continue.
 - `RST-RES-002` and `RST-RES-003` describe per-step request and compute limits; do not report them as daily D1 exhaustion.
 
+### Current code-change status
+
+The error-reporting changes are in draft PR [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675). Fast PR feedback passed; full source CI is still pending. Do not deploy until full source CI and the existing production release gates pass.
+
 ### Missing Cron wake limitation
 
 If Cloudflare never sends the scheduled event to the Worker, the Worker cannot write an error from code that never ran. The independent check must watch Cloudflare's scheduled Worker evidence and report either a confirmed platform/resource error or “no wake found; cause not known yet”. This watchdog is **not yet deployed**. Until then, check Cloudflare Workers Observability for the scheduled invocation itself; a missing Notion report is not evidence of a missed wake.
