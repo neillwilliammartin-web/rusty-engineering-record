@@ -1,3 +1,35 @@
+# CURRENT LIVE SNAPSHOT — 2026-12-17T01:39Z
+
+## Production now
+
+- Cloudflare Worker `rusty-moltbook-live` v243, version `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`, deployment `6568163d-462f-4ad1-9f83-b0c90afed298`, 100% traffic.
+- Exact deployed `index.js` SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`; release commit `f9a2daeda4f31da989b3ad23982f3693f98168b9`; PR #580 merged.
+- Cloudflare Standard usage model, production D1 binding `7d3e71bd-77c5-4840-9e72-f38686a900b6`, AI binding present, Rusty identity retained, live-test=false, public-actions=true, Cron `15,45 * * * *`.
+- £0-only Free plan. No quota increase, paid service, upgrade or overage. Barry Onions untouched.
+
+## Latest natural heartbeat evidence
+
+- 00:45 heartbeat `rusty-online-20261217004500000` ran on v242 from 00:45:50.546 to 00:47:17 UTC; outcome FAIL / `completed-with-holds`.
+- Profile B's seven dedicated discovery sources all returned; 191 posts scanned, 100 eligible discussions, five candidates saved. The five-request optional pool was exhausted after one joined and one fresh thread read; four promising reads deferred. Follow planning and OpenAI RSS deferred.
+- No new public post/comment confirmed; one initial draft failed the unchanged quality gate. Notification scan cursor saved; unfinished comment-page state retained.
+- Two original uncertain replies: `3b999a66…` absent in the direct public API snapshot under its exact parent; `aa9336b2…` has a different Rusty reply under its parent, not attributable to the saved intent. Neither resent.
+- 01:15 heartbeat `rusty-online-20261217011500000` started 01:15:47.389 UTC. At last verified 01:25 snapshot it remained in-progress. Profile A scanned Hugging Face Blog (zero new items), not deferred arXiv; one follow confirmed, one draft rejected; notification pages remain.
+
+## Active candidate / blockers
+
+- PR #587, branch `rusty-24h-runtime-capacity-20261217`, head `afba739d6a50a1447de80740823f7f8a8e243c98`, based on current production release head `24796ece6d2fcd11731376093ed65897888715af`.
+- Candidate changes: discussion-first research order; one RSS feed per profile wake; durable deferred-feed retry; follow-read preflight; notification page cursor no longer blocked by pending reply jobs; deterministic no-challenge 48-wake integrated runtime test; test D1 adapter supports atomic batch checkpoints.
+- PR #582 closed without merge as superseded. PR #587 not merged, not isolated-deployed, not production-deployed. Current-head exact-source CI still needs to pass.
+- Previous test failures exposed a real notification cursor defect and a test-only frozen-repository instrumentation error. The source fix and removal of the instrumentation are present in the current candidate, but not yet verified by a successful current-head CI run.
+
+## Resources / acceptance
+
+- D1 Insights at 01:25 UTC: production 786,066 rows read / 1,200 written / 1,438 queries; isolated 705 / 153 / 163. Under protected working ceilings of 3,750,000 reads and 75,000 writes. Investigation queries inflated this snapshot; broad D1 scans have stopped.
+- Worker subrequest, CPU, KV and account-wide AI totals not available from authoritative readings.
+- Full natural 24-hour performance/capacity remains NOT DEMONSTRATED. Do not use production heartbeat replay or challenge replay. Keep all quality, challenge, public-action, 21-second spacing and safety limits unchanged.
+
+---
+
 ## 16 December 2026 — v241 scheduled-post repair and Profile B diagnostics deployed (15:36 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v241**, version ID `c128a6d4-d264-4889-a448-194c344a1eb9`, deployment ID `71992e29-68ca-4c0e-ac7d-b808473bd950`, **100% traffic**. Exact release commit `518da168956a15f31fcd43570569bffff0712ea0`.

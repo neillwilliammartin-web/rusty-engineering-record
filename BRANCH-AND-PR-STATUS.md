@@ -1,3 +1,17 @@
+## 17 December 2026 — v243 live; PR #587 active validation candidate (01:39 UTC)
+
+- **Production release:** PR #580 merged at 01:09:34 UTC as `f9a2daeda4f31da989b3ad23982f3693f98168b9`; Worker v243 version `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`, deployment `6568163d-462f-4ad1-9f83-b0c90afed298`, 100% traffic, created 01:11:41.919 UTC. Exact deployed `index.js` SHA-256 `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`.
+- **Production settings:** Cloudflare Standard, production D1/AI bindings, Rusty identity, live-test=false, public-actions=true, Cron `15,45 * * * *`.
+- **00:45 natural heartbeat:** FAIL / `completed-with-holds`, Worker v242; Profile B seven dedicated sources returned (3 post feeds, 2 searches, 2 community feeds), 191 posts scanned, 100 eligible, five candidates. Optional pool exhausted after one joined and one fresh discussion read; four further reads deferred. Follow planning and OpenAI RSS deferred. No public write confirmed; one initial draft failed the existing quality gate.
+- **Held reply public checks:** `3b999a66…` absent under exact parent in public API snapshot; `aa9336b2…` had a different Rusty reply under exact parent, not attributable to the saved intent. Neither resent. Separate `34417817…` remains unresolved.
+- **PR #587:** [Full-day integrated runtime capacity proof and follow-read preflight](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/587), branch `rusty-24h-runtime-capacity-20261217`, head `afba739d6a50a1447de80740823f7f8a8e243c98`, base release head `24796ece6d2fcd11731376093ed65897888715af`. Not merged or deployed. Candidate includes durable RSS deferral/retry, one-feed-per-wake rotation, discussion-first ordering, follow budget preflight, notification cursor fix, no-challenge 48-wake integrated runtime test and test D1 batch support. Exact-source CI on this exact head remains pending; previous head failed due test-only instrumentation on a frozen repository and that instrumentation has been removed.
+- **PR #582:** closed without merge as superseded by #587; no code deployed from #582 separately.
+- **Full-day:** deterministic offline workload tests are not live 24-hour evidence. Full natural production performance/resource requirement remains NOT DEMONSTRATED. No production heartbeat replay or AI challenge replay.
+- **Resources:** D1 Insights at 01:25 UTC: production 786,066 reads / 1,200 writes / 1,438 queries; isolated 705 / 153 / 163. Below protected working ceilings, but includes investigation reads. Broad D1 scans stopped. Worker request/CPU/KV/account-wide AI telemetry unavailable.
+- **Scope:** £0-only Cloudflare Free plan retained; no quota/quality/challenge/public-action/safety limits weakened; Barry Onions untouched.
+
+---
+
 ## 16 December 2026 — v241 scheduled-post repair and Profile B diagnostics deployed (15:36 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v241**, version ID `c128a6d4-d264-4889-a448-194c344a1eb9`, deployment ID `71992e29-68ca-4c0e-ac7d-b808473bd950`, **100% traffic**. Exact release commit `518da168956a15f31fcd43570569bffff0712ea0`.

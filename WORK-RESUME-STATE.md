@@ -1,3 +1,35 @@
+# Resume checkpoint — 2026-12-17T01:39Z
+
+## Current truth
+Production is Worker v243, 100% traffic: version `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`, deployment `6568163d-462f-4ad1-9f83-b0c90afed298`, deployed index SHA-256 `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`. PR #580 is merged as `f9a2daeda4f31da989b3ad23982f3693f98168b9`. Cloudflare Standard, £0-only; DB and AI bindings present; live-test false; public actions true; Cron `15,45 * * * *`.
+
+## 00:45 heartbeat
+`rusty-online-20261217004500000`, 00:45:50.546–00:47:17 UTC, v242, FAIL / `completed-with-holds`. Profile B seven dedicated sources returned (3 post feeds, 2 searches, 2 community feeds); 191 posts, 100 eligible, five candidates. Optional five-request pool used by one joined and one fresh discussion read; four promising reads deferred; follow planning and OpenAI RSS deferred. No public write confirmed. One initial draft failed the unchanged quality gate. Notification scan cursor saved at `de1fdc8f-5bc1-478f-bde6-4cc62190f922`; comment-page retry state retained.
+
+## Held replies
+Direct public API check: thread `3b999a66…` had the exact parent with no replies; saved Rusty reply absent at snapshot. Thread `aa9336b2…` had a different Rusty reply under the parent, not matching the saved intent. Do not resend either until Rusty's reserved readback lane records authoritative reconciliation. Separate `34417817…` job remains unresolved.
+
+## First v243 natural wake
+`rusty-online-20261217011500000` started 01:15:47.389 UTC. At last verified 01:25 snapshot the report was still in-progress, so no final PASS/FAIL. Profile A read one discussion, scanned Hugging Face Blog with zero fresh items, and did not retry the deferred arXiv feed. One follow was confirmed; one draft failed quality. Notification pagination still had more pages.
+
+## Candidate
+PR #587, branch `rusty-24h-runtime-capacity-20261217`, current head `afba739d6a50a1447de80740823f7f8a8e243c98`, based on release head `24796ece6d2fcd11731376093ed65897888715af`. It contains durable RSS deferral/retry, one feed per profile wake, discussion-first priority, follow-read preflight, a notification cursor fix (pending notification jobs no longer block comment-page cursor completion), D1 batch support in the test adapter, and a deterministic no-challenge 48-wake integrated runtime test. PR #582 is closed as superseded.
+- Previous source CI failed because test instrumentation attempted to assign to a frozen repository method; removed in `24a48c17`.
+- Earlier integrated test exposed the cursor defect; the source fix is in the candidate but must pass exact-source CI.
+- No candidate isolated deployment or production deployment yet. Do not merge/deploy until exact-source CI, offline verification, isolated fresh-isolate/restart, network/D1 guards, and resource gates pass.
+
+## Resources / live acceptance
+D1 Insights at 01:25: production 786,066 reads / 1,200 writes / 1,438 queries; isolated 705 / 153 / 163. This includes diagnostic reads, so it is not a Rusty-only forecast. Broad D1 scans have stopped. Worker subrequest, CPU, KV and account-wide AI telemetry unavailable. Full natural 24-hour production capacity remains NOT DEMONSTRATED. No production heartbeat replay, challenge replay, public test write or paid service. Keep all quality, challenge, public-action and safety limits unchanged. Barry Onions untouched.
+
+## Next actions
+1. Wait for the natural 01:45 heartbeat; never trigger/replay it. Verify whether the 01:15 report closes and record the 01:45 report separately.
+2. Trigger exact-source CI for PR #587's current head `afba739d` after the final candidate edits; do not treat old-head checks as current-head proof.
+3. Keep the integrated notification-cursor test strict; the source fix removes pending reply jobs from the comment-page cursor set while preserving their durable queue.
+4. Keep Profile A's arXiv deferral queued until a later natural Profile A wake proves it was retried.
+5. Continue readback-only reconciliation for held replies; no resend while ambiguous.
+6. Run isolated runtime/restart/resource gates only after all exact-source checks pass. No deployment until every gate passes.
+7. Update GitHub completion register, changelog, current status and Notion after verified results.
+
 ## 16 December 2026 — v241 scheduled-post repair and Profile B diagnostics deployed (15:36 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v241**, version ID `c128a6d4-d264-4889-a448-194c344a1eb9`, deployment ID `71992e29-68ca-4c0e-ac7d-b808473bd950`, **100% traffic**. Exact release commit `518da168956a15f31fcd43570569bffff0712ea0`.
