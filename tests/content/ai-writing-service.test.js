@@ -1111,7 +1111,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+      assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
       assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
