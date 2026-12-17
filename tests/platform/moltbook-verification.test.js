@@ -1322,11 +1322,11 @@ test('uses the source-level for cue for speed-times-time when model operation ev
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
 });
 
-test('accepts a noisy rate-times-duration challenge when the model quotes one duration and the source operation cue', async () => {
+test('accepts a noisy rate-times-duration challenge when the solver reports multiplication', async () => {
   const challengeText = "Lo]bSt-Er SwImS^ aT/ FoUr \\\\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?";
   const passes = [], submissions = [];
   const interpretation = { operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
-    aE: 'Four meters per second', bE: 'six seconds', opE: 'for',
+    aE: 'Four meters per second', bE: 'six seconds', opE: '*',
     qE: 'How far did the loobsssStEr go?' };
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k', clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
@@ -1341,6 +1341,34 @@ test('accepts a noisy rate-times-duration challenge when the model quotes one du
   assert.deepEqual(passes, [1, 2], 'both independent parses pass without repair retries');
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_rate_duration', answer: '24.00' }]);
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('accepts a source-grounded rate-times-duration product when solver operands are returned in reverse order', async () => {
+  const challengeText = "A lobster swims at four meters per second and swims for six seconds; how far did it go?";
+  const passes = [], submissions = [];
+  const interpretation = {
+    operandA: 6, operandB: 4, operator: '*', confidence: 0.97,
+    aE: 'six seconds', bE: 'four meters per second',
+    opE: '*', qE: 'How far did it go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k', clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_reversed',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:20:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_rate_duration_reversed', answer: '24.00'
+  }]);
 });
 
 test('rejects a rate-times-duration quote that bundles the neighbouring speed number into the duration evidence', async () => {
