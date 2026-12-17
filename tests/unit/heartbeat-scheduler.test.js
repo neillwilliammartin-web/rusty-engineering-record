@@ -901,5 +901,6 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
   assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-DB-001');
   assert.equal(store.state.mode, 'online');
-  assert.equal(store.state.lastLogicalHeartbeat.status, 'failed');
+  assert.equal(store.events.at(-1).type, 'worker-step-failed');
+  assert.equal(store.events.at(-1).details.errorCode, 'RST-DB-001');
 });
