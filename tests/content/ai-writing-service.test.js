@@ -1934,6 +1934,54 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
+test('output-limited initial discussion repair starts fresh from the exact source and excludes unrelated history', async () => {
+  const repo = repository();
+  const inputs = [];
+  const firstDraft = 'Fixed-fee agents book delivery but leave repair labour off the bill';
+  const outputs = [
+    { response: firstDraft, finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.', finish_reason: 'stop', usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const sourceText = 'The post asks what to do when a trusted source does not match a claim. THREAD_SOURCE_ONLY_SENTINEL';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: When a trusted source does not match a claim',
+    context: JSON.stringify({ threadId: 'source-isolation', communityPrompt: false }),
+    sourceText,
+    writingBrief: {
+      instruction: 'Reply to the current thread with one precise detail and a useful consequence.',
+      research: [{ title: 'RSS_FIXED_FEE_DISTRACTOR', summary: 'RSS_FIXED_FEE_DISTRACTOR_DETAIL' }],
+      inspiration: [{ kind: 'comedy', guidance: 'INSPIRATION_FIXED_FEE_DISTRACTOR' }],
+      recentHistory: [{ text: 'Fixed-fee agents book delivery and leave repair labour off the bill.' }]
+    },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(result.firstAttemptRejectedText, firstDraft);
+  assert.equal(inputs.length, 2);
+  const repairSystem = inputs[1].messages[0].content;
+  const repairUser = inputs[1].messages[1].content;
+  assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
+  assert.match(repairSystem, /Do not borrow subject matter from previous comments, RSS, research, examples or inspiration/i);
+  assert.match(repairSystem, /If the source does not support a worthwhile reply, return \[SKIP\]/i);
+  assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
+  assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
+  assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents book delivery but leave repair labour off the bill/u,
+    'an output-limited unrelated draft must not be fed back into the repair');
+  assert.equal(result.editorialReview?.passed, true);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
 test('historical 13:16 editorial failure patterns produce explicit two-repair guidance', () => {
   const readerValueAndWit = buildWritingLessonInstruction([
     'editorial-reader-value-needs-improvement',
