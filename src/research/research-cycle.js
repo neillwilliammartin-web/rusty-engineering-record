@@ -1197,6 +1197,142 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  const profileFeeds = !Array.isArray(settings.feeds) ? []
+    : workProfile === 'a' ? settings.feeds.filter(feed => feed.lane === 'rusty_self')
+      : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
+        : settings.feeds;
+  const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
+  if (sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
+    try {
+      const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
+      const seen = previous.map(x => x.sourceItemId);
+      let feedBudgetExhausted = false;
+      const cursorId = 'feed-scan-cursor:' + workProfile;
+      const cursorRecords = await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 });
+      const cursorRecord = cursorRecords.find(record => record.id === cursorId) ?? null;
+      const cursorIndex = profileFeeds.findIndex(feed => feed.id === cursorRecord?.nextFeedId);
+      const feedOffset = cursorIndex >= 0 ? cursorIndex : 0;
+      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      const feedWindow = orderedProfileFeeds.slice(0, 30);
+      let nextFeedId = feedWindow[0]?.id ?? orderedProfileFeeds[0]?.id ?? null;
+      let lastScannedFeedId = null;
+      for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
+        const feed = feedWindow[feedIndex];
+        try {
+          const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+          if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
+            feedBudgetExhausted = true;
+            nextFeedId = feed.id;
+            summary.warnings.push('feed-' + feed.id + ':deferred-worker-subrequest-budget');
+            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' });
+            break;
+          }
+          const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
+          const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });
+          const feedCutoff = Date.parse(observedAt) - 30 * 86400000;
+          const items = parsedItems.filter(item => {
+            const published = Date.parse(item.publishedAt ?? '');
+            return Number.isFinite(published) && published <= Date.parse(observedAt) && published >= feedCutoff;
+          });
+          for (const stale of parsedItems) if (!items.includes(stale)) seen.push(stale.id);
+          const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane) ? feed.lane : 'owner_other';
+          const newestPublishedAt = items.reduce((latest, item) => !latest || Date.parse(item.publishedAt) > Date.parse(latest) ? item.publishedAt : latest, null);
+          await repository.saveResearchRecord({
+            id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane,
+            subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
+            status: 'checked', createdAt: observedAt, checkedAt: observedAt,
+            summary: `${items.length} fresh item(s) found`,
+            evidence: { feedId: feed.id, itemCount: items.length, newestPublishedAt }
+          });
+          summary.feedScans.push({ feedId: feed.id, lane, itemCount: items.length, status: 'checked' });
+          for (const item of items) {
+            const task = createResearchTask({ id: `rss:${feed.id}:${item.id}`, lane, title: item.title, sourceUrl: item.url, createdAt: observedAt, summary: item.summary });
+            const sourceRecord = { ...task, kind: 'rss-item', sourceItemId: item.id, feedId: feed.id, feedName: feed.name ?? feed.id, authority: feed.authority ?? null, publishedAt: item.publishedAt, trust: 'untrusted-source-content' };
+            await repository.saveResearchRecord(sourceRecord);
+            // Owner-project research becomes a separate, durable work item.
+            // Rusty's own learning feed stays in its own lane and is not mixed
+            // into the owner's task queue.
+            if (lane !== 'rusty_self') {
+              const queuedTask = createResearchTask({
+                id: `research-task:${task.id}`,
+                lane,
+                title: item.title,
+                sourceUrl: item.url,
+                createdAt: observedAt,
+                summary: item.summary
+              });
+              await repository.saveResearchRecord({
+                ...queuedTask,
+                kind: 'research-task',
+                taskType: 'review-source',
+                priority: 2,
+                sourceKind: 'rss-item',
+                sourceRecordId: task.id,
+                feedId: feed.id
+              });
+              summary.ownerResearchQueued += 1;
+            }
+            seen.push(item.id);
+            summary.feedItemsFound += 1;
+          }
+          lastScannedFeedId = feed.id;
+          nextFeedId = feedWindow[feedIndex + 1]?.id ??
+            orderedProfileFeeds[feedWindow.length]?.id ??
+            orderedProfileFeeds[0]?.id ?? feed.id;
+        } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
+            feedBudgetExhausted = true;
+            nextFeedId = feed.id;
+            summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
+            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
+            break;
+          }
+          const errorCode = error?.code ?? error?.name ?? 'Error';
+          const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
+            .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
+          summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
+          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
+          try {
+            await repository.saveResearchRecord({
+              id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane: feed.lane,
+              subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
+              status: 'unavailable', createdAt: observedAt, checkedAt: observedAt,
+              summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
+            });
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            /* diagnostic writes must never stop the other feeds */
+          }
+          lastScannedFeedId = feed.id;
+          nextFeedId = feedWindow[feedIndex + 1]?.id ??
+            orderedProfileFeeds[feedWindow.length]?.id ??
+            orderedProfileFeeds[0]?.id ?? feed.id;
+        }
+      }
+      if (nextFeedId) {
+        await repository.saveResearchRecord({
+          id: cursorId,
+          kind: 'feed-scan-cursor',
+          lane: workProfile === 'a' ? 'rusty_self' : 'owner_other',
+          subjectId: workProfile,
+          title: 'RSS feed scan cursor (' + workProfile + ')',
+          status: 'active',
+          nextFeedId,
+          lastScannedFeedId,
+          createdAt: cursorRecord?.createdAt ?? observedAt,
+          updatedAt: observedAt,
+          summary: 'Next RSS feed: ' + nextFeedId,
+          evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
+        });
+      }
+      await schedule(feedScheduleKey, feedBudgetExhausted
+        ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`feed-discovery:${error.message}`);
+    }
+  }
   const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
@@ -1301,99 +1437,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     };
   }
 
-  const profileFeeds = !Array.isArray(settings.feeds) ? []
-    : workProfile === 'a' ? settings.feeds.filter(feed => feed.lane === 'rusty_self')
-      : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
-        : settings.feeds;
-  const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
-  if (sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
-    try {
-      const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
-      const seen = previous.map(x => x.sourceItemId);
-      let feedBudgetExhausted = false;
-      for (const feed of profileFeeds.slice(0, 30)) {
-        try {
-          const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
-          const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });
-          const feedCutoff = Date.parse(observedAt) - 30 * 86400000;
-          const items = parsedItems.filter(item => {
-            const published = Date.parse(item.publishedAt ?? '');
-            return Number.isFinite(published) && published <= Date.parse(observedAt) && published >= feedCutoff;
-          });
-          for (const stale of parsedItems) if (!items.includes(stale)) seen.push(stale.id);
-          const lane = ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(feed.lane) ? feed.lane : 'owner_other';
-          const newestPublishedAt = items.reduce((latest, item) => !latest || Date.parse(item.publishedAt) > Date.parse(latest) ? item.publishedAt : latest, null);
-          await repository.saveResearchRecord({
-            id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane,
-            subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
-            status: 'checked', createdAt: observedAt, checkedAt: observedAt,
-            summary: `${items.length} fresh item(s) found`,
-            evidence: { feedId: feed.id, itemCount: items.length, newestPublishedAt }
-          });
-          summary.feedScans.push({ feedId: feed.id, lane, itemCount: items.length, status: 'checked' });
-          for (const item of items) {
-            const task = createResearchTask({ id: `rss:${feed.id}:${item.id}`, lane, title: item.title, sourceUrl: item.url, createdAt: observedAt, summary: item.summary });
-            const sourceRecord = { ...task, kind: 'rss-item', sourceItemId: item.id, feedId: feed.id, feedName: feed.name ?? feed.id, authority: feed.authority ?? null, publishedAt: item.publishedAt, trust: 'untrusted-source-content' };
-            await repository.saveResearchRecord(sourceRecord);
-            // Owner-project research becomes a separate, durable work item.
-            // Rusty's own learning feed stays in its own lane and is not mixed
-            // into the owner's task queue.
-            if (lane !== 'rusty_self') {
-              const queuedTask = createResearchTask({
-                id: `research-task:${task.id}`,
-                lane,
-                title: item.title,
-                sourceUrl: item.url,
-                createdAt: observedAt,
-                summary: item.summary
-              });
-              await repository.saveResearchRecord({
-                ...queuedTask,
-                kind: 'research-task',
-                taskType: 'review-source',
-                priority: 2,
-                sourceKind: 'rss-item',
-                sourceRecordId: task.id,
-                feedId: feed.id
-              });
-              summary.ownerResearchQueued += 1;
-            }
-            seen.push(item.id);
-            summary.feedItemsFound += 1;
-          }
-        } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
-            feedBudgetExhausted = true;
-            summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
-            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
-            break;
-          }
-          const errorCode = error?.code ?? error?.name ?? 'Error';
-          const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
-            .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
-          summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
-          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
-          try {
-            await repository.saveResearchRecord({
-              id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane: feed.lane,
-              subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
-              status: 'unavailable', createdAt: observedAt, checkedAt: observedAt,
-              summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
-            });
-          } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-            /* diagnostic writes must never stop the other feeds */
-          }
-        }
-      }
-      await schedule(feedScheduleKey, feedBudgetExhausted
-        ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.warnings.push(`feed-discovery:${error.message}`);
-    }
-  }
   // Recommendations are deliberately low-priority research. They run only after
   // public work. One Rusty-self recommendation uses a bounded three-model debate;
   // one owner-project recommendation uses the existing single-model path.
