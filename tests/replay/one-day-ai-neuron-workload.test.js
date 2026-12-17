@@ -404,7 +404,8 @@ test('community work cannot consume the protected notification reserve and each 
     const neurons = isNotification ? 18.25
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
-    const response = isPost ? sourceAlignedPost(input) : sourceAlignedComment(input);
+    const commentBase = replies[(writerCalls - 1) % replies.length];
+    const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, commentBase);
     return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
