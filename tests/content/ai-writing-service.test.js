@@ -1937,7 +1937,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -1995,7 +1995,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
   assert.match(systemPrompt, /one precise thread detail, a first-person stance and a useful consequence/i);
-  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
