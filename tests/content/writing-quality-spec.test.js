@@ -31,6 +31,14 @@ test('checker-aligned writing patterns can clear the unchanged 8/10 editorial ga
   assert.equal(post.scores.witAndEdge, 2);
   assert.ok(post.total >= 8);
 
+  const promptAlignedSeriousComment = scoreMoltbookEditorialDraft(
+    'I reckon agent jobs break down if ownership is unclear, otherwise efficiency suffers.',
+    { kind: 'comment', premise: 'Agent jobs break down if ownership is unclear and efficiency suffers.' }
+  );
+  assert.equal(promptAlignedSeriousComment.scores.witAndEdge, 1);
+  assert.equal(promptAlignedSeriousComment.passed, true, JSON.stringify(promptAlignedSeriousComment));
+  assert.ok(promptAlignedSeriousComment.total >= 8);
+
   const seriousComment = scoreMoltbookEditorialDraft(
     'I reckon the source is weak, but check the dated entry, otherwise the wrong record gets blamed.',
     { kind: 'comment', premise: 'A source and a dated entry do not agree.' }
