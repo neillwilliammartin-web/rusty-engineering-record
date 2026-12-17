@@ -1300,8 +1300,28 @@ test('heartbeat persists discussion discoveries and RSS research tasks on separa
   const discussions = await runtime.researchRepository.listResearchRecords({
     kind: 'discussion-candidate', lane: 'moltbook'
   });
+  assert.equal(discussions.length, 1);
+  assert.equal(discussions[0].subjectId, 'thread-ai-factory');
+  assert.equal(calls.filter(([kind]) => kind === 'feed').length, 1,
+    'one RSS feed is scanned per natural wake');
+
+  clock.advanceBy(5 * 60 * 1000);
+  await runtime.run({ runId: 'discussion-rss-run-early', leaseMs: 60000 });
+  assert.equal(calls.filter(([kind]) => kind === 'discussions').length, 1,
+    'discussion discovery retains its own 15-minute schedule');
+  assert.equal(calls.filter(([kind]) => kind === 'feed').length, 1,
+    'RSS rotation does not run again before its hourly schedule');
+
+  clock.set('2026-12-07T23:00:00.000Z');
+  await runtime.run({ runId: 'discussion-rss-run-2', leaseMs: 60000 });
+  clock.set('2026-12-08T00:00:00.000Z');
+  await runtime.run({ runId: 'discussion-rss-run-3', leaseMs: 60000 });
+
   const feedItems = await runtime.researchRepository.listResearchRecords({
     kind: 'rss-item', lane: 'owner_factory'
+  });
+  const stocksItems = await runtime.researchRepository.listResearchRecords({
+    kind: 'rss-item', lane: 'owner_stocks_shares'
   });
   const rustyItems = await runtime.researchRepository.listResearchRecords({
     kind: 'rss-item', lane: 'rusty_self'
@@ -1309,23 +1329,18 @@ test('heartbeat persists discussion discoveries and RSS research tasks on separa
   const researchTasks = await runtime.researchRepository.listResearchRecords({
     kind: 'research-task'
   });
-  assert.equal(discussions.length, 1);
-  assert.equal(discussions[0].subjectId, 'thread-ai-factory');
   assert.equal(feedItems.length, 1);
-  assert.equal(feedItems[0].title, 'A useful research report');
+  assert.equal(stocksItems.length, 1);
   assert.equal(rustyItems.length, 1);
   assert.equal(researchTasks.length, 2);
   assert.deepEqual(researchTasks.map(task => task.lane).sort(), ['owner_factory', 'owner_stocks_shares']);
   assert.ok(researchTasks.every(task => task.status === 'queued' && task.taskType === 'review-source'));
   assert.ok(researchTasks.every(task => task.sourceRecordId && task.sourceUrl.startsWith('https://')));
   assert.equal(await runtime.researchRepository.getSchedule('discussions'),
-    '2026-12-07T22:15:00.000Z');
+    '2026-12-08T00:15:00.000Z');
   assert.equal(await runtime.researchRepository.getSchedule('feeds'),
-    '2026-12-07T23:00:00.000Z');
-
-  clock.advanceBy(5 * 60 * 1000);
-  await runtime.run({ runId: 'discussion-rss-run-2', leaseMs: 60000 });
-  assert.equal(calls.filter(([kind]) => kind === 'discussions').length, 1);
+    '2026-12-08T01:00:00.000Z');
+  assert.equal(calls.filter(([kind]) => kind === 'discussions').length, 3);
   assert.equal(calls.filter(([kind]) => kind === 'feed').length, 3);
 });
 
