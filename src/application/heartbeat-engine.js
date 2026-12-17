@@ -1,5 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
@@ -361,7 +361,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
     }
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     readback = null;
   }
   readbackAt = timestamp(ports.clock.now());
@@ -411,7 +411,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       resolution
     }) === true;
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     outcomeSaved = false;
   }
 
@@ -542,7 +542,7 @@ async function expireStaleScheduledPosts(input, ports, now) {
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
       catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         scheduledLondonDate = null;
       }
     }
@@ -570,7 +570,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   try {
     heldJobs = await ports.storage.listHeldJobs(200);
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     // If the durable held-job list cannot be read, fail closed.
     return;
   }
@@ -606,7 +606,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     try {
       scheduledLondonDate = getLondonDate(candidate.scheduledAt);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       continue;
     }
     const sameDayRecovery = scheduledLondonDate === todayLondon;
@@ -622,7 +622,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       try {
         expiredIntent = await ports.storage.getPublicActionIntent(candidate.id);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         continue;
       }
       if (expiredIntent) continue;
@@ -645,7 +645,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     try {
       savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       // An unreadable intent is not proof that no public action was started.
       continue;
     }
@@ -724,7 +724,7 @@ async function runResearchCycleOnce(input, ports, now) {
     input.researchProfileStatus = summary.failed === true ? 'failed' :
       Array.isArray(summary.warnings) && summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed';
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
     input.researchProfileStatus = 'failed';
   }
@@ -741,7 +741,7 @@ async function finish(input, ports, now, status, details = {}) {
     const observedAt = timestamp(ports.clock.now());
     if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     /* A clock refresh must not prevent safe heartbeat completion. */
   }
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
@@ -864,7 +864,7 @@ export async function runHeartbeat(input, ports) {
     try {
       profileCheck = await ports.platform.checkPublicProfile();
     } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
       profileCheck = {
         available: false,
         reason: 'public-profile-check-failed',
@@ -988,7 +988,7 @@ export async function runHeartbeat(input, ports) {
             !['visible', 'not-visible'].includes(outcome.resolution?.state));
         if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         // An unreadable intent/outcome remains held; never guess and never submit.
       }
     }
@@ -1023,7 +1023,7 @@ export async function runHeartbeat(input, ports) {
           readbackOnly: true
         });
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         continue;
       }
       if (result?.readbackRequestUsed === true) threadRecoveryJobsRemaining -= 1;
@@ -1095,7 +1095,7 @@ export async function runHeartbeat(input, ports) {
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       const errorCode = error?.code ?? error?.name ?? 'unknown';
       const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]').slice(0, 180);
       notificationSync = {
@@ -1374,7 +1374,7 @@ export async function runHeartbeat(input, ports) {
         savedIntent = await ports.storage.getPublicActionIntent(job.id);
         savedIntentRead = true;
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1384,7 +1384,7 @@ export async function runHeartbeat(input, ports) {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(job.id);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1420,7 +1420,7 @@ export async function runHeartbeat(input, ports) {
         selectedAt: now
       });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       const held = transitionJob(job, 'held', { reason: 'idea-reservation-failed' });
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1481,7 +1481,7 @@ export async function runHeartbeat(input, ports) {
           researchRecords = await ports.researchRepository.listResearchRecords({ limit: 100 });
         }
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         researchRecords = [];
       }
       // When the mixed research window is full, load the small writing-example
@@ -1495,7 +1495,7 @@ export async function runHeartbeat(input, ports) {
           });
           if (Array.isArray(approved)) writingExampleRecords = approved;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           writingExampleRecords = researchRecords;
         }
       }
@@ -1513,7 +1513,7 @@ export async function runHeartbeat(input, ports) {
           });
           if (Array.isArray(lessons)) writingLessonRecords = lessons;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           // Keep any lessons present in the mixed window if the indexed read
           // has a transient failure; never turn this into a public-write retry.
         }
@@ -1619,7 +1619,7 @@ export async function runHeartbeat(input, ports) {
           writingBrief
         });
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         // Only the AI service's inference boundary may label a failure as a
         // provider error. Exceptions escaping the complete writing pipeline
         // can originate in context preparation or persistence, so preserve
@@ -1848,7 +1848,7 @@ export async function runHeartbeat(input, ports) {
         savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
         savedIntentRead = true;
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1859,7 +1859,7 @@ export async function runHeartbeat(input, ports) {
       try {
         previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1881,7 +1881,7 @@ export async function runHeartbeat(input, ports) {
     try {
       intent = createPublicActionIntent(savedIntent);
     } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
       const held = holdCurrentJob('saved-public-action-intent-invalid');
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
@@ -1981,7 +1981,7 @@ export async function runHeartbeat(input, ports) {
   try {
     saved = await ports.storage.saveIntent(intent) === true;
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     saved = false;
   }
   if (!saved) {
@@ -2040,7 +2040,7 @@ export async function runHeartbeat(input, ports) {
     transportOutcome = submissionResult?.accepted === true ? 'accepted'
       : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
       transportOutcome = 'disabled';
       submissionResult = { notSent: true, reason: 'public-actions-disabled' };
@@ -2119,7 +2119,7 @@ export async function runHeartbeat(input, ports) {
         readbackAt: now
       };
     } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
       refreshClock();
       publicReadback = 'unavailable';
       publicReadbackEvidence = {
@@ -2194,7 +2194,7 @@ export async function runHeartbeat(input, ports) {
       await ports.storage.saveResearchRecord(creativeUse);
       creativeUseRecordSaved = true;
     } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     creativeUseRecordSaved = false;
   }
   }
@@ -2211,7 +2211,7 @@ export async function runHeartbeat(input, ports) {
       });
       ideaLearningRecordSaved = true;
     } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     ideaLearningRecordSaved = false;
   }
   }
