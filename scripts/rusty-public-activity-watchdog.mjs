@@ -8,7 +8,8 @@ export const WATCHDOG_ERRORS = Object.freeze({
   ENDPOINT_UNAVAILABLE: { code: 'RST-PUB-001', description: "Moltbook's public profile could not be read. We cannot refresh Rusty's public activity." },
   RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
   UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
-  MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." }
+  MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
+  CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." }
 });
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
@@ -127,7 +128,7 @@ function failedReport(errorType, startedAt, detail, response = null) {
     coverage: { complete: false, reason: 'Public readback was not available; previous data must not be presented as current.' } };
 }
 
-export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, historyStatus = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const startedAt = new Date(now).toISOString(), startedMs = Date.now();
   if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.');
   let response, payload;
@@ -151,6 +152,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
   const errors = [];
+  const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
+  if (resolvedHistoryStatus === 'unavailable') errors.push({ ...WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE, detail: 'A previous scheduled run exists, but its observation checkpoint could not be restored. Current public activity is still refreshed; first-seen history before this run is incomplete.' });
   if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' });
   if (!extracted.coverage.postsFieldExposed || !extracted.coverage.commentsFieldExposed) {
     errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both recentPosts and recentComments. The missing activity type cannot be reported as empty.' });
@@ -160,6 +163,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
     posts, comments, timeline, changes: merged.changes,
+    history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
       coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
     errors, nextState: { version: 1, checkedAt, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
@@ -176,6 +180,7 @@ export function formatSummary(report) {
   if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
     '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
     '; totals: ' + (report.profile.postsCount ?? 'not exposed') + ' posts / ' + (report.profile.commentsCount ?? 'not exposed') + ' comments.', '');
+  lines.push('**History checkpoint:** ' + (report.history?.status ?? 'not available') + '; previous records: ' + (report.history?.previousItemsAvailable ? 'restored' : 'none') + '.');
   lines.push('**Items in latest profile window:** ' + (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
     ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
   lines.push('**Coverage:** ' + (report.coverage?.complete ? 'complete for fields returned by this endpoint' : 'partial or unavailable') +
@@ -203,7 +208,7 @@ async function main() {
   const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'previous-state/next-state.json';
   let previousState = {};
   if (existsSync(previousPath)) { try { previousState = JSON.parse(readFileSync(previousPath, 'utf8')); } catch { previousState = {}; } }
-  const report = await runPublicWatchdog({ previousState }), summary = formatSummary(report);
+  const report = await runPublicWatchdog({ previousState, historyStatus: process.env.RUSTY_WATCHDOG_HISTORY_STATUS ?? null }), summary = formatSummary(report);
   process.stdout.write(JSON.stringify(report) + '\n');
   mkdirSync('state', { recursive: true });
   writeFileSync('state/report.json', JSON.stringify(report, null, 2) + '\n');
