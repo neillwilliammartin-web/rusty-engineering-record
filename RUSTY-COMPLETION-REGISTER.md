@@ -1081,3 +1081,7 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 ### Profile B participation clarification — 16:32 UTC
 
 - The 15:45 Profile B research event completed (5 discussions found, 1 initial thread checked), but it queued no initial comment: one discussion draft failed, and the worker steps ended `safe-work-pending` / `notification-reply-needs-a-safe-draft`. Profile A at 16:15 had the same one-draft failure and no queued initial comment. Neither heartbeat confirmed public participation. This was not the older held readback job consuming the action slot; the work was withheld because no safe draft passed. PR #625's source-isolation/prompt correction is intended to fix this, and 16:45 Profile B is the first live test after v254/v255.
+
+### Hostname comparison — 16:33 UTC
+
+- Independent unauthenticated GETs to both `https://www.moltbook.com/api/v1/posts/aa9336b2-4614-479d-8309-1155f4514ebc/comments` and `https://moltbook.com/api/v1/posts/aa9336b2-4614-479d-8309-1155f4514ebc/comments` returned valid JSON. This rules out a general origin outage and confirms the public fallback hostname is reachable from the independent fetch route. The unresolved fault is specific to the Rusty Worker fetch path/resource accounting until v255's natural readback proves otherwise.
