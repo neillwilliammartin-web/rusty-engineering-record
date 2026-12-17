@@ -305,8 +305,16 @@ export function buildHeartbeatReport({
     : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
   const definitivelyNotVisible = (event) => attempted(event) && !confirmed(event) &&
     resolutionState(event) === 'not-visible';
-  const notVerified = (event) => attempted(event) && !confirmed(event) &&
-    !definitivelyNotVisible(event);
+  const verificationConfirmed = (event) => {
+    const details = event.details ?? {};
+    const publicStatus = details.publicVerificationStatus;
+    const submissionStatus = details.verificationStatus;
+    if (details.verificationRequired === true) return publicStatus === 'verified';
+    return ['verified', 'not-required'].includes(publicStatus) ||
+      ['verified', 'not-required'].includes(submissionStatus);
+  };
+  const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
+    !verificationConfirmed(event);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -316,10 +324,13 @@ export function buildHeartbeatReport({
     commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
-      event.details?.verificationRequired === true && event.details?.verificationStatus !== 'verified'),
+      event.details?.verificationRequired === true &&
+      (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) !== 'verified'),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
+    commentsVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) &&
+      confirmed(event) && verificationConfirmed(event)),
     notificationRepliesConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
     followsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
@@ -385,7 +396,7 @@ export function buildHeartbeatReport({
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
     counts.errors > 0 || counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
-    counts.commentActionsNotVisible > 0 ||
+    counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
     (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {

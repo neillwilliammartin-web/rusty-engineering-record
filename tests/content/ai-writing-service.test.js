@@ -1774,8 +1774,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
@@ -2298,6 +2298,43 @@ for (const historical of [
 }
 
 
+test('notification first-pass prompt explicitly satisfies the editorial checker for serious source-grounded replies', async () => {
+  const repo = repository();
+  const requests = [];
+  const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
+  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'The retry can charge customers twice',
+    context: 'The author is discussing a payment retry after a timeout.',
+    sourceText,
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: {
+      instruction: 'Answer the exact last comment with a grounded, useful point.',
+      rules: ['Use only the current thread as factual authority.'],
+      writingFeedbackRules: ['Make the reader consequence explicit.']
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.repairAttempts, 0, 'the example must pass first time');
+  assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
+  const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
+  assert.match(prompt, /first-person stance/i);
+  assert.match(prompt, /clear contrast/i);
+  assert.match(prompt, /practical reader-value cue/i);
+  assert.match(prompt, /distinctive noun and verb/i);
+  assert.match(prompt, /serious or technical topics/i);
+  assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
+    'the stronger first-pass prompt must remain inside the protected notification reservation');
+});
+
+
 test('compact notification and follow-up prompts preserve source context inside the 1,800-character reservation', async () => {
   for (const scenario of [
     { purpose: 'notification-reply', response: 'That kettle needs a lid; otherwise the tea goes cold before anyone gets a sip.' },
@@ -2343,10 +2380,10 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /all five editorial qualities/i);
+      assert.match(promptText, /first-person stance/i);
       assert.match(promptText, /One 8–18-word sentence, max 25/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /dry, cheeky or pointed turn/i);
+      assert.match(promptText, /source-specific comic turn/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
