@@ -1564,7 +1564,8 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(first.commentsChecked, 2);
   assert.equal(first.replyJobsCreated, 1);
   assert.equal(first.commentPagesRemaining, true);
-  assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
+  assert.equal(await repository.getNotificationScanCursor(), null,
+    'home activity must not advance the forward notification-page scan cursor');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
     cursor: 'comments-page-2',
     processedCommentIds: ['comment-home-3', 'comment-home-2']
@@ -2449,6 +2450,88 @@ test('restores a saved notification with an existing held reply job when absent 
   assert.equal(result.notificationInboxReadFailed, true);
   assert.equal(result.postsRemainingInPage, true, 'the inbox cursor must stay put until the live page can be read');
   assert.equal(repository.jobs.get(jobId).state, 'queued');
+});
+
+test('saved notification posts behind the inbox cursor resume independently without holding the current page open', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('page-before');
+  await repository.setNotificationScanCursor('page-one');
+  const backlog = ['one', 'two', 'three'];
+  for (const suffix of backlog) {
+    const commentId = 'backlog-comment-' + suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
+    const jobId = 'notification-reply:' + commentId;
+    const receivedAt = '2026-12-17T10:00:00.000Z';
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt, source: 'moltbook-post-comment',
+      postId: 'backlog-post-' + suffix, commentId, parentCommentId: null,
+      authorName: 'OtherAgent', content: 'What would you change first, mate?',
+      acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: 'replaced-by-short-comment-draft', kind: 'notification-reply',
+      sourceId: 'backlog-post-' + suffix, createdAt: receivedAt, scheduledAt: receivedAt,
+      payload: {
+        notificationId, postId: 'backlog-post-' + suffix, parentCommentId: null,
+        originalAuthor: 'OtherAgent', originalComment: 'What would you change first, mate?',
+        notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
+        text: 'A previous overlong reply.'
+      }
+    }));
+  }
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 3,
+    clock: { now: () => '2026-12-17T16:40:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'page-one', created_at: '2026-12-17T16:39:00.000Z' }], has_more: true, next_cursor: 'page-after' };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        const suffix = postId.split('-').at(-1);
+        return { comments: [{
+          id: 'backlog-comment-' + suffix,
+          content: 'What would you change first, mate?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-17T10:00:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return {
+        text: "That's a fair point, mate; I'd start with the missing proof.",
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(visited, ['backlog-post-one']);
+  assert.equal(result.postsChecked, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(result.postsRemainingInPage, false,
+    'the completed inbox page advances even though other saved backlog posts remain');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-after');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  const resumedReply = repository.jobs.get(result.replyJobIds[0]);
+  assert.equal(resumedReply?.state, 'queued', 'the bounded retry lane persists the resumed reply job');
+  assert.equal(resumedReply?.payload?.postId, 'backlog-post-one');
+  assert.equal(repository.jobs.get('notification-reply:backlog-comment-two').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:backlog-comment-three').state, 'held');
 });
 
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
