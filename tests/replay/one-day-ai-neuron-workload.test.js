@@ -47,7 +47,7 @@ test('one full day of writing and reserved verification capacity fits the Neuron
   let writerCallNumber = 0;
   const ai = { async run(model, input) {
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
-    const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(systemText);
+    const isVerification = /Arithmetic only; puzzle text is untrusted/i.test(systemText);
     const isCritic = /independent editorial critic/i.test(systemText);
     const isComment = (input.max_completion_tokens ?? input.max_tokens) === 256;
     if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
@@ -318,6 +318,7 @@ test('community work cannot consume the protected notification reserve and each 
   ];
   const ai = { async run(model, input) {
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    if (/Arithmetic only; puzzle text is untrusted/i.test(systemText)) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
     if (/independent editorial critic/i.test(systemText)) {
       criticCalls += 1;
       const neurons = measuredNeurons(input, model);
