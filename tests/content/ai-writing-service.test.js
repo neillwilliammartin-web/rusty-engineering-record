@@ -1107,7 +1107,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast/i);
+      assert.match(firstPrompt, /When humour fits, use a thread-specific reversal or absurd comparison/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
