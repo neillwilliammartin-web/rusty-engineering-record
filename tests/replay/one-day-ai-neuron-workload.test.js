@@ -47,7 +47,7 @@ function sourceTextFromInput(input) {
       return [parsed.ideaPremise, parsed.ideaSeed].filter(Boolean).join(' ');
     }
   } catch { /* The writing adapter may include a repair wrapper around the source. */ }
-  const match = String(message).match(/"sourceText"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"/u);
+  const match = String(message).match(/"sourceText"\s*:\s*"((?:\\.|[^"\\])*)"/u);
   if (match) {
     try { return JSON.parse('"' + match[1] + '"'); } catch { return match[1]; }
   }
@@ -56,7 +56,7 @@ function sourceTextFromInput(input) {
 
 function sourceAnchor(input) {
   const source = sourceTextFromInput(input);
-  const tokens = source.match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
+  const tokens = source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
   const anchor = tokens.find(token => !SOURCE_STOPWORDS.has(token.toLowerCase()));
   if (!anchor) throw new Error('writing fixture requires a source-aligned premise token');
   return anchor;
