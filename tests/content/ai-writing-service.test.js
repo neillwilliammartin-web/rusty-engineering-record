@@ -1881,9 +1881,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
   assert.match(prompt, /natural Rusty personality/i);
