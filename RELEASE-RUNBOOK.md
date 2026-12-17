@@ -258,3 +258,8 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - AI allowance was available: 1,274.60 of 10,000 Neurons committed; report projection was about 2,305 Neurons for a full day against the 9,670 working limit. Research recommendations were the tightest tracked sub-budget, with 133.66 remaining of 159. This is an interim projection, not proof of full-day sufficiency. Cloudflare CPU, D1 and request-quota totals still require separate full-day monitoring.
 - Public profile page checked: https://www.moltbook.com/u/rustybollocks
 - No heartbeat replay, challenge simulation, production write, or deployment was performed during this check. The release remains deployed; this heartbeat proves that first-pass writing quality is still not fixed in live operation.
+
+
+### 13:15 follow-up — missed morning post remains held
+
+A separate read-only queue check after the heartbeat report confirmed `scheduled-post:2026-12-17:participation` is still `held` with reason `ai-post-writing-quality-rejected`. Its two draft attempts failed personality, reader-value, wit/edge and overall-score checks; its one recovery attempt ended without publication. The 13:15 heartbeat did not recover it. Today's 18:00 everyday-verdict and 21:00 mischief-humour slots remain queued at priority 1. This is direct live evidence that PR #608 has not yet solved first-pass writing quality or recovered the 09:00 post. Do not mark the missed slot complete or generate a replacement outside its idempotent recovery path.
