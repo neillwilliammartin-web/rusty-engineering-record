@@ -489,6 +489,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   assert.equal(rejectedThenRepaired.accepted, true);
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
   assert.equal(rejectedThenRepaired.firstAttemptFailure, 'writing-quality-rejected');
+  assert.equal(rejectedThenRepaired.firstAttemptRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
   assert.equal(calls, 3);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
 });
