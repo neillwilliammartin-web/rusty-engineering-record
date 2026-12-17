@@ -471,20 +471,47 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackError = null;
       let publicThreadReadbackError = null;
       let commentsResponse = null;
-      try {
-        commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
-      } catch (error) {
-        if (isHardReadbackBudgetExhaustion(error)) throw error;
-        threadReadbackError = error;
-      }
-
-      let rows = commentRows(commentsResponse);
+      let rows = null;
       let readbackSource = 'thread-comments';
       let threadReadbackSource = null;
-      let inspected = rows
-        ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
-        : {};
-      if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
+      let inspected = {};
+      if (recovery) {
+        // The recovery lane is deliberately one request per old reservation.
+        // A profile-comments sample can positively confirm the exact post,
+        // author and text; absence remains uncertain and never permits a resend.
+        if (!ownName || typeof activeReadClient.getAgentComments !== 'function') {
+          return {
+            available: false, authoritative: false, visible: false,
+            evidence: 'recovery-profile-comments-capability-unavailable'
+          };
+        }
+        try {
+          const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
+          rows = commentRows(profileCommentsResponse);
+          readbackSource = 'agent-profile-comments';
+          inspected = rows
+            ? inspectCommentRows(rows, {
+                expectedCommentId, content, postId, parentId: expectedParentId,
+                ownId, ownName, submittedAt, profileFeed: true
+              })
+            : {};
+        } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
+          profileReadbackError = error;
+        }
+      } else {
+        try {
+          commentsResponse = await activeReadClient.getPostComments(postId, { sort: 'new', limit: 100 });
+        } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
+          threadReadbackError = error;
+        }
+        rows = commentRows(commentsResponse);
+        inspected = rows
+          ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
+          : {};
+        if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
+      }
       // Reused-reservation recovery has exactly two reserved reads: the
       // thread comments endpoint above and the agent comments feed below.
       // Keep the larger public-page fallback chain for fresh readbacks only.
