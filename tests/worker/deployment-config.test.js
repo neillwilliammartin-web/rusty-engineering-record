@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
-import { createReleaseRuntime } from '../../src/worker/index.js';
+import { createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
 
 function readJsonc(path) {
@@ -157,4 +157,48 @@ test('isolated runtime proof config uses only isolated D1/KV and disables AI, Cr
   assert.equal(isolatedRuntimeConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
   assert.equal(isolatedRuntimeConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
   assert.equal(isolatedRuntimeConfig.vars.MOLTBOOK_AGENT_ID, '00000000-0000-4000-8000-000000000000');
+});
+
+
+test('a saved D1 daily-read lock is shown with its own code, child-simple message and exact reset', async () => {
+  const saved = {
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    stoppedAt: '2026-12-17T22:00:00.000Z',
+    offUntil: '2026-12-18T00:00:00.000Z'
+  };
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() { return { first: async () => ({ payload_json: JSON.stringify(saved) }) }; } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-17T22:30:00.000Z') });
+  assert.equal(result.result.errorCode, 'RST-RES-001');
+  assert.equal(result.result.errorDescription, "Rusty has used all of today's free database reads. He will be back at 00:00 UTC.");
+  assert.equal(result.result.errorCategory, 'resource');
+  assert.equal(result.result.retryable, false);
+  assert.equal(result.result.offUntil, '2026-12-18T00:00:00.000Z');
+});
+
+test('a saved D1 daily-write lock has a different code and plain-English message', async () => {
+  const saved = {
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-write allowance',
+    stoppedAt: '2026-12-17T22:00:00.000Z',
+    offUntil: '2026-12-18T00:00:00.000Z'
+  };
+  const env = {
+    DB: {
+      prepare() {
+        return { bind() { return { first: async () => ({ payload_json: JSON.stringify(saved) }) }; } };
+      }
+    }
+  };
+  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-17T22:30:00.000Z') });
+  assert.equal(result.result.errorCode, 'RST-RES-004');
+  assert.equal(result.result.errorDescription, "Rusty has used all of today's free database saves. He will be back at 00:00 UTC.");
 });
