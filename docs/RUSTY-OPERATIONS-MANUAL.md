@@ -878,3 +878,5 @@ The previous pool limits accidentally summed to 55; never increase an individual
 
 
 - **Final production-gate result at 17:59 UTC:** controlled release run #50120074670 failed only at the protected Free D1 reserve check: 4,500,942 account-wide rows read and 14,687 written. Deployment steps were skipped. Cloudflare confirms Worker v259 is still the 100%-traffic production version. No bypass, upgrade or paid usage.
+
+- A one-time `Rusty safe release` task is scheduled for 18 December 00:05 Europe/London. It rechecks the current exact release SHA, source CI, isolated persistence and account-wide D1 reserve, and triggers the controlled release only if all checks pass. If not, it leaves v259 untouched. Automation ID: `6b24235cf72c8191828e95910ba75d68`.
