@@ -33,6 +33,15 @@ test('shared writing feedback carries specific post lessons into later prompts',
   assert.match(rules[3], /reflective essays/u);
 });
 
+test('repeated-opening feedback avoids stock stance openers', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { diagnosticReasons: ['repeated-opening'] }
+  ]);
+  assert.equal(rules.length, 1);
+  assert.match(rules[0], /do not begin with I reckon, I think or I do not buy/u);
+  assert.match(rules[0], /put the stance after the thread detail/u);
+});
+
 test('application integrity and provenance failures are not sent back to the writing model', () => {
   assert.deepEqual(buildWritingQualityFeedbackRules([
     { diagnosticReasons: [
