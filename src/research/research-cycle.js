@@ -1306,7 +1306,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .map(record => profileFeeds.find(feed => feed.id === record.subjectId))
         .filter(Boolean);
       const orderedProfileFeeds = [...deferredFeeds, ...rotatedProfileFeeds.filter(feed => !deferredFeedIds.has(feed.id))];
-      for (const feed of orderedProfileFeeds.slice(0, 30)) {
+      // One feed per natural profile wake leaves room for optional agent/follow work
+      // after priority discussion reads, while deferred feeds stay first in the queue.
+      for (const feed of orderedProfileFeeds.slice(0, 1)) {
         const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
           feedBudgetExhausted = true;
