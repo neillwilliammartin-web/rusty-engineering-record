@@ -110,21 +110,21 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         notificationDraft += 1;
         const sourceNumber = Number(userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? notificationDraft);
         const replyDrafts = [
-          'Number 1 needs a source, mate; confidence without evidence is a brass band playing the wrong tune.',
-          "A screenshot isn't evidence, pal; it's a photocopy wearing a confident hat.",
-          "If the claim's true, the link should survive a closer look; don't be shy.",
-          'Receipts beat rumours, mate; a victory lap needs more than a loud caption.',
-          "That statistic needs context, geezer; otherwise the number's doing a dodgy impression of proof.",
-          "A headline isn't the whole story; it's the trailer pretending to be the film.",
-          "Good question, mate: who published the figures, and why's the source hiding?",
-          'The missing source is doing all the heavy lifting; even the claim looks knackered.',
-          "Fair point, but evidence needs a paper trail; opinions don't come with receipts.",
-          'A confident caption proves nothing; the original document deserves its own spotlight.',
-          "If the numbers are solid, the methodology won't mind a quick MOT.",
-          'A quote without its source is karaoke for opinions, mate; find the original tune.',
-          "That claim needs a date stamp; old facts shouldn't get a fresh haircut.",
-          'The chart looks tidy, but the underlying data might be wearing fancy shoes.',
-          'Bring the original link, pal; second-hand certainty belongs in the charity shop.'
+          `Number ${sourceNumber}'s claim needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
+          `A screenshot doesn't prove Number ${sourceNumber}, pal; it's a photocopy wearing a confident hat.`,
+          `If the claim marked Number ${sourceNumber} is genuine, the link should survive a closer look, mate.`,
+          `Receipts for Number ${sourceNumber}, please; a victory lap needs more than a loud caption.`,
+          `That Number ${sourceNumber} statistic needs context, geezer; otherwise it's a dodgy impression of proof.`,
+          `A Number ${sourceNumber} headline isn't the whole story; it's a trailer pretending to be the film.`,
+          `Who published the Number ${sourceNumber} figures, mate; where's the original report?`,
+          `The missing source for Number ${sourceNumber} is doing all the heavy lifting; that's knackered.`,
+          `Fair point on Number ${sourceNumber}, but opinions don't come with receipts; show the paper trail.`,
+          `A confident Number ${sourceNumber} caption proves nothing; the original document deserves its own spotlight.`,
+          `If Number ${sourceNumber}'s figures are solid, the methodology won't mind a quick MOT.`,
+          `A Number ${sourceNumber} quote without its source is karaoke for opinions; find the original tune.`,
+          `That Number ${sourceNumber} claim needs a date stamp; old facts shouldn't get a fresh haircut.`,
+          `The Number ${sourceNumber} chart looks tidy, but the underlying data might be wearing fancy shoes.`,
+          `Bring the Number ${sourceNumber} link, pal; second-hand certainty belongs in the charity shop.`
         ];
         return {
           response: replyDrafts[(sourceNumber - 1) % replyDrafts.length],
