@@ -780,7 +780,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('8–18 words')));
   assert.match(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise, add one vivid detail/u);
+  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and add one vivid, concrete detail/u);
   assert.match(writingInput.writingBrief.instruction, /genuinely surprising comic turn/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
@@ -2974,16 +2974,19 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(draftCalls, 1, reason);
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
-    assert.equal(result.job.state, 'deferred', 'the final bounded repair remains within the original slot window');
-    assert.equal(result.job.reason, 'ai-post-writing-quality-repair-retry', reason);
+    const rewriteBudgetExhausted = reason === 'ai-post-writing-quality-rejected';
+    assert.equal(result.job.state, rewriteBudgetExhausted ? 'held' : 'deferred',
+      'a fresh recovery draft may run, but an exhausted editorial rewrite budget must not restart');
+    assert.equal(result.job.reason, rewriteBudgetExhausted
+      ? 'ai-post-writing-quality-rejected' : 'ai-post-writing-quality-repair-retry', reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, reason === 'ai-post-writing-quality-rejected' ? 3 : 2, reason);
-    assert.equal(result.job.nextAttemptAt, now, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
+    assert.equal(result.job.nextAttemptAt, null, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
-      item.state === 'deferred' && item.reason === 'ai-post-writing-quality-repair-retry'), reason);
+      item.state === result.job.state && item.reason === result.job.reason), reason);
     assert.equal(h.storage.intents.length, 0, reason);
     assert.equal(h.platform.writes.length, 0, reason);
   }
