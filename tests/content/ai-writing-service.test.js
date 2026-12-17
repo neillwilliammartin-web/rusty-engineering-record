@@ -1091,13 +1091,13 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
-      : /Obey recentStyleGuard.*inspiration IDs/i);
+      : /Respect recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
@@ -1111,7 +1111,9 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
-    assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
+    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
+      ? /Respect recentStyleGuard for style patterns only/i
+      : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
@@ -1197,9 +1199,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
+    maxInputChars: 2_500,
     writingBrief: {
-      instruction: 'Add one useful point.',
+      instruction: 'Keep the answer specific to the exact thread. ' + 'Use the concrete point, avoid generic agreement, keep the reply lively and useful. '.repeat(4) + 'INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
@@ -1213,6 +1215,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
+  assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the full source-specific instruction must survive the 2,500-character compact lane');
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
@@ -2202,7 +2205,7 @@ for (const historical of [
     assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons and obey recentStyleGuard’s blocked terms/u);
+    assert.match(repairPrompt, /Apply failed-category lessons and respect recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
