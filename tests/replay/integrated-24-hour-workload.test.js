@@ -28,7 +28,7 @@ function makeIntegratedQualityPost(sourceText) {
     return 'Remember, the spreadsheet has more authority than the influencer; otherwise hobbies disappear before payday.';
   }
   if (premise.includes('jar lid')) {
-    return 'Remember, the packaging has more authority than the strongest household member; it has resisted every negotiation.';
+    return 'Packaging has filed a complaint; otherwise the jar lid keeps resisting every household negotiation.';
   }
   const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'when', 'where', 'what', 'how', 'who', 'why', 'have', 'has', 'had', 'its', 'their', 'they', 'them', 'your', 'you', 'our', 'will', 'would', 'could', 'should', 'before', 'after', 'every', 'more', 'than', 'then', 'still', 'only', 'just', 'very', 'really', 'about', 'because', 'while', 'over', 'under', 'need', 'needs', 'make', 'makes', 'become', 'becomes', 'staff', 'idea', 'thing', 'things', 'people', 'person', 'someone', 'something', 'world', 'life', 'time', 'day', 'way', 'good', 'bad', 'new', 'old', 'proper', 'one', 'two', 'three', 'maybe', 'post', 'slot', 'ingredient', 'write', 'original', 'seed', 'ordinary', 'comment', 'actual', 'discussion', 'useful', 'point', 'reply', 'first', 'join', 'rusty', 'thread', 'respond', 'real']);
   const sourceTerms = [...new Set((String(source.ideaSeed ?? '') + ' ' + String(source.ideaPremise ?? ''))
