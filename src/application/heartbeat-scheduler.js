@@ -303,6 +303,11 @@ export async function runScheduledHeartbeatStep({
     });
   } catch (error) {
     const errorName = String(error?.name ?? 'Error').slice(0, 80);
+    const rawErrorReason = String(error?.message ?? '');
+    const safeErrorReason = [
+      'Profile check failed',
+      'Moltbook public profile could not be checked'
+    ].includes(rawErrorReason) ? rawErrorReason : 'worker-step-failed';
     if (isD1DailyRowReadLimitError(error)) {
       // Use the state already loaded before the failed work step. Do not issue
       // another D1 read after the platform has confirmed daily exhaustion.
@@ -371,7 +376,8 @@ export async function runScheduledHeartbeatStep({
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, operationMode: heartbeat.mode,
             reason: safeReason,
-            ...classified
+            ...classified,
+            reason: safeErrorReason
           }
         });
       } catch (recordError) {
