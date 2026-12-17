@@ -1216,8 +1216,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
+  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 2 : 1;
   const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
-    !Number.isFinite(agentDiscoveryBudget.remaining) || agentDiscoveryBudget.remaining >= 5;
+    !Number.isFinite(agentDiscoveryBudget.remaining) ||
+    agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
   if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
     summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
   } else if (agentDiscoveryDue) {
