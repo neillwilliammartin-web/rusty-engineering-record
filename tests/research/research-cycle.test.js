@@ -212,6 +212,140 @@ test('Profile B discovery uses its own budget even when optional research is exh
   assert.equal(result.warnings.some(warning => warning.includes('discussion-discovery-deferred')), false);
 });
 
+test('48 natural A/B research wakes stay within the five-request optional budget and make daily progress', async t => {
+  const { repository } = await temporaryRepository(t);
+  const startMs = Date.parse('2026-12-17T00:15:00.000Z');
+  const feedIds = new Set();
+  let discoveryRequests = 0;
+  let freshThreadReads = 0;
+  let joinedThreadReads = 0;
+  let agentScans = 0;
+  let feedReads = 0;
+  for (let slot = 0; slot < 48; slot += 1) {
+    const workProfile = slot % 2 === 0 ? 'a' : 'b';
+    const now = new Date(startMs + slot * 30 * 60_000).toISOString();
+    let optionalRemaining = 5;
+    let discoveryRemaining = 7;
+    if (slot === 1) {
+      await repository.saveResearchRecord({
+        id: 'conversation:daily-capacity',
+        kind: 'joined-conversation',
+        lane: 'moltbook',
+        subjectId: 'daily-old-thread',
+        threadId: 'daily-old-thread',
+        joinedAt: '2026-12-17T00:00:00.000Z',
+        createdAt: '2026-12-17T00:00:00.000Z',
+        lastCheckedAt: '2026-12-17T00:00:00.000Z',
+        lastCommentCount: 0,
+        status: 'active',
+        nextCheckAt: '2026-12-17T00:00:00.000Z'
+      });
+    }
+    const feeds = [
+      { id: 'self-feed-a', name: 'Self A', url: 'https://example.com/self-a.xml', lane: 'rusty_self' },
+      { id: 'self-feed-b', name: 'Self B', url: 'https://example.com/self-b.xml', lane: 'rusty_self' },
+      { id: 'owner-feed-a', name: 'Owner A', url: 'https://example.com/owner-a.xml', lane: 'owner_factory' },
+      { id: 'owner-feed-b', name: 'Owner B', url: 'https://example.com/owner-b.xml', lane: 'owner_factory' }
+    ];
+    const sources = {
+      getBudgetSnapshot: () => ({
+        name: 'research-optional',
+        limit: 5,
+        used: 5 - optionalRemaining,
+        remaining: optionalRemaining
+      }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery',
+        limit: 7,
+        used: 7 - discoveryRemaining,
+        remaining: discoveryRemaining
+      }),
+      async listDiscussions() {
+        discoveryRequests += 7;
+        discoveryRemaining -= 7;
+        return [{
+          id: 'daily-fresh-thread-' + slot,
+          title: 'A practical AI agent question',
+          summary: 'A detailed discussion about agent memory, useful research and keeping conversations moving.',
+          tags: ['AI'],
+          activityScore: 9,
+          createdAt: now,
+          commentCount: 1,
+          authorId: 'human-author',
+          authorName: 'HumanAuthor',
+          url: 'https://www.moltbook.com/post/daily-fresh-thread-' + slot
+        }];
+      },
+      async getDiscussionThread(id) {
+        optionalRemaining -= 2;
+        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
+        if (id === 'daily-old-thread') joinedThreadReads += 1;
+        else freshThreadReads += 1;
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A practical AI agent question',
+            content: 'How should an agent retain useful memory without losing the thread?',
+            author_id: 'human-author',
+            author_name: 'HumanAuthor'
+          },
+          comments: []
+        };
+      },
+      async listAgents() {
+        optionalRemaining -= 1;
+        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
+        agentScans += 1;
+        return [];
+      },
+      async getFollowingOverview() {
+        optionalRemaining -= 1;
+        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
+        return { observedAgentNames: [] };
+      },
+      async getAgentProfile() {
+        optionalRemaining -= 1;
+        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
+        return { agent: { is_claimed: true, is_active: true } };
+      },
+      async readFeed({ id }) {
+        optionalRemaining -= 1;
+        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
+        feedReads += 1;
+        feedIds.add(id);
+        return [];
+      }
+    };
+    const result = await runAutonomousResearchCycle({
+      now,
+      workProfile,
+      settings: {
+        interests: ['AI'],
+        maxInitialDraftAttemptsPerCycle: 1,
+        maxInitialCommentsPerCycle: 1,
+        agentScanIntervalMs: 2 * 60 * 60_000,
+        feeds
+      },
+      writing: {
+        async draftComment() { return { accepted: false, reason: 'no-worthy-contribution' }; }
+      },
+      sources,
+      repository
+    });
+    assert.ok(optionalRemaining >= 0, workProfile + ' optional pool must not overrun at ' + now);
+    assert.equal(discoveryRemaining, 0, 'each profile wake uses its independent seven-request discovery lane');
+    assert.equal(result.initialThreadsChecked, 1, 'each wake checks one fresh discussion before optional work');
+    if (workProfile === 'b') assert.equal(result.conversationsChecked, 1, 'Profile B also checks one joined discussion');
+  }
+  assert.equal(discoveryRequests, 48 * 7);
+  assert.equal(freshThreadReads, 48);
+  assert.equal(joinedThreadReads, 24);
+  assert.ok(agentScans >= 10 && agentScans <= 12, 'rotating agent discovery progresses through the day');
+  assert.ok(feedReads >= 48, 'RSS scans keep progressing within the daily envelope');
+  assert.equal(feedIds.size, 4, 'the rotating feed cursor gives every configured feed a turn');
+});
+
 test('unverified public outcomes cannot teach the learning system', async t => {
   const { repository } = await temporaryRepository(t);
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });
