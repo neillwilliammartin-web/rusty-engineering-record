@@ -122,6 +122,38 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   assert.equal(result.conversationsChecked, 1);
 });
 
+test('Profile A discussion and RSS reads take priority over optional agent discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  let remaining = 5;
+  let discussionScans = 0;
+  let agentScans = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z',
+    workProfile: 'a',
+    settings: { interests: [] },
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-optional', limit: 5, used: 5 - remaining, remaining
+      }),
+      async listDiscussions() {
+        discussionScans += 1;
+        remaining = 2;
+        return [];
+      },
+      async listAgents() {
+        agentScans += 1;
+        return [];
+      }
+    },
+    repository
+  });
+
+  assert.equal(discussionScans, 1);
+  assert.equal(agentScans, 0, 'agent/follow reads must defer rather than consume the remaining discussion/RSS reserve');
+  assert.ok(result.warnings.includes('agent-discovery-deferred-to-preserve-discussion-and-rss-reads'));
+  assert.equal(await repository.getSchedule('agents'), '2026-12-17T01:30:00.000Z');
+});
+
 test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
   const { repository } = await temporaryRepository(t);
   let discussionReads = 0;
