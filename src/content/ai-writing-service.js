@@ -411,7 +411,7 @@ function fitCompactWritingBrief(value, maxChars, {
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
     ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
-    ...(source.kind === 'post' ? {
+    ...(source.kind === 'post' && !compactScheduledPostPrompt ? {
       subject: briefText(source.subject, 72),
       context: briefText(source.context, 80),
       sourceText: briefText(source.sourceText, 100)
@@ -440,10 +440,11 @@ function fitCompactWritingBrief(value, maxChars, {
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
     })) : [],
-    research: Array.isArray(researchSource) ? researchSource.slice(0, 1).map(item => ({
-      title: briefText(item?.title, 64),
-      summary: briefText(item?.summary, 48)
-    })).filter(item => item.title || item.summary) : [],
+    research: Array.isArray(researchSource) ? researchSource.slice(0,
+      compactDiscussionPrompt || compactScheduledPostPrompt ? 2 : 1).map(item => ({
+        title: briefText(item?.title, 64),
+        summary: briefText(item?.summary, 48)
+      })).filter(item => item.title || item.summary) : [],
     cockneyVocabulary: Array.isArray(source.cockneyVocabulary) ? source.cockneyVocabulary.slice(0, 1).map(item => ({
       phrase: briefText(item?.phrase, 14),
       meaning: briefText(item?.meaning, 18)
@@ -482,7 +483,9 @@ function fitCompactWritingBrief(value, maxChars, {
       !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
-    const historyLimit = maxChars <= 300 ? 1 : maxChars <= 700 ? 2 : maxChars <= 900 ? 3 : 4;
+    const historyLimit = compactDiscussionPrompt
+      ? (maxChars <= 300 ? 1 : maxChars <= 700 ? 2 : maxChars <= 900 ? 3 : 4)
+      : (maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4);
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
       text: briefText(item.text, maxChars <= 400 ? 32 : 52),
       category: briefText(item.category, maxChars <= 300 ? 20 : 24),
@@ -1412,7 +1415,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               })).filter(item => item.phrase || item.meaning) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 96)
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
                 .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 text: briefText(item?.text, 55),
