@@ -81,7 +81,10 @@ test('two older thread reservations are read back in their reserved lane without
   const recoveryJobs = [];
   for (const id of ['older-reply-a', 'older-reply-b']) {
     const base = makeJob('thread-participation', id, 2);
-    const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+    // The uncertain reservation was created yesterday; recovery must use its
+    // saved reservation key rather than manufacturing a new day's reservation.
+    const reservationAt = '2026-12-06T23:45:00.000Z';
+    const reservationKey = `${base.idempotencyKey}:community:2026-12-06:first-attempt`;
     const recovery = createJob({
       ...base,
       state: 'queued',
@@ -91,9 +94,9 @@ test('two older thread reservations are read back in their reserved lane without
     });
     await saveOriginalIntent(ports.storage, recovery);
     await repository.reserveCommunityAction({
-      idempotencyKey: reservationKey, actionType: 'thread-participation', now
+      idempotencyKey: reservationKey, actionType: 'thread-participation', now: reservationAt
     });
-    await repository.markCommunityActionUncertain(reservationKey, now);
+    await repository.markCommunityActionUncertain(reservationKey, reservationAt);
     ports.storage.outcomes.push({
       actionId: id,
       idempotencyKey: recovery.idempotencyKey,
