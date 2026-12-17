@@ -920,7 +920,7 @@ test('comment readback uses the unauthenticated public agent-comments list when 
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
   assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
 
@@ -952,7 +952,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
       }
     }),
     recoveryReadClient: readClient({
-      async getPublicAgentComments(name, options) {
+      async getAgentComments(name, options) {
         recoveryReads += 1;
         assert.equal(name, 'Rusty');
         assert.equal(options.limit, 100);
@@ -976,11 +976,11 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses one public profile-comments read and absence remains uncertain', async () => {
+test('reused-reservation recovery uses one canonical profile-comments read and absence remains uncertain', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
-    async getPublicAgentComments(name, options) {
-      calls.push('public-profile-comments');
+    async getAgentComments(name, options) {
+      calls.push('agent-profile-comments');
       assert.equal(name, 'Rusty');
       assert.equal(options.limit, 100);
       return { comments: [] };
@@ -1023,7 +1023,7 @@ test('reused-reservation recovery uses one public profile-comments read and abse
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.deepEqual(calls, ['public-profile-comments'],
+  assert.deepEqual(calls, ['agent-profile-comments'],
     'one profile-list read is used per held action and a missing row never authorises a resend');
 });
 
