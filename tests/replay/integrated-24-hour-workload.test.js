@@ -61,7 +61,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     comment_id: `notice-comment-${index + 1}`,
     created_at: clock.now()
   }));
-  let lastApprovedPostSource = null;
+  let lastApprovedPostPrompt = null;
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
@@ -78,18 +78,17 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userMessage = input?.messages?.find(message => message?.role === 'user');
       try {
         const parsed = JSON.parse(userMessage?.content ?? '{}');
-        const source = parsed?.sourceText;
-        if (source && typeof source === 'object' &&
-            typeof source.ideaPremise === 'string' && typeof source.ideaSeed === 'string') {
-          lastApprovedPostSource = source;
+        if (typeof parsed?.sourceText === 'string' &&
+            typeof parsed?.ideaPremise === 'string' && typeof parsed?.ideaSeed === 'string') {
+          lastApprovedPostPrompt = parsed;
         }
       } catch { /* A repair prompt can carry the approved source in prior context. */ }
       try {
         return { response: makePremiseAlignedPost(input, postDraft), usage: { neurons: 12 } };
       } catch (error) {
-        if (!lastApprovedPostSource) throw error;
+        if (!lastApprovedPostPrompt) throw error;
         const repairInput = {
-          messages: [{ role: 'user', content: JSON.stringify({ sourceText: lastApprovedPostSource }) }]
+          messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
         };
         return { response: makePremiseAlignedPost(repairInput, postDraft), usage: { neurons: 12 } };
       }
