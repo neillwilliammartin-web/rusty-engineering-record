@@ -2344,9 +2344,11 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   const platform = createFakePlatform();
   let submitCalls = 0;
   let readbackCalls = 0;
+  let readbackRecoveryUsed = false;
   const communityActions = {
-    async readback() {
+    async readback(_intent, _submission, options = {}) {
       readbackCalls += 1;
+      readbackRecoveryUsed = options.recovery === true;
       return { available: false, authoritative: false, visible: false };
     },
     async submit() {
@@ -2411,6 +2413,7 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
+  assert.equal(readbackRecoveryUsed, true, 'uncertain reused replies must use the reserved recovery readback client');
   assert.equal(submitCalls, 0);
   assert.equal(platform.writes.length, 0);
   assert.ok(actionEvent);
