@@ -1770,8 +1770,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape\. Obey recentStyleGuard/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
