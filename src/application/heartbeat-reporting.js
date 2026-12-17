@@ -200,19 +200,31 @@ function buildScheduledWakeSummaries(events) {
 }
 
 const ERROR_CODE_CATALOGUE = Object.freeze({
-  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to read the notification inbox.', errorCategory: 'network' },
-  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'The AI service rejected Rusty\'s draft request.', errorCategory: 'provider' },
-  'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
-  'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: 'Rusty’s writing process failed outside the confirmed AI inference request.', errorCategory: 'writing-pipeline' },
-  'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: 'The AI service was unavailable when Rusty tried to prepare a draft.', errorCategory: 'provider' },
-  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether a public post or comment appeared.', errorCategory: 'public-readback' },
-  'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: 'Rusty could not load Moltbook’s home page to confirm the notification list.', errorCategory: 'network' },
-  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: 'Moltbook’s home page did not confirm Rusty’s account or notification list.', errorCategory: 'network' },
-  'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The public profile name did not match the Rusty account configured for this worker.', errorCategory: 'configuration' },
-  'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile identity did not match the expected Rusty account.', errorCategory: 'configuration' },
-  'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile identity details did not match the expected Rusty account.', errorCategory: 'configuration' },
-  'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: 'Rusty’s public profile did not show the expected posts section.', errorCategory: 'public-readback' },
-  'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a state that was not allowed.', errorCategory: 'runtime' }
+  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
+  'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
+  'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
+  'ECONNRESET': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
+  'EAI_AGAIN': { errorCode: 'RST-NET-003', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
+  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: "Rusty's writing helper could not make the draft.", errorCategory: 'provider' },
+  'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
+  'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
+  'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: "Rusty's writing helper was not available.", errorCategory: 'provider' },
+  'invalid-ai-response': { errorCode: 'RST-AI-003', errorDescription: "Rusty's writing helper sent back an answer he could not use.", errorCategory: 'provider' },
+  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not check whether his post or comment appeared.', errorCategory: 'public-readback' },
+  'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: "Rusty could not open Moltbook's home page.", errorCategory: 'network' },
+  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
+  'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The profile name did not match the Rusty account.', errorCategory: 'configuration' },
+  'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile did not belong to the expected Rusty account.', errorCategory: 'configuration' },
+  'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
+  'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
+  'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
+  'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
+  'heartbeat-event-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
+  'heartbeat-report-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
+  'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
+  'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource' },
+  'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: 'Moltbook said Rusty’s verification answer was wrong.', errorCategory: 'verification' },
+  'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
 function isGenuineErrorEvent(type, details) {
@@ -229,6 +241,15 @@ function isGenuineErrorEvent(type, details) {
   return type === 'worker-step-finished' && ['ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error'].includes(details.reason);
 }
 
+function nextStepForErrorCategory(category) {
+  if (category === 'resource') return 'Rusty will wait until the daily allowance resets.';
+  if (category === 'storage') return 'Rusty will stop this step until his saved work can be read or saved.';
+  if (category === 'network' || category === 'public-readback') return 'Rusty will try again at his next safe heartbeat.';
+  if (category === 'provider' || category === 'writing-pipeline') return 'Rusty will try again when his writing helper is working.';
+  if (category === 'verification') return 'Rusty will keep the action safely held until verification can be checked.';
+  return 'The cause needs checking before Rusty tries this work again.';
+}
+
 function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
@@ -242,12 +263,14 @@ function classifyErrorDetails(type, details) {
       : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
-        ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not read the Moltbook notification inbox.', errorCategory: 'network' }
+        ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not open the Moltbook notification inbox.', errorCategory: 'network' }
         : type === 'profile-check-unavailable'
-          ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not verify the public profile.', errorCategory: 'public-readback' }
+          ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback' }
           : type === 'worker-step-failed'
-            ? { errorCode: 'RST-RUN-003', errorDescription: 'A Rusty background task failed before it could finish.', errorCategory: 'runtime' }
-            : null);
+            ? { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped before it could finish.", errorCategory: 'runtime' }
+            : ['research-profile-failed', 'research-profile-execution-failed'].includes(type)
+              ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
+              : null);
   return {
     ...details,
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
@@ -255,8 +278,12 @@ function classifyErrorDetails(type, details) {
     errorDescription: cleanLine(details.errorDescription) ?? known?.errorDescription ??
       'A failure occurred, but the available evidence does not identify its exact cause.',
     errorCategory: details.errorCategory ?? known?.errorCategory ?? 'unknown',
-    severity: details.severity ?? (known?.errorCategory === 'platform-access' ? 'warning' : 'error'),
-    retryable: details.retryable === true
+    severity: details.severity ?? (known?.errorCategory === 'platform-access' || known?.errorCategory === 'resource' ? 'warning' : 'error'),
+    retryable: details.retryable === true,
+    affectedTask: cleanLine(details.affectedTask ?? details.task ?? details.jobKind ?? details.actionKind) ?? type,
+    nextStep: cleanLine(details.nextStep) ?? nextStepForErrorCategory(known?.errorCategory ?? details.errorCategory ?? 'unknown'),
+    resolutionStatus: ['open', 'recovering', 'resolved', 'unresolved'].includes(details.resolutionStatus)
+      ? details.resolutionStatus : 'open'
   };
 }
 
@@ -507,6 +534,9 @@ export function buildHeartbeatReport({
         errorCategory: event.details?.errorCategory ?? 'unknown',
         severity: event.details?.severity ?? 'error',
         retryable: event.details?.retryable === true,
+        affectedTask: event.details?.affectedTask ?? event.details?.task ?? event.details?.jobKind ?? event.details?.actionKind ?? event.type,
+        nextStep: event.details?.nextStep ?? nextStepForErrorCategory(event.details?.errorCategory ?? 'unknown'),
+        resolutionStatus: event.details?.resolutionStatus ?? 'open',
         ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {})
       })),
     resourceUsage: resourceSnapshot,
@@ -567,7 +597,7 @@ export function formatHeartbeatReport(report) {
   lines.push('', 'GENUINE ERRORS');
   const errorDetails = Array.isArray(report.errorDetails) ? report.errorDetails : [];
   lines.push(...(errorDetails.length
-    ? errorDetails.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]`)
+    ? errorDetails.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]. Affects: ${item.affectedTask ?? 'unknown task'}. Next: ${item.nextStep ?? 'the cause needs checking'}`)
     : ['- No genuine errors recorded.']));
   lines.push('', 'NOTES AND ITEMS NEEDING ATTENTION');
   const problems = Array.isArray(report.problems) ? report.problems : [];
