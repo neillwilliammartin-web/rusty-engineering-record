@@ -1441,7 +1441,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 20 : 24),
         avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
         avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 48 : 64)
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 48 : 64),
+        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 32 : 40),
+        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 32 : 40)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
