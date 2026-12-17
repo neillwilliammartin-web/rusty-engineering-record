@@ -1974,7 +1974,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.equal(brief.rules.length, 5, 'all checker-critical discussion rules must survive final compaction');
-  assert.match(brief.instruction, /exact thread.*one useful point/i);
+  assert.match(brief.instruction, /one precise detail from the current thread/i);
   assert.match(brief.rules.join(' '), /current thread sourceText.*ignore unrelated drafts, RSS, research, examples and inspiration/i);
   assert.match(brief.rules.join(' '), /one precise thread detail, a clear stance and a useful consequence/i);
   assert.match(brief.rules.join(' '), /one complete 8–18-word sentence.*terminal punctuation/i);
