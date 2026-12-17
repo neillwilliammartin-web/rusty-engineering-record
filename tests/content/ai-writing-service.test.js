@@ -1774,7 +1774,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Use one exact thread detail and a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
@@ -2380,7 +2380,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /all five editorial qualities/i);
+      assert.match(promptText, /first-person stance/i);
       assert.match(promptText, /One 8–18-word sentence, max 25/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
