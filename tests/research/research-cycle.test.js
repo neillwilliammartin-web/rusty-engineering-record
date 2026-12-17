@@ -1578,6 +1578,102 @@ test('a thread reaching three follow-ups is closed without another read or reply
 });
 
 
+test('a previously deferred RSS feed is retried before the hourly rotation after a Worker restart', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'research-cycle-diagnostics:a:2026-12-17T00:16:21.748Z',
+    kind: 'research-cycle-diagnostics',
+    lane: 'rusty_self',
+    subjectId: 'a',
+    title: 'Research cycle diagnostics (A)',
+    status: 'completed-with-warnings',
+    createdAt: '2026-12-17T00:16:21.748Z',
+    evidence: {
+      workProfile: 'a',
+      feedScans: [{
+        feedId: 'arxiv-cs-ai',
+        lane: 'rusty_self',
+        itemCount: 0,
+        status: 'deferred',
+        errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED'
+      }]
+    }
+  });
+  await repository.saveResearchRecord({
+    id: 'feed-scan:huggingface-blog:2026-12-17',
+    kind: 'feed-scan-result',
+    lane: 'rusty_self',
+    subjectId: 'huggingface-blog',
+    status: 'checked',
+    createdAt: '2026-12-17T00:30:00.000Z',
+    checkedAt: '2026-12-17T00:30:00.000Z'
+  });
+
+  let remaining = 5;
+  const feedReads = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z',
+    workProfile: 'a',
+    settings: {
+      interests: ['AI'],
+      feeds: [
+        { id: 'arxiv-cs-ai', name: 'arXiv CS AI', lane: 'rusty_self', url: 'https://example.org/arxiv.xml' },
+        { id: 'huggingface-blog', name: 'Hugging Face Blog', lane: 'rusty_self', url: 'https://example.org/hf.xml' }
+      ]
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ limit: 5, used: 5 - remaining, remaining }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
+      async listDiscussions() { return []; },
+      async listAgents() { remaining -= 1; return []; },
+      async getFollowingOverview() { remaining -= 1; return { complete: true, observedAgentNames: [] }; },
+      async readFeed({ id }) {
+        feedReads.push(id);
+        remaining -= 1;
+        return [];
+      }
+    },
+    repository
+  });
+
+  assert.equal(feedReads[0], 'arxiv-cs-ai',
+    'the deferred arXiv feed must outrank the hourly rotation, which would otherwise start at Hugging Face');
+  assert.ok(result.feedScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked' && scan.retriedDeferred === true));
+  const deferrals = await repository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 20 });
+  assert.equal(deferrals.find(record => record.subjectId === 'arxiv-cs-ai')?.status, 'cleared');
+  assert.ok(await repository.getSchedule('feed-deferral-migration:a'));
+});
+
+test('RSS budget exhaustion is preflighted and saved as a durable retry without sending a doomed read', async t => {
+  const { repository } = await temporaryRepository(t);
+  let readFeedCalls = 0;
+  const now = '2026-12-17T02:15:00.000Z';
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'a',
+    settings: {
+      interests: ['AI'],
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', lane: 'rusty_self', url: 'https://example.org/arxiv.xml' }]
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ limit: 5, used: 5, remaining: 0 }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
+      async listDiscussions() { return []; },
+      async readFeed() { readFeedCalls += 1; return []; }
+    },
+    repository
+  });
+
+  assert.equal(readFeedCalls, 0, 'no feed request may be started after the optional pool is exhausted');
+  assert.ok(result.warnings.includes('feed-arxiv-cs-ai:deferred-worker-subrequest-budget'));
+  const deferrals = await repository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 20 });
+  const deferred = deferrals.find(record => record.subjectId === 'arxiv-cs-ai');
+  assert.equal(deferred?.status, 'deferred');
+  assert.equal(deferred?.reason, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+  assert.equal(deferred?.nextAttemptAt, '2026-12-17T02:30:00.000Z');
+  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-17T02:30:00.000Z');
+});
+
 test('RSS scans save a visible health result and queue owner-factory research separately', async t => {
   const { repository } = await temporaryRepository(t);
   const result = await runAutonomousResearchCycle({
