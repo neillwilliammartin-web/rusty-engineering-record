@@ -622,3 +622,13 @@ The workflow does not deploy directly from an untested push. It waits for source
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+### Genuine 10:15 heartbeat observation — 17 December 2026, 10:17 UTC
+
+- Natural heartbeat `rusty-online-20261217101500000` ran from 10:15:49 to 10:17:13 UTC and closed with status `completed-with-holds`, outcome `FAIL`. Two worker steps completed; profile check and Research Profile A completed; 12 notifications were seen across two inbox checks; two notification pages were read; 118 notification comments were checked; zero public actions were attempted; zero runtime errors were recorded.
+- The report records two safe holds for older scheduled-post jobs (`scheduled-post:2026-12-16:everyday-verdict` and `scheduled-post:2026-12-16:mischief-humour`) because writing-quality checks rejected their drafts. It also records one rejected initial discussion-comment draft, not published. These holds explain the FAIL; this was not resource exhaustion or a runtime crash.
+- The missed 09:00 UTC post `scheduled-post:2026-12-17:participation` is now queued with reason `scheduled-post-quality-recovery-ready`. Exactly one bounded recovery attempt has been recorded and `postSlotRecoveryPending=true`; it is still waiting for a subsequent genuine worker step. No action intent/outcome exists for this 17 December post, so no public submission is evidenced and duplicate protection remains intact. Do not manually invoke the worker or replay the heartbeat.
+- Notification pagination remains incomplete. The saved comment-page cursors remain `retry=true`; the scan cursor is still saved. The report shows 50 unread notifications and 9 pending notification items. Do not advance the cursor until the saved page is completed.
+- AI resource accounting in the report remains available (920.36 of 10,000 AI-neuron allowance committed; 8,749.64 remaining, with the protected reserve excluded from the working limit). No resource lock was active.
+- The previous 09:45 report has now closed as `completed-with-holds`; the 10:15 report is the first of these two with an explicit `FAIL` outcome. No heartbeat/challenge replay or synthetic test was used; no Barry Onions files or services were touched.
