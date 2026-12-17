@@ -15,10 +15,20 @@ function validInterval(value) {
 }
 
 export const D1_DAILY_ROW_READ_RESOURCE = 'Cloudflare D1 daily row-read allowance';
+export const D1_DAILY_ROW_WRITE_RESOURCE = 'Cloudflare D1 daily row-write allowance';
 
 export function isAccountWideD1ReadLock(resource) {
   return typeof resource === 'string' &&
     resource.trim() === D1_DAILY_ROW_READ_RESOURCE;
+}
+
+export function isAccountWideD1WriteLock(resource) {
+  return typeof resource === 'string' &&
+    resource.trim() === D1_DAILY_ROW_WRITE_RESOURCE;
+}
+
+export function isAccountWideD1ResourceLock(resource) {
+  return isAccountWideD1ReadLock(resource) || isAccountWideD1WriteLock(resource);
 }
 
 function nextUtcMidnight(at) {
@@ -72,7 +82,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   // mode flag. Only an explicit account-wide D1 row-read identity may now stop
   // the whole Worker; Neuron exhaustion remains protected by the AI-lane lock.
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
-    isAccountWideD1ReadLock(state.resource) && Date.parse(resetAt) > nowMs;
+    isAccountWideD1ResourceLock(state.resource) && Date.parse(resetAt) > nowMs;
   if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {
     throw new TypeError(`unsupported operation mode: ${String(state.mode)}`);
   }
@@ -193,7 +203,7 @@ export function isObservationEvidenceSuccess(evidence) {
 }
 
 export function stopObservationMode(state, at, reason, resource = null) {
-  if (reason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(resource)) {
+  if (reason !== 'allowance-exhausted' || !isAccountWideD1ResourceLock(resource)) {
     return normalizeOperationModeState(state);
   }
   return lockOperationModeUntilMidnight(state, at, reason, resource);
@@ -202,7 +212,7 @@ export function stopObservationMode(state, at, reason, resource = null) {
 export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   if (reason !== 'allowance-exhausted') throw new TypeError('allowance-exhausted is the only automatic offline reason');
-  if (!isAccountWideD1ReadLock(resource)) throw new TypeError('only an account-wide D1 daily row-read allowance may put Rusty OFFLINE');
+  if (!isAccountWideD1ResourceLock(resource)) throw new TypeError('only an account-wide D1 daily read or write allowance may put Rusty OFFLINE');
   const lockedAt = validTime(at, 'lock time');
   const offUntil = new Date(nextUtcMidnight(lockedAt)).toISOString();
   const normalized = normalizeOperationModeState({ ...state, mode: 'online', stopReason: null });
