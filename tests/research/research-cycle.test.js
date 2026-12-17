@@ -128,6 +128,9 @@ test('Profile B keeps its joined-conversation check bounded while the seven-requ
 
 test('Profile A reads a fresh discussion before optional agent, following and RSS work', async t => {
   const { repository } = await temporaryRepository(t);
+  // The production runtime composes this research store with the heartbeat job store.
+  // Supply its required job port so this focused test reaches the real thread-read path.
+  repository.saveJob = async () => true;
   const now = '2026-12-17T01:15:00.000Z';
   let remaining = 5;
   const order = [];
@@ -215,6 +218,8 @@ test('Profile B discovery uses its own budget even when optional research is exh
 
 test('48 natural A/B research wakes stay within the five-request optional budget and make daily progress', async t => {
   const { repository } = await temporaryRepository(t);
+  // Match the production composite repository's job capability for initial threads.
+  repository.saveJob = async () => true;
   const startMs = Date.parse('2026-12-17T00:15:00.000Z');
   const feedIds = new Set();
   let discoveryRequests = 0;
