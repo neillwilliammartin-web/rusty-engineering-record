@@ -763,3 +763,8 @@ The previous pool limits accidentally summed to 55; never increase an individual
 - Keep both reservations held and do not resend. A complete thread read with no exact match is not permission to retry an uncertain transport; preserve the duplicate-action safeguard.
 - The last independently checked published comment remains visible but `verification_status=pending`. Do not report it as green/verified.
 - The 16:45 pre-v258 draft finished as `[SKIP]` after one repair; both scores were 8/10 but `witAndEdge=0`. Exact wording was not persisted. v258 is the first live build with source-isolated prompt v3 plus the `otherwise` checker correction; await the next natural heartbeat for proof.
+
+
+### Daily allowance check (17 December, 16:45 UTC)
+- AI neurons: 1,582.46 used of the 9,670 working limit; 8,087.54 remain. Projected daily usage is 2,262.87 and pace is `on-track`. No pending or uncertain AI reservations.
+- Combined public comment/reply attempts: 1 of 45, with 44 remaining. The observed draft failures were not caused by daily AI allowance exhaustion.
