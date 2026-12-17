@@ -787,6 +787,29 @@ test('public comment reads use the fallback host only without authentication', a
 });
 
 
+test('recovery reads can disable the public host alias to preserve one request per reserved check', async () => {
+  const calls = [];
+  const client = createMoltbookReadClient({
+    apiKey: 'must-not-be-sent-to-public-host',
+    connectionRetries: 0,
+    retryDelayMs: 0,
+    allowPublicFallbackHost: false,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      throw new TypeError('temporary network failure');
+    }
+  });
+  await assert.rejects(client.getPublicPostComments('post_123'), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.fallbackHostTried, false);
+    assert.equal(error.retryAttempts, 0);
+    return true;
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(calls[0].options.headers.Authorization, undefined);
+});
+
 test('Worker subrequest exhaustion is not retried or sent to the bare host', async () => {
   let calls = 0;
   const client = createMoltbookReadClient({
