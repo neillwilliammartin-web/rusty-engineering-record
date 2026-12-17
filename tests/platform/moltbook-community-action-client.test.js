@@ -920,7 +920,7 @@ test('comment readback uses the unauthenticated public agent-comments list when 
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
 
@@ -1023,7 +1023,7 @@ test('reused-reservation recovery uses one canonical profile-comments read and a
   assert.equal(result.authoritative, false);
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
   assert.deepEqual(calls, ['agent-profile-comments'],
     'one profile-list read is used per held action and a missing row never authorises a resend');
 });
