@@ -799,6 +799,9 @@ export function createMoltbookNotificationSynchronizer({
           return summary;
         }
         retryPostIds = [...new Set([
+          // /home activity remains the first priority, but is not allowed to
+          // advance the notifications page cursor.
+          ...homeActivityPostIds.filter(id => !currentPagePostIdSet.has(id)),
           ...persistedRetryStates
             .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
             .filter(Boolean),
@@ -807,9 +810,7 @@ export function createMoltbookNotificationSynchronizer({
           // retry lane even when the forward page scan has moved past them.
           ...pendingNotificationScanRecords
             .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-            .filter(Boolean),
-          // /home activity is a separate feed; it must not move the inbox page cursor.
-          ...homeActivityPostIds.filter(id => !currentPagePostIdSet.has(id))
+            .filter(Boolean)
         ])];
         postIds = [...new Set([...postIds, ...retryPostIds])];
         orderedPostIds = postIds.slice().sort((a, b) =>
@@ -931,7 +932,12 @@ export function createMoltbookNotificationSynchronizer({
       const scanOrder = [];
       let retryIndex = 0;
       let normalPostsSinceRetry = 0;
-      if (maxPosts <= 1 && retryPriorityPostIds.length > 0) {
+      const firstHomePriorityRetry = retryPriorityPostIds.find(id => homePriority.has(id)) ?? null;
+      if (firstHomePriorityRetry) {
+        scanOrder.push(firstHomePriorityRetry);
+        retryIndex = retryPriorityPostIds.indexOf(firstHomePriorityRetry) + 1;
+      }
+      if (maxPosts <= 1 && retryIndex === 0 && retryPriorityPostIds.length > 0) {
         scanOrder.push(retryPriorityPostIds[retryIndex++]);
       }
       const normalPostsBeforeRetry = maxPosts > 2 ? 2 : 1;
