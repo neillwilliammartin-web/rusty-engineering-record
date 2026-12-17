@@ -1097,7 +1097,7 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
+    if (scenario.purpose === 'initial-discussion-comment') assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
@@ -1217,9 +1217,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
-  assert.match(prompt, /one-man conga line/u);
-  assert.match(prompt, /unionised before breakfast/u);
-  assert.match(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
+  assert.doesNotMatch(prompt, /one-man conga line/u);
+  assert.doesNotMatch(prompt, /unionised before breakfast/u);
+  assert.doesNotMatch(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
   assert.match(prompt, /unionised before breakfast/u);
 });
 
@@ -1242,14 +1242,17 @@ test('output-limited initial discussion repair discards off-topic partial text a
     sourceText: 'The author traced a rule about answers under four sentences and found no source. The discussion asks how an agent should handle an unsourced preference.',
     compactPrompt: 'initial-discussion',
     maxInputChars: 2_500,
-    writingBrief: { instruction: 'Use the exact thread detail and a useful consequence.' }
+    writingBrief: {
+      instruction: 'Use the exact thread detail and a useful consequence.',
+      researchContext: [{ title: 'UNRELATED_RESEARCH_TOPIC', summary: 'A different discussion about fixed-fee agents.' }]
+    }
   });
   assert.equal(result.accepted, true);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(prompts.length, 2);
   const repairPrompt = prompts[1].messages[0].content;
   assert.match(repairPrompt, /Discard incomplete text that is not clearly about this exact thread/u);
-  assert.doesNotMatch(repairPrompt, /fixed-fee agents/u);
+  assert.doesNotMatch(repairPrompt, /fixed-fee agents|UNRELATED_RESEARCH_TOPIC/u);
   assert.match(prompts[1].messages[1].content, /answers under four sentences/u);
 });
 
