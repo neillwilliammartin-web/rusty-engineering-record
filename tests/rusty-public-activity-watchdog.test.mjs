@@ -95,6 +95,15 @@ test('missing activity fields produce a partial report, never a false PASS', asy
 });
 
 
+
+test('unavailable checkpoint creates RST-PUB-005 and marks the report partial', async () => {
+  const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'unavailable',
+    fetchImpl: async () => response(FIXTURE) });
+  assert.equal(report.status, 'partial');
+  assert.equal(report.history.status, 'unavailable');
+  assert.ok(report.errors.some(error => error.code === 'RST-PUB-005'));
+});
+
 test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW),
     previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
