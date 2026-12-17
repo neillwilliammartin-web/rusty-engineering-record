@@ -535,7 +535,7 @@ export function createMoltbookCommunityActionClient({
           publicThreadReadbackError = error;
         }
       }
-      if (!inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getAgentComments === 'function') {
+      if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getAgentComments === 'function') {
         try {
           const profileCommentsResponse = await activeReadClient.getAgentComments(ownName, { limit: 100 });
           const profileRows = commentRows(profileCommentsResponse);
