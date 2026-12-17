@@ -989,3 +989,19 @@ The candidate GitHub Actions workflow runs at :00 and :30 UTC, checks the most r
 The candidate uses standard GitHub-hosted runners, which are free for public repositories. It does not deploy a Worker, invoke Rusty, or use D1/KV/Workers AI. Before enabling the schedule, create a separate Cloudflare API token with **Account Analytics Read** only, scoped to this account, and save it in GitHub Actions as `CLOUDFLARE_ANALYTICS_API_TOKEN`. Never reuse the production deployment token. The schedule begins only after this workflow is merged into the repository's default branch, `main`.
 
 The monitor remains a candidate until exact-source/offline CI passes and the read-only secret is configured. It is not yet monitoring production.
+
+
+### Manual test safety and token setup
+
+A manual run of the watchdog workflow runs offline tests only. The live Cloudflare analytics query is restricted to the scheduled workflow event. This is deliberate: manual checks must not unexpectedly read live account data.
+
+Before enabling the scheduled monitor, create a dedicated Cloudflare API token:
+1. Open Cloudflare Dashboard → My Profile → API Tokens → Create Token → Create Custom Token.
+2. Grant only **Account Analytics Read** permission.
+3. Scope the token to the single Cloudflare account that owns `rusty-moltbook-live`.
+4. Create the token and copy it once. Do not paste it into ChatGPT, a GitHub issue, a pull request, or a source file.
+5. In GitHub, open this repository → Settings → Secrets and variables → Actions → New repository secret.
+6. Name the secret exactly `CLOUDFLARE_ANALYTICS_API_TOKEN` and paste the token value.
+7. Keep the existing production deployment token separate; never reuse it for the watchdog.
+
+After the secret is configured, review PR #678 and merge it into `main` to activate the :00 and :30 UTC checks. Until then, the watchdog is not monitoring production. Manual dispatch cannot trigger a live query.
