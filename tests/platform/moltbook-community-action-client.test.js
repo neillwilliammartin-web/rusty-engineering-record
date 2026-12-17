@@ -971,7 +971,7 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses one public thread read and absence remains uncertain', async () => {
+test('reused-reservation recovery uses bounded public thread and profile reads and absence remains uncertain', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
     async getPostComments() {
@@ -992,6 +992,12 @@ test('reused-reservation recovery uses one public thread read and absence remain
       return { comments: [] };
     },
     async getAgentComments() { calls.push('authenticated-profile'); return { comments: [] }; },
+    async getPublicAgentComments(name, options) {
+      calls.push('public-agent-comments');
+      assert.equal(name, 'Rusty');
+      assert.equal(options.limit, 100);
+      return { comments: [] };
+    },
     async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
     async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
   });
@@ -1017,9 +1023,63 @@ test('reused-reservation recovery uses one public thread read and absence remain
   assert.equal(result.authoritative, false);
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
-  assert.equal(result.readbackSource, 'public-thread-comments');
-  assert.deepEqual(calls, ['public-thread'],
-    'one unauthenticated public thread read is used per held action; absence never authorises a resend');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(calls, ['public-thread', 'public-agent-comments'],
+    'the bounded recovery lane uses its spare request for a public profile check; absence never authorises a resend');
+});
+
+test('reused-reservation recovery confirms an exact visible comment through the public profile fallback', async () => {
+  const calls = [];
+  const submittedAt = '2026-12-16T23:00:00.000Z';
+  const recoveryReadClient = readClient({
+    async getPublicPostComments(postId, options) {
+      calls.push('public-thread');
+      assert.equal(postId, 'post-profile-recovery');
+      assert.equal(options.limit, 100);
+      throw Object.assign(new Error('temporary connection failure'), { code: 'CONNECTION_FAILED' });
+    },
+    getBudgetSnapshot() { return { name: 'readback-recovery', limit: 2, used: 1, remaining: 1 }; },
+    async getPublicAgentComments(name, options) {
+      calls.push('public-agent-comments');
+      assert.equal(name, 'Rusty');
+      assert.equal(options.limit, 100);
+      return { success: true, data: { comments: [{
+        id: 'profile-recovered-comment',
+        content: 'A short public reply.',
+        post_id: 'post-profile-recovery',
+        created_at: '2026-12-16T23:00:03.000Z',
+        verification_status: 'verified',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] } };
+    }
+  });
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient(),
+    recoveryReadClient,
+    fetchImpl: async () => response({ success: true })
+  });
+
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post-profile-recovery',
+    commentText: 'A short public reply.'
+  }), {
+    remoteId: 'profile-recovered-comment',
+    submittedAt,
+    verificationRequired: true,
+    verificationStatus: 'verified',
+    verified: true
+  }, { recovery: true });
+
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'profile-recovered-comment');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.deepEqual(calls, ['public-thread', 'public-agent-comments']);
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
