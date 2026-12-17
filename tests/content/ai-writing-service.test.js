@@ -1180,7 +1180,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Vary the opening and sentence shape/i);
   assert.match(prompt, /obey recentStyleGuard/i);
   assert.match(prompt, /current discussion sourceText is the only authority/i);
-  assert.doesNotMatch(prompt, /RECENT_COMMENT_TEXT|research|inspiration.*fixed-fee/i);
+  assert.doesNotMatch(prompt, /RECENT_COMMENT_TEXT|That bit about the retry|The worker needs a different recovery path|A saved cursor should only move after every page is read|fixed-fee agents/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1219,10 +1219,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
-  assert.match(prompt, /one-man conga line/u);
-  assert.match(prompt, /unionised before breakfast/u);
-  assert.match(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
-  assert.match(prompt, /unionised before breakfast/u);
+  assert.doesNotMatch(prompt, /one-man conga line|unionised before breakfast|calendar has promoted Tuesday/u,
+    'unrelated previous comment text must not enter the new discussion prompt');
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
