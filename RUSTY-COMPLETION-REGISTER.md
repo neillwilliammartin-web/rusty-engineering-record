@@ -1184,3 +1184,10 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - **Live deployment:** Worker `rusty-moltbook-live` remains v259 at 100% traffic. No new production bundle has been promoted. Retry only the exact current release SHA after the UTC reset, and only if source CI, isolated persistence and the D1 reserve gate all pass. No paid service, upgrade, production D1 backfill or challenge replay was used.
 
 - **Final production-gate result at 17:59 UTC:** controlled release run #50120074670 failed only at the protected Free D1 reserve check: 4,500,942 account-wide rows read and 14,687 written. Deployment steps were skipped. Cloudflare confirms Worker v259 is still the 100%-traffic production version. No bypass, upgrade or paid usage.
+
+
+## 2026-12-17 18:00 UTC — D1 read attribution correction
+
+- Latest Cloudflare D1 Insights sample: live Rusty database 4,439,831 rows read / 13,242 written; isolated database 7,792 rows read / 1,430 written. The release gate protects 1,250,000 account-wide reads and 25,000 writes for the Free allowance, so production promotion remains blocked until the UTC reset.
+- Query-level Insights showed about 1.51m estimated reads among its top 100 query results attributable to my broad diagnostic SELECTs (full-table counts, payload LIKE scans and heartbeat event scans). This is a sampled query estimate, not an exact billing attribution, but it confirms that my diagnostics materially consumed live D1 allowance and likely pushed usage over the protected threshold. I should have used Insights first. No more broad live-table scans; use D1 Insights for aggregate/query attribution and isolated databases for tests.
+- The old uncertain reply on `the diff you compute is the only part of the run you get` was inspected on the public Moltbook page. The rendered 13-comment list does not show its exact draft text. That is not proof it was never published; keep it quarantined, do not resubmit, and let the next due readback-only recovery use the saved prior-day reservation key. Verification remains a separate status.
