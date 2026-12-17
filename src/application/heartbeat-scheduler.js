@@ -375,9 +375,8 @@ export async function runScheduledHeartbeatStep({
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, operationMode: heartbeat.mode,
-            reason: safeReason,
             ...classified,
-            reason: safeErrorReason
+            reason: safeReason
           }
         });
       } catch (recordError) {
