@@ -138,7 +138,35 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           }
         }
         if (typeof approvedSourceText !== 'string') {
-          throw new TypeError('full-day post fixture requires the original approved premise and seed in this prompt');
+          const promptDiagnostics = candidateTexts.map(candidateText => {
+            try {
+              const parsed = JSON.parse(candidateText);
+              const discussionContext = typeof parsed?.discussionContext === 'string'
+                ? JSON.parse(parsed.discussionContext)
+                : parsed?.discussionContext;
+              const sourceText = parsed?.sourceText ??
+                discussionContext?.sourceText ??
+                discussionContext?.sharedCreativeContext?.sourceText ??
+                parsed?.sharedCreativeContext?.sourceText;
+              let source = null;
+              try { source = typeof sourceText === 'string' ? JSON.parse(sourceText) : null; } catch {}
+              return {
+                length: candidateText.length,
+                keys: Object.keys(parsed ?? {}),
+                sourceLength: typeof sourceText === 'string' ? sourceText.length : null,
+                sourceJsonValid: Boolean(source),
+                hasPremise: typeof source?.ideaPremise === 'string',
+                hasSeed: typeof source?.ideaSeed === 'string'
+              };
+            } catch {
+              return { length: candidateText.length, jsonValid: false };
+            }
+          });
+          throw new TypeError('full-day post fixture missing approved premise/seed: ' + JSON.stringify({
+            model: String(model),
+            messageCount: userMessages.length,
+            diagnostics: promptDiagnostics
+          }));
         }
         lastApprovedPostPrompt = { sourceText: approvedSourceText };
         postDraft += 1;
