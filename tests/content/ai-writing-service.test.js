@@ -1110,7 +1110,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
-      assert.match(firstPrompt, /practical consequence cue: so/i);
+      assert.match(firstPrompt, /reader-value cue such as so/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1166,7 +1166,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
-  assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Add a practical consequence cue: so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make the thread-specific comic turn visible when apt/i);
