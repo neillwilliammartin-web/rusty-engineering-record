@@ -1181,7 +1181,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Every accepted draft must show wit and edge/i);
   assert.match(prompt, /On serious or technical topics.*dry, pointed edge/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
+  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
 });
 
