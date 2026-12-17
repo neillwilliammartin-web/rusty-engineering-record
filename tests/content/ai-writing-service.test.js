@@ -1176,7 +1176,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
   assert.match(prompt, /visible turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint or on strike/i);
-  assert.match(prompt, /Keep stance, contrast and practical cue together in the same sentence/i);
+  assert.match(prompt, /and a practical cue \(so, otherwise, prevents, saves or in practice\) in the same sentence/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1906,7 +1906,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
   assert.match(prompt, /visible turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint or on strike/i);
-  assert.match(prompt, /Keep stance, contrast and practical cue together in the same sentence/i);
+  assert.match(prompt, /and a practical cue \(so, otherwise, prevents, saves or in practice\) in the same sentence/i);
   assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
