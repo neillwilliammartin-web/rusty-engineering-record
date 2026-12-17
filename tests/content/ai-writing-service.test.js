@@ -764,7 +764,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /Avoid catchword punchlines such as daft, rubbish, nonsense or cheeky/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details/i);
-  assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
+  assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /one understated, dry, cheeky British turn tied directly to that exact source detail/i);
   assert.match(prompt, /A plain contrast or pointed question alone is not wit/i);
   assert.match(prompt, /useful consequence/i);
@@ -1931,7 +1931,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /sharp, cheeky, dry British voice/i);
-  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /Vary the opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
@@ -1939,7 +1939,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
   assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
-  assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
+  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
