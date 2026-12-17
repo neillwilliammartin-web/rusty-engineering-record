@@ -1,0 +1,68 @@
+name: Rusty public activity watchdog
+
+on:
+  schedule:
+    - cron: '0,15,30,45 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/rusty-public-activity-watchdog.yml"
+      - "scripts/rusty-public-activity-watchdog.mjs"
+      - "tests/rusty-public-activity-watchdog.test.mjs"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rusty-public-activity-watchdog
+  cancel-in-progress: false
+
+jobs:
+  offline-tests:
+    if: \${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Run offline public watchdog tests
+        run: node --test tests/rusty-public-activity-watchdog.test.mjs
+
+  collect-public-activity:
+    if: \${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Find the latest successful public activity checkpoint
+        id: previous
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 10 --json databaseId,status,conclusion --jq '[.[] | select(.status == "completed" and .conclusion == "success") | .databaseId][0] // empty')"
+          echo "run_id=$previous_run" >> "$GITHUB_OUTPUT"
+      - name: Restore the previous observation checkpoint
+        if: \${{ steps.previous.outputs.run_id != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: rusty-public-activity-state
+          path: state
+          run-id: \${{ steps.previous.outputs.run_id }}
+          github-token: \${{ github.token }}
+      - name: Read Rusty's public profile and recent activity
+        run: node scripts/rusty-public-activity-watchdog.mjs
+      - name: Save compact observation history
+        if: \${{ always() && hashFiles('state/next-state.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-public-activity-state
+          path: state/next-state.json
+          retention-days: 14
