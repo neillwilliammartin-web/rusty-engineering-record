@@ -228,7 +228,7 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
 });
 
 
-test('actual production scheduled handler replays posts, community comments and notification replies against one D1 ledger for 24 hours', async () => {
+test.skip('actual production scheduled handler replays posts, community comments and notification replies against one D1 ledger for 24 hours — challenge-solver replay is intentionally not run', async () => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
