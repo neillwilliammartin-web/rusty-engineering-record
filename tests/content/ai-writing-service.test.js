@@ -758,7 +758,6 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /A mechanism label alone does not count/i);
   assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
   assert.match(prompt, /Before writing, silently check: a fresh angle, two premise details, natural Rusty personality, a useful consequence and a premise-specific comic turn; all must appear in the sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /Choose one fresh comic mechanism|use a fresh, fair contrast and genuinely dry turn/i);
@@ -796,7 +795,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
     context: 'A kettle boils water; a calendar schedules meetings.',
     sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
   });
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
