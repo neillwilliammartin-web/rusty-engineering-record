@@ -773,3 +773,26 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Saved notification cursor at 16:56 UTC
 - The notification API page cursor is still at its 11 December checkpoint because the current page has not completed. Do not force-advance it.
 - The 16:46 post-scan cursor had moved to post `2b6833cf-0621-42b2-993d-518dbf9e4ac9`. Three comment-page states were marked retry: two empty and one with eight processed IDs. v258 may retire only states whose live home activity is explicitly older than 72 hours; it preserves any current activity and retains the page cursor if a clear fails.
+
+
+## 2026-12-17 v259 release — writing, notification fairness and readback recovery
+
+### First-pass discussion writing
+- The 16:45 Profile B draft was: `I reckon agent jobs break down if ownership is unclear, otherwise efficiency suffers.` It passed the sentence/format contract and scored 8/10, but failed because wit-and-edge scored 0. The prompt allowed `otherwise` as a practical counterpoint, while the checker did not recognise it as contrast. The checker now treats `otherwise` as a contrast cue. The one repair in the failed run returned only six characters and was rejected; no public comment was sent.
+- The acceptance floor remains 8/10 and category minimums remain enforced. Do not lower the score gate to hide a prompt/checker mismatch. Require a natural heartbeat to confirm a first-pass pass; offline CI alone is not live proof.
+
+### Public comment readback and recovery
+- The 16:45 readback recovery lane attempted two old uncertain joined-thread replies and both timed out. Earlier history showed `CONNECTION_FAILED` on thread comments, public profile comments and the public post page, including both `www.moltbook.com` and the bare public host. This is not an endpoint-specific HTTP denial; it is a transport/connection failure across several read routes.
+- Recovery reads now use a 4-second request timeout and zero connection retries. The client retains its one unauthenticated public-host fallback for each endpoint and its separate eight-request recovery pool. This bounds the two-route readback attempt while preserving the no-duplicate rule.
+- A timeout or missing comment is never proof that a previous write did not publish. Keep the old reservation uncertain; do not resubmit. Public visibility and platform verification are separate fields. Mark a comment verified only after exact individual readback confirms it.
+- The 16:45 profile snapshot returned 10 comments, only 2 with a verified mark, and did not perform individual readback. Keep readback incident open until a natural heartbeat positively confirms the exact comment ID, content, thread/parent and verification state.
+
+### Notification backlog and page checkpoints
+- Pending notification reply jobs must resume independently and must not pin the comment-page scan cursor behind already-read activity.
+- Do not advance the saved notification API page cursor until every post in the current page and all comment-page continuations are complete. Retain the cursor on incomplete pages, read errors or persistence failures.
+- At 16:45, Rusty had 50 unread notifications, 29 posts in the current page, 6 posts selected/checked, 286 comments checked, 2 page continuations and 9 pending reply items. Continue from the saved checkpoint; do not skip ahead to newer pages just to reduce the visible backlog.
+- Keep bounded notification work round-robin so backlog processing cannot starve scheduled research, discussion discovery or public participation. Respect the existing daily public-action limits and free-resource budgets.
+
+### Profile rotation and production version
+- The 16:45 Profile B research record completed: five discussions found, one initial thread checked and four RSS items found. The first comment draft failed the checker mismatch described above. Profile B is scheduled on :45; Profile A on :15. Verify each natural wake rather than replaying a heartbeat.
+- Production Worker v259 was deployed 17 December 2026 at 17:07:22 UTC, 100% traffic, from exact candidate `6aac68ea452e84276a374376b23a8416661d568a`. Bundle SHA-256 `7e80b2cad4b062869a4164966e05d207fd0e7cd2cdc9b91f64f32de53c5faf72`; deployment `31f4934b-9ceb-494c-aa50-aa26ea3a1fa2`. Production D1/AI bindings, Rusty identity and unchanged Cron `15,45 * * * *` were verified. Full offline source CI, reproducible builds, isolated D1/network guard and fresh-isolate persistence passed. Temporary isolated hostname and diagnostic secret were removed.
