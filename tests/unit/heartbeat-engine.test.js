@@ -2921,7 +2921,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       payload: {
         postSlotName: slot.name,
         postSlotKey: slot.key,
-        postDraftAttemptCount: 0,
+        postDraftAttemptCount: reason === 'ai-post-writing-quality-rejected' ? 2 : 0,
         postDraftTechnicalRetryCount: reason === 'ai-post-ai-response-output-limited' ? 1 : 0,
         postSlotRecoveryAttemptCount: 0
       },
@@ -2979,7 +2979,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, reason === 'ai-post-writing-quality-rejected' ? 3 : 2, reason);
     assert.equal(result.job.nextAttemptAt, now, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
