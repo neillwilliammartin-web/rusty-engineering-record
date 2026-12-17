@@ -100,16 +100,32 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       }
 
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
-        let parsed = {};
-        try { parsed = JSON.parse(userText); } catch { /* no post source means no fabricated draft */ }
-        let approvedSourceText = parsed?.sourceText;
-        if (typeof approvedSourceText !== 'string' && typeof parsed?.discussionContext === 'string') {
-          try {
-            approvedSourceText = JSON.parse(parsed.discussionContext)?.sourceText;
-          } catch { /* malformed nested context must fail closed */ }
+        let approvedSourceText;
+        const candidateTexts = [
+          ...(Array.isArray(input?.messages) ? input.messages.map(message => String(message?.content ?? '')) : []),
+          userText
+        ].filter(Boolean);
+        for (const candidateText of candidateTexts) {
+          let parsed = {};
+          try { parsed = JSON.parse(candidateText); } catch { continue; }
+          let sourceText = parsed?.sourceText;
+          if (typeof sourceText !== 'string' && typeof parsed?.discussionContext === 'string') {
+            try {
+              sourceText = JSON.parse(parsed.discussionContext)?.sourceText;
+            } catch { /* malformed nested context must fail closed */ }
+          }
+          if (typeof sourceText === 'string') {
+            try {
+              const source = JSON.parse(sourceText);
+              if (typeof source?.ideaPremise === 'string' && typeof source?.ideaSeed === 'string') {
+                approvedSourceText = sourceText;
+                break;
+              }
+            } catch { /* source must remain structured and premise-aligned */ }
+          }
         }
         if (typeof approvedSourceText !== 'string') {
-          throw new TypeError('full-day post fixture requires the runtime-approved sourceText');
+          throw new TypeError('full-day post fixture requires the original approved premise and seed in this prompt');
         }
         lastApprovedPostPrompt = { sourceText: approvedSourceText };
         postDraft += 1;
