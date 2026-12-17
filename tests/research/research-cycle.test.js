@@ -576,7 +576,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
   assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
 
-  assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
+  assert.match(writerInput.writingBrief.instruction, /fresh dry turn/u);
   assert.match(writerInput.writingBrief.instruction, /Stance after detail, not “I reckon\/I think\/I do not buy” first/u);
   assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
   assert.match(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
@@ -1876,7 +1876,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(draftCalls, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
-  assert.equal(candidate.draftPromptVersion, 'rusty-final-v3-source-isolated-initial-comment-2026-12-17');
+  assert.equal(candidate.draftPromptVersion, 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17');
   assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
   assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
   assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
