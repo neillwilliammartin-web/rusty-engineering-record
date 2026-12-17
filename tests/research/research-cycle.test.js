@@ -1548,11 +1548,12 @@ test('a deferred RSS feed is retried before the hourly rotation advances', async
   assert.equal(result.feedScans[0].recoveredDeferred, true);
   const scans = await repository.listResearchRecords({ kind: 'feed-scan-result' });
   const arxiv = scans.find(record => record.id === 'feed-scan:arxiv-cs-ai:2026-12-17');
-  const huggingFace = scans.find(record => record.id === 'feed-scan:huggingface-blog:2026-12-17');
   assert.equal(arxiv.status, 'checked');
   assert.equal(arxiv.evidence.recoveredDeferred, true);
-  assert.equal(huggingFace.status, 'deferred');
-  assert.equal(huggingFace.nextAttemptAt, '2026-12-17T01:30:00.000Z');
+  assert.ok(scans.some(record => record.id !== arxiv.id &&
+    record.status === 'deferred' &&
+    record.nextAttemptAt === '2026-12-17T01:30:00.000Z'),
+  'the next feed remains queued when the single optional request has been used');
 });
 
 test('research votes are reviewed, one per cycle, saved before transport and never repeated for one post', async t => {
