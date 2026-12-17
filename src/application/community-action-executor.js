@@ -215,11 +215,12 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     publicReadbackEvidence: communityCommentReadbackEvidence(readback),
     publicWrites: 0,
     ordinaryCommentsSent: 0,
-    reconciledExistingReservation: true
+    reconciledExistingReservation: true,
+    readbackOnlyRecovery: true
   };
 }
 
-export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs }) {
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, readbackOnly = false }) {
   const observedAt = iso(now);
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
@@ -258,6 +259,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   let existingCommunityReservation = null;
+  if (readbackOnly && job.kind === 'thread-participation' && job.state === 'held') {
+    job = transitionJob(job, 'queued', { reason: 'readback-only-recovery-requeued' });
+    await saveJob(job, storage, jobs);
+  }
   if (job.kind === 'thread-participation') {
     const proposedReservationKey = reservationKey(job, observedAt);
     try {
@@ -267,6 +272,20 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
+  if (readbackOnly && job.kind === 'thread-participation' &&
+      (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
+    const reason = existingCommunityReservation
+      ? 'readback-recovery-reservation-released'
+      : 'readback-recovery-reservation-not-found';
+    const held = transitionJob(job, 'held', { reason, nextAttemptAt: nextRecoveryCheck(observedAt) });
+    await saveJob(held, storage, jobs);
+    return {
+      status: 'held', job: held, reason,
+      publicWrites: 0, ordinaryCommentsSent: 0,
+      readbackOnlyRecovery: true
+    };
+  }
+
   if (job.kind === 'thread-participation' &&
       (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
     const sharedBudget = await getSharedCommentReplyBudget(storage, observedAt);
