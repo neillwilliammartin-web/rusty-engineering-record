@@ -1295,6 +1295,65 @@ test('grounds a noisy compound speed phrase split across many OCR fragments', as
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_noisy_compound_speed', answer: '16.00' }]);
 });
 
+test('accepts an exact OCR-grounded speed-for-duration product when the solver reports the multiplication symbol', async () => {
+  const challengeText = String.raw`A] lOoBStEr S^wImS aT/ FoUr MeTeRs~ PeR| SeCoNd, aNd- SwAmS FoUr FoR SiX] SeCoNdS, HoW/ FaR dId It Go?`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second', bE: 'six seconds',
+    opE: '*', qE: 'How far did it go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_product',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_rate_duration_product',
+    answer: '24.00'
+  }]);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('does not infer a rate-duration product from a bare time operand without the source word for', async () => {
+  const challengeText = String.raw`A] lOoBStEr S^wImS aT/ FoUr MeTeRs~ PeR| SeCoNd aNd/ LaStS- SiX] SeCoNdS, HoW/ FaR dId It Go?`;
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second', bE: 'six seconds',
+    opE: '*', qE: 'How far did it go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_negative',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.deepEqual(submissions, []);
+  assert.ok(out.verificationAttempts.every(attempt => !attempt.acceptedByLocalChecks));
+});
+
 test('accepts the source-grounded torque force-times-distance formula', async () => {
   const challengeText = String.raw`A] lO b-StEr^ ClAw] ExErTs- FiFtEeN ]nEu- ToNs^ aNd/ lEvEr- ArM Is- ThReE {mEtErS,} HoW/ mUcH- ToRqUe^ (fOrCe*DiStAnCe)~ iS tHe- reSuLt? umm lxobqstwer`;
   const passes = [];
