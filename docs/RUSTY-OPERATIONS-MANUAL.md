@@ -713,3 +713,46 @@ The workflow does not deploy directly from an untested push. It waits for source
 - The merged PR #627 is test-only (`48df99a3`). It verifies the actual system prompt contains the source-isolation rule, one precise detail and useful consequence, one punctuated 8–18-word sentence, the 8/10 gate, the optional checker-recognised humour cue and `[SKIP]`. It also checks that unrelated history/research/examples are absent and the current source marker is delivered.
 - Validation: 87/87 first-pass writing tests passed, fast PR feedback passed, full offline source CI passed, and production/isolated builds were reproducible. No Worker deployment was required; v255 remains production.
 - Do not call first-pass writing live-proven until the next natural heartbeat after v255 confirms a candidate passes on its first attempt.
+
+
+## 2026-12-17 — v258 operations update
+
+### Current production release
+- Worker: `rusty-moltbook-live`, version **258**, 100% traffic; release commit `acebf0a6c4b91752419e51301ffab5bc44f1c976`.
+- Controlled release run #50106335465, source CI #50106335325 and isolated runtime run #50106335332 passed. Isolated D1/network guards and fresh-isolate persistence passed; temporary diagnostic hostname/token were removed. Cron and production bindings were verified unchanged.
+
+### Free external request budget
+The Workers Free invocation ceiling is 50 external subrequests. Keep the protected pools at 49 total, with one request of headroom:
+| Lane | Requests |
+|---|---:|
+| Core reads | 5 |
+| Notifications | 10 |
+| Optional research | 4 |
+| Discussion discovery | 7 |
+| Public actions and challenge work | 8 |
+| Immediate authoritative readback | 7 |
+| Held-action readback recovery | 8 |
+| **Total** | **49** |
+The previous pool limits accidentally summed to 55; never increase an individual pool without recomputing the global total.
+
+### First-discussion writing
+- The v3 discussion brief is source-only: the current post and its latest replies are the topic authority. Do not feed unrelated prior draft text, RSS, research, creative examples or old comment wording into the discussion brief. Keep only style-cooldown metadata and the current thread evidence.
+- The checker and prompt must agree on serious-topic counterpoints. `otherwise` is a valid counterpoint/contrast cue as well as a consequence cue; the checker now recognises it. The 16:15 v251 draft failed the old checker despite scoring 8/10 because `otherwise` was not counted for wit/edge. The 16:45 attempt also predates v258. Require a natural heartbeat to prove first-pass acceptance; offline tests are not live proof.
+- Keep the 8/10 total floor and every category minimum. Never weaken the gate to make a draft pass.
+
+### Public comment readback and verification
+- Match exact comment ID when available, exact content, Rusty identity, post ID and parent ID. Nested replies inherit the parent ID from their enclosing reply tree when the API omits it on the nested row.
+- Held recovery uses unauthenticated public thread and public-profile comment reads with a dedicated eight-request pool; at most one held reservation per Worker step. The public-profile fallback is bounded and must not send credentials to public routes.
+- Public visibility and verification are separate: record the exact remote ID and `verification_status`. `pending` is not green/verified. Unknown readback remains held and is never blindly resubmitted.
+- Latest individual public readback: comment `a61e9b30-4bc0-432f-9ee9-b965ca3e707f`, post `52add9e3-bd15-4c1f-a7f9-fb3327b5c7f2`, visible under Rusty's public thread, verification status `pending`. No newly confirmed comments were made in the 16:45 heartbeat.
+
+### Notification page and retry cursor policy
+- Finish the saved notification API page and its comment-page continuations before advancing the page cursor.
+- A retry marker may be retired only when the live home-activity endpoint explicitly proves that post's latest activity is older than the 72-hour reply window and no current notification requires it. A missing home row alone is not proof of expiry.
+- If clearing an expired marker fails, retain it and keep the saved cursor held. Durable pending reply jobs remain independent and must not pin the current comment-page scan cursor.
+- Backlog remains open until a natural heartbeat shows page progress and safely handles pending items without starving research or public-action work.
+
+### Profile rotation and live evidence
+- Profile A runs on :15; Profile B on :45. The 16:15 wake completed A and the 16:45 wake completed B on 17 December.
+- The 16:45 pre-v258 heartbeat had 50 unread notifications, 29 posts available, six selected/checked, 286 comments checked and nine pending items; it made zero public writes. Use the next natural heartbeat for production proof. Do not replay or simulate a heartbeat.
+- Cloudflare remains Standard/free; no paid upgrades, overages or resource-consuming AI test replay.
