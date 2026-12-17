@@ -228,6 +228,8 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
 });
 
 function isGenuineErrorEvent(type, details) {
+  if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
+      details.challengeAnswerRejected === true) return true;
   if (details.error === true || [
     'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
   ].includes(type)) return true;
@@ -275,9 +277,9 @@ export function classifyErrorDetails(type, details) {
     ...details,
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
     sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
-    errorDescription: cleanLine(details.errorDescription) ?? known?.errorDescription ??
+    errorDescription: known?.errorDescription ?? cleanLine(details.errorDescription) ??
       'A failure occurred, but the available evidence does not identify its exact cause.',
-    errorCategory: details.errorCategory ?? known?.errorCategory ?? 'unknown',
+    errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
     severity: details.severity ?? (known?.errorCategory === 'platform-access' || known?.errorCategory === 'resource' ? 'warning' : 'error'),
     retryable: details.retryable === true,
     affectedTask: cleanLine(details.affectedTask ?? details.task ?? details.jobKind ?? details.actionKind) ?? type,
