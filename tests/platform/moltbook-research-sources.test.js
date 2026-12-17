@@ -650,3 +650,22 @@ test('discussion discovery rotates a dedicated agent self-improvement search eve
   assert.notEqual(specialistQueries[1], specialistQueries[2]);
   assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
 });
+
+
+test('joined discussion refuses a post response whose ID differs from the requested thread', async () => {
+  let commentReads = 0;
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost() { return { post: { id: 'different-thread', title: 'Unrelated discussion', content: 'Wrong source.' } }; },
+    async getPostComments() { commentReads += 1; return { comments: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionThread('requested-thread');
+  assert.equal(snapshot.available, false);
+  assert.equal(snapshot.reason, 'thread-post-id-mismatch');
+  assert.equal(snapshot.requestedPostId, 'requested-thread');
+  assert.equal(snapshot.returnedPostId, 'different-thread');
+  assert.equal(commentReads, 0);
+});
