@@ -163,7 +163,21 @@ async function planDiscoveredFollowJobs({
   // if the list is unavailable, the idempotent follow endpoint identifies an
   // existing follow and public readback confirms any newly-created follow.
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
-  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
+  const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
+    typeof sources.getFollowingOverview === 'function';
+  const initialFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const minimumFollowRequests = needsFollowingOverview ? 2 : 1;
+  if (Number.isFinite(initialFollowBudget?.remaining) &&
+      initialFollowBudget.remaining < minimumFollowRequests) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'optional-research-budget',
+      remainingRequests: initialFollowBudget.remaining
+    };
+    return;
+  }
+  if (needsFollowingOverview) {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
@@ -244,8 +258,15 @@ async function planDiscoveredFollowJobs({
     ...sortedFollowRecords.slice(rotationIndex),
     ...sortedFollowRecords.slice(0, rotationIndex)
   ];
-  const maxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
+  const configuredMaxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
     ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 2;
+  // The overview may use one or two requests depending on its fallback path.
+  // Snapshot again afterwards and never start a profile read without capacity.
+  const followBudgetAfterOverview = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const maxProfilesPerCycle = Number.isFinite(followBudgetAfterOverview?.remaining)
+    ? Math.min(configuredMaxProfilesPerCycle, Math.max(0, Math.floor(followBudgetAfterOverview.remaining)))
+    : configuredMaxProfilesPerCycle;
   for (const record of rotatedFollowRecords) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
@@ -268,7 +289,13 @@ async function planDiscoveredFollowJobs({
     const evidence = qualifyingFollowEvidence(record, now);
     if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
     stats.evidenceQualified += 1;
-    if (stats.profilesChecked >= maxProfilesPerCycle) break;
+    if (stats.profilesChecked >= maxProfilesPerCycle) {
+      stats.status = 'deferred';
+      stats.reason = 'optional-research-budget';
+      stats.remainingRequests = Number.isFinite(followBudgetAfterOverview?.remaining)
+        ? followBudgetAfterOverview.remaining : null;
+      break;
+    }
     try {
       stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
