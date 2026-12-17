@@ -1423,11 +1423,15 @@ test('runtime uses the curated feed list when feed settings are not overridden',
     }
   });
   await runtime.run({ runId: 'default-feed-list', leaseMs: 60000 });
-  assert.deepEqual(calls.map(feed => feed.id).sort(), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id).sort());
-  assert.deepEqual(
-    Object.fromEntries(calls.map(feed => [feed.id, feed.url])),
-    Object.fromEntries(DEFAULT_RESEARCH_FEEDS.map(feed => [feed.id, feed.url]))
-  );
+  assert.equal(calls.length, 1,
+    'the runtime reads one eligible curated feed per wake rather than scanning the whole list at once');
+  const selected = calls[0];
+  const curated = DEFAULT_RESEARCH_FEEDS.find(feed => feed.id === selected.id);
+  assert.ok(curated, 'the selected feed must come from the approved curated list');
+  assert.equal(selected.url, curated.url);
+  assert.equal(selected.lane, curated.lane);
+  assert.equal(selected.id, 'federal-reserve-press',
+    'the Profile B hourly rotation selects this owner feed at the 23:00 UTC test slot');
 });
 
 
