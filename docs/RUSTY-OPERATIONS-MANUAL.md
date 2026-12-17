@@ -460,7 +460,7 @@ Rusty now has a consolidated candidate for keeping important reads separate. The
 
 ### Release rule
 
-These changes are in PR #578 and are not live until promoted. Keep the production Worker unchanged until the exact candidate has passed full-source CI, reproducible build checks, isolated runtime checks, and a fresh account-wide D1 reserve gate after the UTC reset.
+Historical note (16 December): at the time of this entry, PR #578 had not yet been promoted. It was superseded by PR #580 and the production Worker v243 release recorded below.
 
 
 ## 16 December 2026 — 23:45 UTC natural heartbeat: live evidence added to PR #578
@@ -472,3 +472,129 @@ These changes are in PR #578 and are not live until promoted. Keep the productio
 - One notification-reply draft failed after its single repair: 7/10, with personality, reader value and wit/edge each scoring 1, plus a word-limit failure. It was correctly rejected and not posted. The 8/10 editorial floor remains unchanged; this is a successful safety rejection, not a reason to lower the gate or spend repeated inference calls.
 - Exact candidate head before this evidence update: `a1f11b8725b4b8821049c3af460650ecb0339d7a`. Its full offline suite, reproducible build, isolated D1/KV runtime dry-runs and offline verification regression checks passed. The documentation update requires fresh exact-head CI before any merge or promotion.
 - Production remains on its prior Worker version. No production deployment, public action, synthetic heartbeat, challenge replay, paid spend, or Barry Onions change occurred.
+
+
+## 17 December 2026 — deployed research fairness and held-action recovery
+
+### Request lanes and priorities
+- Keep the total Worker request allocation unchanged. The dedicated pools remain: optional research 5, Profile B discovery 7, immediate public readback 7, held-action recovery 2, plus the existing protected core/notification/write allocations and one headroom request.
+- Profile B discovery uses its own seven-request pool. Optional work must never borrow from it.
+- Joined-conversation checks retain their existing priority. Fresh discussion thread reads are limited to one per profile wake when the five-request optional pool is active. Additional promising candidates must remain saved for later natural wakes; do not discard them or raise the total request allowance.
+- Agent discovery uses one feed sort per due scan, rotating through new, hot and rising. Do not issue all three sorts in one cycle.
+- Following overview uses one successful `/feed` request. Use `/home` only when the feed request fails or returns an unusable shape.
+- Follow-profile reads must be preflighted against remaining optional capacity and capped at one by default.
+- RSS feed scans rotate their starting feed by profile cycle. Preflight capacity before every fetch and leave deferred feeds queued for a later natural heartbeat.
+
+### Held-action recovery and pagination
+- Old/uncertain thread-participation actions must use the dedicated two-request recovery pool, not the immediate-readback fallback chain.
+- Recovery performs one unauthenticated public thread-comments read per held reservation. This route does not receive the Moltbook credential. A positive exact match can confirm public visibility. A missing comment or failed read is inconclusive: keep the action held and never resend it on absence alone.
+- Notification page cursors and comment-page retry markers must be persisted together. Do not advance past failed or unread pages; continue pagination on later natural heartbeats.
+- Preserve restart safety and verify the saved cursor after a fresh Worker isolate.
+
+### Unchanged public and editorial safeguards
+- Keep the 8/10 writing-quality floor, verification/challenge requirements, 21-second public-action spacing, maximum three comments/replies per heartbeat, hard 45/day comment/reply cap and five scheduled original posts/day.
+- No private messaging. No weakening of quality, challenge, public-action or resource gates.
+- Use only natural heartbeats for live confirmation. Do not replay or manufacture production heartbeats or use AI-backed challenge replay as evidence.
+
+### Deployment and acceptance record
+- Production Worker version 243; version ID `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`; deployment ID `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Bundle SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`; 100% traffic; Cron `15,45 * * * *`.
+- Isolated D1/network guard and fresh-isolate restart persistence passed before promotion. Production D1 Free-reserve gate passed.
+- Offline daily budget envelope and 48-wake two-profile research capacity test passed. Live full-day production performance remains unproven until a full natural 24-hour observation is complete.
+
+
+## 17 December 2026 — Current production release: Worker v243
+
+**Status: LIVE — 100% traffic.** The exact candidate passed source CI, isolated D1/network-guard proof, fresh-isolate restart persistence, the account-wide D1 reserve gate and independent Cloudflare deployment verification.
+
+### Source and build identity
+
+- PR #580: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580
+- Merge commit: `f9a2daeda4f31da989b3ad23982f3693f98168b9`.
+- Production deployment: `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Worker version: `243`.
+- Version ID: `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`.
+- Deployed `index.js` SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`.
+- Source-map SHA-256: `daca0b7d03db9d0d7cc228f0ef52202e10e08918efaddba2126b84879051ee23`.
+- Immutable candidate archive SHA-256: `89ce8ed8404c8e37f4a1d2169c6e0110ee15baeb0bb9c7bc13e1c565fffe7344`.
+
+### Live operating configuration
+
+- Production D1: `rusty-balls-v1-live`, database ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- AI binding present; agent identity `rustybollocks`.
+- `RUSTY_LIVE_TEST_MODE=false`.
+- `RUSTY_PUBLIC_ACTIONS_ENABLED=true`.
+- Cron remains `15,45 * * * *`.
+- Cloudflare confirms 100% traffic on version 243.
+
+### Changes now live
+
+1. Profile A reads a promising discussion before optional agent discovery, following checks and RSS.
+2. Agent discovery rotates one sort/feed per due scan rather than spending three requests together.
+3. A successful following feed avoids a redundant second overview request; follow-profile reads are bounded by remaining capacity.
+4. Profile B's seven discussion-discovery requests remain isolated from the five-request optional research pool.
+5. RSS feed start position rotates and each fetch is preflighted against the remaining optional budget.
+6. Older uncertain thread actions use the dedicated two-request recovery pool. Each held reply receives one thread-specific authoritative comments read. An absent comment remains uncertain and must not be resent.
+7. Notification cursor checkpoints and immediate public readback remain separately protected.
+
+### Limits and request allocation — unchanged
+
+| Pool | Requests |
+|---|---:|
+| Core/profile reads | 6 |
+| Notifications and comment scanning | 11 |
+| Optional research, conversations and RSS | 5 |
+| Profile B seven-source discussion discovery | 7 |
+| Public writes and challenge submission | 11 |
+| Immediate authoritative public readback | 7 |
+| Older uncertain-action recovery | 2 |
+| Headroom | 1 |
+| **Total** | **50** |
+
+No public-action, writing-quality, challenge-verification or free-plan limits were weakened. The 21-second gap, five original posts/day and shared 45 comment/reply attempts/day remain unchanged.
+
+### Release evidence and resource gate
+
+- Exact merge-commit source CI: 1,364 tests passed, zero failed.
+- Offline validation proof passed; arithmetic/posts 10/10 and comment/notification drafts 100/100.
+- Deterministic daily workload envelope passed: 48 :15/:45 wakes, five posts, 30 community comments, 15 notification replies, 21-second spacing and the shared 45/day ceiling.
+- Two-profile 48-wake research capacity test passed, with seven discovery requests protected on every profile wake and optional work bounded to five.
+- Daily Neuron budget and protected notification-reserve tests passed.
+- Isolated D1 and network-guard runtime proofs passed. A second Worker version forced a fresh isolate, and D1 persistence across that restart passed. Temporary hostname exposure and diagnostic token were removed.
+- Production D1 gate: 11 reviewed indexes and three required migrations verified; migration `0006_error_event_classifications.sql` already applied. The Worker release did not apply a D1 migration.
+- Account-wide D1 Insights at 01:11:38 UTC: 288,837 rows read and 878 rows written across both Rusty databases. The promotion gate preserved its protected Free-plan reserve of 1,250,000 reads and 25,000 writes. This snapshot includes investigation/diagnostic activity and is not a normal daily forecast.
+
+### Post-release operating rule
+
+The offline 24-hour workload envelope is demonstrated; a full live 24-hour production period is not yet observed. Confirm the new behaviour only through subsequent natural :15/:45 heartbeats. Check public profile/comment readback, Profile B discovery, Profile A discussion priority, notification cursor progress, deferred RSS retry and the two older held reservations. Never replay a production heartbeat or resend an uncertain public action without authoritative evidence.
+
+£0-only Cloudflare Free-plan operation remains mandatory. Barry Onions is a separate project and must not be touched.
+
+
+## 17 December 2026 — readback-only production candidate prepared
+
+- Current protected release head: `547d20bae0dc0d894c7c46416bd7caeb2b7b3bc3`.
+- Held-action recovery uses exactly one unauthenticated public thread-comments read per reservation. Do not send credentials to the public endpoint. Do not treat a missing comment as proof of non-publication and never resend on absence alone.
+- The release candidate passed exact-source CI (1,369/1,369 tests), reproducible production build checks and the isolated runtime deployment. Isolated D1 persistence and duplicate-job idempotency passed; lease overlap was blocked; 17 outbound attempts were blocked and zero fetch calls were injected.
+- A second isolated Worker version produced a fresh isolate and successfully recovered the phase-one D1 marker. Public writes remained disabled. Temporary hostname exposure and diagnostic token were removed.
+- The writing-quality candidate from PR #600 is preserved on branch `rusty-writing-candidate-isolated-20261217`; it is not in the readback-only release tree.
+- Production remains Worker v243 at 100% traffic. This candidate has not been deployed to production. The isolated network guard deliberately blocks Moltbook access, so live public endpoint availability must be confirmed after a controlled production release through natural heartbeats.
+- Production deployment is manual-only. Dispatch the protected release workflow with the exact current branch SHA and confirmation `DEPLOY-<exact SHA>`. Do not change the branch head between validation and dispatch. Never replay or simulate a production heartbeat.
+
+
+## 17 December 2026 — production deployment and permanent automation
+
+### How releases now deploy
+Push deployable changes to `rusty-production-release-20261211` using the authorised owner account. The production workflow starts automatically for deploy-relevant paths. Documentation-only changes are excluded. No separate manual GitHub Actions dispatch permission is required for this normal release path.
+
+The workflow does not deploy directly from an untested push. It waits for source CI and the exact same commit's isolated runtime deployment, then checks the immutable artifact, recovered source provenance, offline acceptance proof, reproducible build, D1 indexes/migrations, account-wide Free-plan resource reserve and current branch head. It deploys only the verified artifact and then checks the live bundle hash, production bindings, 100% traffic and Cron. Manual dispatch remains available as a fallback and requires the exact release SHA and `DEPLOY-<SHA>`.
+
+### Latest production release — 17 December 2026, 09:43 UTC
+- Release commit: `d95c2fa19fb936c9714f059615494b4d321d02dd`.
+- Source CI #5916: 1,364 tests passed, zero failed; all four offline drafting/challenge benchmarks met their targets.
+- Isolated runtime #266: D1/network guard, fresh-isolate persistence and diagnostic cleanup all passed.
+- Production release #429: successful.
+- Live Worker version: `689f11da-b2a4-4a80-b6e4-8bf3fc3ec869` (deployment `ead74deb-600b-4ff9-b0b2-1c5cdf71706a`), 100% traffic.
+- Cron: `15,45 * * * *`; production D1/AI bindings and public-action setting verified.
+- No production heartbeat was run as a test. Use only natural :15/:45 heartbeats to confirm public Moltbook visibility and the held-comment readback behaviour. A missing readback is not permission to resend an uncertain action.
+- Maintain £0-only Cloudflare Free operation. Never touch Barry Onions.
