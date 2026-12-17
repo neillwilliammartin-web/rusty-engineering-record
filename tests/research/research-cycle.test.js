@@ -185,7 +185,7 @@ test('Profile A reads a fresh discussion before optional agent, following and RS
     },
     repository
   });
-  assert.deepEqual(order, ['discovery', 'thread-read', 'agent-scan', 'following-overview', 'rss-scan']);
+  assert.deepEqual(order, ['discovery', 'thread-read', 'rss-scan', 'agent-scan', 'following-overview']);
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialThreadsDeferredByPriorityBudget ?? 0, 0);
   assert.equal(remaining, 0);
@@ -1808,9 +1808,20 @@ test('alternating profiles split optional research feeds while discussion discov
   assert.equal(a.discussionsFound, 0);
   assert.equal(b.discussionsFound, 0);
   assert.equal(discussionReads, 2, 'core discussion discovery must run in both profiles');
-  assert.deepEqual(feedReads.sort(), ['owner-a', 'owner-b', 'self-a', 'self-b']);
+  assert.deepEqual(feedReads.sort(), ['owner-b', 'self-b'],
+    'each profile wake scans one bounded feed rather than consuming the whole optional request pool');
   assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T04:15:00.000Z');
   assert.equal(await repository.getSchedule('feeds:b'), '2026-12-11T04:45:00.000Z');
+
+  // The next natural hourly window rotates to the other feed for each profile.
+  await runAutonomousResearchCycle({
+    now: '2026-12-11T04:15:00Z', settings, sources, repository, workProfile: 'a'
+  });
+  await runAutonomousResearchCycle({
+    now: '2026-12-11T04:45:00Z', settings, sources, repository, workProfile: 'b'
+  });
+  assert.deepEqual(feedReads.sort(), ['owner-a', 'owner-b', 'self-a', 'self-b']);
+  assert.equal(discussionReads, 4, 'discussion discovery continues on every natural profile wake');
 });
 
 test('agent discovery is profile A only and conversations are profile B only', async t => {
