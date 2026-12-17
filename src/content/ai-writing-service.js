@@ -1532,9 +1532,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // The approved source card is carried in the user message, so do not
       // duplicate its full JSON inside the system brief.
       const roomyScheduledPostPrompt = inputLimit > 2_000;
-      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 2_400 : 1_000, {
-        instructionLimit: roomyScheduledPostPrompt ? 1_200 : 500,
-        feedbackLimit: roomyScheduledPostPrompt ? 260 : 220,
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 2_400 : 400, {
+        instructionLimit: roomyScheduledPostPrompt ? 1_200 : 120,
+        feedbackLimit: roomyScheduledPostPrompt ? 260 : 80,
         feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true,
         compactHistory: !roomyScheduledPostPrompt,
@@ -1577,8 +1577,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
-    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.05 : compactDiscussionPrompt ? 0.05 : 0.08;
-    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : compactScheduledPostPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
+    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 0.30 : 0.05) : compactDiscussionPrompt ? 0.05 : 0.08;
+    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 0.30 : 0.08) : kind === 'comment' ? 0.40 : 0.18;
     // Context wrappers can carry creative history and research that are already
     // supplied separately in the writing brief. Keep only the actual task
     // context so an older opening cannot override the newest accepted history.
