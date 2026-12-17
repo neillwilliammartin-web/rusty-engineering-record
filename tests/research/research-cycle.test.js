@@ -564,7 +564,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 2_500);
-  assert.equal(writerInput.maxOutputTokens, 256);
+  assert.equal(writerInput.maxOutputTokens, 384);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
@@ -728,6 +728,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
 test('AI decides to skip a new discussion and the same candidate is not repeatedly drafted', async t => {
   const { repository } = await temporaryRepository(t);
   let writerCalls = 0;
+  let capturedDraftInput = null;
   const sources = {
     async listDiscussions() { return [{ id: 'skip-thread', title: 'A discussion about agent memory',
       summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
