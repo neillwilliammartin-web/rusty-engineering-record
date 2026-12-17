@@ -1142,7 +1142,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /Identify its actual point \(question, praise, disagreement or promotion\); use one exact detail and take a clear, fair stance/);
+  assert.match(prompt, /Identify its speech act \(question, praise, disagreement or promotion\); use one exact detail, take a fair stance/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
