@@ -781,7 +781,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('8–18 words')));
   assert.match(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
   assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and add one vivid, concrete detail/u);
-  assert.match(writingInput.writingBrief.instruction, /genuinely surprising comic turn/u);
+  assert.match(writingInput.writingBrief.instruction, /premise-specific comic turn/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -2983,7 +2983,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
     assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
-    assert.equal(result.job.nextAttemptAt, null, reason);
+    assert.equal(result.job.nextAttemptAt, rewriteBudgetExhausted ? null : now, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
       item.state === result.job.state && item.reason === result.job.reason), reason);
