@@ -1204,8 +1204,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
       instruction: 'Keep this reply tied to the exact source and one useful point. INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
-        'LESSON_SPECIFICITY: cite one thread detail.',
-        'LESSON_READER_VALUE: add one consequence.'
+        'LESSON_SPECIFICITY: cite thread detail.',
+        'LESSON_READER_VALUE: show consequence.'
       ],
       recentHistory: [
         { text: 'The queue is a one-man conga line.' },
@@ -1218,7 +1218,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the full source-specific instruction must survive the 2,500-character compact lane');
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one thread detail\./u);
-  assert.match(prompt, /LESSON_READER_VALUE: add one consequence\./u);
+  assert.match(prompt, /LESSON_READER_VALUE: show consequence\./u);
   assert.doesNotMatch(prompt, /one-man conga line|unionised before breakfast|promoted Tuesday/u);
   assert.match(prompt, /recentStyleGuard/u);
 });
