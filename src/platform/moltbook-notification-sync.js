@@ -886,8 +886,7 @@ export function createMoltbookNotificationSynchronizer({
             const state = await repository.getNotificationCommentPageState(id);
             if (state) commentPageStates.set(id, state);
             if (state && ((typeof state.cursor === 'string' && state.cursor) ||
-                state.retry === true ||
-                (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0))) {
+                state.retry === true)) {
               pendingCommentPagePostIds.add(id);
             }
           } catch (error) {
@@ -957,8 +956,7 @@ export function createMoltbookNotificationSynchronizer({
             if (commentPageState) commentPageStates.set(currentPostId, commentPageState);
             else commentPageStates.delete(currentPostId);
             if (commentPageState && ((typeof commentPageState.cursor === 'string' && commentPageState.cursor) ||
-                commentPageState.retry === true ||
-                (Array.isArray(commentPageState.processedCommentIds) && commentPageState.processedCommentIds.length > 0))) {
+                commentPageState.retry === true)) {
               pendingCommentPagePostIds.add(currentPostId);
             } else {
               pendingCommentPagePostIds.delete(currentPostId);
@@ -1662,14 +1660,27 @@ export function createMoltbookNotificationSynchronizer({
         }
 
         if (typeof repository.setNotificationCommentPageState === 'function' &&
-            (commentPageState?.cursor || commentPageState?.processedCommentIds?.length || commentPageState?.retry === true)) {
+            (commentPageState?.cursor || commentPageState?.processedCommentIds?.length ||
+              commentPageState?.retry === true || coveredCommentIds.size > 0)) {
           try {
-            await repository.setNotificationCommentPageState(currentPostId, null);
-            commentPageStates.delete(currentPostId);
+            if (coveredCommentIds.size > 0) {
+              // Keep a bounded completed marker so a restart can still recognise
+              // comments already handled, without scheduling the post as a retry.
+              const completedState = {
+                cursor: null,
+                processedCommentIds: [...coveredCommentIds].slice(-500),
+                retry: false
+              };
+              await repository.setNotificationCommentPageState(currentPostId, completedState);
+              commentPageStates.set(currentPostId, completedState);
+            } else {
+              await repository.setNotificationCommentPageState(currentPostId, null);
+              commentPageStates.delete(currentPostId);
+            }
             pendingCommentPagePostIds.delete(currentPostId);
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
-            summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; a later wake may safely repeat this page.`);
+            summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be saved; a later wake may safely repeat this page.`);
             summary.postScanBlocked = true;
             break;
           }
