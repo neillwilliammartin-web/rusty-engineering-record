@@ -1175,8 +1175,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
+  assert.match(prompt, /checker-recognised contrast word \(but, however, instead, whereas, although or yet\)/i);
+  assert.match(prompt, /otherwise is a consequence cue, not a contrast/i);
+  assert.match(prompt, /at least one distinctive noun or phrase from the current thread sourceText/i);
+  assert.match(prompt, /reader-value cue such as so, prevents, saves, without or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
@@ -1980,6 +1982,47 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
+});
+
+test('editorial discussion repair follows checker-compatible contrast and does not feed back the rejected draft', async () => {
+  const repo = repository();
+  const inputs = [];
+  const rejected = 'I reckon the missing denominator matters; otherwise the edited spin hides every failed attempt.';
+  const accepted = 'I reckon the missing denominator matters, but the edited spin hides every failed attempt.';
+  const outputs = [
+    { response: rejected, usage: { neurons: 8 } },
+    { response: accepted, usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: The roulette demo and missing denominator',
+    context: JSON.stringify({ threadId: 'roulette-source-isolation' }),
+    sourceText: 'The roulette demo shows one spin and hides the denominator and failed attempts.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    writingBrief: {
+      instruction: 'Use one precise detail from this exact thread and a useful consequence.',
+      writingFeedbackRules: ['Keep the reply grounded in the exact source.']
+    }
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 1);
+  assert.ok(result.firstAttemptDiagnostics.reasons.includes('editorial-wit-and-edge-below-minimum'));
+  assert.equal(inputs.length, 2);
+  const firstPrompt = inputs[0].messages[0].content;
+  const repairPrompt = inputs[1].messages[0].content;
+  assert.match(firstPrompt, /checker-recognised contrast word/i);
+  assert.match(repairPrompt, /checker-recognised contrast word/i);
+  assert.match(repairPrompt, /otherwise is a consequence cue, not a contrast/i);
+  assert.doesNotMatch(repairPrompt + inputs[1].messages[1].content, /I reckon the missing denominator matters; otherwise the edited spin hides every failed attempt/u,
+    'the rejected draft is not fed back as repair context');
+  assert.ok(inputs[1].messages[1].content.includes('roulette demo'));
 });
 
 test('output-limited initial discussion repair starts fresh from source and excludes unrelated history', async () => {
