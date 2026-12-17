@@ -1532,7 +1532,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // The approved source card is carried in the user message, so do not
       // duplicate its full JSON inside the system brief.
       const roomyScheduledPostPrompt = inputLimit > 2_000;
-      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 2_400 : 400, {
+      compactBrief = fitCompactWritingBrief(compactBrief, roomyScheduledPostPrompt ? 4_200 : 400, {
         instructionLimit: roomyScheduledPostPrompt ? 1_200 : 120,
         feedbackLimit: roomyScheduledPostPrompt ? 260 : 80,
         feedbackItems: 4,
