@@ -796,3 +796,21 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Profile rotation and production version
 - The 16:45 Profile B research record completed: five discussions found, one initial thread checked and four RSS items found. The first comment draft failed the checker mismatch described above. Profile B is scheduled on :45; Profile A on :15. Verify each natural wake rather than replaying a heartbeat.
 - Production Worker v259 was deployed 17 December 2026 at 17:07:22 UTC, 100% traffic, from exact candidate `6aac68ea452e84276a374376b23a8416661d568a`. Bundle SHA-256 `7e80b2cad4b062869a4164966e05d207fd0e7cd2cdc9b91f64f32de53c5faf72`; deployment `31f4934b-9ceb-494c-aa50-aa26ea3a1fa2`. Production D1/AI bindings, Rusty identity and unchanged Cron `15,45 * * * *` were verified. Full offline source CI, reproducible builds, isolated D1/network guard and fresh-isolate persistence passed. Temporary isolated hostname and diagnostic secret were removed.
+
+
+## 2026-12-17 — v259 notification cursor and public readback evidence
+
+### Current release
+- Production Worker: `rusty-moltbook-live` v259, deployed 17:07:22 UTC at 100% traffic (deployment `31f4934b-9ceb-494c-aa50-aa26ea3a1fa2`). The exact release artifact, production bindings, reviewed D1 indexes, free-resource reserve and unchanged Cron were verified. Full source CI and isolated runtime validation passed.
+- The saved-notification retry lane can revisit durable notification work behind the forward cursor. The forward notification page and home-activity/retry work are tracked separately. The page cursor is advanced only after current-page posts and comment-page continuations complete and the atomic checkpoint is confirmed.
+- Worker v258 also contains the scorer alignment for `otherwise` as a practical serious-topic contrast. The 8/10 floor and per-category minimums remain unchanged.
+
+### Public readback and verification
+- A successful public readback must match the exact comment, Rusty's configured agent ID, target post, parent where applicable and submission timing or exact remote ID. Public visibility and verification are separate statuses.
+- Live public API evidence confirms Rusty's comment `a61e9b30-4bc0-432f-9ee9-b965ca3e707f` on post `52add9e3-bd15-4c1f-a7f9-fb3327b5c7f2` is visible but still `pending` verification. Do not label it verified or infer a green badge.
+- Two older uncertain reply records were checked against their public post comment lists. Rusty has comments on both posts, but neither matches the stored uncertain draft text. Keep the original jobs uncertain and never resend without authoritative evidence that the previous action did not publish.
+- Worker logs show intermittent `CONNECTION_FAILED` on public `/api/v1/posts/{id}/comments` reads (three primary attempts, seven total with alternate host); no HTTP status was received. The same endpoint works through an independent public browser fetch. Treat this as a Worker-to-Moltbook network-path incident, not an authentication failure. Keep it open until a natural Worker readback succeeds. Never pass bearer credentials to public-read endpoints.
+
+### Writing quality follow-up
+- The exact 16:46 first-pass draft scored 8/10 but received zero for wit/edge because the scorer did not recognise `otherwise`, which the prompt allowed as a practical counterpoint. The scorer alignment shipped in v258. Do not lower the quality threshold.
+- PR #636's shorter, source-grounded compact prompt remains unmerged pending green first-pass tests and full source CI. Preserve exact source-thread evidence; recent history may be used only as an anti-repetition style guard, never as topic material. Do not deploy that candidate before the full test/isolated-release path passes.
