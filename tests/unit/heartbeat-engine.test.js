@@ -2715,7 +2715,14 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
         available: false,
         authoritative: false,
         visible: false,
-        evidence: 'comment-not-observed-is-not-proof-of-absence'
+        evidence: 'comment-not-observed-is-not-proof-of-absence',
+        readbackSource: 'public-thread-comments',
+        primaryReadbackError: {
+          code: 'CONNECTION_FAILED',
+          endpoint: '/api/v1/posts/' + intent.sourceId + '/comments',
+          retryAttempts: 3,
+          fallbackHostTried: true
+        }
       };
     }
   };
@@ -2730,6 +2737,10 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.job.id, ids[0]);
   assert.equal(result.job.state, 'held');
+  assert.equal(result.readbackRecoveries.length, 1);
+  assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.errorCode, 'CONNECTION_FAILED');
+  assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.fallbackHostTried, true);
   assert.deepEqual(readbackCalls, [ids[0]],
     'one reservation may use both public thread and profile requests; the second waits for a later wake');
   assert.equal(recoveryRequestsUsed, 2);
