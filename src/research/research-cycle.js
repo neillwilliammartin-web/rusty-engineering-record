@@ -1267,9 +1267,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
   // optional pool can cover the overview plus two bounded profile checks.
+  const followPlanningMinimumRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
-    workProfile !== 'b' || followPlanningBudget.remaining >= 3;
+    followPlanningBudget.remaining >= followPlanningMinimumRequests;
   if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
