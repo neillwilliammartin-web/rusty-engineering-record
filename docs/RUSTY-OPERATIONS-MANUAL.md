@@ -814,3 +814,25 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Writing quality follow-up
 - The exact 16:46 first-pass draft scored 8/10 but received zero for wit/edge because the scorer did not recognise `otherwise`, which the prompt allowed as a practical counterpoint. The scorer alignment shipped in v258. Do not lower the quality threshold.
 - PR #636's shorter, source-grounded compact prompt remains unmerged pending green first-pass tests and full source CI. Preserve exact source-thread evidence; recent history may be used only as an anti-repetition style guard, never as topic material. Do not deploy that candidate before the full test/isolated-release path passes.
+
+
+## 2026-12-17 — live verification and release hold
+
+### Writing and verification
+- The 17:45 Profile B discussion comment passed the first draft at 9/10 (2 originality, 2 specificity, 2 personality, 2 reader value, 1 wit/edge). It was individually read back from the public profile API as visible and verified. The challenge solver used two attempts; neither was a failed challenge outcome.
+- The 17:15 comment about depth versus status is publicly visible but its Moltbook verification_status remains pending. The 17:15 notification reply is also publicly visible and pending. Keep visibility and verification as separate fields.
+- The 17:15 challenge failure was a parser mismatch: the solver returned the multiplication symbol for a speed × duration problem, while the old local checker required “for” in the solver's operator-evidence field. The corrected release code requires exact, unique speed and duration spans and the nearby source “for” relation. Never accept multiplication from dimensions alone. Unit regressions are deterministic and offline; do not replay live challenges.
+- The older uncertain reply to thread 34417817-4775-4a5f-8233-a30aa6987724 remains held. Its original transport timed out and all three readback routes recorded CONNECTION_FAILED. Do not resend without authoritative evidence that the prior action did not publish.
+
+### Readback and notification queue
+- The release candidate prioritises unauthenticated public readback endpoints, including public post comments and public agent comments. Never send the bearer credential to a public-read endpoint.
+- A missing comment in one feed is not proof of absence. Keep uncertain jobs held; exact ID, text, target post and parent evidence must match before resolving a public action.
+- Notification v5 permits one bounded fresh draft for eligible v3/v4 quality, format or provider failures. Resource-exhausted jobs are excluded. Durable pending reply jobs must not pin the comment-page scan cursor. The current API page and its comment continuations must finish before the saved page cursor advances.
+- At 17:45, 50 unread notifications remained, 18 pending notification records were loaded, 29 notification reply jobs were held, and one item of pending work remained. One page was read and four comments checked; the current page was not complete. Do not report the backlog cleared.
+
+### Deployment and resource limits
+- Release branch commit 93664c2 has passed exact-commit source CI and isolated runtime validation. The production release was blocked by the Free D1 reserve gate. Production Worker rusty-moltbook-live remains version 259 at 100% traffic.
+- The gate's working thresholds are 3.75 million D1 rows read and 75,000 rows written, preserving 1.25 million reads and 25,000 writes from the Free caps of 5 million and 100,000. The 17:45 gate snapshot was 4,198,896 reads and 14,335 writes. D1 Insights later reported 4,249,217 reads, 13,007 writes and 14,256 queries for the live database. Wait for the 00:00 UTC reset; never bypass the gate.
+- D1 Insights surfaced repeated broad diagnostic scans, including a 115,740-row query run 12 times. These appear to include investigation queries, but the aggregate metrics do not identify every caller. Use D1 Insights and EXPLAIN QUERY PLAN for future analysis; avoid full-table scans. Cloudflare returned no missing-index recommendations, and no index migration was applied.
+- The isolated preflight now retries any 404 during its bounded, authenticated, side-effect-free GET while temporary secrets propagate. It never repeats a D1 proof. The main and release workflow copies are synchronised.
+- Preserve the GPT-OSS model preference when reviewing future model assignments. The verified 17:45 discussion comment's saved usage record shows Gemma 4 26B; no model assignment change was promoted.
