@@ -65,36 +65,56 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      const prompt = JSON.stringify(input).toLowerCase();
-      if (prompt.includes('notification-reply') || prompt.includes('notification reply') || prompt.includes('reply to ')) {
+      const userMessage = input?.messages?.find(message => message?.role === 'user');
+      const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
+      const normalized = userText.toLowerCase();
+
+      if (normalized.includes('notification-reply') ||
+          normalized.includes('notification reply') ||
+          normalized.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
           response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
           usage: { neurons: 12 }
         };
       }
-      postDraft += 1;
-      const userMessage = input?.messages?.find(message => message?.role === 'user');
-      try {
-        const parsed = JSON.parse(userMessage?.content ?? '{}');
-        let approvedSource = parsed?.sourceText;
-        if (typeof approvedSource === 'string') approvedSource = JSON.parse(approvedSource);
-        if (approvedSource && typeof approvedSource === 'object' &&
-            typeof (approvedSource.ideaPremise ?? approvedSource.premise) === 'string' &&
-            typeof (approvedSource.ideaSeed ?? approvedSource.seed) === 'string') {
-          lastApprovedPostPrompt = { sourceText: approvedSource };
+
+      if (String(model).includes('glm-4.7-flash')) {
+        let review = {};
+        try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
+        const draft = String(review?.draft ?? '');
+        const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+        const discussion = String(review?.discussion ?? '').toLowerCase();
+        const premiseAligned = words.some(word => word.length > 4 && discussion.includes(word.toLowerCase()));
+        const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
+        return {
+          response: JSON.stringify({
+            verdict: valid ? 'pass' : 'revise',
+            categories: valid ? [] : ['specificity']
+          }),
+          usage: { neurons: 12 }
+        };
+      }
+
+      if (String(model).includes('gpt-oss-20b')) {
+        let parsed = {};
+        try { parsed = JSON.parse(userText); } catch { /* no post source means no fabricated draft */ }
+        if (typeof parsed?.sourceText !== 'string') {
+          throw new TypeError('full-day post fixture requires the runtime-approved sourceText');
         }
-      } catch { /* A repair prompt can carry the approved source in prior context. */ }
-      try {
-        return { response: makePremiseAlignedPost(input, postDraft), usage: { neurons: 12 } };
-      } catch (error) {
-        if (!lastApprovedPostPrompt) throw error;
-        const repairInput = {
+        lastApprovedPostPrompt = { sourceText: parsed.sourceText };
+        postDraft += 1;
+        const fixtureInput = {
           messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
         };
-        return { response: makePremiseAlignedPost(repairInput, postDraft), usage: { neurons: 12 } };
+        return {
+          response: makePremiseAlignedPost(fixtureInput, postDraft),
+          usage: { neurons: 12 }
+        };
       }
+
+      throw new TypeError(`unexpected AI workload in full-day fixture: ${model}`);
     }
   };
 
