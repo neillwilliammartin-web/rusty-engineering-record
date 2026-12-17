@@ -394,7 +394,7 @@ test('a confirmed D1 daily read limit is reported as resource exhaustion, not a 
   const errors = [];
   const handler = createScheduledHandler({
     createRuntime: async () => {
-      throw new Error("exceeded D1's free tier daily row read limit");
+      throw new Error("Your account has exceeded D1's free tier daily row read limit");
     },
     logger: {
       info() {},
