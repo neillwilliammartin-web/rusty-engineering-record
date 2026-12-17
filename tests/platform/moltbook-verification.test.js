@@ -1268,6 +1268,64 @@ test('an explicit verification-required flag without a challenge is held and rec
 });
 
 
+test('accepts a noisy rate-times-duration challenge when the model quotes the duration phrase but returns the multiplication symbol', async () => {
+  const challengeText = String.raw`Lo]bSt-Er SwImS^ aT/ FoUr \\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second',
+    bE: 'four for six seconds',
+    opE: '*',
+    qE: 'How far did the loobsssStEr go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:20:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2], 'both independent parses pass without repair retries');
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_rate_duration', answer: '24.00' }]);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('does not infer rate-times-duration from a bare time operand without the source duration cue', async () => {
+  const challengeText = 'A lobster swims at four meters per second, mentions six seconds, and asks how far it went.';
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'four meters per second', bE: 'six seconds', opE: '*',
+    qE: 'how far it went'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_negative',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:20:00.000Z'
+  } } });
+  assert.notEqual(out.status, 'verified');
+  assert.equal(submissions.length, 0, 'unsupported operation evidence must never be submitted');
+});
+
 test('grounds a noisy compound speed phrase split across many OCR fragments', async () => {
   const challengeText = String.raw`A] lO-bS tEr S^wImS| aT/ tW]eN-tY ThR eE MeTeRs~ PeR< SeCoNd, Um- bUt^ sLoW s| By/ SeV eN MeTeRs- PeR\\ SeCoNd, WhA{t Is- ThE} nEw~ SpEeD?`;
   const passes = [];
