@@ -1,6 +1,6 @@
 import { getUtcInstantForLondonSlot } from './time.js';
 
-export const POST_DRAFT_RECOVERY_VERSION = 'gpt-oss-low-reasoning-v1-2026-12-16';
+export const POST_DRAFT_RECOVERY_VERSION = 'gpt-oss-low-reasoning-v2-2026-12-17';
 
 const definitions = [
   ['participation', 9, 'participation'],
