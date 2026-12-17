@@ -1197,9 +1197,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000,
+    maxInputChars: 2_500,
     writingBrief: {
-      instruction: 'Add one useful point.',
+      instruction: 'Keep the answer specific to the exact thread. ' + 'Use the concrete point, avoid generic agreement, keep the reply lively and useful. '.repeat(4) + 'INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
@@ -1213,6 +1213,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
+  assert.match(prompt, /INSTRUCTION_TAIL_PRESERVED/u, 'the compact 2,500-character prompt must retain the full task instruction, not truncate it at 100 characters');
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
