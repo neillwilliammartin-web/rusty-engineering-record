@@ -1102,7 +1102,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard.*inspiration IDs/i
-      : /Respect recentStyleGuard for style patterns only/i);
+      : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
@@ -1130,7 +1130,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /Respect recentStyleGuard for style patterns only/i
+      ? /obey recentStyleGuard for style patterns only/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from the thread/i);
@@ -1188,7 +1188,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1920,15 +1920,15 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /Join this exact thread with one precise detail/i);
+  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /Join this exact thread with one precise detail/i);
+  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently verify the source detail and contrast/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening/i);
-  assert.match(prompt, /Respect recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
@@ -1994,7 +1994,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
-  assert.match(systemPrompt, /one precise detail from the thread and one useful implication or consequence/i);
+  assert.match(systemPrompt, /one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
