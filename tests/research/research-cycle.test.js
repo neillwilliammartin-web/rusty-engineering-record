@@ -1493,6 +1493,68 @@ test('RSS scans save a visible health result and queue owner-factory research se
 });
 
 
+test('a deferred RSS feed is retried before the hourly rotation advances', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://example.org/arxiv.xml', lane: 'rusty_self' },
+    { id: 'huggingface-blog', name: 'Hugging Face', url: 'https://example.org/hf.xml', lane: 'rusty_self' },
+    { id: 'github-blog-rusty', name: 'GitHub Blog', url: 'https://example.org/github.xml', lane: 'rusty_self' },
+    { id: 'workers-sdk-releases', name: 'Workers SDK', url: 'https://example.org/workers.xml', lane: 'rusty_self' },
+    { id: 'technology-review-ai', name: 'Technology Review', url: 'https://example.org/technology.xml', lane: 'rusty_self' },
+    { id: 'the-verge-ai', name: 'The Verge AI', url: 'https://example.org/verge.xml', lane: 'rusty_self' }
+  ];
+  await repository.saveResearchRecord({
+    id: 'feed-scan:arxiv-cs-ai:2026-12-17',
+    kind: 'feed-scan-result',
+    lane: 'rusty_self',
+    subjectId: 'arxiv-cs-ai',
+    title: 'arXiv CS AI',
+    status: 'deferred',
+    createdAt: '2026-12-17T00:15:00.000Z',
+    checkedAt: '2026-12-17T00:15:00.000Z',
+    nextAttemptAt: '2026-12-17T00:30:00.000Z',
+    evidence: { feedId: 'arxiv-cs-ai', attempted: false, reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }
+  });
+  await repository.saveResearchRecord({
+    id: 'feed-scan:huggingface-blog:2026-12-17',
+    kind: 'feed-scan-result',
+    lane: 'rusty_self',
+    subjectId: 'huggingface-blog',
+    title: 'Hugging Face',
+    status: 'checked',
+    createdAt: '2026-12-17T00:45:00.000Z',
+    checkedAt: '2026-12-17T00:45:00.000Z',
+    evidence: { feedId: 'huggingface-blog', itemCount: 0 }
+  });
+  let optionalRemaining = 1;
+  const calls = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z',
+    workProfile: 'a',
+    settings: { feeds, feedScanIntervalMs: 15 * 60_000 },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5 - optionalRemaining, remaining: optionalRemaining }),
+      async readFeed({ id }) {
+        calls.push(id);
+        optionalRemaining -= 1;
+        return [];
+      }
+    },
+    repository
+  });
+  assert.deepEqual(calls, ['arxiv-cs-ai'], 'the deferred feed gets first use of the next available request');
+  assert.equal(optionalRemaining, 0);
+  assert.equal(result.feedScans[0].feedId, 'arxiv-cs-ai');
+  assert.equal(result.feedScans[0].recoveredDeferred, true);
+  const scans = await repository.listResearchRecords({ kind: 'feed-scan-result' });
+  const arxiv = scans.find(record => record.id === 'feed-scan:arxiv-cs-ai:2026-12-17');
+  const huggingFace = scans.find(record => record.id === 'feed-scan:huggingface-blog:2026-12-17');
+  assert.equal(arxiv.status, 'checked');
+  assert.equal(arxiv.evidence.recoveredDeferred, true);
+  assert.equal(huggingFace.status, 'deferred');
+  assert.equal(huggingFace.nextAttemptAt, '2026-12-17T01:30:00.000Z');
+});
+
 test('research votes are reviewed, one per cycle, saved before transport and never repeated for one post', async t => {
   const { repository: baseRepository } = await temporaryRepository(t, 'vote-research.json');
   const claimed = new Set();
