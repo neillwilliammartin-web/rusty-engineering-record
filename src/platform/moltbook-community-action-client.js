@@ -485,7 +485,10 @@ export function createMoltbookCommunityActionClient({
         ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
         : {};
       if (inspected.match) threadReadbackSource = 'authenticated-thread-comments';
-      if (!inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
+      // Reused-reservation recovery has exactly two reserved reads: the
+      // thread comments endpoint above and the agent comments feed below.
+      // Keep the larger public-page fallback chain for fresh readbacks only.
+      if (!recovery && !inspected.match && !inspected.mismatch && typeof activeReadClient.getPublicPostComments === 'function') {
         try {
           const publicResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
           const publicRows = commentRows(publicResponse);
@@ -526,7 +529,7 @@ export function createMoltbookCommunityActionClient({
         }
       }
 
-      if (!inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
+      if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
         try {
           const publicPage = await activeReadClient.getPublicPostPage(postId);
           const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
@@ -552,7 +555,7 @@ export function createMoltbookCommunityActionClient({
 
       // The documented public agent profile response includes recentComments.
       // Use it as positive evidence only; an absent comment remains uncertain.
-      if (!inspected.match && !inspected.mismatch && ownName &&
+      if (!recovery && !inspected.match && !inspected.mismatch && ownName &&
           typeof activeReadClient.getPublicAgentProfile === 'function') {
         try {
           const publicProfileResponse = await activeReadClient.getPublicAgentProfile(ownName);
