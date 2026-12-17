@@ -343,7 +343,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.equal(calls.submits.length, 0);
   const outcome = ports.storage.outcomes.at(-1);
   assert.equal(outcome.transportOutcome, 'accepted');
-  assert.equal(outcome.publicReadback, 'not-visible');
+  assert.equal(outcome.publicReadback, 'unavailable');
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
   assert.equal(outcome.publicReadbackEvidence.publicProfileReadbackError.errorCode, 'CONNECTION_FAILED');
