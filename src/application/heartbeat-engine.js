@@ -353,7 +353,13 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
           submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
         }
       : savedSubmission;
-    readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+    if (intent.kind === 'thread-participation' && ports.communityActions?.readback) {
+      // Older uncertain replies use the separately reserved recovery lane.
+      // This is GET-only reconciliation; it never resubmits the public action.
+      readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
+    } else {
+      readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+    }
   } catch (error) {
     if (isD1DailyRowReadLimitError(error)) throw error;
     readback = null;
