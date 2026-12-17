@@ -1177,7 +1177,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
+  assert.match(prompt, /dry, pointed edge/i);
+  assert.match(prompt, /Every accepted draft must show wit and edge/i);
+  assert.match(prompt, /Do not skip a serious or technical thread merely because a joke would be inappropriate/i);
+  assert.match(prompt, /visible thread-specific turn/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
 });
@@ -2315,6 +2318,13 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
+    const promptText = systemPrompt + '\n' + userPrompt;
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(promptText, /all five editorial qualities/i);
+      assert.match(promptText, /exactly one complete sentence/i);
+      assert.match(promptText, /terminal punctuation/i);
+      assert.match(promptText, /dry, cheeky or pointed turn/i);
+    }
     const userData = JSON.parse(userPrompt);
     assert.ok(userData.sourceText.includes('SOURCE_DETAIL_45'), 'the actual source comment must survive compaction');
     assert.ok(userData.sourceText.length > 40, 'enough source context must reach the model');
