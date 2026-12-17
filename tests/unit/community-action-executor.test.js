@@ -286,7 +286,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
 });
 
 
-test('an accepted uncertain transport is never resent after an authoritative not-visible recovery readback', async () => {
+test('an accepted uncertain transport is never resent when recovery readback is unavailable', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -332,7 +332,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
   }, ports);
 
   assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'reused-reservation-not-visible-after-accepted-or-unknown-transport');
+  assert.equal(result.job.reason, 'reused-reservation-readback-unavailable-or-not-authoritative');
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.retryable, false);
   assert.equal(result.publicWrites, 0);
@@ -346,8 +346,9 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.equal(outcome.publicReadback, 'not-visible');
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
-  assert.equal(outcome.publicReadbackEvidence.readbackSource, 'public-agent-profile-comments');
-  assert.deepEqual(outcome.publicReadbackEvidence.readbackErrors.publicProfile, {
+  assert.equal(outcome.publicReadbackEvidence.publicProfileReadbackError.errorCode, 'CONNECTION_FAILED');
+  assert.equal(outcome.publicReadbackEvidence.publicProfileReadbackError.errorEndpoint, '/api/v1/agents/Rusty/comments');
+  assert.deepEqual(result.publicReadbackEvidence.readbackErrors.publicProfile, {
     errorCode: 'CONNECTION_FAILED',
     errorEndpoint: '/api/v1/agents/Rusty/comments',
     retryAttempts: 3,
