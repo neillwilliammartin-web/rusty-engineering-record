@@ -7,6 +7,7 @@ on:
     paths:
       - src/content/ai-writing-service.js
       - tests/unit/first-pass-writing-contract.test.js
+      - tests/content/ai-writing-service.test.js
       - .github/workflows/first-pass-writing-regression.yml
   push:
     branches:
@@ -35,4 +36,4 @@ jobs:
       - name: Check writing service syntax
         run: node --check src/content/ai-writing-service.js
       - name: Run first-pass writing contract tests
-        run: node --test tests/unit/first-pass-writing-contract.test.js
+        run: node --test tests/unit/first-pass-writing-contract.test.js tests/content/ai-writing-service.test.js
