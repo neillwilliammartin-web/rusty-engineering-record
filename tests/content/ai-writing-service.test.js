@@ -1849,6 +1849,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /wit and edge/i);
 });
 
+// Candidate branch CI: deterministic prompt-contract tests only; no live model calls.
 test('compact first-pass discussion prompt preserves source evidence and applies a ten-comment style guard', async () => {
   const repo = repository();
   const inputs = [];
