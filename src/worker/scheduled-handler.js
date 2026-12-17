@@ -132,7 +132,7 @@ function recordScheduledError(logger, error, stage, context = {}) {
       ...details,
       stage,
       sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
-      ...(typeof error?.code === 'string' ? { sourceErrorCode: error.code.slice(0, 100) } : {}),
+      ...(typeof error?.code === 'string' || typeof error?.code === 'number' ? { sourceErrorCode: String(error.code).slice(0, 100) } : {}),
       ...context
     });
   }
