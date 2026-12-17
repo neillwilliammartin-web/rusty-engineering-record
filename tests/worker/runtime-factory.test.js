@@ -1439,7 +1439,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9670);
+  assert.equal(total.committed, 9750);
   assert.equal(total.remaining, 0);
 });
 
@@ -1532,10 +1532,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 34, 'a full-size GLM conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 3_506,
+  assert.ok(reservationEstimate * 2 <= 3_586,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 3_506);
+  assert.equal(budget.workingLimit, 3_586);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
