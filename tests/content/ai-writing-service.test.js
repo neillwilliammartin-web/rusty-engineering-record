@@ -1109,7 +1109,7 @@ for (const scenario of [
     assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one exact thread detail/i);
-      assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
+      assert.match(firstPrompt, /Serious topics: use a fair contrast or pointed question/i);
       assert.match(firstPrompt, /one useful implication/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1166,7 +1166,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Obey recentStyleGuard; vary the opening and angle/i);
-  assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
+  assert.match(prompt, /useful implication \(so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
@@ -1889,7 +1889,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Write as Rusty: sharp, funny British bloke/i);
   assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /one useful implication/i);
-  assert.match(prompt, /one precise detail from the thread/i);
+  assert.match(prompt, /one exact thread detail/i);
   assert.match(prompt, /Take a clear, fair stance/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /Rusty: a sharp, funny British bloke/i);
