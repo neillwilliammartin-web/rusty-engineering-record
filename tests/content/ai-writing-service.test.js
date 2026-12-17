@@ -797,13 +797,16 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
+  assert.match(firstPrompt, /12–16-word sentence.*count the words/iu);
+  assert.match(firstPrompt, /useful consequence marked naturally by so, otherwise, unless/iu);
+  assert.match(firstPrompt, /recognisable device.*mock official authority/iu);
+  assert.match(firstPrompt, /A plain contrast alone is not a comic payoff/iu);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence, trade-off or recommendation/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Preserve the approved premise/iu);
+  assert.match(repairPrompt, /12–16-word sentence.*count the words/iu);
+  assert.match(repairPrompt, /recognisable premise-specific comic payoff/iu);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
@@ -1093,6 +1096,11 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(firstPrompt, /a clear stance.*one useful consequence/i);
+      assert.match(firstPrompt, /On light topics, add a recognisable thread-specific comic turn/i);
+      assert.match(firstPrompt, /On serious topics, use a fair challenge/i);
+    }
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
