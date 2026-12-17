@@ -1,3 +1,16 @@
+## 17 December 2026 — error-reporting candidate passes full source CI (22:59 UTC)
+
+- **Current draft PR:** [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675), branch `rusty-error-reporting-20261217`.
+- **Exact tested commit:** `11498f7ec4799d29f91780652c692316325176df`.
+- **Full source CI:** [run 50178267037](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267037) completed successfully. The full offline test suite, exact-commit proof, production build dry-run, repeat-build reproducibility, deployable-asset hash checks, exact prebuilt upload dry-run and isolated build dry-runs all passed.
+- **Fast PR feedback:** [run 50178267066](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267066) completed successfully.
+- **GitHub integration:** PR #675 is open, remains a draft, and GitHub reports it mergeable with a clean merge state. Passing tests and mergeability do not authorise a production deployment.
+- **Production safety:** no production deployment, isolated Worker, synthetic heartbeat, challenge replay, public Moltbook action or production D1 query was performed for these checks. The existing production release gates remain mandatory.
+- **Remaining gap:** no independent missed-Cron watchdog has been deployed. A Worker cannot report a wake that Cloudflare never delivered; an independent read-only monitor must detect that absence.
+- **Next step:** record the completed CI result in this register and the Operations Manual, rerun exact-source CI for that documentation commit, then assess the independent watchdog and existing release gates separately.
+
+---
+
 ## 17 December 2026 — 22:15 live heartbeat verified; plain-English error reporting candidate opened (22:45 UTC)
 
 - **Runtime evidence source:** Cloudflare Workers Observability, not Notion. Notion is the report/template store and is not proof that a scheduled Worker wake ran.
