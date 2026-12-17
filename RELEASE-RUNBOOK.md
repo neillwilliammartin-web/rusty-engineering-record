@@ -162,3 +162,26 @@ Cloudflare D1 error 7500 (`Your account has exceeded D1's free tier daily row re
 - PR #471 merged the scheduler-boundary OFFLINE catch and regression tests. Source CI passed on the merged release head. The isolated runtime proof was blocked by the same exhausted account-wide D1 allowance; network guard recorded zero external fetch attempts and cleanup succeeded. No production promotion occurred.
 - The production Worker remains on v206 until the reset and successful isolated proof. Do not infer that the merged source is already live.
 
+ 
+
+## 17 December 2026 — automatic controlled production release established (09:43 UTC)
+
+The release branch now supports owner-authorised automatic production deployment. A push by `neillwilliammartin-web` to `rusty-production-release-20261211` starts the existing controlled release workflow only when deployment-relevant source, test, script, migration, Wrangler, package, release-workflow or provenance paths change. Documentation-only changes do not deploy production. Manual dispatch remains available and still requires the exact SHA plus `DEPLOY-<SHA>`.
+
+This is not an isolated-success auto-promotion shortcut. Production still requires, in order:
+- exact current release-branch SHA and authorised owner actor;
+- successful source CI and immutable exact-SHA candidate artifact;
+- successful isolated Worker runtime proof for that same SHA, including D1/network guard, fresh-isolate persistence and diagnostic-token/hostname cleanup;
+- recovered v98 source attestation, offline acceptance proof, reproducible build and production dry-runs;
+- production D1 migration/index checks and account-wide D1 Free-plan reserve;
+- final branch-head recheck, exact artifact deployment, bundle-hash readback, production binding verification, 100% traffic and unchanged Cron.
+
+### 17 December 2026 production release evidence
+
+- Release commit: `d95c2fa19fb936c9714f059615494b4d321d02dd`.
+- Source CI run #5916: success; 1,364 tests passed, zero failed. Offline acceptance benchmarks: arithmetic 10/10, comments 100/100, posts 10/10, notification replies 100/100.
+- Isolated runtime run #266: success. D1/network guard and fresh-isolate persistence passed; temporary hostname and diagnostic token cleanup passed.
+- Production release run #429: success. Exact immutable candidate deployed; bundle hash, production bindings, 100% traffic and Cron checks passed.
+- Live Worker: `rusty-moltbook-live`, version `689f11da-b2a4-4a80-b6e4-8bf3fc3ec869`, deployment `ead74deb-600b-4ff9-b0b2-1c5cdf71706a`, created 09:43:04 UTC, 100% traffic.
+- Cron remains `15,45 * * * *`; production D1 and AI bindings remain intact; public actions remain enabled.
+- No production heartbeat or challenge was triggered, replayed or simulated. Verify the public-thread readback correction only against real subsequent Moltbook evidence; never resend an uncertain held action based on absence alone.
