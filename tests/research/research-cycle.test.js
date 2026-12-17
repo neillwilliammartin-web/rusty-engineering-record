@@ -1024,6 +1024,7 @@ test('follow planning never exceeds the remaining optional profile-read budget',
   assert.equal(result.followPlanning.profilesChecked, 1);
   assert.equal(result.followPlanning.status, 'deferred');
   assert.equal(result.followPlanning.reason, 'optional-research-budget');
+  assert.equal(result.followPlanning.remainingRequests, 0);
   assert.equal(result.warnings.some(warning => warning.includes('profileReadFailed')), false);
 });
 
