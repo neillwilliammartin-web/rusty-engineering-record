@@ -90,12 +90,12 @@ test('HTTP errors and network failures remain unknown, not missing activity', as
 });
 test('summary includes evidence timestamp, full content and read-only boundaries', () => {
   const result = extractPublicActivity(FIXTURE, NOW);
-  const summary = formatSummary({ status: 'passed', checkedAt: NOW,
-    endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200, responseMs: 15 },
+  const summary = formatSummary({ status: 'passed', startedAt: '2026-12-18T00:14:58.000Z', checkedAt: NOW, finishedAt: NOW, durationMs: 900,
+    endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200, responseMs: 15, pagesRequested: 1, rateLimit: { remaining: '55', limit: '60', reset: 'next-minute', retryAfter: null } },
     profile: result.profile, posts: result.posts, comments: result.comments, timeline: [...result.posts, ...result.comments],
     changes: [], coverage: { complete: true, coverageNote: 'Recent profile window only.' }, errors: [] });
   assert.match(summary, /Evidence current as of/u); assert.match(summary, /First line\nSecond line/u);
-  assert.match(summary, /No posts, comments, votes/u);
+  assert.match(summary, /No posts, comments, votes/u); assert.match(summary, /55 remaining of 60/u); assert.match(summary, /duration:\*\* 900 ms/u);
 });
 
 test('missing activity fields produce a partial report, never a false PASS', async () => {
