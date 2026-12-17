@@ -1215,7 +1215,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
       const feedWindow = orderedProfileFeeds.slice(0, 30);
       let nextFeedId = feedWindow[0]?.id ?? orderedProfileFeeds[0]?.id ?? null;
-      let lastScannedFeedId = null;
+      let lastScannedFeedId = cursorRecord?.lastScannedFeedId ?? null;
       for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
         const feed = feedWindow[feedIndex];
         try {
@@ -1304,7 +1304,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             if (isD1DailyRowReadLimitError(error)) throw error;
             /* diagnostic writes must never stop the other feeds */
           }
-          lastScannedFeedId = feed.id;
           nextFeedId = feedWindow[feedIndex + 1]?.id ??
             orderedProfileFeeds[feedWindow.length]?.id ??
             orderedProfileFeeds[0]?.id ?? feed.id;
