@@ -105,37 +105,18 @@ jobs:
               Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
               Loader=yaml.BaseLoader,
           )
-          with Path(".github/workflows/deploy-isolated-runtime.yml").open(encoding="utf-8") as stream:
-              runtime_deploy = yaml.load(stream, Loader=yaml.BaseLoader)
-          runtime_trigger = runtime_deploy["on"]["push"]
-          if runtime_trigger.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit("Isolated runtime deployment must be limited to the release branch.")
-          runtime_job = runtime_deploy["jobs"]["deploy-isolated-runtime"]
-          if "promote-production" in runtime_deploy["jobs"]:
-              raise SystemExit("Isolated runtime validation must never trigger production promotion.")
-          runtime_steps = runtime_job["steps"]
-          runtime_step_names = [step.get("name", "") for step in runtime_steps]
-          if runtime_step_names.count("Recheck release branch head immediately before isolated deployment") != 1:
-              raise SystemExit("Isolated deployment must recheck the exact release head immediately before deployment.")
-          if runtime_step_names.count("Deploy exact validated source to the isolated test Worker only") != 1:
-              raise SystemExit("Isolated deployment step must exist exactly once.")
-          if runtime_step_names.index("Recheck release branch head immediately before isolated deployment") + 1 != runtime_step_names.index("Deploy exact validated source to the isolated test Worker only"):
-              raise SystemExit("Isolated release-head recheck must be the final gate immediately before deployment.")
-          runtime_condition = runtime_job.get("if", "")
-          if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
-              raise SystemExit("Isolated runtime deployment must require successful push CI.")
-          runtime_config_text = Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8")
-          runtime_config_text = "\n".join(
-              line for line in runtime_config_text.splitlines()
-              if not line.lstrip().startswith("//")
-          )
-          runtime_config = __import__("json").loads(runtime_config_text)
-          if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not True or runtime_config.get("preview_urls") is not False:
-              raise SystemExit("Isolated runtime config must route the isolated diagnostic Worker while keeping preview URLs disabled.")
-          if runtime_config.get("ai") or runtime_config.get("triggers", {}).get("crons"):
-              raise SystemExit("Isolated runtime config must not bind AI or Cron.")
-          if runtime_config.get("vars", {}).get("RUSTY_PUBLIC_ACTIONS_ENABLED") != "false" or runtime_config.get("vars", {}).get("RUSTY_ISOLATED_NO_NETWORK") != "true":
-              raise SystemExit("Isolated runtime config safety switches are invalid.")
+          runtime_path = Path(".github/workflows/deploy-isolated-runtime.yml")
+          runtime_deploy = yaml.load(runtime_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          if set((runtime_deploy.get("on") or {}).keys()) != {"workflow_dispatch"}:
+              raise SystemExit("Isolated runtime workflow must not run automatically.")
+          runtime_jobs = runtime_deploy.get("jobs") or {}
+          if set(runtime_jobs) != {"disabled"} or str(runtime_jobs["disabled"].get("if", "")).lower() != "false":
+              raise SystemExit("Isolated runtime workflow must be permanently disabled.")
+          runtime_text = runtime_path.read_text(encoding="utf-8")
+          forbidden_runtime = ["CLOUDFLARE_API_TOKEN", "api.cloudflare.com", "workers.dev", "wrangler deploy", "curl "]
+          found_runtime = [item for item in forbidden_runtime if item in runtime_text]
+          if found_runtime:
+              raise SystemExit(f"Disabled runtime workflow contains Cloudflare access: {found_runtime}")
           with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
               offline = yaml.load(stream, Loader=yaml.BaseLoader)
           expected_sources = [
@@ -228,10 +209,8 @@ jobs:
           release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
           isolated_step = "Require successful isolated runtime validation for this exact candidate"
-          if release_step_names.count(isolated_step) != 1:
-              raise SystemExit("Production promotion must require exactly one successful isolated runtime proof for the same SHA.")
-          if release_step_names.index(isolated_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
-              raise SystemExit("Isolated runtime proof must precede production deployment.")
+          if isolated_step in release_step_names:
+              raise SystemExit("Production promotion must not require a Cloudflare test Worker deployment.")
           if "Require successful offline validation for this exact release commit" in release_step_names:
               raise SystemExit("Production promotion must not run a separate duplicate offline-validation workflow.")
           if "Run the complete offline test suite" in release_step_names:
