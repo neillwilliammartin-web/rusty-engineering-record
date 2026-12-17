@@ -686,3 +686,11 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - PR #609 is candidate-only and not merged or deployed. Production remains unchanged at Worker version 247. Do not promote unless exact-source CI and fast feedback pass; then inspect the diff and release gates. Genuine post-deployment heartbeats and public readback are still required.
 - No rubric thresholds, retry limits, resource budgets, daily action caps or publishing gates were changed. No production D1 records or public Moltbook content were modified.
 - The PR path automatically queued the repository's deterministic offline verification-regression workflow (run 50065307916) because ai-writing-service.js is in its configured path filter. It is a local fixture/unit-test workflow, not a live challenge request, AI inference or production heartbeat. This automatic workflow trigger was unintended under the project's no-challenge-replay preference; avoid touching that workflow's trigger paths on future writing-only PRs and do not manually rerun it.
+
+
+### PR #609 validation hold — 17 December 2026
+
+- PR #609 is now marked Draft after its first automated checks failed: Rusty source CI run 50065307870, fast PR feedback run 50065307914, and offline verification-regression run 50065307916. The failed steps were the full offline test suite, fast-lane test selection, and comment-opening variety tests respectively.
+- The GitHub job summary did not expose the detailed failure output through the available read-only connection, so the exact failing assertions are not yet identified. Do not merge, promote or deploy this candidate. Obtain detailed failure logs or reproduce the failing tests in a safe local/isolated environment first.
+- The candidate has not changed production. Worker version 247 remains live at 100% traffic. No production heartbeat was invoked or replayed.
+- The offline verification workflow was auto-triggered by the configured path filter. It uses local deterministic fixtures, not live challenge requests or AI inference, but its automatic trigger conflicts with the project's preference to avoid challenge replay. Do not manually rerun it; future writing-only PRs should avoid this trigger path until the workflow filter can be safely corrected.
