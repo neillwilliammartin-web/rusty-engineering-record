@@ -1197,7 +1197,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
+  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /the sentence MUST include the stance and contrast together/i);
   assert.match(prompt, /Use otherwise only when it genuinely contrasts outcomes/i);
 });
@@ -1920,9 +1920,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-  assert.match(prompt, /include one precise thread detail.*a first-person stance and a useful consequence/i);
+  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(prompt, /a useful consequence/i);
-  assert.match(prompt, /include one precise thread detail.*a first-person stance and a useful consequence/i);
+  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently verify the source detail and contrast/i);
   assert.match(prompt, /natural Rusty personality/i);
@@ -1932,7 +1932,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint or on strike/i);
+  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
   assert.match(prompt, /the sentence MUST include the stance and contrast together/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
