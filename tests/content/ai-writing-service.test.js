@@ -750,12 +750,12 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
-  assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /Keep the approved premise/i);
+  assert.match(prompt, /two distinctive premise\/seed details/i);
+  assert.match(prompt, /useful consequence with so\/otherwise\/prevents\/saves\/without\/unless\/in practice/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
-  assert.match(prompt, /two premise details, the practical consequence and the comic turn all appear in the sentence/i);
-  assert.match(prompt, /reader-useful consequence or distinction using a cue such as so/i);
+  assert.match(prompt, /End with a fitting, visible checker cue/i);
+  assert.match(prompt, /Labels alone do not count/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
   assert.match(prompt, /Add a useful consequence with so/i);
   assert.match(prompt, /Land a premise-fitting comic turn recognised by the checker/i);
@@ -1110,9 +1110,9 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from the thread/i);
-      assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-      assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+      assert.match(firstPrompt, /one precise detail and one useful implication/i);
+      assert.match(firstPrompt, /Serious\/technical: state a grounded view plus fair contrast/i);
+      assert.match(firstPrompt, /practical consequence \(so\/otherwise\/prevents\/saves\/without\/in practice\)/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1169,10 +1169,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /Serious\/technical: state a grounded view plus fair contrast/i);
+  assert.match(prompt, /practical consequence \(so\/otherwise\/prevents\/saves\/without\/in practice\)/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /as if\/as though, formal complaint or on strike/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1888,21 +1888,21 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /Write as Rusty: sharp, funny British bloke; natural Rusty personality and dry British voice/i);
   assert.match(prompt, /one precise detail/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one precise detail/i);
-  assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle, exact source detail/i);
+  assert.match(prompt, /Serious\/technical: state a grounded view plus fair contrast/i);
+  assert.match(prompt, /one precise detail and one useful implication/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
-  assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+  assert.match(prompt, /Serious\/technical: state a grounded view plus fair contrast/i);
+  assert.match(prompt, /practical consequence \(so\/otherwise\/prevents\/saves\/without\/in practice\)/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /as if\/as though, formal complaint or on strike/i);
+  assert.match(prompt, /Serious\/technical: state a grounded view plus fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
