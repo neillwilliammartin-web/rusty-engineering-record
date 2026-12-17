@@ -1209,113 +1209,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // New agent evidence is acted on in the same cycle; Profile B also revisits
-  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
-  // Run optional agent discovery only after promising discussion threads have
-  // had first call on the shared optional research request pool.
-  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
-  const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
-    ? sources.getBudgetSnapshot() : null;
-  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 2 : 1;
-  const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
-    !Number.isFinite(agentDiscoveryBudget.remaining) ||
-    agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
-  if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
-    summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
-  } else if (agentDiscoveryDue) {
-    try {
-      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
-      const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
-      const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
-      const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
-      if (typeof sources.getFollowingOverview === 'function') {
-        try {
-          const following = await sources.getFollowingOverview({ limit: 50 });
-          if (Array.isArray(following?.observedAgentNames)) {
-            observedFollowingNamesForCycle = following.observedAgentNames;
-          } else {
-            summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
-          }
-        } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
-        }
-      }
-      const ranked = rankAgents(agents, {
-        interests: settings.interests ?? [],
-        followedIds: followed.map(x => x.subjectId),
-        followedNames: observedFollowingNamesForCycle ?? [],
-        blockedIds: settings.blockedAgentIds ?? [],
-        ownAgentId: settings.ownAgentId ?? null,
-        ownAgentName,
-        followsToday: settings.followsToday ?? 0,
-        maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
-        candidateLimit: settings.agentCandidateDiscoveryLimit ?? 30
-      });
-      for (const agent of ranked) {
-        const prior = priorById.get(String(agent.id));
-        const postsById = new Map();
-        for (const post of [...(prior?.evidencePosts ?? []), ...(agent.evidencePosts ?? [])]) {
-          if (typeof post?.id === 'string' && post.id.trim()) postsById.set(post.id.trim(), post);
-        }
-        const evidencePosts = [...postsById.values()]
-          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).slice(0, 50);
-        const evidencePostIds = [...new Set([...(agent.evidencePostIds ?? []), ...evidencePosts.map(post => post.id)])];
-        const evidenceDays = [...new Set([...(agent.evidenceDays ?? []), ...evidencePosts
-          .filter(post => Number.isFinite(Date.parse(post.createdAt ?? '')))
-          .map(post => new Date(post.createdAt).toISOString().slice(0, 10))])];
-        await repository.saveResearchRecord({
-          id: 'agent-candidate:' + agent.id, kind: 'agent-candidate', lane: 'moltbook',
-          subjectId: agent.id, title: String(agent.name ?? agent.handle ?? agent.id).slice(0, 160),
-          score: agent.relevanceScore, status: 'discovered', createdAt: observedAt,
-          evidence: { interests: agent.interests ?? [], activityScore: agent.activityScore ?? null },
-          evidencePostIds, evidenceDays, evidencePosts, lastActive: agent.lastActive ?? null
-        });
-      }
-      summary.agentsFound = ranked.length;
-      summary.agentCandidatesSaved = ranked.length;
-      await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.warnings.push(`agent-discovery:${error.message}`);
-    }
-  }
-
-  const followPlanningDue = await due('follow-planning');
-  const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
-    ? sources.getBudgetSnapshot() : null;
-  // Follow planning runs after fresh discovery and is allowed only when its
-  // optional pool can cover the overview plus two bounded profile checks.
-  const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
-  const followPlanningHasRoom = !followPlanningBudget ||
-    !Number.isFinite(followPlanningBudget.remaining) ||
-    followPlanningBudget.remaining >= followPlanningRequiredRequests;
-  if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
-    try {
-      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
-      const followRetryDelay = summary.followPlanningRetryAt
-        ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
-        : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
-      await schedule('follow-planning', followRetryDelay);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.followPlanning = {
-        ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
-        status: 'failed',
-        reason: error?.code ?? error?.name ?? 'follow-planning-failed',
-        detail: String(error?.message ?? 'follow-planning-failed').slice(0, 240)
-      };
-      summary.warnings.push('follow-planning:' + error.message);
-    }
-  } else if (workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
-    summary.followPlanning = {
-      status: 'deferred',
-      reason: 'reserved-discussion-discovery-budget',
-      remainingRequests: Number.isFinite(followPlanningBudget?.remaining)
-        ? followPlanningBudget.remaining : null
-    };
-  }
-
   const profileFeeds = !Array.isArray(settings.feeds) ? []
     : workProfile === 'a' ? settings.feeds.filter(feed => feed.lane === 'rusty_self')
       : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
@@ -1513,6 +1406,114 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
+  // New agent evidence is acted on in the same cycle; Profile B also revisits
+  // saved candidates on its regular wake so follow planning cannot go quiet for hours.
+  // Run optional agent discovery only after promising discussion threads have
+  // had first call on the shared optional research request pool.
+  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
+  const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 2 : 1;
+  const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
+    !Number.isFinite(agentDiscoveryBudget.remaining) ||
+    agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
+  if (agentDiscoveryDue && !agentDiscoveryHasRoom) {
+    summary.warnings.push('agent-discovery-deferred-to-preserve-discussion-and-rss-reads');
+  } else if (agentDiscoveryDue) {
+    try {
+      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
+      const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
+      const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
+      const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
+      if (typeof sources.getFollowingOverview === 'function') {
+        try {
+          const following = await sources.getFollowingOverview({ limit: 50 });
+          if (Array.isArray(following?.observedAgentNames)) {
+            observedFollowingNamesForCycle = following.observedAgentNames;
+          } else {
+            summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
+          }
+        } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
+        }
+      }
+      const ranked = rankAgents(agents, {
+        interests: settings.interests ?? [],
+        followedIds: followed.map(x => x.subjectId),
+        followedNames: observedFollowingNamesForCycle ?? [],
+        blockedIds: settings.blockedAgentIds ?? [],
+        ownAgentId: settings.ownAgentId ?? null,
+        ownAgentName,
+        followsToday: settings.followsToday ?? 0,
+        maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
+        candidateLimit: settings.agentCandidateDiscoveryLimit ?? 30
+      });
+      for (const agent of ranked) {
+        const prior = priorById.get(String(agent.id));
+        const postsById = new Map();
+        for (const post of [...(prior?.evidencePosts ?? []), ...(agent.evidencePosts ?? [])]) {
+          if (typeof post?.id === 'string' && post.id.trim()) postsById.set(post.id.trim(), post);
+        }
+        const evidencePosts = [...postsById.values()]
+          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).slice(0, 50);
+        const evidencePostIds = [...new Set([...(agent.evidencePostIds ?? []), ...evidencePosts.map(post => post.id)])];
+        const evidenceDays = [...new Set([...(agent.evidenceDays ?? []), ...evidencePosts
+          .filter(post => Number.isFinite(Date.parse(post.createdAt ?? '')))
+          .map(post => new Date(post.createdAt).toISOString().slice(0, 10))])];
+        await repository.saveResearchRecord({
+          id: 'agent-candidate:' + agent.id, kind: 'agent-candidate', lane: 'moltbook',
+          subjectId: agent.id, title: String(agent.name ?? agent.handle ?? agent.id).slice(0, 160),
+          score: agent.relevanceScore, status: 'discovered', createdAt: observedAt,
+          evidence: { interests: agent.interests ?? [], activityScore: agent.activityScore ?? null },
+          evidencePostIds, evidenceDays, evidencePosts, lastActive: agent.lastActive ?? null
+        });
+      }
+      summary.agentsFound = ranked.length;
+      summary.agentCandidatesSaved = ranked.length;
+      await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`agent-discovery:${error.message}`);
+    }
+  }
+
+  const followPlanningDue = await due('follow-planning');
+  const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
+    ? sources.getBudgetSnapshot() : null;
+  // Follow planning runs after fresh discovery and is allowed only when its
+  // optional pool can cover the overview plus two bounded profile checks.
+  const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
+  const followPlanningHasRoom = !followPlanningBudget ||
+    !Number.isFinite(followPlanningBudget.remaining) ||
+    followPlanningBudget.remaining >= followPlanningRequiredRequests;
+  if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
+    try {
+      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
+      const followRetryDelay = summary.followPlanningRetryAt
+        ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
+        : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
+      await schedule('follow-planning', followRetryDelay);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.followPlanning = {
+        ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
+        status: 'failed',
+        reason: error?.code ?? error?.name ?? 'follow-planning-failed',
+        detail: String(error?.message ?? 'follow-planning-failed').slice(0, 240)
+      };
+      summary.warnings.push('follow-planning:' + error.message);
+    }
+  } else if (workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
+    summary.followPlanning = {
+      status: 'deferred',
+      reason: 'reserved-discussion-discovery-budget',
+      remainingRequests: Number.isFinite(followPlanningBudget?.remaining)
+        ? followPlanningBudget.remaining : null
+    };
+  }
+
+
   // Recommendations are deliberately low-priority research. They run only after
   // public work. One Rusty-self recommendation uses a bounded three-model debate;
   // one owner-project recommendation uses the existing single-model path.
