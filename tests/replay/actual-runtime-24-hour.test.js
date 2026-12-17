@@ -20,7 +20,7 @@ const DISTINCT_POSTS = [
   "Denzel supervises the household, contributes bugger-all to the rent, yet somehow I need permission to sit down. The cheeky sod's got the job title and the sofa; the problem is he's never paid a bill."
 ];
 
-test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {
+test('actual D1 heartbeat runtime completes all five daily post slots over 48 natural wakes and survives Worker restarts', async () => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
@@ -82,8 +82,8 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     usageSource: 'measured'
   });
 
-  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
-    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 48 }, (_, index) =>
+    Date.parse(`${DAY}T00:15:00.000Z`) + index * 30 * 60_000
   );
   const wakeResults = [];
 
@@ -104,8 +104,8 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
   ));
 
-  assert.equal(wakeResults.length, 96);
-  assert.equal(platform.profileChecks.length, 96, 'the public profile is checked on every fifteen-minute heartbeat');
+  assert.equal(wakeResults.length, 48);
+  assert.equal(platform.profileChecks.length, 48, 'the public profile is checked on every natural :15/:45 heartbeat');
   assert.equal(fetchCalls, 0, 'the offline replay must not access external endpoints or DMs');
   assert.equal(aiCalls.length, 5, 'one distinct draft is generated for each scheduled original post');
   assert.equal(platform.writes.length, 5, 'exactly five original posts are submitted');
@@ -369,14 +369,13 @@ test('actual production scheduled handler replays posts, community comments and 
     }
   });
 
-  const wakeTimes = Array.from({ length: 94 }, (_, index) =>
-    Date.parse(`${DAY}T00:30:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 47 }, (_, index) =>
+    Date.parse(`${DAY}T00:45:00.000Z`) + index * 30 * 60_000
   );
-  wakeTimes.push(Date.parse(`${DAY}T00:15:00.000Z`) + 24 * 60 * 60_000);
   const batches = [];
   for (let index = 0; index < wakeTimes.length; index += 1) {
     clock.set(new Date(wakeTimes[index]).toISOString());
-    const batch = await scheduled({ cron: '*/15 * * * *', scheduledTime: wakeTimes[index] }, {});
+    const batch = await scheduled({ cron: '15,45 * * * *', scheduledTime: wakeTimes[index] }, {});
     batches.push(batch);
   }
 
@@ -395,7 +394,7 @@ test('actual production scheduled handler replays posts, community comments and 
     finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
 
-  assert.equal(batches.length + 1, 96, 'the research warmup plus natural Cron wakes must cover 96 wake-ups over 24 hours');
+  assert.equal(batches.length + 1, 48, 'the research warmup plus natural :15/:45 Cron wakes must cover 48 wake-ups over 24 hours');
   assert.equal(platform.profileChecks.length >= 48, true,
     `the public profile must be checked on every natural wake (observed ${platform.profileChecks.length})`);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
