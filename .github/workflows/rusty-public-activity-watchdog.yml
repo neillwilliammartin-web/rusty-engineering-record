@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion --jq '[.[]][0] // {}')"
+          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion --jq --arg current "$GITHUB_RUN_ID" '[.[] | select((.databaseId | tostring) != $current)][0] // {}')"
           echo "run_id=$(echo "$previous_run" | jq -r '.databaseId // empty')" >> "$GITHUB_OUTPUT"
           echo "run_status=$(echo "$previous_run" | jq -r '.status // empty')" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=$(echo "$previous_run" | jq -r '.conclusion // empty')" >> "$GITHUB_OUTPUT"
