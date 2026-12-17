@@ -1296,17 +1296,22 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const seen = previous.map(x => x.sourceItemId);
       const previousFeedScans = await repository.listResearchRecords({ kind: 'feed-scan-result', limit: 100 });
       const nowMs = Date.parse(observedAt);
-      const deferredFeedRecordsById = new Map();
+      const deferredRecordsByFeedId = new Map();
       for (const record of previousFeedScans
         .filter(item => item.status === 'deferred' && profileFeeds.some(feed => feed.id === item.subjectId))
         .sort((left, right) => Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? ''))) {
-        const createdAtMs = Date.parse(record.createdAt ?? '');
+        if (!deferredRecordsByFeedId.has(record.subjectId)) deferredRecordsByFeedId.set(record.subjectId, []);
+        deferredRecordsByFeedId.get(record.subjectId).push(record);
+      }
+      const deferredFeedRecordsById = new Map();
+      const notDueDeferredFeedIds = new Set();
+      for (const [feedId, records] of deferredRecordsByFeedId) {
+        const latest = records[0];
+        const createdAtMs = Date.parse(latest.createdAt ?? '');
         const fallbackRetryAt = Number.isFinite(createdAtMs) ? new Date(createdAtMs + 15 * 60_000).toISOString() : '';
-        const retryAt = Date.parse(record.nextAttemptAt ?? record.evidence?.nextAttemptAt ?? fallbackRetryAt);
-        if (Number.isFinite(retryAt) && retryAt <= nowMs && !deferredFeedRecordsById.has(record.subjectId)) {
-          deferredFeedRecordsById.set(record.subjectId, []);
-        }
-        if (Number.isFinite(retryAt) && retryAt <= nowMs) deferredFeedRecordsById.get(record.subjectId).push(record);
+        const retryAt = Date.parse(latest.nextAttemptAt ?? latest.evidence?.nextAttemptAt ?? fallbackRetryAt);
+        if (Number.isFinite(retryAt) && retryAt <= nowMs) deferredFeedRecordsById.set(feedId, records);
+        else notDueDeferredFeedIds.add(feedId);
       }
       let feedBudgetExhausted = false;
       // Give a previously deferred feed first refusal on its next due scan.
@@ -1327,7 +1332,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       const rotatedStaleFirst = rotatedProfileFeeds
-        .filter(feed => !deferredFeedRecordsById.has(feed.id))
+        .filter(feed => !deferredFeedRecordsById.has(feed.id) && !notDueDeferredFeedIds.has(feed.id))
         .sort((left, right) => (latestFeedScanAt.get(left.id) ?? 0) - (latestFeedScanAt.get(right.id) ?? 0));
       const orderedProfileFeeds = [...deferredFirst, ...rotatedStaleFirst];
       const saveDeferredFeedScan = async (feed, reason) => {
