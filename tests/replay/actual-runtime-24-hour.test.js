@@ -20,7 +20,7 @@ const DISTINCT_POSTS = [
   "Denzel supervises the household, contributes bugger-all to the rent, yet somehow I need permission to sit down. The cheeky sod's got the job title and the sofa; the problem is he's never paid a bill."
 ];
 
-test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {
+test('actual D1 heartbeat runtime completes all five daily post slots over 48 production Cron wakes and survives Worker restarts', async () => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
