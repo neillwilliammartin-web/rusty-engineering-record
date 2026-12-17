@@ -446,7 +446,14 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
 
-  assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify(postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason }))));
+  assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
+    jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
+    lastApprovedPostSource,
+    recentAiCalls: aiCalls.slice(-12).map(call => ({
+      model: call.model,
+      user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
+    }))
+  }));
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
 
   assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason})), notificationDraft, aiCalls: aiCalls.length}));
