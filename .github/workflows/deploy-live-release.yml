@@ -1,9 +1,7 @@
 name: Rusty controlled production release
-# Automatic promotion uses one dependent reusable-workflow call after isolated success. Manual exact-SHA dispatch remains the recovery path; no second completion-event trigger is registered.
-# The reusable path independently checks the successful isolated job in the same exact-SHA workflow run.
-# The isolated-job proof is checked from the parent run's job results, not its overall in-progress status.
-# Sole owner-authorized production promotion path.
-# Production promotion is owner-authorized: it runs automatically after a successful owner-initiated isolated runtime deployment, or through exact-SHA manual dispatch by the owner.
+# Production deployment is manual-only. Isolated runtime validation never promotes production.
+# Owner must dispatch this workflow with the exact release SHA and matching DEPLOY-<SHA> confirmation.
+# The exact candidate must already have a successful isolated runtime deployment and source-CI artifact.
 
 on:
   workflow_dispatch:
@@ -14,12 +12,6 @@ on:
         type: string
       confirmation:
         description: "Type DEPLOY- followed by the exact release SHA"
-        required: true
-        type: string
-  workflow_call:
-    inputs:
-      release_sha:
-        description: "Exact 40-character release commit SHA validated by the isolated deployment job"
         required: true
         type: string
 permissions:
@@ -34,7 +26,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated success is a required gate, not standalone approval; the job still validates owner, exact SHA, source CI, artifact and release provenance.
-    if: ${{ (github.event_name == 'workflow_dispatch' || (inputs.release_sha != null && inputs.release_sha != '')) && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -51,19 +43,12 @@ jobs:
           RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
           CONFIRMATION: ${{ inputs.confirmation }}
           RELEASE_BRANCH: rusty-production-release-20261211
-          RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          if [[ "$RELEASE_TRIGGER_MODE" == "workflow_dispatch" ]]; then
-            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          elif [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
-            [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Reusable release was not called by the authorised repository owner."; exit 1; }
-            [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Reusable release was not called from the production release branch."; exit 1; }
-          else
-            echo "::error::Unsupported production release trigger: $RELEASE_TRIGGER_MODE"
-            exit 1
-          fi
+          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] || { echo "::error::Production release is manual-dispatch only."; exit 1; }
+          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Production release was not dispatched by the authorised repository owner."; exit 1; }
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
@@ -79,41 +64,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
-          ISOLATED_RUN_ID: ${{ (github.event_name != 'workflow_dispatch' && inputs.release_sha != null && inputs.release_sha != '' && github.run_id) || '' }}
-          RELEASE_TRIGGER_MODE: ${{ github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || (inputs.release_sha != null && inputs.release_sha != '' && 'workflow_call') || github.event_name }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          isolated_run_id="$ISOLATED_RUN_ID"
-          if [[ -z "$isolated_run_id" ]]; then
-            runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
-            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
-            [[ -n "$matching" ]] || {
-              echo "::error::No isolated runtime deployment exists for exact candidate $CANDIDATE_COMMIT."
-              exit 1
-            }
-            isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
-          fi
-
+          runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+          matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+          [[ -n "$matching" ]] || {
+            echo "::error::No isolated runtime deployment exists for exact candidate $CANDIDATE_COMMIT."
+            exit 1
+          }
+          isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
           isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch,jobs)"
-          if [[ "$RELEASE_TRIGGER_MODE" == "workflow_call" ]]; then
-            jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
-              .event == "push" and
-              .name == "Rusty isolated runtime deployment" and
-              .headSha == $sha and
-              .headBranch == $branch and
-              (.jobs | any(.[]; .name == "deploy-isolated-runtime" and .conclusion == "success"))
-            ' <<< "$isolated_run" >/dev/null
-          else
-            jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
-              .status == "completed" and
-              .conclusion == "success" and
-              .event == "push" and
-              .name == "Rusty isolated runtime deployment" and
-              .headSha == $sha and
-              .headBranch == $branch
-            ' <<< "$isolated_run" >/dev/null
-          fi
+          jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
+            .status == "completed" and
+            .conclusion == "success" and
+            .event == "push" and
+            .name == "Rusty isolated runtime deployment" and
+            .headSha == $sha and
+            .headBranch == $branch
+          ' <<< "$isolated_run" >/dev/null
 
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
