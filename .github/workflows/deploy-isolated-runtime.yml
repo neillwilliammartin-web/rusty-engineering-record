@@ -200,18 +200,16 @@ jobs:
           fi
 
           # First prove that the authenticated path reaches the Worker. GET is expected
-          # to return the Worker's deliberate 405; a Cloudflare 1042 here means
-          # the request never reached the Worker route.
-          # Cloudflare may serve the health route before the newly deployed
-          # diagnostic path is visible at every workers.dev edge. Retry only
-          # this side-effect-free authenticated preflight; never replay a D1
-          # proof as part of the retry.
+          # to return the Worker's deliberate 405. A 404 can mean the temporary
+          # secret has not propagated to this workers.dev edge yet, so retry it
+          # within the bounded window. This is a side-effect-free GET only; never
+          # replay a D1 proof as part of the retry.
           route_status=""
           for attempt in $(seq 1 18); do
             route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
             echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
             [[ "$route_status" == "405" ]] && break
-            if [[ "$route_status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-route.json"; then
+            if [[ "$route_status" == "404" ]]; then
               sleep 5
               continue
             fi
