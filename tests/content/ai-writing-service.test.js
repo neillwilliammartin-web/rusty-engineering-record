@@ -1176,6 +1176,9 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /change the thought, angle and sentence shape/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+  assert.match(prompt, /MUST make that contrast explicit/i);
+  assert.match(prompt, /A bare observation or stance-plus-consequence is not enough/i);
+  assert.match(prompt, /Return \[SKIP\] only when no worthwhile safe, source-grounded point exists/i);
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves or in practice/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
@@ -2016,11 +2019,17 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 384,
+    'the initial discussion draft has enough room for GPT-OSS reasoning and its short answer');
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 320,
+    'the bounded repair reservation matches the daily Neuron budget');
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
   assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
-  assert.match(repairSystem, /If the source does not support a worthwhile reply, return \[SKIP\]/i);
+  assert.match(repairSystem, /MUST include a fair contrast or pointed challenge/i);
+  assert.match(repairSystem, /this is the wit-and-edge point, not a demand for a joke/i);
+  assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile safe, source-grounded point exists/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
   assert.doesNotMatch(repairSystem + repairUser, /I do not buy fixed-fee agents/u,
@@ -2036,7 +2045,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
+  assert.match(readerValueAndWit, /make the edge visible with a specific fair contrast or pointed challenge/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -2047,7 +2056,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /use a clear grounded stance or useful challenge without forcing a joke/u);
+  assert.match(personalityReaderValueAndWit, /make the edge visible with a specific fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
