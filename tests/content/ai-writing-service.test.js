@@ -1109,11 +1109,11 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
-    assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+    assert.match(firstPrompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /current sourceText is the only authority/i);
+      assert.match(firstPrompt, /Use only current thread sourceText/i);
       assert.match(firstPrompt, /use at least one exact concrete word from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
@@ -1134,10 +1134,10 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
-      assert.match(firstPrompt, /reader-value cue such as so, prevents, saves or in practice/i);
-      assert.match(firstPrompt, /the sentence MUST include the stance and contrast together/i);
-      assert.match(firstPrompt, /Use otherwise only when it genuinely contrasts outcomes/i);
+      assert.match(firstPrompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /useful reader consequence/i);
+      assert.match(firstPrompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
