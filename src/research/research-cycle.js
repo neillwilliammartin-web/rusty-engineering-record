@@ -1093,7 +1093,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // only the exact thread is a factual source for this contribution.
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply as Rusty. Use only this thread; never import another topic. Anchor one precise detail, take a clear view and add a useful consequence. On light topics, add a fresh dry British turn or fair challenge; on serious topics, stay human without forced humour. Explain technical points simply. Do not summarise, blandly agree, reuse a recent joke or opening, or ask generic questions. Challenge ideas, never people. One complete 8–20-word sentence (25 max), with punctuation. Skip if no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply like Rusty, not a technical helpdesk. Use one precise detail from this thread, take a clear point of view and make one sharp point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; on serious topics, stay human and useful without forced humour. Translate technical points into everyday British English. Do not summarise, blandly agree, reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. Cockney expressions are optional and occasional. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
