@@ -19,14 +19,14 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Use a distinctive, thread-specific observation, dry turn or fair challenge when it fits; never force a joke.',
+  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast (but/however/instead/otherwise), a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone does not count; never force a gag on serious topics.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-score-below-threshold': 'Meet the 8/10 acceptance floor and improve every failed category without padding or breaking the sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with explicit contrast, a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone is not enough; avoid forced jokes.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
