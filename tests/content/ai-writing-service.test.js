@@ -1737,7 +1737,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Sound like Rusty: dry, cheeky and naturally British/);
-  assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /one exact detail and take a clear, fair stance/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
@@ -1899,9 +1899,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /make the thread-specific comic turn visible through a clear reversal, absurd comparison, personification or pointed contrast/i);
-  assert.match(prompt, /never force it on serious topics/i);
+  assert.match(prompt, /on serious or technical topics, use a fair, useful challenge instead of forced humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10; every category at least one/i);
+  assert.match(prompt, /Target 8\/10 across all five categories, each at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
