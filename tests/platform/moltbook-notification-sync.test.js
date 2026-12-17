@@ -2455,24 +2455,25 @@ test('saved notification posts behind the inbox cursor resume independently with
   const repository = makeRepository();
   await repository.setNotificationPageCursor('page-before');
   await repository.setNotificationScanCursor('page-one');
-  const backlog = ['one', 'two', 'three'];
+  const backlog = ['saved-held', 'two', 'three'];
   for (const suffix of backlog) {
-    const notificationId = 'moltbook-notification:backlog-' + suffix;
-    const jobId = 'notification-reply:backlog-' + suffix;
-    const commentId = 'backlog-comment-' + suffix;
+    const commentId = 'comment-' + suffix;
+    const notificationId = 'moltbook-notification:' + commentId;
+    const jobId = 'notification-reply:' + commentId;
+    const postId = 'post-' + suffix;
     const receivedAt = '2026-12-17T10:00:00.000Z';
     repository.notifications.set(notificationId, {
       id: notificationId, receivedAt, source: 'moltbook-post-comment',
-      postId: 'backlog-post-' + suffix, commentId, parentCommentId: null,
+      postId, commentId, parentCommentId: null,
       authorName: 'OtherAgent', content: 'That is a fair point; what would you change first?',
       acknowledgedAt: null, replyJobId: jobId
     });
     repository.jobs.set(jobId, createJob({
       id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
       reason: 'replaced-by-short-comment-draft', kind: 'notification-reply',
-      sourceId: 'backlog-post-' + suffix, createdAt: receivedAt, scheduledAt: receivedAt,
+      sourceId: postId, createdAt: receivedAt, scheduledAt: receivedAt,
       payload: {
-        notificationId, postId: 'backlog-post-' + suffix, parentCommentId: null,
+        notificationId, postId, parentCommentId: null,
         originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: 'content-rejected',
         text: 'A previous overlong reply.'
@@ -2498,9 +2499,9 @@ test('saved notification posts behind the inbox cursor resume independently with
       async getHomeActivity() { return { posts: [] }; },
       async getPostComments(postId) {
         visited.push(postId);
-        const suffix = postId.split('-').at(-1);
+        const commentId = postId.replace(/^post-/u, 'comment-');
         return { comments: [{
-          id: 'backlog-comment-' + suffix,
+          id: commentId,
           content: 'That is a fair point; what would you change first?',
           author: { name: 'OtherAgent' },
           created_at: '2026-12-17T10:00:00.000Z'
@@ -2519,18 +2520,18 @@ test('saved notification posts behind the inbox cursor resume independently with
   });
 
   const result = await sync.sync();
-  assert.deepEqual(visited, ['backlog-post-one']);
+  assert.deepEqual(visited, ['post-saved-held']);
   assert.equal(result.postsChecked, 1);
   assert.equal(result.replyJobsCreated, 1);
   assert.equal(result.postsRemainingInPage, false,
     'the completed inbox page advances even though other saved backlog posts remain');
   assert.equal(await repository.getNotificationPageCursor(), 'page-after');
   assert.equal(await repository.getNotificationScanCursor(), null);
-  const linkedBacklogReplyJobId = repository.notifications.get('moltbook-notification:backlog-one')?.replyJobId;
+  const linkedBacklogReplyJobId = repository.notifications.get('moltbook-notification:comment-saved-held')?.replyJobId;
   assert.ok(linkedBacklogReplyJobId, 'the saved notification must retain its linked retry job');
   assert.equal(repository.jobs.get(linkedBacklogReplyJobId)?.state, 'queued');
-  assert.equal(repository.jobs.get('notification-reply:backlog-two').state, 'held');
-  assert.equal(repository.jobs.get('notification-reply:backlog-three').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'held');
+  assert.equal(repository.jobs.get('notification-reply:comment-three').state, 'held');
 });
 
 test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
