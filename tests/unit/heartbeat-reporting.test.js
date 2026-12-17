@@ -931,3 +931,25 @@ test('Workers AI daily allowance is reported as a resource warning without faili
   assert.match(formatHeartbeatReport(report), /RESOURCE WARNINGS/);
   assert.match(formatHeartbeatReport(report), /RST-RES-005/);
 });
+
+
+test('stable D1 row-write error codes keep their simple description in reports', () => {
+  const description = "Rusty has used all of today's free database saves. He will come back after midnight.";
+  const event = createHeartbeatEvent({
+    id: 'd1-row-write-limit',
+    heartbeatId: 'hb-d1-row-write-limit',
+    at: '2026-12-17T23:00:00.000Z',
+    type: 'error-detected',
+    description: 'A D1 daily row-write limit was confirmed.',
+    details: {
+      error: true,
+      errorCode: 'RST-RES-004',
+      errorDescription: description,
+      errorCategory: 'resource',
+      nextStep: 'Rusty will wait until the daily allowance resets.'
+    }
+  });
+  assert.equal(event.details.errorCode, 'RST-RES-004');
+  assert.equal(event.details.errorDescription, description);
+  assert.equal(event.details.errorCategory, 'resource');
+});
