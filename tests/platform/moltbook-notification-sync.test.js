@@ -1585,6 +1585,38 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
 
+test('expired home activity clears stale comment-page retries without pinning the current inbox page', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('old-post', {
+    cursor: null, processedCommentIds: ['old-comment-1', 'old-comment-2'], retry: true
+  });
+  const readPosts = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    readClient: {
+      async getHome() { return { data: { activity_on_your_posts: [{
+        post_id: 'old-post', new_notification_count: 8,
+        latest_at: '2026-12-07T12:00:00.000Z'
+      }] } }; },
+      async getNotifications() { return { notifications: [], has_more: false }; },
+      async getPostComments(postId) {
+        readPosts.push(postId);
+        return { comments: [], has_more: false };
+      }
+    },
+    agentName: 'rustybollocks',
+    draftReply: async () => { throw new Error('expired activity must not be drafted'); },
+    clock: { now: () => '2026-12-17T16:42:00.000Z' }
+  });
+  const result = await sync.sync();
+  assert.deepEqual(readPosts, []);
+  assert.equal(result.homeActivityPostsExpired, 1);
+  assert.equal(result.staleCommentPageStatesCleared, 1);
+  assert.equal(result.commentPagesRemaining, false);
+  assert.equal(result.postsRemainingInPage, false);
+  assert.equal(await repository.getNotificationCommentPageState('old-post'), null);
+});
+
 test('durable comment-read retries are scanned even after their notification page has advanced', async () => {
   const repository = makeRepository();
   await repository.setNotificationCommentPageState('post-retry-after-page-advance', {
