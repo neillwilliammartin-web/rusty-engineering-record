@@ -78,9 +78,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userMessage = input?.messages?.find(message => message?.role === 'user');
       try {
         const parsed = JSON.parse(userMessage?.content ?? '{}');
-        if (typeof parsed?.sourceText === 'string' &&
-            typeof parsed?.ideaPremise === 'string' && typeof parsed?.ideaSeed === 'string') {
-          lastApprovedPostPrompt = parsed;
+        let approvedSource = parsed?.sourceText;
+        if (typeof approvedSource === 'string') approvedSource = JSON.parse(approvedSource);
+        if (approvedSource && typeof approvedSource === 'object' &&
+            typeof (approvedSource.ideaPremise ?? approvedSource.premise) === 'string' &&
+            typeof (approvedSource.ideaSeed ?? approvedSource.seed) === 'string') {
+          lastApprovedPostPrompt = { sourceText: approvedSource };
         }
       } catch { /* A repair prompt can carry the approved source in prior context. */ }
       try {
