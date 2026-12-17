@@ -96,7 +96,9 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 7, name: 'authoritative-readback' }),
-    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 2, name: 'readback-recovery' })
+    // Two reservations may each need thread + profile reads, with a safe
+    // public-host fallback for either read: 2 jobs × 2 endpoints × 2 hosts.
+    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: 8, name: 'readback-recovery' })
   });
 }
 
