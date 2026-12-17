@@ -1132,6 +1132,78 @@ test('research queues a selective follow from repeated evidence without requirin
 });
 
 
+test('follow planning never exceeds the remaining optional profile-read budget', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...baseRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-17T01:15:00.000Z';
+  for (const [id, name] of [['agent-a', 'Alpha'], ['agent-b', 'Beta']]) {
+    const posts = [
+      { id: `${id}-post-1`, createdAt: '2026-12-15T09:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-post-2`, createdAt: '2026-12-15T11:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-post-3`, createdAt: '2026-12-16T09:00:00.000Z', authorId: id, authorName: name }
+    ];
+    await repository.saveResearchRecord({
+      id: `agent-candidate:${id}`, kind: 'agent-candidate', lane: 'moltbook',
+      subjectId: id, title: name, score: 8, createdAt: now,
+      evidencePosts: posts, evidencePostIds: posts.map(post => post.id),
+      evidenceDays: ['2026-12-15', '2026-12-16']
+    });
+  }
+
+  let remaining = 2;
+  let overviewReads = 0;
+  let profileReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now, workProfile: 'a',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', ownAgentName: 'Rusty',
+      maxFollowsPerDay: 3, followProfileChecksPerCycle: 2 },
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-optional', limit: 5, used: 5 - remaining, remaining
+      }),
+      async getFollowingOverview() {
+        overviewReads += 1;
+        remaining -= 1;
+        return { complete: false, observedAgentNames: [] };
+      },
+      async getAgentProfile(name) {
+        profileReads += 1;
+        remaining -= 1;
+        const id = name === 'Alpha' ? 'agent-a' : 'agent-b';
+        return { agent: { id, name, is_claimed: true, is_active: true } };
+      }
+    },
+    repository
+  });
+
+  assert.equal(overviewReads, 1);
+  assert.equal(profileReads, 1, 'only the one profile read remaining after the overview may run');
+  assert.equal(remaining, 0);
+  assert.equal(result.followPlanning.profilesChecked, 1);
+  assert.equal(result.followPlanning.status, 'deferred');
+  assert.equal(result.followPlanning.reason, 'optional-research-budget');
+  assert.equal(result.followPlanning.remainingRequests, 0);
+  assert.equal(result.warnings.some(warning => warning.includes('profileReadFailed')), false);
+});
+
 test('follow planning rejects candidates below the same minimum score enforced by the job creator', async t => {
   const { repository: baseRepository } = await temporaryRepository(t);
   const jobs = [];
