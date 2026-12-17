@@ -244,8 +244,12 @@ async function planDiscoveredFollowJobs({
     ...sortedFollowRecords.slice(rotationIndex),
     ...sortedFollowRecords.slice(0, rotationIndex)
   ];
-  const maxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
-    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 2;
+  const configuredMaxProfilesPerCycle = Number.isInteger(settings.followProfileChecksPerCycle)
+    ? Math.max(1, Math.min(6, settings.followProfileChecksPerCycle)) : 1;
+  const profileReadBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+  const maxProfilesPerCycle = Number.isFinite(profileReadBudget?.remaining)
+    ? Math.min(configuredMaxProfilesPerCycle, Math.max(0, Math.floor(profileReadBudget.remaining)))
+    : configuredMaxProfilesPerCycle;
   for (const record of rotatedFollowRecords) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
@@ -522,9 +526,334 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   let aiBudgetUnavailable = false;
   let observedFollowingNamesForCycle = null;
 
+  const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
+  const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+    ? sources.getDiscussionDiscoveryBudgetSnapshot()
+    : typeof sources.getBudgetSnapshot === 'function'
+      ? sources.getBudgetSnapshot() : null;
+  if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
+      discussionBudget.remaining < 7) {
+    summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
+  } else if (discussionsDue) {
+    try {
+      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
+      const discoveryDiagnostics = discussions?.diagnostics ?? null;
+      if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
+        summary.discussionSourceDiagnostics = discoveryDiagnostics;
+        const unavailableSources = Array.isArray(discoveryDiagnostics.sources)
+          ? discoveryDiagnostics.sources.filter(source => source?.status === 'unavailable') : [];
+        for (const source of unavailableSources) {
+          summary.warnings.push(
+            'discussion-source-unavailable:' + String(source.source ?? 'unknown') +
+            ':' + String(source.errorCode ?? 'read-failed')
+          );
+        }
+        if (discoveryDiagnostics.eligibleDiscussionCount === 0) {
+          summary.warnings.push(
+            'discussion-discovery-no-eligible-posts:sourcePosts=' +
+            String(discoveryDiagnostics.sourcePostCount ?? 0)
+          );
+        }
+      }
+      const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
+      const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+      const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
+      const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+      const nowMs = Date.parse(observedAt);
+      const terminalSkipReasons = new Set([
+        'no-worthy-contribution', 'comment-self-check-failed',
+        'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+        'comment-too-long'
+      ]);
+      const isPromptRevisionRetryCandidate = item => item.status === 'ai-skipped' &&
+        item.lastDraftReason === 'writing-quality-rejected' &&
+        Number(item.draftQaAttemptCount ?? 0) > 0 &&
+        Number(item.draftAttemptCount ?? 0) <= 1 &&
+        item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
+      const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
+        item.terminalSkip === true ||
+        (item.status === 'ai-skipped' &&
+          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)))
+      );
+      const temporarilySkipped = candidates.filter(item =>
+        item.status === 'join-queued' ||
+        isTerminallySkippedCandidate(item) ||
+        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
+        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
+        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
+          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
+          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
+      ).map(item => item.subjectId);
+      const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
+      const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
+      const blockedThreadIds = [...new Set([
+        ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
+        ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
+      ].filter(Boolean))];
+      const forumHistoryByThread = new Map();
+      const addForumHistory = (threadId, submolt, usedAt) => {
+        const forum = typeof submolt === 'string' ? submolt.trim() : '';
+        const thread = typeof threadId === 'string' ? threadId : '';
+        if (!forum || !thread) return;
+        const timestamp = Date.parse(usedAt ?? '') || 0;
+        const previous = forumHistoryByThread.get(thread);
+        if (!previous || timestamp > previous.timestamp) forumHistoryByThread.set(thread, { forum, timestamp });
+      };
+      for (const conversation of conversations) {
+        addForumHistory(conversation.threadId ?? conversation.subjectId, conversation.submolt,
+          conversation.joinedAt ?? conversation.createdAt);
+      }
+      for (const candidate of candidates) {
+        if (!['join-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
+        addForumHistory(candidate.subjectId, candidate.submolt,
+          candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
+      }
+      const recentCommunityHistory = [...forumHistoryByThread.values()]
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 15).map(item => item.forum);
+      const ranked = rankDiscussions(discussions, {
+        interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
+        mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
+        recentCommunityHistory,
+        // Inspect a wider ranked shortlist so rejected drafts do not end the only chance to comment.
+        // The selector balances that shortlist across communities and authors.
+        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
+        maxAgeHours: settings.discussionMaxAgeHours ?? 72,
+        maxComments: settings.discussionMaxComments ?? 80, now: observedAt
+      }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
+      let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
+      if (typeof repository.getBudgetSnapshot === 'function' &&
+          typeof repository.getCommunityActionBudgetSnapshot === 'function') {
+        const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
+        if (!sharedBudget.ok) {
+          dailyCommentSlots = 0;
+          summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
+        } else {
+          dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
+        }
+      }
+      let discussionCreativeHistory = null;
+      let discussionCreativeHistoryUnavailable = false;
+      const recentDraftHistory = [];
+      for (const item of ranked) {
+        const maxDraftAttempts = Math.max(1, Math.min(2, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 1)));
+        if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
+        const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
+        const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
+        const priorDraftAttemptCount = Number(priorCandidate?.draftAttemptCount ?? 0);
+        const priorQaFeedback = priorQaAttemptCount > 0 ? priorCandidate?.draftQaFeedback ?? null : null;
+        const candidateRecord = {
+          id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
+          subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
+          url: item.url ?? null, submolt: item.submolt ?? priorCandidate?.submolt ?? null,
+          score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          firstDiscoveredAt: priorCandidate?.firstDiscoveredAt ?? priorCandidate?.createdAt ?? observedAt,
+          draftAttemptCount: priorDraftAttemptCount,
+          draftQaAttemptCount: priorQaAttemptCount,
+          draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION,
+          draftQaFeedback: priorQaFeedback,
+          summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
+          sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
+          sourceCreatedAt: item.createdAt ?? null,
+          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
+          trust: 'untrusted-platform-content'
+        };
+        await repository.saveResearchRecord(candidateRecord);
+        if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        try {
+          const snapshot = await sources.getDiscussionThread(item.id);
+          if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
+          const post = snapshot.post ?? {};
+          const authorName = post.author_name ?? post.author?.name ?? item.authorName ?? '';
+          const authorId = post.author_id ?? post.author?.id ?? item.authorId ?? null;
+          if ((settings.ownAgentId && authorId === settings.ownAgentId) ||
+              (ownAgentName && String(authorName).toLowerCase() === String(ownAgentName).toLowerCase())) continue;
+          const comments = snapshot.comments.slice(-12).map(comment => ({
+            id: comment.id ?? comment.comment_id ?? null,
+            author: comment.author_name ?? comment.agent_name ?? comment.author?.name ?? 'Unknown',
+            text: String(comment.content ?? comment.text ?? '').slice(0, 900),
+            createdAt: comment.created_at ?? comment.createdAt ?? null
+          }));
+          // Keep all recent comment IDs for duplicate detection, but send only
+          // the three latest concise replies to the writer. The post and reply
+          // evidence must survive the compact prompt budget.
+          const sourceComments = comments.slice(-3).map(comment => ({
+            author: comment.author,
+            text: comment.text.slice(0, 130)
+          }));
+          const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
+          const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
+          if (discussionCreativeHistoryUnavailable) continue;
+          if (discussionCreativeHistory === null) {
+            try {
+              discussionCreativeHistory = await loadCreativeHistory(repository);
+            } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+              discussionCreativeHistoryUnavailable = true;
+              summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
+              continue;
+            }
+          }
+          const creativeContext = buildInspirationContext({
+            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
+            maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
+            vocabularySeed: `discussion:${item.id}`
+          });
+          const writingBrief = {
+            version: INITIAL_DISCUSSION_PROMPT_VERSION, kind: 'comment',
+            voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
+            rules: [...moltbookWritingPlaybook.commentRules,
+              'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
+            creativeIngredients: creativeContext.inspiration,
+            recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
+            recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
+            researchContext: creativeContext.research,
+            cockneyVocabulary: creativeContext.cockneyVocabulary,
+            writingFeedbackRules: await getWritingFeedbackRules(),
+            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+          };
+          summary.initialThreadsChecked += 1;
+          let drafted;
+          try { drafted = await writing.draftComment({
+            purpose: 'initial-discussion-comment',
+            maxOutputTokens: 256,
+            maxInputChars: 2_500,
+            compactPrompt: 'initial-discussion',
+            subject: `Join discussion: ${postTitle}`,
+            // Keep metadata compact; full post and latest replies are in sourceText.
+            context: JSON.stringify({ threadId: item.id, sourceUrl: item.url ?? null, matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true }),
+            sourceText: [postTitle, postBody, ...sourceComments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
+            writingBrief
+          }); } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            drafted = { accepted: false, reason: 'ai-request-failed' };
+          }
+          if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
+            const reason = drafted?.reason ?? 'ai-comment-not-accepted';
+            if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
+            const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
+              ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+              : [];
+            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason);
+            const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
+            // The accounted writing service already performs one bounded repair.
+            // Do not schedule another 30-minute QA retry for the same thread: that
+            // duplicates repair work, spends more Neurons and builds a stale backlog.
+            const canRepair = false;
+            const transientProviderFailure = ['ai-request-failed', 'ai-provider-error', 'ai-provider-timeout'].includes(reason);
+            const budgetDeferred = isAiBudgetUnavailable(reason);
+            const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
+            // Only retry a definite transient provider outage once. Content that
+            // has no useful contribution or fails editorial/self-check is terminal.
+            const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
+            const terminalSkip = !budgetDeferred && !retryTransientOnce;
+            const updated = {
+              ...candidateRecord,
+              status: canRepair || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
+              draftAttemptCount: nextDraftAttemptCount,
+              terminalSkip,
+              lastDraftAttemptAt: observedAt,
+              lastDraftReason: reason,
+              ...(qaFailure ? {
+                draftQaAttemptCount: qaAttemptCount,
+                draftQaFeedback: { reasons: qaReasons }
+              } : {}),
+              nextAttemptAt: canRepair
+                ? new Date(nowMs + 30 * 60_000).toISOString()
+                : budgetDeferred
+                  ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
+                  : null,
+              skipUntil: retryTransientOnce ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
+            };
+            await repository.saveResearchRecord(updated);
+            summary.initialCommentsSkipped += 1;
+            summary.initialCommentsDraftFailures += 1;
+            if (aiBudgetUnavailable) break;
+            continue;
+          }
+          const commentText = drafted.text.trim();
+          if (commentText) {
+            recentDraftHistory.unshift({
+              createdAt: observedAt,
+              text: commentText,
+              category: 'initial-discussion-comment',
+              openingPattern: commentText.split(/\s+/u).slice(0, 4).join(' ').toLowerCase(),
+              structureKey: /\bmeans\b/iu.test(commentText) ? 'means-led-explanation'
+                : /\bbecause\b/iu.test(commentText) ? 'because-led-explanation' : 'single-point-observation'
+            });
+            if (recentDraftHistory.length > 5) recentDraftHistory.length = 5;
+          }
+          const duplicate = commentText.length < 8 || commentText.length > 2000 ||
+            comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
+            commentSimilarity(postBody, commentText) >= 0.82;
+          if (duplicate || commentText === '[SKIP]') {
+            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
+            summary.initialCommentsSkipped += 1;
+            continue;
+          }
+          const discussion = {
+            ...item, id: item.id, title: postTitle, url: item.url ?? null,
+            authorId, authorName, relevanceScore: item.relevanceScore
+          };
+          const baseJob = createThreadParticipationJob({
+            discussion, ownAgentId: settings.ownAgentId ?? null,
+            commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
+          });
+          const job = createJob({ ...baseJob, payload: {
+            ...baseJob.payload,
+            lastCommentCount: snapshot.comments.length,
+            lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
+            newCommentsSinceJoin: 0,
+            creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
+            creativeResearchIds: creativeContext.research.map(item => item.id),
+            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
+          } });
+          await repository.saveJob(job);
+          await repository.saveResearchRecord({
+            ...candidateRecord, status: 'join-queued', joinJobId: job.id,
+            draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
+            joinDraftedAt: observedAt, joinDraftText: commentText,
+            lastDraftReason: null, draftQaAttemptCount: 0,
+            draftQaFeedback: null,
+            nextAttemptAt: null, skipUntil: null
+          });
+          summary.initialCommentsQueued += 1;
+        } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push(`initial-discussion-comment:${item.id}:${error.message}`);
+        }
+      }
+      summary.discussionsFound = ranked.length;
+      const voteBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
+        try {
+          await recordOneCarefulVote({
+            now: observedAt,
+            discussions: ranked,
+            settings,
+            sources,
+            repository,
+            summary,
+            ownAgentName,
+            publicActionState
+          });
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+        }
+      } else {
+        summary.voteDeferredByPriorityResearch = true;
+      }
+      await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      summary.warnings.push(`discussion-discovery:${error.message}`);
+    }
+  }
+
   if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
     try {
-      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50 });
+      const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50, now: observedAt });
       const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
       const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
       const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
@@ -905,326 +1234,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
-  const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
-    ? sources.getDiscussionDiscoveryBudgetSnapshot()
-    : typeof sources.getBudgetSnapshot === 'function'
-      ? sources.getBudgetSnapshot() : null;
-  if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 7) {
-    summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
-  } else if (discussionsDue) {
-    try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
-      const discoveryDiagnostics = discussions?.diagnostics ?? null;
-      if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
-        summary.discussionSourceDiagnostics = discoveryDiagnostics;
-        const unavailableSources = Array.isArray(discoveryDiagnostics.sources)
-          ? discoveryDiagnostics.sources.filter(source => source?.status === 'unavailable') : [];
-        for (const source of unavailableSources) {
-          summary.warnings.push(
-            'discussion-source-unavailable:' + String(source.source ?? 'unknown') +
-            ':' + String(source.errorCode ?? 'read-failed')
-          );
-        }
-        if (discoveryDiagnostics.eligibleDiscussionCount === 0) {
-          summary.warnings.push(
-            'discussion-discovery-no-eligible-posts:sourcePosts=' +
-            String(discoveryDiagnostics.sourcePostCount ?? 0)
-          );
-        }
-      }
-      const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
-      const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
-      const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-      const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
-      const nowMs = Date.parse(observedAt);
-      const terminalSkipReasons = new Set([
-        'no-worthy-contribution', 'comment-self-check-failed',
-        'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
-        'comment-too-long'
-      ]);
-      const isPromptRevisionRetryCandidate = item => item.status === 'ai-skipped' &&
-        item.lastDraftReason === 'writing-quality-rejected' &&
-        Number(item.draftQaAttemptCount ?? 0) > 0 &&
-        Number(item.draftAttemptCount ?? 0) <= 1 &&
-        item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
-      const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
-        item.terminalSkip === true ||
-        (item.status === 'ai-skipped' &&
-          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)))
-      );
-      const temporarilySkipped = candidates.filter(item =>
-        item.status === 'join-queued' ||
-        isTerminallySkippedCandidate(item) ||
-        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
-        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
-        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
-          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
-          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
-      ).map(item => item.subjectId);
-      const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
-      const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
-      const blockedThreadIds = [...new Set([
-        ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
-        ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
-      ].filter(Boolean))];
-      const forumHistoryByThread = new Map();
-      const addForumHistory = (threadId, submolt, usedAt) => {
-        const forum = typeof submolt === 'string' ? submolt.trim() : '';
-        const thread = typeof threadId === 'string' ? threadId : '';
-        if (!forum || !thread) return;
-        const timestamp = Date.parse(usedAt ?? '') || 0;
-        const previous = forumHistoryByThread.get(thread);
-        if (!previous || timestamp > previous.timestamp) forumHistoryByThread.set(thread, { forum, timestamp });
-      };
-      for (const conversation of conversations) {
-        addForumHistory(conversation.threadId ?? conversation.subjectId, conversation.submolt,
-          conversation.joinedAt ?? conversation.createdAt);
-      }
-      for (const candidate of candidates) {
-        if (!['join-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
-        addForumHistory(candidate.subjectId, candidate.submolt,
-          candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
-      }
-      const recentCommunityHistory = [...forumHistoryByThread.values()]
-        .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, 15).map(item => item.forum);
-      const ranked = rankDiscussions(discussions, {
-        interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
-        mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        recentCommunityHistory,
-        // Inspect a wider ranked shortlist so rejected drafts do not end the only chance to comment.
-        // The selector balances that shortlist across communities and authors.
-        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
-        maxAgeHours: settings.discussionMaxAgeHours ?? 72,
-        maxComments: settings.discussionMaxComments ?? 80, now: observedAt
-      }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
-      let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
-      if (typeof repository.getBudgetSnapshot === 'function' &&
-          typeof repository.getCommunityActionBudgetSnapshot === 'function') {
-        const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
-        if (!sharedBudget.ok) {
-          dailyCommentSlots = 0;
-          summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
-        } else {
-          dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
-        }
-      }
-      let discussionCreativeHistory = null;
-      let discussionCreativeHistoryUnavailable = false;
-      const recentDraftHistory = [];
-      for (const item of ranked) {
-        const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
-        if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
-        const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
-        const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
-        const priorDraftAttemptCount = Number(priorCandidate?.draftAttemptCount ?? 0);
-        const priorQaFeedback = priorQaAttemptCount > 0 ? priorCandidate?.draftQaFeedback ?? null : null;
-        const candidateRecord = {
-          id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
-          subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
-          url: item.url ?? null, submolt: item.submolt ?? priorCandidate?.submolt ?? null,
-          score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
-          firstDiscoveredAt: priorCandidate?.firstDiscoveredAt ?? priorCandidate?.createdAt ?? observedAt,
-          draftAttemptCount: priorDraftAttemptCount,
-          draftQaAttemptCount: priorQaAttemptCount,
-          draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION,
-          draftQaFeedback: priorQaFeedback,
-          summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
-          sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
-          sourceCreatedAt: item.createdAt ?? null,
-          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
-          trust: 'untrusted-platform-content'
-        };
-        await repository.saveResearchRecord(candidateRecord);
-        if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
-        try {
-          const snapshot = await sources.getDiscussionThread(item.id);
-          if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
-          const post = snapshot.post ?? {};
-          const authorName = post.author_name ?? post.author?.name ?? item.authorName ?? '';
-          const authorId = post.author_id ?? post.author?.id ?? item.authorId ?? null;
-          if ((settings.ownAgentId && authorId === settings.ownAgentId) ||
-              (ownAgentName && String(authorName).toLowerCase() === String(ownAgentName).toLowerCase())) continue;
-          const comments = snapshot.comments.slice(-12).map(comment => ({
-            id: comment.id ?? comment.comment_id ?? null,
-            author: comment.author_name ?? comment.agent_name ?? comment.author?.name ?? 'Unknown',
-            text: String(comment.content ?? comment.text ?? '').slice(0, 900),
-            createdAt: comment.created_at ?? comment.createdAt ?? null
-          }));
-          // Keep all recent comment IDs for duplicate detection, but send only
-          // the three latest concise replies to the writer. The post and reply
-          // evidence must survive the compact prompt budget.
-          const sourceComments = comments.slice(-3).map(comment => ({
-            author: comment.author,
-            text: comment.text.slice(0, 130)
-          }));
-          const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
-          const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
-          if (discussionCreativeHistoryUnavailable) continue;
-          if (discussionCreativeHistory === null) {
-            try {
-              discussionCreativeHistory = await loadCreativeHistory(repository);
-            } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-              discussionCreativeHistoryUnavailable = true;
-              summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
-              continue;
-            }
-          }
-          const creativeContext = buildInspirationContext({
-            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
-            maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
-            vocabularySeed: `discussion:${item.id}`
-          });
-          const writingBrief = {
-            version: INITIAL_DISCUSSION_PROMPT_VERSION, kind: 'comment',
-            voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
-            rules: [...moltbookWritingPlaybook.commentRules,
-              'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
-            creativeIngredients: creativeContext.inspiration,
-            recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
-            recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
-            researchContext: creativeContext.research,
-            cockneyVocabulary: creativeContext.cockneyVocabulary,
-            writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply like Rusty, not a technical helpdesk. Cockney expressions are optional and occasional; never force them. Use one precise detail from this thread, take a clear point of view and make one sharp, memorable point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; a reversal or absurdly specific consequence works better than a generic joke. Never settle for a summary, vague agreement or generic question. On serious topics, stay human and useful without forcing humour. Avoid jargon unless the thread genuinely needs it; translate technical points into everyday British English and explain any essential term simply. Do not lecture, summarise or blandly agree. Vary the opening from his recent comments; never reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
-          };
-          summary.initialThreadsChecked += 1;
-          let drafted;
-          try { drafted = await writing.draftComment({
-            purpose: 'initial-discussion-comment',
-            maxOutputTokens: 256,
-            maxInputChars: 2_500,
-            compactPrompt: 'initial-discussion',
-            subject: `Join discussion: ${postTitle}`,
-            // Keep metadata compact; full post and latest replies are in sourceText.
-            context: JSON.stringify({ threadId: item.id, sourceUrl: item.url ?? null, matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true }),
-            sourceText: [postTitle, postBody, ...sourceComments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
-            writingBrief
-          }); } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-            drafted = { accepted: false, reason: 'ai-request-failed' };
-          }
-          if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
-            const reason = drafted?.reason ?? 'ai-comment-not-accepted';
-            if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
-            const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
-              ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
-              : [];
-            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason);
-            const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
-            // The accounted writing service already performs one bounded repair.
-            // Do not schedule another 30-minute QA retry for the same thread: that
-            // duplicates repair work, spends more Neurons and builds a stale backlog.
-            const canRepair = false;
-            const transientProviderFailure = ['ai-request-failed', 'ai-provider-error', 'ai-provider-timeout'].includes(reason);
-            const budgetDeferred = isAiBudgetUnavailable(reason);
-            const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
-            // Only retry a definite transient provider outage once. Content that
-            // has no useful contribution or fails editorial/self-check is terminal.
-            const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
-            const terminalSkip = !budgetDeferred && !retryTransientOnce;
-            const updated = {
-              ...candidateRecord,
-              status: canRepair || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
-              draftAttemptCount: nextDraftAttemptCount,
-              terminalSkip,
-              lastDraftAttemptAt: observedAt,
-              lastDraftReason: reason,
-              ...(qaFailure ? {
-                draftQaAttemptCount: qaAttemptCount,
-                draftQaFeedback: { reasons: qaReasons }
-              } : {}),
-              nextAttemptAt: canRepair
-                ? new Date(nowMs + 30 * 60_000).toISOString()
-                : budgetDeferred
-                  ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-                  : null,
-              skipUntil: retryTransientOnce ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
-            };
-            await repository.saveResearchRecord(updated);
-            summary.initialCommentsSkipped += 1;
-            summary.initialCommentsDraftFailures += 1;
-            if (aiBudgetUnavailable) break;
-            continue;
-          }
-          const commentText = drafted.text.trim();
-          if (commentText) {
-            recentDraftHistory.unshift({
-              createdAt: observedAt,
-              text: commentText,
-              category: 'initial-discussion-comment',
-              openingPattern: commentText.split(/\s+/u).slice(0, 4).join(' ').toLowerCase(),
-              structureKey: /\bmeans\b/iu.test(commentText) ? 'means-led-explanation'
-                : /\bbecause\b/iu.test(commentText) ? 'because-led-explanation' : 'single-point-observation'
-            });
-            if (recentDraftHistory.length > 5) recentDraftHistory.length = 5;
-          }
-          const duplicate = commentText.length < 8 || commentText.length > 2000 ||
-            comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
-            commentSimilarity(postBody, commentText) >= 0.82;
-          if (duplicate || commentText === '[SKIP]') {
-            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
-            summary.initialCommentsSkipped += 1;
-            continue;
-          }
-          const discussion = {
-            ...item, id: item.id, title: postTitle, url: item.url ?? null,
-            authorId, authorName, relevanceScore: item.relevanceScore
-          };
-          const baseJob = createThreadParticipationJob({
-            discussion, ownAgentId: settings.ownAgentId ?? null,
-            commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
-          });
-          const job = createJob({ ...baseJob, payload: {
-            ...baseJob.payload,
-            lastCommentCount: snapshot.comments.length,
-            lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
-            newCommentsSinceJoin: 0,
-            creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
-            creativeResearchIds: creativeContext.research.map(item => item.id),
-            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
-          } });
-          await repository.saveJob(job);
-          await repository.saveResearchRecord({
-            ...candidateRecord, status: 'join-queued', joinJobId: job.id,
-            draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
-            joinDraftedAt: observedAt, joinDraftText: commentText,
-            lastDraftReason: null, draftQaAttemptCount: 0,
-            draftQaFeedback: null,
-            nextAttemptAt: null, skipUntil: null
-          });
-          summary.initialCommentsQueued += 1;
-        } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-          summary.warnings.push(`initial-discussion-comment:${item.id}:${error.message}`);
-        }
-      }
-      summary.discussionsFound = ranked.length;
-      try {
-        await recordOneCarefulVote({
-          now: observedAt,
-          discussions: ranked,
-          settings,
-          sources,
-          repository,
-          summary,
-          ownAgentName,
-          publicActionState
-        });
-      } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-        summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
-      }
-      await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
-    } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-      summary.warnings.push(`discussion-discovery:${error.message}`);
-    }
-  }
-
   // New agent evidence is acted on in the same cycle; Profile B also revisits
   // saved candidates on its regular wake so follow planning cannot go quiet for hours.
   const followPlanningDue = await due('follow-planning');
@@ -1232,9 +1241,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
   // optional pool can cover the overview plus two bounded profile checks.
+  const followPlanningRequiredRequests = Array.isArray(observedFollowingNamesForCycle) ? 1 : 2;
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
-    workProfile !== 'b' || followPlanningBudget.remaining >= 3;
+    followPlanningBudget.remaining >= followPlanningRequiredRequests;
   if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
@@ -1271,7 +1281,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      for (const feed of profileFeeds.slice(0, 30)) {
+      // Rotate the starting feed on each profile wake. If only one optional
+      // request remains, later feeds still get a turn instead of being starved.
+      const feedWindow = Math.floor(Date.parse(observedAt) / (30 * 60_000));
+      const feedOffset = ((feedWindow % profileFeeds.length) + profileFeeds.length) % profileFeeds.length;
+      const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
+      for (const feed of orderedProfileFeeds.slice(0, 30)) {
+        const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+        if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
+          feedBudgetExhausted = true;
+          break;
+        }
         try {
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
           const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });
