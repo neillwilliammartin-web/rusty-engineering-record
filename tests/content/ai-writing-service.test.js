@@ -1035,7 +1035,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: "Check the saved result first; otherwise your API's a bloody photocopier on strike.", usage: { neurons: 12 } }
+      { response: "I reckon repeating the API action is risky, but checking the saved result first prevents duplicates.", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
@@ -1113,6 +1113,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
       assert.match(firstPrompt, /reader-value cue such as so/i);
+      assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1173,6 +1174,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /reader-value cue such as so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /make one visible thread-specific checker-recognised comic turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1902,6 +1904,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /useful implication \(so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
   assert.match(prompt, /On serious\/technical topics, state a grounded view with I reckon\/I think\/I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
