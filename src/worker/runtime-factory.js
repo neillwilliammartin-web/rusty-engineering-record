@@ -841,6 +841,29 @@ function actionableWritingLessonReasons(reasons, contentType) {
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
       : sharedCreativeContext;
+    // Preserve the thread-specific creative context assembled by the research
+    // cycle. Shared worker context is a fallback/addition, not a replacement:
+    // replacing these arrays discarded the freshly selected RSS item, technique
+    // card and Cockney vocabulary before the first-discussion writer saw them.
+    const suppliedInspiration = input.writingBrief?.creativeIngredients ?? input.writingBrief?.inspiration ?? [];
+    const suppliedResearch = input.writingBrief?.researchContext ?? input.writingBrief?.research ?? [];
+    const suppliedCockney = input.writingBrief?.cockneyVocabulary ?? [];
+    const mergeCreativeItems = (primary, secondary, keyFor, limit) => {
+      const seen = new Set();
+      return [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]
+        .filter(item => {
+          const key = keyFor(item);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, limit);
+    };
+    const writingInspiration = mergeCreativeItems(suppliedInspiration, sharedCreativeContext.inspiration,
+      item => item?.id ?? `${item?.kind ?? ''}:${item?.guidance ?? ''}`, 4);
+    const writingResearch = mergeCreativeItems(suppliedResearch, sharedCreativeContext.research,
+      item => item?.id ?? item?.sourceUrl ?? item?.title, 2);
+    const writingCockney = mergeCreativeItems(suppliedCockney, sharedCreativeContext.cockneyVocabulary,
+      item => item?.phrase, 4);
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
@@ -852,10 +875,11 @@ function actionableWritingLessonReasons(reasons, contentType) {
         ...input.writingBrief,
         // Reserve explicit creative evidence for the routes that need it.
         // Ordinary comments keep their smaller, measured prompt budget.
-        inspiration: sharedCreativeContext.inspiration,
-        research: sharedCreativeContext.research,
-        cockneyVocabulary: sharedCreativeContext.cockneyVocabulary,
-        ideaPromptPool: sharedCreativeContext.ideaPromptPool,
+        inspiration: writingInspiration,
+        research: writingResearch,
+        cockneyVocabulary: writingCockney,
+        ideaPromptPool: mergeCreativeItems(input.writingBrief?.ideaPromptPool, sharedCreativeContext.ideaPromptPool,
+          item => item?.id ?? item?.premise, 2),
         writingFeedbackRules,
         successfulExamples: kind === 'comment'
           ? sharedCreativeContext.successfulReplyExamples
