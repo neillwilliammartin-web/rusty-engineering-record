@@ -144,8 +144,8 @@ const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryab
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
 const NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON = 'notification-draft-resource-exhausted';
-const CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v4';
-const PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v3';
+const CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v5';
+const POLICY_UPGRADE_FROM_VERSIONS = new Set(['notification-reply-draft-v4', 'notification-reply-draft-v3']);
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -240,10 +240,10 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   const policyUpgradeFailure =
     (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       job.payload?.draftOutcome === 'content-rejected' &&
-      job.payload?.draftFailureReason === 'writing-quality-rejected') ||
+      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
     (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
       ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
-  const policyUpgradeRecovery = job.payload?.draftPolicyVersion === PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION &&
+  const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
     Number(job.payload?.draftPolicyRecoveryCount ?? 0) < 1 && policyUpgradeFailure;
   if (policyUpgradeRecovery) {
     return {
@@ -402,7 +402,7 @@ async function saveRejectedDraftMarker({
       draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
       draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
       draftPolicyRecoveryCount: Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) +
-        (previousJob?.payload?.draftPolicyVersion === PREVIOUS_NOTIFICATION_DRAFT_POLICY_VERSION &&
+        (POLICY_UPGRADE_FROM_VERSIONS.has(previousJob?.payload?.draftPolicyVersion) &&
           Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) < 1 ? 1 : 0),
       draftPolicyVersion: CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
     },
