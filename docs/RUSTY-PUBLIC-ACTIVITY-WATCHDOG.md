@@ -71,3 +71,9 @@ Each error includes the observed evidence and a safe next step. An unavailable e
 ## Current implementation status
 
 The initial implementation is on a feature branch and is not yet merged or active. Offline CI and a first scheduled anonymous GET must be verified before enabling it on the default branch. The first scheduled run must establish whether Moltbook currently permits this profile endpoint without authentication and whether its response contains both recent posts and recent comments.
+
+## On-demand heartbeat report refresh
+
+When a heartbeat report is requested and the last scheduled observation is not fresh enough, use the GitHub Actions **Run workflow** control for `Rusty public activity watchdog` on the default branch. A `workflow_dispatch` run performs one fresh unauthenticated public GET and publishes a new Actions summary and JSON report. It does not wake Rusty or consume any of Rusty's production allowances. The scheduled and manually requested runs share the bounded observation checkpoint.
+
+The `:15` and `:45` scheduled checks can race the heartbeat itself; they are not proof that the heartbeat has finished. The `:00` and `:30` scheduled checks are the post-slot public readbacks. For a user-requested report, always check the newest report's actual `checkedAt`, HTTP status, history status and coverage. If it is stale, use a manual refresh before reporting. If the GitHub Actions workflow cannot be triggered from the current connected tools, state that the latest public readback is stale/unavailable rather than claiming it is current.
