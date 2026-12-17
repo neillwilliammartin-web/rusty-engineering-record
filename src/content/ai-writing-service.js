@@ -352,10 +352,10 @@ function buildRecentCommentStyleGuard(history) {
   // older card displace a newer repeated card from the rolling ten-comment window.
   const avoidInspirationIds = [...inspirationCounts.entries()]
     .filter(([, occurrences]) => occurrences >= 2)
-    .slice(0, 6)
+    .slice(0, 3)
     .map(([id]) => id);
-  const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 6);
-  const avoidMechanisms = [...new Set(comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean))].slice(0, 6);
+  const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 3);
+  const avoidMechanisms = [...new Set(comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean))].slice(0, 3);
   return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds, avoidCategories, avoidMechanisms };
 }
 
@@ -426,15 +426,12 @@ function fitCompactWritingBrief(value, maxChars, {
     ...(source.recentStyleGuard && typeof source.recentStyleGuard === 'object' ? {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
-        avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms,
-          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 24 : 24),
-        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames,
-          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
-        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings,
-          compactNotificationPrompt ? 5 : 5, compactNotificationPrompt ? 36 : 36),
-        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 6, 64),
-        avoidCategories: briefStrings(source.recentStyleGuard.avoidCategories, 6, 40),
-        avoidMechanisms: briefStrings(source.recentStyleGuard.avoidMechanisms, 6, 40)
+        avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 3, 24),
+        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, 3, 36),
+        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, 3, 36),
+        avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 3, 64),
+        avoidCategories: briefStrings(source.recentStyleGuard.avoidCategories, 3, 40),
+        avoidMechanisms: briefStrings(source.recentStyleGuard.avoidMechanisms, 3, 40)
       }
     } : {}),
     instruction: briefText(source.instruction, instructionLimit),
