@@ -580,3 +580,21 @@ The offline 24-hour workload envelope is demonstrated; a full live 24-hour produ
 - The writing-quality candidate from PR #600 is preserved on branch `rusty-writing-candidate-isolated-20261217`; it is not in the readback-only release tree.
 - Production remains Worker v243 at 100% traffic. This candidate has not been deployed to production. The isolated network guard deliberately blocks Moltbook access, so live public endpoint availability must be confirmed after a controlled production release through natural heartbeats.
 - Production deployment is manual-only. Dispatch the protected release workflow with the exact current branch SHA and confirmation `DEPLOY-<exact SHA>`. Do not change the branch head between validation and dispatch. Never replay or simulate a production heartbeat.
+
+
+## 17 December 2026 — production deployment and permanent automation
+
+### How releases now deploy
+Push deployable changes to `rusty-production-release-20261211` using the authorised owner account. The production workflow starts automatically for deploy-relevant paths. Documentation-only changes are excluded. No separate manual GitHub Actions dispatch permission is required for this normal release path.
+
+The workflow does not deploy directly from an untested push. It waits for source CI and the exact same commit's isolated runtime deployment, then checks the immutable artifact, recovered source provenance, offline acceptance proof, reproducible build, D1 indexes/migrations, account-wide Free-plan resource reserve and current branch head. It deploys only the verified artifact and then checks the live bundle hash, production bindings, 100% traffic and Cron. Manual dispatch remains available as a fallback and requires the exact release SHA and `DEPLOY-<SHA>`.
+
+### Latest production release — 17 December 2026, 09:43 UTC
+- Release commit: `d95c2fa19fb936c9714f059615494b4d321d02dd`.
+- Source CI #5916: 1,364 tests passed, zero failed; all four offline drafting/challenge benchmarks met their targets.
+- Isolated runtime #266: D1/network guard, fresh-isolate persistence and diagnostic cleanup all passed.
+- Production release #429: successful.
+- Live Worker version: `689f11da-b2a4-4a80-b6e4-8bf3fc3ec869` (deployment `ead74deb-600b-4ff9-b0b2-1c5cdf71706a`), 100% traffic.
+- Cron: `15,45 * * * *`; production D1/AI bindings and public-action setting verified.
+- No production heartbeat was run as a test. Use only natural :15/:45 heartbeats to confirm public Moltbook visibility and the held-comment readback behaviour. A missing readback is not permission to resend an uncertain action.
+- Maintain £0-only Cloudflare Free operation. Never touch Barry Onions.
