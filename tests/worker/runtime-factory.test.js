@@ -288,7 +288,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
     const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
-    return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
+    return { response: isPost ? "The kettle filed a formal complaint, so calendar meetings must respect tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
   } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -321,10 +321,10 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /One complete 8–18-word sentence \(max 25\), punctuated/iu);
-  assert.match(postPrompt, /Land a premise-fitting comic turn recognised by the checker/u);
+  assert.match(postPrompt, /Use exactly one complete 8–18-word sentence \(max 25\) with punctuation/iu);
+  assert.match(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.match(postPrompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/u);
-  assert.match(postPrompt, /useful consequence with a reader cue: so, otherwise, prevents/u);
+  assert.match(postPrompt, /useful consequence, trade-off or recommendation using a cue such as so, otherwise, prevents/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
