@@ -1096,9 +1096,13 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_10'));
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
-    if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.doesNotMatch(firstPrompt, /RECENT_COMMENT_TEXT_|CAT_MARKER|MEC_MARKER/);
+      assert.match(firstPrompt, /current sourceText is the only authority/i);
+      assert.match(firstPrompt, /at least one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /recentStyleGuard only to avoid wording/i);
+      assert.ok(inputs[0].messages[1].content.includes('The worker repeats the same API action'));
+    }
     const briefStart = firstPrompt.lastIndexOf('Brief: ') + 7;
     const briefTail = firstPrompt.slice(briefStart);
     const outputMarker = briefTail.indexOf('}. Output');
