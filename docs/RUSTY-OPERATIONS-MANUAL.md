@@ -768,3 +768,8 @@ The previous pool limits accidentally summed to 55; never increase an individual
 ### Daily allowance check (17 December, 16:45 UTC)
 - AI neurons: 1,582.46 used of the 9,670 working limit; 8,087.54 remain. Projected daily usage is 2,262.87 and pace is `on-track`. No pending or uncertain AI reservations.
 - Combined public comment/reply attempts: 1 of 45, with 44 remaining. The observed draft failures were not caused by daily AI allowance exhaustion.
+
+
+### Saved notification cursor at 16:56 UTC
+- The notification API page cursor is still at its 11 December checkpoint because the current page has not completed. Do not force-advance it.
+- The 16:46 post-scan cursor had moved to post `2b6833cf-0621-42b2-993d-518dbf9e4ac9`. Three comment-page states were marked retry: two empty and one with eight processed IDs. v258 may retire only states whose live home activity is explicitly older than 72 hours; it preserves any current activity and retains the page cursor if a clear fails.
