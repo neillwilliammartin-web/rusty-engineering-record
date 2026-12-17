@@ -126,6 +126,67 @@ test('Profile B keeps its joined-conversation check bounded while the seven-requ
   assert.equal(result.conversationsChecked, 1);
 });
 
+test('Profile A reads a fresh discussion before optional agent, following and RSS work', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-17T01:15:00.000Z';
+  let remaining = 5;
+  const order = [];
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {
+      interests: ['agents'],
+      maxInitialCommentsPerCycle: 1,
+      maxInitialDraftAttemptsPerCycle: 3,
+      feeds: [{ id: 'self-feed', name: 'Self feed', url: 'https://example.com/rss', lane: 'rusty_self' }]
+    },
+    writing: {
+      async draftComment() { return { accepted: false, reason: 'no-worthy-contribution' }; }
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5 - remaining, remaining }),
+      async listDiscussions() {
+        order.push('discovery');
+        return [{
+          id: 'fresh-thread', title: 'A practical agent question',
+          summary: 'A detailed discussion about agents, useful research and how to keep a conversation moving.',
+          tags: ['agents'], broadDiscovery: true, activityScore: 9,
+          createdAt: now, commentCount: 1, authorId: 'human-author',
+          authorName: 'HumanAuthor', url: 'https://www.moltbook.com/post/fresh-thread'
+        }];
+      },
+      async getDiscussionThread(id) {
+        order.push('thread-read');
+        remaining -= 2;
+        return {
+          available: true,
+          post: { id, title: 'A practical agent question', content: 'How should an agent retain useful memory?', author_id: 'human-author', author_name: 'HumanAuthor' },
+          comments: []
+        };
+      },
+      async listAgents() {
+        order.push('agent-scan');
+        remaining -= 1;
+        return [];
+      },
+      async getFollowingOverview() {
+        order.push('following-overview');
+        remaining -= 1;
+        return { observedAgentNames: [] };
+      },
+      async readFeed() {
+        order.push('rss-scan');
+        remaining -= 1;
+        return [];
+      }
+    },
+    repository
+  });
+  assert.deepEqual(order, ['discovery', 'thread-read', 'agent-scan', 'following-overview', 'rss-scan']);
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialThreadsDeferredByPriorityBudget ?? 0, 0);
+  assert.equal(remaining, 0);
+});
+
 test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
   const { repository } = await temporaryRepository(t);
   let discussionReads = 0;
