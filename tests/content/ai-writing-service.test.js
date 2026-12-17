@@ -1114,7 +1114,7 @@ for (const scenario of [
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /current sourceText is the only authority/i);
-      assert.match(firstPrompt, /one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /use at least one exact concrete word from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1996,7 +1996,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; current sourceText is the only authority; ignore prior drafts and unrelated topics, RSS, research or examples/i);
   assert.match(systemPrompt, /one precise thread detail.*a first-person stance and a useful consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
