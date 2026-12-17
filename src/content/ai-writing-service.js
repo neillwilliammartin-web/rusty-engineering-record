@@ -810,6 +810,30 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
 
   return compact;
 }
+function safeApprovedPostSourceContext(value, maxChars) {
+  if (typeof value !== 'string') return '';
+  const clean = value.trim();
+  if (!clean || containsMoltbookSecret(clean)) return '';
+  if (clean.length <= maxChars) return clean;
+  try {
+    const parsed = JSON.parse(clean);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '';
+    const keys = ['ideaPremise', 'ideaCategory', 'ideaSeed', 'jokeMechanism', 'openingPattern', 'structure', 'scheduledTheme'];
+    const compact = Object.fromEntries(keys
+      .filter(key => typeof parsed[key] === 'string' && parsed[key].trim())
+      .map(key => [key, parsed[key].trim()]));
+    const complete = JSON.stringify(compact);
+    if (complete.length <= maxChars) return complete;
+    const essential = JSON.stringify({
+      ideaPremise: typeof parsed.ideaPremise === 'string' ? parsed.ideaPremise : '',
+      ideaSeed: typeof parsed.ideaSeed === 'string' ? parsed.ideaSeed : ''
+    });
+    return essential.length <= maxChars ? essential : '';
+  } catch {
+    return '';
+  }
+}
+
 function positiveNeuronUsage(result) {
   const raw = result?.usage?.neurons ?? result?.result?.usage?.neurons;
   if (raw === null || raw === undefined || raw === '') return null;
@@ -1580,9 +1604,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
-    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 0.25 : inputLimit <= 5_000 ? 0.16 : 0.05) : compactDiscussionPrompt ? 0.05 : 0.08;
-    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 0.30 : inputLimit <= 5_000 ? 0.30 : 0.08) : kind === 'comment' ? 0.40 : 0.18;
+    const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - (compactScheduledPostPrompt ? 200 : 64));
+    const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactDiscussionPrompt ? 0.05 : 0.08;
+    const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
     // Context wrappers can carry creative history and research that are already
     // supplied separately in the writing brief. Keep only the actual task
     // context so an older opening cannot override the newest accepted history.
@@ -1593,10 +1617,26 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         if (typeof parsedContext?.taskContext === 'string') contextForPrompt = parsedContext.taskContext;
       } catch { /* Plain discussion context is already suitable. */ }
     }
-    let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
-    let cleanContext = safeContext(contextForPrompt, Math.floor(availableUserChars * contextShare));
-    let cleanSource = safeSourceContext(sourceText,
-      Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length));
+    let cleanSubject;
+    let cleanContext;
+    let cleanSource;
+    if (compactScheduledPostPrompt) {
+      // The approved idea card is authoritative. Keep its JSON intact, then
+      // fit the task label and optional shared context into the remaining lane.
+      cleanSource = safeApprovedPostSourceContext(sourceText, availableUserChars);
+      if (typeof sourceText === 'string' && sourceText.trim() && !cleanSource) {
+        throw new Error('approved-post-source-does-not-fit-reserved-input-limit');
+      }
+      let remaining = Math.max(0, availableUserChars - cleanSource.length);
+      cleanSubject = safeContext(subject, Math.min(120, remaining));
+      remaining = Math.max(0, remaining - cleanSubject.length);
+      cleanContext = safeContext(contextForPrompt, remaining);
+    } else {
+      cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
+      cleanContext = safeContext(contextForPrompt, Math.floor(availableUserChars * contextShare));
+      cleanSource = safeSourceContext(sourceText,
+        Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length));
+    }
     let userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     // JSON escaping can expand quotes and backslashes. Trim context first,
     // preserving the actual post/comment source text for the model.
@@ -1604,7 +1644,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const overflow = systemPrompt.length + userPrompt.length - inputLimit;
       const trimBy = Math.max(12, overflow + 8);
       if (cleanContext.length) cleanContext = cleanContext.slice(0, Math.max(0, cleanContext.length - trimBy));
-      else if (cleanSource.length) cleanSource = safeSourceContext(cleanSource, Math.max(0, cleanSource.length - trimBy));
+      else if (compactScheduledPostPrompt && cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
+      else if (cleanSource.length) cleanSource = compactScheduledPostPrompt
+        ? safeApprovedPostSourceContext(cleanSource, Math.max(0, cleanSource.length - trimBy))
+        : safeSourceContext(cleanSource, Math.max(0, cleanSource.length - trimBy));
       else if (cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
       else break;
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
