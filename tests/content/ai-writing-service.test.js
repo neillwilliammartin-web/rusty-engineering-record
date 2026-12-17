@@ -1606,8 +1606,13 @@ for (const scenario of [
         ]
       }
     });
-    assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-    assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+    } else {
+      assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u,
+        'initial discussion replies must not receive unrelated prior comment text');
+    }
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
