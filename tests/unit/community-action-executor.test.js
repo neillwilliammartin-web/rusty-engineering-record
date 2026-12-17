@@ -52,22 +52,124 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
   };
   const visibleIds = new Set(visible);
-  const calls = { submits: [], readbacks: [], readbackSubmissions: [] };
+  const calls = { submits: [], readbacks: [], readbackSubmissions: [], readbackOptions: [] };
   const communityActions = {
     async submit(intent) {
       events.push('community-submit');
       calls.submits.push(structuredClone(intent));
       return submit ? submit(intent) : { accepted: true, actionId: intent.id };
     },
-    async readback(intent, submission) {
+    async readback(intent, submission, options) {
       events.push('community-readback');
       calls.readbacks.push(intent.id);
       calls.readbackSubmissions.push(structuredClone(submission));
-      return readback ? readback(intent, submission) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
+      calls.readbackOptions.push(structuredClone(options));
+      return readback ? readback(intent, submission, options) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
     }
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
+
+test('two older thread reservations are read back in their reserved lane without consuming the fresh action slot', async () => {
+  const h = createHarness({ now, visibleIds: ['fresh-comment'] });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async intent => ({
+      available: true, authoritative: true, visible: true, verified: true,
+      verificationStatus: 'verified', remoteId: 'public-' + intent.id
+    })
+  });
+  const recoveryJobs = [];
+  for (const id of ['older-reply-a', 'older-reply-b']) {
+    const base = makeJob('thread-participation', id, 2);
+    const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+    const recovery = createJob({
+      ...base,
+      state: 'queued',
+      reason: 'retrying-readback-only-recovery',
+      nextAttemptAt: now,
+      payload: { ...base.payload, communityReservationKey: reservationKey }
+    });
+    await saveOriginalIntent(ports.storage, recovery);
+    await repository.reserveCommunityAction({
+      idempotencyKey: reservationKey, actionType: 'thread-participation', now
+    });
+    await repository.markCommunityActionUncertain(reservationKey, now);
+    ports.storage.outcomes.push({
+      actionId: id,
+      idempotencyKey: recovery.idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'unavailable',
+      recordedAt: now,
+      submissionEvidence: { accepted: true, remoteId: 'submitted-' + id, submittedAt: now },
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    });
+    recoveryJobs.push(recovery);
+  }
+  ports.storage.getPublicOutcome = async id =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === id) ?? null;
+  const fresh = createJob({
+    id: 'fresh-comment', idempotencyKey: 'fresh-comment-key', priority: 4,
+    state: 'queued', reason: 'new-community-comment',
+    kind: 'ordinary-comment', sourceId: 'fresh-thread',
+    payload: { text: 'A fresh, useful comment.' },
+    scheduledAt: now, createdAt: now
+  });
+  ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+
+  const result = await runHeartbeat({
+    runId: 'readback-recovery-with-fresh-work',
+    logicalHeartbeatId: 'readback-recovery-with-fresh-work',
+    leaseMs: 60_000,
+    jobs: [...recoveryJobs, fresh],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.id, 'fresh-comment', 'fresh public work still receives the action slot');
+  assert.equal(result.publicWrites, 1);
+  assert.deepEqual(calls.readbacks, ['older-reply-a', 'older-reply-b']);
+  assert.deepEqual(calls.readbackOptions, [{ recovery: true }, { recovery: true }]);
+  assert.equal(calls.submits.length, 0, 'neither older reservation is ever resubmitted');
+  assert.deepEqual(h.platform.writes.map(write => write.id), ['fresh-comment']);
+  assert.equal(commentActionsUsed(h.heartbeatState, 'readback-recovery-with-fresh-work'), 1,
+    'readback-only checks do not consume the public comment-action allowance');
+  assert.ok(h.events.indexOf('community-readback') < h.events.indexOf('submit'));
+});
+
+test('readback-only thread recovery fails closed when its original reservation is missing', async () => {
+  const h = createHarness({ now });
+  const { ports, calls } = communityPorts(h);
+  const base = makeJob('thread-participation', 'missing-recovery-reservation', 2);
+  const job = createJob({
+    ...base,
+    state: 'queued',
+    reason: 'retrying-readback-only-recovery',
+    nextAttemptAt: now,
+    payload: { ...base.payload, communityReservationKey: 'missing-reservation-key' }
+  });
+  await saveOriginalIntent(ports.storage, job);
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: { accepted: true }
+  });
+  ports.storage.getPublicOutcome = async id =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === id) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'missing-recovery-reservation',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, { ...ports, notifications: { async sync() { return { available: true, pendingWork: [] }; } } });
+
+  assert.ok(['idle', 'deferred', 'safe-work-pending', 'held'].includes(result.status));
+  assert.equal(calls.submits.length, 0);
+  assert.equal(calls.readbacks.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
 
 test('joined discussions borrow unused notification capacity but cannot exceed 45 combined actions', async () => {
   const h = createHarness({ now });
