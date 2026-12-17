@@ -1202,19 +1202,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          // The final compacted brief is what the model actually receives.
-          // Preserve every checker-critical requirement here; an earlier generic
-          // compaction pass used to reduce four discussion rules to one fragment.
           instruction: briefText(brief.instruction, 300),
-          rules: [
-            'Use only the current thread sourceText; ignore unrelated drafts, RSS, research, examples and inspiration.',
-            'Ground the reply in one precise thread detail, a clear stance and a useful consequence.',
-            'Write exactly one complete 8–18-word sentence and finish with terminal punctuation.',
-            'Use Rusty’s dry, cheeky British voice; add thread-specific wit or contrast when natural, never force it.',
-            'Return [SKIP] when no worthwhile, source-supported reply exists.'
-          ],
+          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 80),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, 60)),
+            .map(item => briefText(item, 40)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
@@ -1504,23 +1495,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
-      // This is the final brief embedded in the actual model system prompt.
-      // The preceding projection is intentionally rebuilt from caller data,
-      // so checker-critical rules must be reattached after that last compaction.
-      const finalStyleGuard = compactBrief.recentStyleGuard;
-      compactBrief = {
-        kind: 'comment',
-        instruction: briefText(brief.instruction, 300),
-        rules: [
-          'Use only the current thread sourceText; ignore unrelated drafts, RSS, research, examples and inspiration.',
-          'Ground the reply in one precise thread detail, a clear stance and a useful consequence.',
-          'Write exactly one complete 8–18-word sentence and finish with terminal punctuation.',
-          'Use Rusty’s dry, cheeky British voice; add thread-specific wit or contrast when natural, never force it.',
-          'Return [SKIP] when no worthwhile, source-supported reply exists.'
-        ],
-        writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)),
-        ...(finalStyleGuard ? { recentStyleGuard: finalStyleGuard } : {})
-      };
     }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
