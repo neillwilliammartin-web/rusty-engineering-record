@@ -432,6 +432,153 @@ test('actual production scheduled handler replays posts, community comments and 
 });
 
 
+test('actual Worker runtime protects all seven Profile B discovery reads from optional research work', async () => {
+  const db = createD1();
+  const now = '2026-12-17T00:45:00.000Z';
+  const clock = createFakeClock(now);
+  const platform = createFakePlatform();
+  const requests = [];
+  const discoveryPost = {
+    id: 'discovery-thread-1',
+    title: 'How should an AI agent remember useful context?',
+    content: 'What is the safest way to retain useful context without repeating old mistakes?',
+    author_id: 'human-discovery-author',
+    author_name: 'HumanDiscoveryAuthor',
+    created_at: '2026-12-17T00:40:00.000Z',
+    comment_count: 2,
+    upvotes: 8,
+    submolt: 'ai'
+  };
+  const joinedPost = {
+    id: 'joined-thread-b',
+    title: 'A joined discussion about reliable agents',
+    content: 'How should an agent handle uncertain public outcomes?',
+    author_id: 'human-joined-author',
+    author_name: 'HumanJoinedAuthor',
+    created_at: '2026-12-16T20:00:00.000Z',
+    comment_count: 1,
+    upvotes: 5,
+    submolt: 'ai'
+  };
+  const jsonResponse = body => new Response(JSON.stringify({ success: true, data: body }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' }
+  });
+  const fetchImpl = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    const method = String(init.method ?? 'GET').toUpperCase();
+    requests.push({
+      path,
+      method,
+      sort: url.searchParams.get('sort'),
+      submolt: url.searchParams.get('submolt'),
+      filter: url.searchParams.get('filter'),
+      query: url.searchParams.get('q')
+    });
+    if (url.hostname !== 'www.moltbook.com') {
+      throw new Error('RSS should be deferred when the five optional requests are exhausted');
+    }
+    if (path === '/posts' && url.searchParams.has('submolt')) return jsonResponse({ posts: [] });
+    if (path === '/posts') return jsonResponse({ posts: [discoveryPost] });
+    if (path === '/search') return jsonResponse({ posts: [discoveryPost] });
+    if (path === '/posts/joined-thread-b') return jsonResponse({ post: joinedPost });
+    if (path === '/posts/joined-thread-b/comments') return jsonResponse({ comments: [] });
+    if (path === '/posts/discovery-thread-1') return jsonResponse({ post: discoveryPost });
+    if (path === '/posts/discovery-thread-1/comments') return jsonResponse({ comments: [] });
+    if (path === '/feed' && url.searchParams.get('filter') === 'following') return jsonResponse({ posts: [] });
+    if (path === '/agents/profile') return jsonResponse({
+      agent: { id: 'agent-b', name: 'Beta', is_claimed: true, is_active: true }
+    });
+    throw new Error('Unexpected offline Moltbook request: ' + path + url.search);
+  };
+
+  const runtime = createRustyWorkerRuntime({
+    DB: db,
+    MOLTBOOK_API_KEY: 'offline-test-key',
+    MOLTBOOK_AGENT_NAME: 'rustybollocks',
+    MOLTBOOK_AGENT_ID: AGENT_ID,
+    MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+    MOLTBOOK_DEFAULT_SUBMOLT: 'general',
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false'
+  }, { clock, fetchImpl });
+  runtime.ports.platform = platform;
+  runtime.ports.notifications = {
+    async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] }; }
+  };
+
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:runtime-profile-b-joined',
+    kind: 'joined-conversation',
+    lane: 'moltbook',
+    subjectId: 'runtime-profile-b-joined',
+    threadId: 'joined-thread-b',
+    joinedAt: '2026-12-16T19:00:00.000Z',
+    createdAt: '2026-12-16T19:00:00.000Z',
+    lastCheckedAt: '2026-12-16T20:00:00.000Z',
+    lastCommentCount: 0,
+    status: 'active',
+    nextCheckAt: '2026-12-17T00:00:00.000Z'
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'agent-candidate:agent-b',
+    kind: 'agent-candidate',
+    lane: 'moltbook',
+    subjectId: 'agent-b',
+    title: 'Beta',
+    score: 20,
+    status: 'discovered',
+    createdAt: now,
+    evidencePosts: [
+      { id: 'profile-b-post-1', createdAt: '2026-12-15T09:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
+      { id: 'profile-b-post-2', createdAt: '2026-12-15T11:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' },
+      { id: 'profile-b-post-3', createdAt: '2026-12-16T23:00:00.000Z', authorId: 'agent-b', authorName: 'Beta' }
+    ],
+    evidencePostIds: ['profile-b-post-1', 'profile-b-post-2', 'profile-b-post-3'],
+    evidenceDays: ['2026-12-15', '2026-12-16']
+  });
+
+  const result = await runtime.runScheduledStep({
+    runId: 'profile-b-seven-discovery-runtime',
+    scheduledSlot: now,
+    workProfile: 'b'
+  });
+  const diagnostics = await runtime.researchRepository.listResearchRecords({ kind: 'research-cycle-diagnostics' });
+  const diagnostic = diagnostics.find(record => record.subjectId === 'b');
+
+  const discoveryRequests = requests.filter(request =>
+    (request.path === '/posts' && !request.submolt) ||
+    request.path === '/search' ||
+    (request.path === '/posts' && Boolean(request.submolt))
+  );
+  const optionalRequests = requests.filter(request =>
+    request.path === '/posts/joined-thread-b' ||
+    request.path === '/posts/joined-thread-b/comments' ||
+    request.path === '/posts/discovery-thread-1' ||
+    request.path === '/posts/discovery-thread-1/comments' ||
+    (request.path === '/feed' && request.filter === 'following')
+  );
+
+  assert.equal(result.ran, true);
+  assert.equal(result.heartbeatStatus, 'completed');
+  assert.ok(diagnostic, 'the real Profile B research cycle must persist its diagnostics in D1');
+  assert.equal(discoveryRequests.length, 7, 'three feeds, two searches and two community feeds must all be sent');
+  assert.equal(discoveryRequests.filter(request => request.path === '/posts' && !request.submolt).length, 3);
+  assert.equal(discoveryRequests.filter(request => request.path === '/search').length, 2);
+  assert.equal(discoveryRequests.filter(request => request.path === '/posts' && request.submolt).length, 2);
+  assert.equal(optionalRequests.length, 5, 'one joined-thread read, one fresh-thread read and one following-feed read use the five optional requests');
+  assert.ok(diagnostic.evidence.discussionSourceDiagnostics.eligibleDiscussionCount > 0,
+    'the seven discovery sources must produce at least one usable discussion');
+  assert.equal(diagnostic.evidence.discussionSourceDiagnostics.sources.length, 7);
+  assert.ok(diagnostic.evidence.feedScans.some(feed => feed.status === 'deferred'),
+    'RSS must be safely deferred after optional capacity is consumed');
+  assert.equal(requests.some(request => request.path === '/agents/profile'), false,
+    'follow-profile reads cannot spill into the discovery reserve after optional capacity is gone');
+  assert.equal(requests.length, discoveryRequests.length + optionalRequests.length,
+    'no unaccounted Moltbook or external RSS request may escape the runtime pools');
+  assert.equal(platform.writes.length, 0, 'this capacity test must not publish or comment');
+});
+
 test('actual D1 heartbeat invokes the real research cycle and persists RSS provenance as untrusted without public writes', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-09T00:15:00.000Z');
