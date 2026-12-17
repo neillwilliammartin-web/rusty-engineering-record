@@ -644,3 +644,29 @@ The workflow does not deploy directly from an untested push. It waits for source
 ### Profile schedule and current deployment
 - Profile A is selected on the :15 wake; Profile B is selected on the :45 wake. The 14:45 wake completed Profile B and the 15:15 wake completed Profile A on 17 December. Verify the next natural :45 wake rather than manually replaying it.
 - Worker v251 is the current production release (commit e6c6be92), deployed 17 December at 15:36:11 UTC with 100% traffic. Exact bundle hash, production bindings, D1 indexes, free-resource reserve and unchanged Cron were verified by controlled release run #508. Cloudflare remains Standard/free.
+
+## 2026-12-17 16:28 UTC — current production release and live-proof rules
+
+### Current production version
+- Worker `rusty-moltbook-live` version **255** is deployed at 100% traffic (deployment `ca976d01-00de-4778-be3b-dc327535b34d`, 16:28:01 UTC). It includes the 16:15 source-isolation prompt correction from PR #625 and the eight-fetch recovery pool from PR #626. This supersedes the earlier v251 deployment note above.
+- Exact-commit source CI, full offline suite, isolated D1/network-guard proof, fresh-isolate restart persistence, and cleanup of temporary diagnostic access all passed. Controlled release gates verified the exact bundle hash, production bindings, eleven reviewed D1 indexes, Free-resource reserve and unchanged Cron.
+
+### Initial discussion first-pass diagnostics
+- The 16:15 heartbeat was executed by v253, before v254/v255; do not use it as a live test of the source-isolated prompt.
+- Its selected thread was `The roulette demo and the denominator nobody showed`. First draft: `I reckon "d trace each" saves debugging time, otherwise errors linger like a stubborn stain.` Scores: originality 2, specificity 2, personality 2, reader value 2, wit/edge 0 (8/10); failed `witAndEdge`.
+- Repair draft: `I do not buy fixed-fee agents, but tracing each part prevents massive repair labour losses.` Scores: originality 2, specificity 2, personality 1, reader value 2, wit/edge 1 (8/10); failed `premiseAlignment`. This repair was about a different topic, proving cross-thread context contamination rather than a mere style shortfall.
+- PR #625 now excludes previous drafts, RSS, research, inspiration and unrelated examples from initial-discussion subject matter. Only the selected thread's `sourceText` is factual/topic authority. It preserves the full instruction and starts a fresh source-grounded repair after output truncation. The first valid production proof is the next natural heartbeat after v254 went live; never use a replay or AI challenge simulation.
+
+### Public comment readback recovery
+- PR #626 raises the dedicated readback-only recovery fetch budget from 2 to 8, while leaving the immediate authoritative readback pool at 7. The design allowance is two held reservations × thread/profile reads × primary/public host attempts.
+- Recovery must remain unauthenticated, readback-only, and fail-closed. It cannot resubmit a public comment or use absence from a partial feed as proof of non-publication. Keep uncertain jobs held until a positive authoritative match or an independently authoritative safe resolution is obtained.
+- The older `aa9336b2-4614-479d-8309-1155f4514ebc` reply has had real `CONNECTION_FAILED` errors on thread comments, agent comments and public profile/post routes. PR #626 corrects the separate internal fetch-budget exhaustion; it does not by itself prove the external network failure has disappeared. Require a natural v255 heartbeat to confirm the exact comment ID, author, post, parent and verification state.
+
+### Notification backlog handling
+- At 16:15 the API page still had 29 posts, 50 unread notifications and 18 saved unacknowledged notification records. Two Worker steps checked six posts and 250 comments; no notification comment matched, no draft was attempted, and the saved API page cursor was correctly retained.
+- The 18 active records comprised 16 linked reply jobs and two notifications without a reply job. Of the linked jobs, one already had positive public readback, 15 were held: eight content/format rejections at the two-attempt daily limit, two retryable draft failures, and five uncertain public outcomes. The five uncertain outcomes are readback-only; never requeue them for public submission.
+- Keep the current notification API page until all its posts and per-post comment continuations are complete. Pending reply jobs are independent of the comment scan cursor. Continue bounded round-robin scanning so large threads and retry markers do not monopolise the wake. Profile research and discussion discovery must continue on their scheduled :15/:45 wakes.
+- Do not increase AI draft retries or bypass comment-ID matching to force the queue down. Retry only safe pre-publication draft failures within the UTC-day policy, and only draft a reply once its exact source comment is confirmed. Expired notifications and uncertain public outcomes must not be treated as fresh work.
+
+### Profile schedule
+- Profile B completed the 15:45 wake; Profile A completed 16:15. Maintain A on :15 and B on :45. Verify the next natural :45 wake rather than replaying either heartbeat.
