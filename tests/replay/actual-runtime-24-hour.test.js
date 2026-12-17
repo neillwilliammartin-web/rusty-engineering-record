@@ -33,7 +33,7 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 48 na
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified',
+    verified: true, verificationStatus: 'verified',
     profileListed: true,
     renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
@@ -142,7 +142,7 @@ test('overlapping first Cron wakes yield to one saved heartbeat instead of crash
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified',
+    verified: true, verificationStatus: 'verified',
     profileListed: true,
     renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
@@ -194,7 +194,7 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
   let nextPost = 0;
   platform.readPublic = async (id) => ({
     available: true, authoritative: true, visible: true,
-    remoteId: `offline-readback-${id}`, verificationStatus: 'verified'
+    remoteId: `offline-readback-${id}`, verified: true, verificationStatus: 'verified'
   });
   const ai = { async run(model, input) {
     aiCalls += 1;
@@ -259,7 +259,7 @@ test.skip('actual production scheduled handler replays posts, community comments
     authoritative: true,
     visible: true,
     remoteId: `offline-readback-${id}`,
-    verificationStatus: 'verified',
+    verified: true, verificationStatus: 'verified',
     profileListed: true,
     renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
