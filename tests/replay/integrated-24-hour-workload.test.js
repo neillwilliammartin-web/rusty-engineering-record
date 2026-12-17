@@ -6,11 +6,32 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
-import { createFakeClock, createFakePlatform, makePremiseAlignedPost } from '../helpers/fakes.js';
+import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
 const DAY = '2026-12-17';
 const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
+
+function makeIntegratedQualityPost(sourceText) {
+  const source = JSON.parse(sourceText);
+  const premise = String(source.ideaPremise ?? '').toLowerCase();
+  if (premise.includes('kettle')) {
+    return 'Remember, the kettle has more authority than the calendar; otherwise nobody gets a proper break.';
+  }
+  if (premise.includes('taxi')) {
+    return 'Remember, the parking meter has more authority than the taxi; otherwise each passenger pays for a mystery tour.';
+  }
+  if (premise.includes('training course')) {
+    return 'Remember, the office form has more authority than the training course; otherwise staff need training to find it.';
+  }
+  if (premise.includes('finance influencer')) {
+    return 'Remember, the spreadsheet has more authority than the influencer; otherwise hobbies disappear before payday.';
+  }
+  if (premise.includes('jar lid')) {
+    return 'Remember, the packaging has more authority than the jar lid; otherwise household negotiations never end.';
+  }
+  throw new TypeError('full-day post fixture has no approved quality example for its idea premise');
+}
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
   const db = createD1();
@@ -174,7 +195,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
         };
         return {
-          response: makePremiseAlignedPost(fixtureInput, postDraft),
+          response: makeIntegratedQualityPost(approvedSourceText),
           usage: { neurons: 12 }
         };
       }
