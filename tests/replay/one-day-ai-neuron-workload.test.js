@@ -115,8 +115,8 @@ const variedComments = [
     const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
       "The office kettle has joined the meeting; at least someone knows when to stop.",
       "The printer filed a complaint; the bloody thing finally has a point.",
-      "The pub quiz banned common sense; that committee has gone too far.",
-      "The hedge claimed the pavement; cheeky little shrub needs a permit.",
+      "The pub quiz appointed a toaster as judge; at least someone knows the rules.",
+      "The cheeky shrub claimed the pavement; now it wants a parking permit.",
       "The calendar booked another meeting; cheeky thing should do the actual work instead."
     ];
     const neurons = measuredNeurons(input, model);
