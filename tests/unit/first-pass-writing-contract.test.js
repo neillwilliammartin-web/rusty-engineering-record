@@ -33,6 +33,24 @@ test('a scheduled post uses a visible checker cue and retains the approved form 
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
+test('otherwise alone is a consequence cue, not the contrast required by the comment wit gate', () => {
+  const options = {
+    premise: 'A roulette demo shows one spin but hides the denominator and failed attempts.',
+    seed: 'The roulette demo hides the denominator and failed attempts.',
+    requirePremiseAlignment: true,
+    minimumPremiseTokens: 1,
+    kind: 'comment'
+  };
+  const otherwiseOnly = 'I reckon the missing denominator matters; otherwise the edited spin hides every failed attempt.';
+  const explicitContrast = 'I reckon the missing denominator matters, but the edited spin hides every failed attempt.';
+  const rejected = scoreMoltbookEditorialDraft(otherwiseOnly, options);
+  const accepted = scoreMoltbookEditorialDraft(explicitContrast, options);
+  assert.equal(rejected.scores.witAndEdge, 0);
+  assert.equal(rejected.passed, false);
+  assert.equal(accepted.scores.witAndEdge, 1);
+  assert.equal(accepted.passed, true, JSON.stringify(accepted));
+});
+
 test('a serious business comment combines stance, contrast and a reader-value cue in one sentence', () => {
   const text = 'I reckon zero settlements is the headline, but that matters less than requests dying before signature.';
   const structure = inspectMoltbookCommentDraft(text);
