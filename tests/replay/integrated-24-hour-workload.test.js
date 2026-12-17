@@ -56,7 +56,7 @@ function verificationAnswer(input, callNumber = 1) {
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   const variedReplies = [
-    "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
+    "The queue's been promoted to reliability manager, but it still can't tell you which event arrived first.",
     "A stale access list is a dodgy bouncer; check who still needs the key.",
     "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
     "The handover needs receipts; a confident nod won't fix the missing part.",
