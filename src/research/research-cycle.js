@@ -46,7 +46,7 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v3-source-isolated-initial-comment-2026-12-17';
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v4-checker-aligned-initial-comment-2026-12-17';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
