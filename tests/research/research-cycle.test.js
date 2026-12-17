@@ -1556,6 +1556,38 @@ test('a deferred RSS feed is retried before the hourly rotation advances', async
   'the next feed remains queued when the single optional request has been used');
 });
 
+test('a deferred RSS feed is not retried before its saved next-attempt time', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'feed-scan:arxiv-cs-ai:2026-12-17',
+    kind: 'feed-scan-result',
+    lane: 'rusty_self',
+    subjectId: 'arxiv-cs-ai',
+    title: 'arXiv CS AI',
+    status: 'deferred',
+    createdAt: '2026-12-17T01:00:00.000Z',
+    checkedAt: '2026-12-17T01:00:00.000Z',
+    nextAttemptAt: '2026-12-17T01:30:00.000Z',
+    evidence: { feedId: 'arxiv-cs-ai', attempted: false, reason: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }
+  });
+  const calls = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z',
+    workProfile: 'a',
+    settings: {
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://example.org/arxiv.xml', lane: 'rusty_self' }],
+      feedScanIntervalMs: 15 * 60_000
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 4, remaining: 1 }),
+      async readFeed({ id }) { calls.push(id); return []; }
+    },
+    repository
+  });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(result.feedScans, []);
+});
+
 test('research votes are reviewed, one per cycle, saved before transport and never repeated for one post', async t => {
   const { repository: baseRepository } = await temporaryRepository(t, 'vote-research.json');
   const claimed = new Set();
