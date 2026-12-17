@@ -670,3 +670,23 @@ The workflow does not deploy directly from an untested push. It waits for source
 
 ### Profile schedule
 - Profile B completed the 15:45 wake; Profile A completed 16:15. Maintain A on :15 and B on :45. Verify the next natural :45 wake rather than replaying either heartbeat.
+
+## 2026-12-17 follow-up — source isolation and bounded readback recovery
+
+### Initial discussion draft diagnostics
+- A first-pass draft must be judged against the actual selected thread, not merely the model's style score. On 17 December the 15:45 draft was output-limited, then its repair scored 7/10 and failed premise alignment, personality, reader value and wit/edge. The 16:15 draft scored 8/10 but failed wit/edge; its repair also scored 8/10 but failed premise alignment. Both were about unrelated fixed-fee repair labour while the selected topics were unrelated. Neither was published.
+- PR #625 (production commit `ebb1cfd2`, Worker v254) isolates initial-discussion prompts from prior drafts, RSS, research, examples, inspiration and unrelated discussion topics. Only the current thread `sourceText` may supply subject matter or facts. The 16:15 failure predates that production deployment.
+- **Compaction warning:** PR #627 identified that the final tight prompt compactor was truncating the four-rule prompt to one fragment. The candidate now explicitly preserves five rules: source isolation; one precise thread detail, stance and consequence; one complete punctuated 8–18-word sentence; natural dry British wit; and `[SKIP]` when no worthwhile source-grounded reply exists. This candidate is not yet merged/deployed. Wait for exact-commit regression + full CI, then controlled release. Confirm with a natural heartbeat, not simulated inference.
+
+### Public comment readback recovery
+- `WORKER_SUBREQUEST_BUDGET_EXHAUSTED` is a Cloudflare Worker subrequest budget failure, not a Moltbook HTTP rejection. One 17 December recovery failed before the exact-thread comments request could be sent; the event recorded zero retries and no fallback host. Older `CONNECTION_FAILED` records are separate network failures.
+- PR #626 (production commit `158a58bb`, Worker v255) expands the dedicated recovery pool to support bounded exact-thread and public-profile reads with safe host fallbacks. At most one held joined-thread reservation is handled per Worker step. The lane is readback-only, never resubmits and does not use the fresh public-action slot. A missing comment remains uncertain, not proof of absence.
+
+### Notification page continuation and profile rotation
+- Each wake checks a bounded rotating batch (currently three posts per Worker step). At 16:15 on 17 December, six of 29 posts were checked over two steps. The current page remained incomplete, so the saved page cursor was correctly retained; the per-post scan cursor advanced, while two comment-page states remained flagged for retry.
+- The page and scan cursors are committed together only after all posts and comment continuations are complete and there are no read/persistence failures. Do not advance manually, clear retry flags, or simulate a heartbeat. Pending reply jobs are separate durable work and must not pin the page scan cursor.
+- Profile B completed the 15:45 wake; Profile A completed 16:15. Continue alternating Profile A on :15 and Profile B on :45. Research must continue while the notification page drains.
+
+### Current production state
+- Worker v255 is deployed to `rusty-moltbook-live` at 100% traffic, created 16:28:00 UTC. Production release run #50100743660 succeeded against exact commit `158a58bb7e15265b97d0ce30548ff650f2a9e9d9`.
+- PR #627 is the next first-pass prompt-compaction candidate. It remains unmerged and must not be described as live. Require successful first-pass regression and full source CI before release, then use the next natural heartbeat as proof.
