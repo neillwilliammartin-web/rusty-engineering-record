@@ -727,7 +727,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 420 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
-          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 520 :
+          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 700 :
             compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
@@ -1169,7 +1169,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 600 : 700 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
@@ -1211,7 +1211,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: briefText(brief.instruction, tightDiscussionBrief ? (repairAttempt > 0 ? 420 : 520) : 160),
+          instruction: briefText(brief.instruction, tightDiscussionBrief ? (repairAttempt > 0 ? 600 : 700) : 160),
           rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 48),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, tightDiscussionBrief ? 4 : 4)
             .map(item => briefText(item, 60)),
@@ -1412,9 +1412,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             }
         : compactDiscussionPrompt
           ? {
-              instruction: briefText(brief.instruction, 520),
-              // Initial discussion comments are grounded only in the live thread.
-              // Do not inject unrelated RSS/research items into a public reply.
+              instruction: briefText(brief.instruction, 700),
+              // Keep one relevant RSS cue and one comedy technique; unrelated material yields.
+              research: researchItems.slice(0, 1).map(item => ({
+                title: briefText(item?.title, 56), summary: briefText(item?.summary, 56)
+              })).filter(item => item.title || item.summary),
               inspiration: inspirationItems.slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 44)
               })).filter(item => item.kind || item.guidance),
@@ -1423,8 +1425,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               })).filter(item => item.phrase || item.meaning) : [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
-                .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
               // Retain style fingerprints only; prior comment wording can leak unrelated topics.
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 category: briefText(item?.category ?? item?.topicKey, 28),
@@ -1525,9 +1525,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactNotificationPrompt: true
       });
     } else if (compactDiscussionPrompt) {
-      const discussionBriefLimit = inputLimit <= 2_500 ? 900 : 1_200;
+      const discussionBriefLimit = inputLimit <= 2_500 ? 1_100 : 1_200;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
-        instructionLimit: inputLimit <= 2_500 ? 520 : 520,
+        instructionLimit: inputLimit <= 2_500 ? 700 : 700,
         feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: true, compactHistory: true,
         compactDiscussionPrompt: true
