@@ -1687,7 +1687,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
-        : inspectMoltbookCommentDraft(text);
+        : inspectMoltbookCommentDraft(text, { maxWords: purpose === 'initial-discussion-comment' ? 18 : 25 });
       if (!draftDiagnostics.valid) {
         const reason = purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated';
