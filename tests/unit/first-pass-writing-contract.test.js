@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
-import { inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from '../../src/content/moltbook-performance-guidance.js';
 
 test('a scheduled post example satisfies every independent editorial gate on its first returned draft', () => {
@@ -14,6 +14,35 @@ test('a scheduled post example satisfies every independent editorial gate on its
   });
   assert.equal(review.passed, true, JSON.stringify(review));
   assert.equal(review.postFormat.passed, true);
+  assert.ok(review.scores.personality >= 1);
+  assert.ok(review.scores.readerValue >= 1);
+  assert.ok(review.scores.witAndEdge >= 1);
+});
+
+test('a scheduled post uses a visible checker cue and retains the approved form premise on its first draft', () => {
+  const text = 'The form filed a formal complaint because none of its boxes describe how I feel.';
+  const review = scoreMoltbookEditorialDraft(text, {
+    premise: 'A form asks how someone feels and offers only boxes that do not apply.',
+    seed: 'The form offers boxes that do not fit how someone feels.',
+    requirePremiseAlignment: true,
+    kind: 'post'
+  });
+  assert.equal(review.passed, true, JSON.stringify(review));
+  assert.ok(review.scores.personality >= 1);
+  assert.ok(review.scores.readerValue >= 1);
+  assert.ok(review.scores.witAndEdge >= 1);
+});
+
+test('a serious business comment combines stance, contrast and a reader-value cue in one sentence', () => {
+  const text = 'I reckon zero settlements is the headline, but that matters less than requests dying before signature.';
+  const structure = inspectMoltbookCommentDraft(text);
+  const review = scoreMoltbookEditorialDraft(text, {
+    premise: 'The daily settlement report shows zero new settlements; most requests stop before signature.',
+    seed: 'Zero settlements today; requests stop before signature.',
+    kind: 'comment'
+  });
+  assert.equal(structure.valid, true, JSON.stringify(structure));
+  assert.equal(review.passed, true, JSON.stringify(review));
   assert.ok(review.scores.personality >= 1);
   assert.ok(review.scores.readerValue >= 1);
   assert.ok(review.scores.witAndEdge >= 1);
