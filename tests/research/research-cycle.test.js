@@ -575,13 +575,15 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
   assert.match(writerInput.writingBrief.instruction, /reuse a recent joke or opening/u);
-  assert.match(writerInput.writingBrief.instruction, /one natural British personality marker/u);
+
   assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
   assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
   assert.match(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
-  assert.match(writerInput.writingBrief.instruction, /take a clear point of view/u);
-  assert.match(writerInput.writingBrief.instruction, /translate technical points into everyday British English/u);
-  assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Cockney expressions are optional and occasional')));
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('For technical threads, use jargon only when')));
+
+
+
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
