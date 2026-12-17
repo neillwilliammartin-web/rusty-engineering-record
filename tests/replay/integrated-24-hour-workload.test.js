@@ -27,7 +27,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const notificationCursors = [];
   const commentPageCursors = [];
   const readbackIds = [];
-  let feedReads = 0;
+  const feedReads = [];
+  const feedScanSummaries = [];
   let agentScans = 0;
   let followingOverviewReads = 0;
 
@@ -48,8 +49,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   };
 
   const notifications = Array.from({ length: 15 }, (_, index) => ({
+    id: `notification-${index + 1}`,
+    type: 'comment',
     post_id: `notice-post-${index + 1}`,
-    comment_id: `notice-comment-${index + 1}`
+    comment_id: `notice-comment-${index + 1}`,
+    created_at: clock.now()
   }));
   const ai = {
     async run(model, input) {
@@ -74,6 +78,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     assert.equal(method, 'GET', 'the offline notification reader must remain read-only');
     assert.doesNotMatch(target.pathname, /\/agents\/dm/iu, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
+    if (target.pathname === '/api/v1/home') {
+      return new Response(JSON.stringify({ success: true, data: { activity_on_your_posts: [] } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
     if (target.pathname === '/api/v1/notifications') {
       const cursor = target.searchParams.get('cursor');
       notificationCursors.push(cursor);
@@ -117,13 +126,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     ownAgentId: AGENT_ID,
     ownAgentName: 'Rusty',
     followProfileChecksPerCycle: 1,
-    feeds: [{
-      id: 'official-engineering-feed',
-      name: 'Official engineering feed',
-      authority: 'official publisher',
-      url: 'https://example.com/engineering.xml',
-      lane: 'owner_factory'
-    }]
+    feeds: [
+      { id: 'huggingface-blog', name: 'Hugging Face Blog', authority: 'official publisher', url: 'https://example.com/huggingface.xml', lane: 'rusty_self' },
+      { id: 'arxiv-cs-ai', name: 'arXiv CS AI', authority: 'official publisher', url: 'https://example.com/arxiv.xml', lane: 'rusty_self' },
+      { id: 'official-engineering-feed', name: 'Official engineering feed', authority: 'official publisher', url: 'https://example.com/engineering.xml', lane: 'owner_factory' },
+      { id: 'openai-news', name: 'OpenAI News', authority: 'official publisher', url: 'https://example.com/openai-news.xml', lane: 'owner_factory' }
+    ]
   };
 
   const createRuntime = () => {
@@ -216,13 +224,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
               return { agent: { id: 'agent-' + String(name).toLowerCase(), name, is_claimed: true, is_active: true } };
             },
             async readFeed({ id }) {
-              feedReads += 1;
+              feedReads.push({ profile: workProfile, id, at: now });
               spend(optional, 1, 'rss-feed');
-              assert.equal(id, 'official-engineering-feed');
               return [{
-                id: 'engineering-item-' + wakeIndex,
-                title: 'A verified engineering update',
-                url: 'https://example.com/engineering/update-' + wakeIndex,
+                id: 'engineering-item-' + wakeIndex + '-' + id,
+                title: 'A verified engineering update from ' + id,
+                url: 'https://example.com/engineering/update-' + wakeIndex + '-' + id,
                 publishedAt: now,
                 summary: 'A source-reported engineering update for the research lane.'
               }];
@@ -230,6 +237,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           },
           repository: researchRepository
         });
+        feedScanSummaries.push({ profile: workProfile, scans: summary.feedScans ?? [] });
         poolUsage.push({
           profile: workProfile,
           optionalUsed: optional.used,
@@ -247,6 +255,26 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
   // Seed 30 ordinary community replies in the same durable D1 job queue.
   const seedRuntime = createRuntime();
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'research-cycle-diagnostics:a:2026-12-16T23:45:00.000Z',
+    kind: 'research-cycle-diagnostics',
+    lane: 'rusty_self',
+    subjectId: 'a',
+    title: 'Prior Profile A RSS deferral',
+    status: 'completed-with-warnings',
+    createdAt: '2026-12-16T23:45:00.000Z',
+    evidence: { workProfile: 'a', feedScans: [{ feedId: 'arxiv-cs-ai', lane: 'rusty_self', status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }] }
+  });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'research-cycle-diagnostics:b:2026-12-17T00:30:00.000Z',
+    kind: 'research-cycle-diagnostics',
+    lane: 'owner_factory',
+    subjectId: 'b',
+    title: 'Prior Profile B RSS deferral',
+    status: 'completed-with-warnings',
+    createdAt: '2026-12-17T00:30:00.000Z',
+    evidence: { workProfile: 'b', feedScans: [{ feedId: 'openai-news', lane: 'owner_factory', status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }] }
+  });
   for (let index = 1; index <= 30; index += 1) {
     await seedRuntime.repository.saveJob(createJob({
       id: `community-comment-${index}`,
@@ -326,7 +354,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     'Profile B must use its full protected seven-request discovery pool on every due research wake');
   assert.ok(agentScans > 0, 'deferred agent discovery must make progress on later eligible wakes');
   assert.ok(followingOverviewReads > 0, 'follow planning must make progress without exceeding the optional pool');
-  assert.ok(feedReads > 0, 'deferred RSS work must be retried and make progress on later natural wakes');
+  assert.ok(feedReads.some(item => item.profile === 'a' && item.id === 'arxiv-cs-ai'), 'Profile A must retry the deferred arXiv feed before its rotated feeds');
+  assert.ok(feedReads.some(item => item.profile === 'b' && item.id === 'openai-news'), 'Profile B must retry the deferred OpenAI feed before its rotated feeds');
+  assert.ok(feedScanSummaries.some(item => item.profile === 'a' && item.scans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.retriedDeferred === true)));
+  assert.ok(feedScanSummaries.some(item => item.profile === 'b' && item.scans.some(scan => scan.feedId === 'openai-news' && scan.retriedDeferred === true)));
+  const deferredFeedRecords = await finalRuntime.researchRepository.listResearchRecords({ kind: 'feed-scan-deferred', limit: 100 });
+  assert.equal(deferredFeedRecords.find(record => record.subjectId === 'arxiv-cs-ai')?.status, 'cleared');
+  assert.equal(deferredFeedRecords.find(record => record.subjectId === 'openai-news')?.status, 'cleared');
   assert.ok(notificationCursors.includes('notification-page-2'),
     'the second notification page must be read using the cursor saved by an earlier runtime instance: ' +
       JSON.stringify({
