@@ -168,8 +168,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9670);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 330);
+  assert.equal(totalAiBudget.workingLimit, 9750);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 250);
   assert.equal(requests, 0);
 });
 
@@ -192,7 +192,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_506);
+  assert.equal(pooled.dailyLimit, 3_586);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
