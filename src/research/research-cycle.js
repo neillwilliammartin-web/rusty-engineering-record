@@ -54,30 +54,40 @@ const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
 
 function captureDiscussionDraftDiagnostics(result) {
   if (!result || typeof result !== 'object') return {};
-  const source = result.draftDiagnostics ?? result.firstAttemptDiagnostics ?? {};
-  const review = result.editorialReview ?? source.editorialReview ?? result.firstAttemptDiagnostics?.editorialReview;
-  const scores = review?.scores && typeof review.scores === 'object'
-    ? Object.fromEntries(EDITORIAL_DIAGNOSTIC_CATEGORIES
-        .filter(category => Number.isFinite(review.scores[category]))
-        .map(category => [category, review.scores[category]]))
-    : null;
-  const editorialReview = review && typeof review === 'object' ? {
-    ...(scores && Object.keys(scores).length ? { scores } : {}),
-    ...(Number.isFinite(review.total) ? { total: review.total } : {}),
-    ...(typeof review.passed === 'boolean' ? { passed: review.passed } : {}),
-    ...(Array.isArray(review.failedCategories)
-      ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
-      : {})
-  } : null;
-  const reasons = Array.isArray(source.reasons)
-    ? [...new Set(source.reasons.filter(item => typeof item === 'string'))].slice(0, 8) : [];
-  const candidateText = result.rejectedText ?? result.firstAttemptRejectedText;
-  const rejectedText = typeof candidateText === 'string' && candidateText.trim() &&
-    !containsMoltbookSecret(candidateText) ? candidateText.trim().slice(0, 500) : null;
+  const finalSource = result.draftDiagnostics ?? {};
+  const firstSource = result.firstAttemptDiagnostics ?? {};
+  const captureReview = review => {
+    if (!review || typeof review !== 'object') return null;
+    const scores = review.scores && typeof review.scores === 'object'
+      ? Object.fromEntries(EDITORIAL_DIAGNOSTIC_CATEGORIES
+          .filter(category => Number.isFinite(review.scores[category]))
+          .map(category => [category, review.scores[category]]))
+      : null;
+    return {
+      ...(scores && Object.keys(scores).length ? { scores } : {}),
+      ...(Number.isFinite(review.total) ? { total: review.total } : {}),
+      ...(typeof review.passed === 'boolean' ? { passed: review.passed } : {}),
+      ...(Array.isArray(review.failedCategories)
+        ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
+        : {})
+    };
+  };
+  const safeText = value => typeof value === 'string' && value.trim() &&
+    !containsMoltbookSecret(value) ? value.trim().slice(0, 500) : null;
+  const finalReview = captureReview(result.editorialReview ?? finalSource.editorialReview);
+  const firstReview = captureReview(firstSource.editorialReview);
+  const reasons = Array.isArray(finalSource.reasons)
+    ? [...new Set(finalSource.reasons.filter(item => typeof item === 'string'))].slice(0, 8)
+    : Array.isArray(firstSource.reasons)
+      ? [...new Set(firstSource.reasons.filter(item => typeof item === 'string'))].slice(0, 8) : [];
+  const rejectedText = safeText(result.rejectedText);
+  const firstAttemptRejectedText = safeText(result.firstAttemptRejectedText);
   const failure = result.firstAttemptFailure ?? result.reason ?? null;
   return {
     ...(rejectedText ? { rejectedText } : {}),
-    ...(editorialReview && Object.keys(editorialReview).length ? { editorialReview } : {}),
+    ...(firstAttemptRejectedText ? { firstAttemptRejectedText } : {}),
+    ...(finalReview && Object.keys(finalReview).length ? { editorialReview: finalReview } : {}),
+    ...(firstReview && Object.keys(firstReview).length ? { firstAttemptEditorialReview: firstReview } : {}),
     ...(reasons.length ? { reasons } : {}),
     ...(typeof failure === 'string' ? { failure: failure.slice(0, 100) } : {})
   };
@@ -1132,7 +1142,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 draftQaFeedback: { reasons: qaReasons }
               } : {}),
               ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
+              ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
               ...(draftDiagnostics.editorialReview ? { lastDraftEditorialReview: draftDiagnostics.editorialReview } : {}),
+              ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
               ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
               nextAttemptAt: canRepair
@@ -1193,7 +1205,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             joinDraftedAt: observedAt, joinDraftText: commentText,
             lastDraftReason: draftDiagnostics.failure ?? null,
             ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
+            ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
             ...(draftDiagnostics.editorialReview ? { lastDraftEditorialReview: draftDiagnostics.editorialReview } : {}),
+            ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
             ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
             draftQaAttemptCount: 0,
             draftQaFeedback: null,
