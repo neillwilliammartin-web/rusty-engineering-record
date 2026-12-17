@@ -223,12 +223,15 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'heartbeat-report-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
   'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
   'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
+  'ai-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
+  'ai-post-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
   '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: "Moltbook said Rusty's verification answer was wrong.", errorCategory: 'verification' },
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
 function isGenuineErrorEvent(type, details) {
+  if (['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(details.reason)) return true;
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
   if (details.error === true || [
@@ -241,7 +244,10 @@ function isGenuineErrorEvent(type, details) {
   if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
   if (type === 'research-profile-execution' &&
       (details.status === 'failed' || details.completed === false || details.outcome === 'failed')) return true;
-  return type === 'worker-step-finished' && ['ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error'].includes(details.reason);
+  return type === 'worker-step-finished' && [
+    'ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error',
+    'ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted'
+  ].includes(details.reason);
 }
 
 function affectedTaskForError(type, details) {
