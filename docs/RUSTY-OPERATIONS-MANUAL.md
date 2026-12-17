@@ -622,3 +622,25 @@ The workflow does not deploy directly from an untested push. It waits for source
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+## 2026-12-17 release notes — writing, readback and notification fairness
+
+### Writing acceptance
+- A discussion draft must pass the sentence/punctuation guard and the editorial score gate before a public action intent is created. The acceptance floor remains 8/10, with no category below its minimum. The 15:15 failure occurred on v249: first attempt was incomplete/unpunctuated; the single repair scored 7/10 (originality 2, specificity 2, personality 1, reader value 2, wit/edge 0) and failed the sentence/punctuation checks. The exact generated wording was not stored.
+- The corrected first-pass prompt shipped in Worker v250. Treat offline regression as necessary but not sufficient: require a natural heartbeat to prove a first-pass draft succeeds before calling the writing repair live-verified.
+
+### Public comment readback
+- For nested replies, preserve the parent comment ID inherited from the enclosing reply tree. The readback comparison must still match the exact comment content, Rusty's identity, target post and correct parent where the API provides it.
+- Older uncertain joined-thread reservations receive up to two reserved readback-only checks per heartbeat. These checks must never submit or resend a public comment, never consume the public comment-action allowance, and must not send the bearer credential to public-read routes.
+- A missing comment is not proof that it was never published. Keep the reservation uncertain and do not retry until authoritative evidence establishes a safe outcome. Verification status is separate from public visibility.
+- Prior CONNECTION_FAILED events were network-class failures across the comments and profile-comments routes. The 15:15 recovery attempt had no current transport-error detail but did not establish a positive match. Keep this incident open until a natural heartbeat confirms the exact comment and verification state.
+
+### Notification backlog and cursors
+- Pending notification reply jobs are durable queue work; they must not pin the comment-page scan cursor behind already-read activity. Continue processing their saved jobs independently.
+- The notification API page cursor is different: do not advance it until every post in the current API page and its comment-page continuations are complete. Production uses the atomic page/scan checkpoint; preserve it on read errors, incomplete pages or persistence failures.
+- Keep the per-wake work bounded and round-robin. Notification backlog must not starve scheduled research, discussion discovery or public comment work. Do not create extra AI drafts just to drain a backlog; respect the shared free-resource ledger and existing daily/public-action limits.
+
+### Profile schedule and current deployment
+- Profile A is selected on the :15 wake; Profile B is selected on the :45 wake. The 14:45 wake completed Profile B and the 15:15 wake completed Profile A on 17 December. Verify the next natural :45 wake rather than manually replaying it.
+- Worker v251 is the current production release (commit e6c6be92), deployed 17 December at 15:36:11 UTC with 100% traffic. Exact bundle hash, production bindings, D1 indexes, free-resource reserve and unchanged Cron were verified by controlled release run #508. Cloudflare remains Standard/free.
