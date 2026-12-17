@@ -1906,8 +1906,11 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return { ok: true };
   });
 
-  for (let index = 0; index < 2; index += 1) {
-    await pools.recoveryFetch('https://example.com/recovery-' + index);
+  for (let reservation = 0; reservation < 2; reservation += 1) {
+    for (const endpoint of ['thread', 'profile']) {
+      await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-' + reservation);
+      await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-' + reservation);
+    }
   }
   await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
@@ -1919,7 +1922,10 @@ test('held-action recovery cannot consume immediate public readback capacity', a
   for (let index = 0; index < 7; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 9);
+  assert.equal(sent.length, 15);
+  assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
+    name: 'readback-recovery', limit: 8, used: 8, remaining: 0
+  });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
     name: 'authoritative-readback', limit: 7, used: 7, remaining: 0
   });
