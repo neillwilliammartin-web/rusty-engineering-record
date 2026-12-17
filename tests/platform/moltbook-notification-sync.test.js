@@ -1564,7 +1564,8 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(first.commentsChecked, 2);
   assert.equal(first.replyJobsCreated, 1);
   assert.equal(first.commentPagesRemaining, true);
-  assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
+  assert.equal(await repository.getNotificationScanCursor(), null,
+    'home activity must not advance the forward notification-page scan cursor');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
     cursor: 'comments-page-2',
     processedCommentIds: ['comment-home-3', 'comment-home-2']
@@ -2494,7 +2495,9 @@ test('saved notification posts behind the inbox cursor resume independently with
     'the completed inbox page advances even though other saved backlog posts remain');
   assert.equal(await repository.getNotificationPageCursor(), 'page-after');
   assert.equal(await repository.getNotificationScanCursor(), null);
-  assert.equal(repository.jobs.get('notification-reply-short-v2:backlog-comment-one').state, 'queued');
+  const resumedReply = repository.jobs.get(result.replyJobIds[0]);
+  assert.equal(resumedReply?.state, 'queued', 'the bounded retry lane persists the resumed reply job');
+  assert.equal(resumedReply?.payload?.postId, 'backlog-post-one');
   assert.equal(repository.jobs.get('notification-reply:backlog-two').state, 'held');
   assert.equal(repository.jobs.get('notification-reply:backlog-three').state, 'held');
 });
