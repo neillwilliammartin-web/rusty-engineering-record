@@ -124,6 +124,11 @@ function readbackErrorDetails(error) {
     transportErrorName: safeReadbackDiagnostic(error?.transportErrorName, 48),
     transportErrorCode: safeReadbackDiagnostic(error?.transportErrorCode, 48),
     transportErrorMessageClass: safeReadbackDiagnostic(error?.transportErrorMessageClass, 48),
+    // Keep a one-way, redacted fingerprint so repeated generic fetch failures
+    // can be correlated without persisting raw transport messages or secrets.
+    transportErrorFingerprint: typeof error?.transportErrorFingerprint === 'string' &&
+      /^[a-f0-9]{8}$/u.test(error.transportErrorFingerprint)
+      ? error.transportErrorFingerprint : null,
     platformError: safeReadbackDiagnostic(error?.platformError, 160),
     platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
     responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
