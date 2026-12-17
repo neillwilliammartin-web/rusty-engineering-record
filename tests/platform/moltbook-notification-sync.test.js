@@ -2447,6 +2447,14 @@ test('saved notification posts behind the inbox cursor resume independently with
       }
     }));
   }
+  repository.listPendingNotificationsWithJobs = async (limit) =>
+    [...repository.notifications.values()]
+      .filter(item => !item.acknowledgedAt)
+      .slice(0, limit)
+      .map(item => ({
+        ...item,
+        linkedReplyJob: item.replyJobId ? repository.jobs.get(item.replyJobId) ?? null : null
+      }));
   const visited = [];
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 3,
