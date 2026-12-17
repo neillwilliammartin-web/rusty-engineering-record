@@ -216,7 +216,8 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
-    readbackOnlyRecovery: true
+    readbackOnlyRecovery: true,
+    readbackRequestUsed: true
   };
 }
 
@@ -282,7 +283,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     return {
       status: 'held', job: held, reason,
       publicWrites: 0, ordinaryCommentsSent: 0,
-      readbackOnlyRecovery: true
+      readbackOnlyRecovery: true,
+      readbackRequestUsed: false
     };
   }
 
