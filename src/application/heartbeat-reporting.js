@@ -231,7 +231,6 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
 });
 
 function isGenuineErrorEvent(type, details) {
-  if (['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(details.reason)) return true;
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
   if (details.error === true || [
@@ -244,10 +243,13 @@ function isGenuineErrorEvent(type, details) {
   if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
   if (type === 'research-profile-execution' &&
       (details.status === 'failed' || details.completed === false || details.outcome === 'failed')) return true;
-  return type === 'worker-step-finished' && [
-    'ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error',
-    'ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted'
-  ].includes(details.reason);
+  return type === 'worker-step-finished' &&
+    ['ai-post-ai-provider-error', 'ai-post-ai-writing-pipeline-error'].includes(details.reason);
+}
+
+function isResourceWarningEvent(type, details) {
+  return ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']
+    .includes(details.reason);
 }
 
 function affectedTaskForError(type, details) {
@@ -301,7 +303,7 @@ export function classifyErrorDetails(type, details) {
       'Something went wrong, but we do not know why yet.',
     errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
     severity: details.severity ?? (known?.errorCategory === 'platform-access' || known?.errorCategory === 'resource' ? 'warning' : 'error'),
-    retryable: details.retryable === true,
+    retryable: details.retryable === true || known?.retryable === true,
     affectedTask: affectedTaskForError(type, details),
     nextStep: cleanLine(details.nextStep) ?? known?.nextStep ?? nextStepForErrorCategory(known?.errorCategory ?? details.errorCategory ?? 'unknown'),
     resolutionStatus: ['open', 'recovering', 'resolved', 'unresolved'].includes(details.resolutionStatus)
@@ -419,7 +421,8 @@ export function buildHeartbeatReport({
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
-    errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {}))
+    errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
+    resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
   const descriptions = normalizedEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
@@ -546,6 +549,26 @@ export function buildHeartbeatReport({
     scheduledWakes,
     stillWaiting: cleanPending,
     problems: cleanProblems,
+    resourceWarnings: normalizedEvents
+      .filter((event) => isResourceWarningEvent(event.type, event.details ?? {}))
+      .map((event) => {
+        const classified = classifyErrorDetails(event.type, {
+          ...(event.details ?? {}),
+          error: true
+        });
+        return {
+          eventId: event.id,
+          occurredAt: event.at,
+          errorCode: classified.errorCode,
+          errorDescription: classified.errorDescription,
+          errorCategory: classified.errorCategory,
+          severity: classified.severity ?? 'warning',
+          retryable: classified.retryable === true,
+          affectedTask: classified.affectedTask ?? affectedTaskForError(event.type, event.details ?? {}),
+          nextStep: classified.nextStep ?? nextStepForErrorCategory(classified.errorCategory ?? 'resource'),
+          resolutionStatus: classified.resolutionStatus ?? 'open'
+        };
+      }),
     errorDetails: normalizedEvents
       .filter((event) => isGenuineErrorEvent(event.type, event.details ?? {}))
       .map((event) => ({
@@ -621,6 +644,11 @@ export function formatHeartbeatReport(report) {
   lines.push(...(errorDetails.length
     ? errorDetails.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]. Affects: ${item.affectedTask ?? 'unknown task'}. Next: ${item.nextStep ?? 'the cause needs checking'}`)
     : ['- No genuine errors recorded.']));
+  const resourceWarnings = Array.isArray(report.resourceWarnings) ? report.resourceWarnings : [];
+  lines.push('', 'RESOURCE WARNINGS');
+  lines.push(...(resourceWarnings.length
+    ? resourceWarnings.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]. Affects: ${item.affectedTask}. Next: ${item.nextStep}`)
+    : ['- No resource warnings recorded.']));
   lines.push('', 'NOTES AND ITEMS NEEDING ATTENTION');
   const problems = Array.isArray(report.problems) ? report.problems : [];
   lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
