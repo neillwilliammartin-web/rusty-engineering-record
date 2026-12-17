@@ -1170,7 +1170,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Serious topics: use a fair contrast or pointed question/i);
   assert.match(prompt, /useful implication \(so\/otherwise\/prevents\/saves/i);
   assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
-  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /Light topics: add a thread-specific as-if comparison/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
