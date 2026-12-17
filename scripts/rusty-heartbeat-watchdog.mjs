@@ -196,7 +196,8 @@ async function main() {
         authorization: 'Bearer ' + token,
         'content-type': 'application/json'
       },
-      body: JSON.stringify({ query })
+      body: JSON.stringify({ query }),
+      signal: AbortSignal.timeout(20_000)
     });
     if (!response.ok) throw new Error('Cloudflare analytics returned HTTP ' + response.status + '.');
     const payload = await response.json();
