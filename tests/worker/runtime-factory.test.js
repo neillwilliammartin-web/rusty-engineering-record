@@ -1073,7 +1073,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/u);
   assert.match(firstCommentPrompt, /Current sourceText is the only authority/u);
-  assert.match(firstCommentPrompt, /one exact concrete word from sourceText/u);
+  assert.match(firstCommentPrompt, /one precise thread detail/u);
   assert.match(firstCommentPrompt, /A thoughtful discussion about agent memory and keeping useful conversations going over several days/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
