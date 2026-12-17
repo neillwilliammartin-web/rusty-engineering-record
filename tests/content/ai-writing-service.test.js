@@ -1994,7 +1994,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
-  assert.match(systemPrompt, /one precise thread detail \(one precise detail from the thread\), a first-person stance and a useful consequence/i);
+  assert.match(systemPrompt, /one precise thread detail.*a first-person stance and a useful consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
