@@ -195,31 +195,33 @@ function summarizeDailyActivity(items) {
   }
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
-function failedReport(errorType, startedAt, detail, response = null) {
-  return { ok: false, status: 'failed', startedAt, checkedAt: new Date().toISOString(),
-    endpoint: { url: PROFILE_ENDPOINT, method: 'GET', authenticated: false, httpStatus: response?.status ?? null },
+function failedReport(errorType, startedAt, detail, response = null, startedMs = Date.now()) {
+  const checkedAt = new Date().toISOString();
+  return { ok: false, status: 'failed', startedAt, checkedAt, finishedAt: checkedAt,
+    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs),
     errors: [{ ...errorType, detail, nextStep: errorType.code === 'RST-PUB-002' ? 'Wait for the next scheduled check; do not retry now.' : 'Keep the result unknown and inspect the public endpoint before changing Rusty.' }],
     profile: null, posts: [], comments: [], timeline: [], changes: [],
-    coverage: { complete: false, reason: 'Public readback was not available; previous data must not be presented as current.' } };
+    coverage: { complete: false, windowStart: null, windowEnd: checkedAt, reason: 'Public readback was not available; previous data must not be presented as current.' } };
 }
 
 export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, historyStatus = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const startedAt = new Date(now).toISOString(), startedMs = Date.now();
-  if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.');
+  if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.', null, startedMs);
   let response, payload;
   try {
     response = await fetchImpl(PROFILE_ENDPOINT, { method: 'GET',
       headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
       signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
-    if (response.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', response);
-    if (!response.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + response.status + '.', response);
+    if (response.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', response, startedMs);
+    if (!response.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + response.status + '.', response, startedMs);
     payload = await response.json();
   } catch (error) {
+    if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', response, startedMs);
     const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240));
+    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240), response, startedMs);
   }
   const observedAt = new Date().toISOString(), extracted = extractPublicActivity(payload, observedAt);
-  if (!extracted.ok) return { ok: false, status: 'failed', startedAt, checkedAt: observedAt, durationMs: Date.now() - startedMs,
+  if (!extracted.ok) return { ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt, durationMs: Date.now() - startedMs,
     endpoint: endpointEvidence(response, startedMs), errors: [extracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
     coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' } };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
