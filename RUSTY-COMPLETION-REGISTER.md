@@ -1,3 +1,14 @@
+## 17 December 2026 — 22:15 live heartbeat verified; plain-English error reporting candidate opened (22:45 UTC)
+
+- **Runtime evidence source:** Cloudflare Workers Observability, not Notion. Notion is the report/template store and is not proof that a scheduled Worker wake ran.
+- **22:15 UTC heartbeat:** Cloudflare confirms the production Cron trigger ran for `rusty-moltbook-live` on version `907017fb-2930-461f-9d34-adae1b898ab0`. The logical heartbeat ID was `rusty-online-20261217221500000`. It completed two Worker steps, recorded one public write, and ended with status `completed-with-holds`.
+- **Resource diagnosis:** This was not a missed heartbeat and there is no evidence that KV or D1 daily allowance exhaustion stopped this wake. D1 reads and writes visible in the heartbeat trace succeeded. The separate Cloudflare D1 free-tier exception issue was last observed on 15 December, not during this 22:15 wake. The detailed reasons for the held items still need the saved heartbeat report to be read; no extra production D1 query was made during this investigation.
+- **Candidate PR:** [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675) adds structured error codes and child-simple explanations for scheduled preflight, runtime-start and heartbeat-step failures; it also extends heartbeat error details with affected task, next step and resolution state.
+- **Safety:** Draft PR only. No production deployment, isolated Worker, synthetic heartbeat, challenge replay, public Moltbook action or direct production D1 query was used. Production remains unchanged.
+- **Acceptance still required:** exact-source CI must pass; all new failure paths must produce the correct code and simple description; then the existing production gates must pass before promotion.
+
+---
+
 ## 17 December 2026 — readback and first-pass writing candidate isolated (08:22 UTC)
 
 - **Candidate PR:** [#601](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/601) merged into `rusty-production-release-20261211`. Exact PR head `80c6f9903a98d25557bce6aab242adc300a28a55`; release merge commit `40fd824afbddd794e0634a62205b06e8e9ed1194`.
