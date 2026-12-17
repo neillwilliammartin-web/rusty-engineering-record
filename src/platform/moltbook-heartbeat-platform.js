@@ -1070,11 +1070,13 @@ export function createMoltbookHeartbeatPlatform({
     // the exact thread, parent, text, timestamp and (when supplied) comment ID.
     // Verify the public profile identity before trusting its author-filtered list.
     let publicProfileIdentityMismatch = false;
-    if (matches.length === 0 &&
-        typeof readbackClient.getPublicAgentProfile === 'function' &&
+    const profileIdentityReader = typeof readbackClient.getAgentProfile === 'function'
+      ? readbackClient.getAgentProfile
+      : readbackClient.getPublicAgentProfile;
+    if (matches.length === 0 && typeof profileIdentityReader === 'function' &&
         typeof readbackClient.getPublicAgentComments === 'function') {
       try {
-        const profileResponse = await readbackClient.getPublicAgentProfile(expectedAgent);
+        const profileResponse = await profileIdentityReader(expectedAgent);
         const profileRoot = rootData(profileResponse);
         const profileAgent = object(profileRoot?.agent) ?? object(profileRoot?.profile) ?? profileRoot;
         const profileName = typeof profileAgent?.name === 'string' ? profileAgent.name : null;
