@@ -389,7 +389,8 @@ function normalizedTextWithOffsets(value) {
     { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
     { from: 'multipliies', to: 'multiplies', kept: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] },
     { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] },
-    { from: 'neutons', to: 'newtons', kept: [0, 1, 2, 3, 4, 5, 6] }
+    { from: 'neutons', to: 'newtons', kept: [0, 1, 2, 3, 4, 5, 6] },
+    { from: 'totaal', to: 'total', kept: [0, 1, 2, 3, 5] }
   ];
   for (const correction of corrections) {
     cursor = 0;
@@ -1394,21 +1395,25 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  if (physicalDimension(challengeText) !== 'force' ||
-      !question || !normalizeEvidence(question).includes('totalforce')) return false;
+  const asksTotalForce = normalizeEvidence(question ?? '').includes('totalforce') ||
+    source.includes('totalforce');
+  if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
-    /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
+    /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
-  return !explicitForceChange && !explicitTorque &&
-    (source.match(/newtons?/gu) ?? []).length >= 2;
+  const forceUnitCount = (source.match(/newtons?/gu) ?? []).length;
+  const exertionCount = normalizeCueTokens(challengeText)
+    .filter(token => /^(?:exert|exerts|exerted|exerting)$/u.test(token)).length;
+  const hasTwoForceOperands = forceUnitCount >= 2 ||
+    (unitSignature(challengeText).split('|').includes('*newton') && exertionCount >= 2);
+  return !explicitForceChange && !explicitTorque && hasTwoForceOperands;
 }
-
 function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
   if (!item) return value;
@@ -1804,8 +1809,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   );
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
-    /for/u.test(evidence.operation) &&
-    /(?:howfar|distance|travel)/u.test(evidence.question + source);
+    normalizeCueTokens(challengeText).includes('for') &&
+    /(?:howfar|distance|travel)/u.test(normalizeEvidence(evidence.question + ' ' + challengeText));
   // The explicit torque formula "force * distance" is a grounded scalar
   // product, not a same-dimension addition/subtraction. Both operands and
   // their units must still be independently grounded below.
