@@ -9,7 +9,6 @@ export const WATCHDOG_ERRORS = Object.freeze({
   RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
   UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
   MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
-  CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." },
   CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." }
 });
 const REQUEST_TIMEOUT_MS = 8000;
