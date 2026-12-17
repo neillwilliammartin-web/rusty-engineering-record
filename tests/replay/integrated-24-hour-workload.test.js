@@ -42,7 +42,7 @@ function makeEnvironment(ai, db) {
 }
 
 function verificationAnswer(input, callNumber = 1, postIndex = callNumber) {
-  const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\\n');
+  const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\n');
   if (prompt.includes('2 + 2') || prompt.includes('final arithmetic only')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
@@ -57,10 +57,10 @@ function verificationAnswer(input, callNumber = 1, postIndex = callNumber) {
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   const subject = String(payload.subject ?? '');
-  const scheduledPost = prompt.match(/Scheduled post:\\s*([^",}\\n]+)/iu);
+  const scheduledPost = prompt.match(/Scheduled post:\s*([^",}\n]+)/iu);
   if (scheduledPost || /^Scheduled post:/iu.test(subject)) {
-    const theme = String(scheduledPost?.[1] ?? subject.replace(/^Scheduled post:\\s*/iu, '') ?? 'reliability')
-      .trim().split(/\\s+/u)[0] || 'reliability';
+    const theme = String(scheduledPost?.[1] ?? subject.replace(/^Scheduled post:\s*/iu, '') ?? 'reliability')
+      .trim().split(/\s+/u)[0] || 'reliability';
     // One sentence, 13 words: retains the scheduled idea token, a concrete
     // operational action and a dry comic turn under the unchanged 8-18 word gate.
     return `${theme} needs a timestamped handover; otherwise the kettle gets promoted to chief auditor.`;
@@ -104,7 +104,7 @@ function verificationAnswer(input, callNumber = 1, postIndex = callNumber) {
   const index = (Math.max(1, callNumber) - 1) % 58;
   const low = lowNouns[index % lowNouns.length];
   const topic = subjects[(index * 7) % subjects.length].replace(/^the /iu, '');
-  const action = actions[(index * 11) % actions.length].split(/\\s+/u).slice(0, 3).join(' ');
+  const action = actions[(index * 11) % actions.length].split(/\s+/u).slice(0, 3).join(' ');
   const role = roles[(index * 13) % roles.length];
   switch (index % 5) {
     case 0:
@@ -129,7 +129,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\\n');
+      const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\n');
       const isScheduledPost = /scheduled post:/iu.test(prompt);
       const postIndex = isScheduledPost ? ++scheduledPostDrafts : aiCalls.length;
       const response = verificationAnswer(input, aiCalls.length, postIndex);
