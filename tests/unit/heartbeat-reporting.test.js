@@ -528,7 +528,7 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
     details: { error: true }
   });
   assert.equal(unknown.details.errorCode, 'RST-UNK-001');
-  assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
+  assert.match(unknown.details.errorDescription, /do not know why yet/);
 });
 
 
