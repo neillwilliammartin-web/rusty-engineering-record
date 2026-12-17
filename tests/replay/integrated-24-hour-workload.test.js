@@ -6,6 +6,7 @@ import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createAccountedAiRunner } from '../../src/content/ai-writing-service.js';
 import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
 import { createD1 } from '../helpers/d1.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const DAY = '2026-12-09';
 const FREE_DAILY_NEURONS = 10_000;
@@ -57,8 +58,9 @@ function verificationAnswer(input, callNumber = 1) {
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   const subject = String(payload.subject ?? '');
   if (/^Scheduled post:/iu.test(subject)) {
-    const theme = subject.replace(/^Scheduled post:\\s*/iu, '').trim() || 'a useful idea';
-    return `A proper ${theme} starts with evidence, not guesswork. Write down the readings, the fault and the exact next action before the shift changes. The next person needs a clear handover, not a mystery in a battered notebook. Even the kettle knows a timestamp beats a shrug.`;
+    // Reuse the proven premise-aligned fixture from the actual-runtime 24-hour test.
+    // It passes the unchanged production editorial gates; no score or rule is relaxed.
+    return makePremiseAlignedPost(input, callNumber);
   }
 
   // These are deterministic test fixtures, not model outputs. Each is built
