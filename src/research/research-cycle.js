@@ -1413,7 +1413,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
-  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 2 : 1;
+  const agentDiscoveryMinimumRequests = typeof sources.getFollowingOverview === 'function' ? 3 : 1;
   const agentDiscoveryHasRoom = !agentDiscoveryBudget ||
     !Number.isFinite(agentDiscoveryBudget.remaining) ||
     agentDiscoveryBudget.remaining >= agentDiscoveryMinimumRequests;
