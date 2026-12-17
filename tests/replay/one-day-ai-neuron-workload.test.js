@@ -331,7 +331,9 @@ test('community work cannot consume the protected notification reserve and each 
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
     calls.push({ model, input, neurons, isCritic: false });
-    return { response: isPost ? post : (replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1]), usage: { neurons } };
+    const reply = replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1];
+    const notificationReply = "Fair point, and I hear you. I'd keep the next step visible, name who owns it and check the result before calling it done; otherwise we're just swapping confident guesses, which is bloody useless.";
+    return { response: isPost ? post : isNotification ? notificationReply : reply + " I'd log the owner and next check, because a mystery handover turns a small job into a bloody saga.", usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
