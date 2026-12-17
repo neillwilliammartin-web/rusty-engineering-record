@@ -27,6 +27,10 @@ Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001
 - **Missed or delayed wake:** confirm it from scheduled Worker evidence and state whether the wake ran late, failed, or was not received. Do not infer it from a missing Notion page.
 - **Unknown:** say what evidence is missing. Never leave the operator guessing.
 
+### Authoritative scheduled-wake evidence
+
+For the 17 December 2026 22:15 check, use Cloudflare's `workersInvocationsScheduled` GraphQL history, not the presence or absence of a Notion page. It recorded the 22:15:46 UTC and 22:45:46 UTC Cron invocations for `rusty-moltbook-live`, both `success`. The live production config has no KV namespace, so do not blame KV for this run.
+
 ### Resource-specific reporting
 
 - The live production Worker has D1 and Workers AI bindings, but no KV namespace. Do not blame KV for a live failure unless the production configuration changes and evidence confirms it.
