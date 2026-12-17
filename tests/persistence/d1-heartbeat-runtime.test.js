@@ -1267,6 +1267,7 @@ test('heartbeat persists discussion discoveries and RSS research tasks on separa
       interests: ['AI agents', 'factory automation'],
       discussionScanLimit: 25,
       discussionsPerScan: 3,
+      feedScanIntervalMs: 60 * 60_000,
       feeds: [
         { id: 'factory-feed', url: 'https://example.com/factory.xml', lane: 'owner_factory' },
         { id: 'stocks-feed', url: 'https://example.com/stocks.xml', lane: 'owner_stocks_shares' },
