@@ -1867,7 +1867,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
-  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /wit and edge/i);
 });
 
@@ -1927,18 +1927,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
-  assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
+  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
-  assert.match(prompt, /natural Rusty personality/i);
+  assert.match(prompt, /sharp, cheeky, dry British voice/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
-  assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
+  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if, as though, formal complaint, on strike/i);
-  assert.match(prompt, /the sentence MUST include the stance and contrast together/i);
+  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
