@@ -46,7 +46,7 @@ test('a missing wake has its own code and never claims resource exhaustion', () 
   assert.equal(result.code, 'RST-SCHED-001');
   assert.equal(result.scheduledAt, '2026-12-17T22:15:00.000Z');
   assert.match(result.description, /do not know why yet/);
-  assert.match(result.description, /Resource exhaustion has not been confirmed/);
+  assert.match(result.description, /not proved he ran out of his free allowance/);
   assert.equal(result.missingCount, 1);
 });
 
@@ -104,5 +104,5 @@ test('a watchdog access failure has its own code and does not claim Rusty failed
   const result = createWatchdogAlert(new Error('403 Forbidden'));
   assert.equal(result.code, 'RST-WATCH-001');
   assert.match(result.description, /could not check Cloudflare/);
-  assert.match(result.nextStep, /Do not assume Rusty ran out of resources/);
+  assert.match(result.nextStep, /Do not guess that Rusty ran out of his free allowance/);
 });
