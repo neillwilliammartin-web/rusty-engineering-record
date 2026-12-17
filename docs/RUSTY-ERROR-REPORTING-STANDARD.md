@@ -75,7 +75,7 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-CFG-003 | The public profile did not belong to the expected Rusty account. | configuration |
 | RST-RES-001 | Rusty used up a free Cloudflare allowance for this work. | resource |
 | RST-RES-002 | Rusty used all the website requests allowed for this work step. | resource |
-| RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |
+| RST-RES-003 | Rusty used all the computer time allowed for this work step. | resource |\n| RST-RES-004 | Rusty has used all of today's free database saves. He will come back after midnight. | resource |
 | RST-UNK-001 | A failure happened, but the available evidence does not show why yet. | unknown |
 
 The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
@@ -86,7 +86,7 @@ Every scheduled invocation must have a Cloudflare log entry showing its schedule
 
 If a failure happens before Rusty can save to D1, the Worker must still write a structured error to Cloudflare logs. Do not pretend a D1 event was saved when it was not.
 
-A confirmed Cloudflare allowance error is a resource lock. A missing Notion report, an absent log entry, a delayed Cron wake, a safe hold and a software exception are different conditions and must not be labelled as resource exhaustion without direct evidence.
+A confirmed Cloudflare allowance error is a resource lock. For D1, only the exact daily row-read or row-write limit message proves exhaustion; numeric D1 error 7500 by itself is a general database error, not proof that a daily allowance ran out. A missing Notion report, an absent log entry, a delayed Cron wake, a safe hold and a software exception are different conditions and must not be labelled as resource exhaustion without direct evidence.
 
 ## 5. Normal and safe-hold labels (not error codes)
 
