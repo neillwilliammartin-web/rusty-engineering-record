@@ -1575,7 +1575,11 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.postsChecked, 1);
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
-  assert.equal(await repository.getNotificationCommentPageState('post-home-paged'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
+    cursor: null,
+    processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'],
+    retry: false
+  });
   assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-07T13:05:00.000Z';
