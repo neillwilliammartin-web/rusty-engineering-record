@@ -824,3 +824,14 @@ Rusty's Cloudflare Free-plan allowance is reserved for genuine Moltbook live onl
 - If any proposed engineering action could consume Workers requests/CPU, AI calls, D1 rows, KV operations, or other Rusty production allowance, stop and redesign it offline. If isolation cannot be demonstrated, do not run it.
 
 The resource-isolation workflow changes were merged on 17 December 2026. Production behaviour still requires proof from genuine scheduled heartbeats and public Moltbook readback; passing offline CI is not live proof.
+
+
+## Independent Cron wake watchdog — 17 December 2026
+
+The live Worker is configured for `15,45 * * * *`. Cloudflare architecture readback at 23:04 UTC confirmed version `907017fb-2930-461f-9d34-adae1b898ab0` at 100% traffic.
+
+A Worker cannot log an event that was never delivered to it. A missing report is therefore not proof that a Cron wake was missed. The independent monitor must read Cloudflare's own scheduled-invocation evidence, allow for event delivery and telemetry-ingestion delay, and match the exact Worker and scheduled event type. If no event is found after the grace period, report `RST-WDG-001`: “We could not find Rusty's scheduled wake. We do not know why yet.” If the monitor cannot query telemetry, report a separate monitor error; never label that a missed Rusty wake.
+
+Research note: Cloudflare's Observability telemetry query endpoint currently lists `Workers Observability Write` permission. A 30-minute query capped at 10 returned events scanned 98,165 rows / 89,295,146 bytes and returned OTel child D1 spans, not a complete root Cron invocation. Do not poll this query frequently or treat a D1 span as proof of a completed scheduled heartbeat. Issue [#677](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/677) tracks the independent £0 watchdog, exact evidence source, minimum permissions and offline acceptance tests.
+
+**Current status: watchdog not deployed.** Do not add a Cloudflare Worker, D1/KV writes, Workers AI calls, public actions or synthetic heartbeats for monitoring. Prefer an external GitHub Actions monitor only after its observability access and query cost are proven safe.
