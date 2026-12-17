@@ -995,13 +995,14 @@ export async function runHeartbeat(input, ports) {
   };
 
   const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
-  // Older joined-thread reservations use their own two-request recovery pool.
-  // Reconcile them independently of the public-write action slot so a busy
-  // queue of fresh comments/follows cannot starve authoritative readback.
-  let threadRecoveryChecksRemaining = 2;
+  // Each older joined-thread reservation may consume both requests in the
+  // dedicated recovery pool (exact thread read, then public-profile fallback).
+  // Process at most one held reservation per Worker step; counting jobs as
+  // requests allowed a second job to exhaust the same two-request pool.
+  let threadRecoveryJobsRemaining = 1;
   let lastThreadReadbackRecoveryResult = null;
   const runReservedThreadReadbackLane = async () => {
-    if (threadRecoveryChecksRemaining <= 0 || heartbeatDeadlineReached(input, ports) ||
+    if (threadRecoveryJobsRemaining <= 0 || heartbeatDeadlineReached(input, ports) ||
         typeof ports.communityActions?.readback !== 'function') return 0;
     const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
       candidate.kind === 'thread-participation' &&
@@ -1012,7 +1013,7 @@ export async function runHeartbeat(input, ports) {
     let processed = 0;
     let candidatesChecked = 0;
     for (const candidate of candidates) {
-      if (threadRecoveryChecksRemaining <= 0 || candidatesChecked >= 4) break;
+      if (threadRecoveryJobsRemaining <= 0 || candidatesChecked >= 4) break;
       candidatesChecked += 1;
       let result;
       try {
@@ -1025,7 +1026,7 @@ export async function runHeartbeat(input, ports) {
         if (isD1DailyRowReadLimitError(error)) throw error;
         continue;
       }
-      if (result?.readbackRequestUsed === true) threadRecoveryChecksRemaining -= 1;
+      if (result?.readbackRequestUsed === true) threadRecoveryJobsRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
       lastThreadReadbackRecoveryResult = result;
