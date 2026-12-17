@@ -532,7 +532,7 @@ test('the AI writer allows the second bounded post repair after one earlier atte
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 2);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle files a formal complaint/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -1088,7 +1088,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, /(?:Respect|Obey) recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.match(firstPrompt, /Cockney is optional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
@@ -1161,7 +1161,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Obey recentStyleGuard’s blocked terms, openings, frames, devices and inspiration IDs/i);
+  assert.match(prompt, /Obey recentStyleGuard; vary the opening and angle/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1886,7 +1886,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
+  assert.match(prompt, /Write as Rusty: sharp, funny British bloke/i);
   assert.match(prompt, /one precise detail from the thread/i);
   assert.match(prompt, /one useful implication/i);
   assert.match(prompt, /one precise detail from the thread/i);
