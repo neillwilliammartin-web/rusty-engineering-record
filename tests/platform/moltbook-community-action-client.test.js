@@ -971,13 +971,10 @@ test('reused action readback uses its separate recovery lane and preserves immed
   assert.equal(immediateReads, 0);
 });
 
-test('reused-reservation recovery uses at most its two reserved authoritative reads', async () => {
+test('reused-reservation recovery uses one authoritative profile read per held action', async () => {
   const calls = [];
   const recoveryReadClient = readClient({
-    async getPostComments() {
-      calls.push('thread');
-      return { comments: [] };
-    },
+    async getPostComments() { calls.push('thread'); return { comments: [] }; },
     async getAgentComments() {
       calls.push('profile');
       return { comments: [{
@@ -1013,7 +1010,7 @@ test('reused-reservation recovery uses at most its two reserved authoritative re
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.readbackSource, 'agent-profile-comments');
-  assert.deepEqual(calls, ['thread', 'profile']);
+  assert.deepEqual(calls, ['profile'], 'two recovery requests can now reconcile two separate reservations');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
