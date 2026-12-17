@@ -1402,8 +1402,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              // Retain style fingerprints only; previous wording can leak a different topic.
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+                text: briefText(item?.text, 55),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
                 structureKey: briefText(item?.structureKey ?? item?.structure, 24),
@@ -1425,6 +1425,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 96)
                 .map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
+              // Retain style fingerprints only; prior comment wording can leak unrelated topics.
               recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                 category: briefText(item?.category ?? item?.topicKey, 28),
                 jokeMechanism: briefText(item?.jokeMechanism, 32),
