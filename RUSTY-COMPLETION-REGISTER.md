@@ -913,3 +913,38 @@ Production has not been changed. Promotion remains blocked until a fresh account
 - One notification-reply draft failed after its single repair: 7/10, with personality, reader value and wit/edge each scoring 1, plus a word-limit failure. It was correctly rejected and not posted. The 8/10 editorial floor remains unchanged; this is a successful safety rejection, not a reason to lower the gate or spend repeated inference calls.
 - Exact candidate head before this evidence update: `a1f11b8725b4b8821049c3af460650ecb0339d7a`. Its full offline suite, reproducible build, isolated D1/KV runtime dry-runs and offline verification regression checks passed. The documentation update requires fresh exact-head CI before any merge or promotion.
 - Production remains on its prior Worker version. No production deployment, public action, synthetic heartbeat, challenge replay, paid spend, or Barry Onions change occurred.
+
+
+## 17 December 2026 — 00:45 heartbeat diagnosis and production deployment
+
+### Live heartbeat evidence
+- Heartbeat: `rusty-online-20261217004500000`; scheduled 00:45 UTC; started 00:45:50.729 UTC; final report saved 00:47:17 UTC.
+- Outcome: `FAIL / completed-with-holds`. At the time, production was Worker version 242.
+- Profile B's seven dedicated discovery sources all returned. Its separate five-request optional pool was exhausted after a joined-thread check and a fresh-thread read; four further thread reads and the RSS scan were deferred.
+- Profile A's three agent-feed reads plus two following-overview reads consumed all five optional requests before fresh discussion threads could be checked.
+- Notification pagination saved its scan cursor and retained retry markers for incomplete comment pages. No unread page was silently skipped.
+- No new public post or comment was confirmed. One draft failed the unchanged quality gate. Two older reply reservations remained held; no uncertain action was resent.
+- Rusty remained ONLINE and was not locked for daily quota exhaustion.
+
+### Repair and validation
+- PR #580: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/580
+- Squash-merged to `rusty-production-release-20261211` as `f9a2daeda4f31da989b3ad23982f3693f98168b9`.
+- Exact-source CI on the merge commit passed: full offline suite, 48-wake two-profile research capacity test, daily resource-budget envelope, exact-SHA offline proof, reproducible production build/archive and isolated build dry-runs.
+- Fast PR feedback and offline verification regression checks passed. No AI-backed challenge replay or production heartbeat replay was used.
+- Isolated runtime deployment passed D1 and network-guard proofs, a second deployment to force a fresh isolate, restart-persistence verification and temporary diagnostic credential/hostname cleanup.
+- Production promotion passed all 21 checks, including exact artifact verification, D1 migrations/indexes, trustworthy account-wide D1 usage and preservation of the Cloudflare Free daily reserve.
+
+### Production deployment — independently checked
+- Worker version: **243**.
+- Version ID: `2a8027d3-1a77-440a-bbb2-0ad8e6eb9cf4`.
+- Deployment ID: `6568163d-462f-4ad1-9f83-b0c90afed298`.
+- Approved bundle SHA-256: `75f53b81cfdb7ed0fc4a49b925b2b017dc119d77c336bb507dc9b06a39fbf5db`.
+- Traffic: **100%** to version 243.
+- Cron remains `15,45 * * * *`.
+- Production D1 binding remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; usage model remains Standard.
+
+### Full-day acceptance status
+- The offline daily resource-budget envelope and 48-wake A/B research capacity test passed. Public-action, notification pagination and readback regressions also passed.
+- A complete live 24-hour production observation is still pending. Do not claim the full-day requirement is live-proven until a full natural day of resource and heartbeat evidence has been collected.
+- No paid service, upgrade or overage was used. Barry Onions was not touched.
