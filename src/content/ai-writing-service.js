@@ -382,6 +382,7 @@ function fitCompactWritingBrief(value, maxChars, {
   compactNotificationPrompt = false, compactDiscussionPrompt = false, compactScheduledPostPrompt = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
+  const researchSource = source.research ?? source.researchContext;
   const keepPostComedyTechnique = compactScheduledPostPrompt &&
     Array.isArray(source.inspiration) &&
     source.inspiration.some(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind));
@@ -439,7 +440,7 @@ function fitCompactWritingBrief(value, maxChars, {
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
     })) : [],
-    research: Array.isArray(source.research) ? source.research.slice(0, 1).map(item => ({
+    research: Array.isArray(researchSource) ? researchSource.slice(0, 1).map(item => ({
       title: briefText(item?.title, 64),
       summary: briefText(item?.summary, 48)
     })).filter(item => item.title || item.summary) : [],
