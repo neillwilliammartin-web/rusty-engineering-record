@@ -303,8 +303,10 @@ export function createRustyWorkerRuntime(env, {
   });
   const readbackRecoveryClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackRecoveryFetch,
-    // Reconciliation of older uncertain actions cannot spend fresh confirmation capacity.
-    connectionRetries: 0
+    // Each recovery check gets exactly one public request. A second hostname
+    // attempt would consume the other reserved slot and starve the next held item.
+    connectionRetries: 0,
+    allowPublicFallbackHost: false
   });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
