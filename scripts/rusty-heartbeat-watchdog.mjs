@@ -49,7 +49,7 @@ const ERROR_MESSAGES = Object.freeze({
 });
 
 export function utcMinute(value) {
-  const milliseconds = value instanceof Date ? value.getTime() : Date.parse(value);
+  const milliseconds = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value);
   if (!Number.isFinite(milliseconds)) throw new TypeError('A valid date is required.');
   const date = new Date(milliseconds);
   return Date.UTC(
