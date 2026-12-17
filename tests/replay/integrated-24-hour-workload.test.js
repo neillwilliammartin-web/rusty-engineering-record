@@ -104,6 +104,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           String(userMessages.at(-1)?.content ?? userMessages[0]?.content ?? '');
         const normalized = userText.toLowerCase();
 
+        if (/verification challenge|solve (?:the )?challenge/iu.test(normalized)) {
+          throw new Error('AI-backed verification challenge solving is excluded from the offline workload proof');
+        }
+
       if (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
@@ -618,6 +622,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
   assert.equal(aiBudget.used, 2_800, 'measured shared use plus 25 Rusty AI calls is counted in one ledger');
+  assert.equal(aiBudget.dailyLimit, 10_000, 'the workload proof uses the Cloudflare Free daily Neuron ceiling');
+  assert.ok(aiBudget.remaining >= 2_000, 'at least 2,000 Neurons remain available for real verification challenges');
   assert.equal(usage.calls, 27, 'two other-Worker reservations plus 25 Rusty model calls, including five post reviews');
   assert.equal(usage.measured, 2_800, 'all five scheduled-post review calls are included in measured usage');
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
