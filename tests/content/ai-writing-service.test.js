@@ -1653,7 +1653,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1693,7 +1693,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
-  assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
+  assert.ok(inputs[1].messages[0].content.includes('keep the point and do not reconsider [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
