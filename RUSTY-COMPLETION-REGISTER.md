@@ -1327,3 +1327,11 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - A compact history checkpoint is bounded to 500 records and 14-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; only scheduled runs may contact Moltbook.
 - Public timestamp proximity cannot prove which heartbeat caused an item. Without an internal action-intent receipt, the watchdog must not claim per-action causation or recommend a resend.
 - **Not yet complete:** exact-head offline CI, first live anonymous GET/schema confirmation, and verification of the scheduled artifact restore/save path. No production Worker, D1, KV, Workers AI or Moltbook write allowance has been used.
+
+
+### Validation update — 18 December 2026
+
+- Exact candidate head `1d6570cfb2bd38d3d2342d5de1825df2699f32b4`.
+- Dedicated public-watchdog offline suite passed **11/11** tests on GitHub Actions run [50187284680](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284680). The scheduled live-read job was correctly skipped on the pull request.
+- Existing Rusty source-CI workflow completed successfully on exact head in run [50187284654](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50187284654). This repository baseline has no npm lockfile, so its application test/build stages were skipped; its workflow-YAML and branch-definition checks passed. The 11 dedicated watchdog tests are the actual code-level offline proof.
+- PR #680 remains draft and unmerged. Anonymous Moltbook endpoint access/schema and the first scheduled artifact checkpoint are still unverified. Do not activate or claim public readback is working until the first scheduled live GET confirms the response fields.
