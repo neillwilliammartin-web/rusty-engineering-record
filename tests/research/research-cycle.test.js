@@ -1843,7 +1843,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
       assert.match(input.writingBrief.instruction, /thread-specific cheeky observation/);
       return {
         accepted: true,
-        text: 'Mate, a queue checking its receipt beats one printing the same ticket forever.',
+        text: 'I reckon checking the queue receipt prevents repeat tickets, but the printer still wants overtime.',
         firstAttemptFailure: 'writing-quality-rejected',
         firstAttemptRejectedText: 'Thanks for sharing, that is certainly something worth considering.',
         firstAttemptDiagnostics: {
