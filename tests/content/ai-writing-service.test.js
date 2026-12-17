@@ -1220,7 +1220,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.doesNotMatch(prompt, /one-man conga line/u);
   assert.doesNotMatch(prompt, /unionised before breakfast/u);
   assert.doesNotMatch(prompt, /The queue is a one-man conga line|That kettle has unionised before breakfast/u);
-  assert.match(prompt, /unionised before breakfast/u);
+  assert.doesNotMatch(prompt, /unionised before breakfast/u);
 });
 
 test('output-limited initial discussion repair discards off-topic partial text and starts from the exact thread', async () => {
