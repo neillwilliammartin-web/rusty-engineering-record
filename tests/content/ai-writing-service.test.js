@@ -1736,7 +1736,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Sound like Rusty: dry, cheeky and naturally British/);
+  assert.match(inputs[0].messages[0].content, /Rusty is dry, cheeky and naturally British/);
   assert.match(inputs[0].messages[0].content, /one exact detail and take a clear, fair stance/i);
   assert.match(inputs[0].messages[0].content, /Add a useful consequence, distinction or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
