@@ -2298,6 +2298,43 @@ for (const historical of [
 }
 
 
+test('notification first-pass prompt explicitly satisfies the editorial checker for serious source-grounded replies', async () => {
+  const repo = repository();
+  const requests = [];
+  const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
+  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'The retry can charge customers twice',
+    context: 'The author is discussing a payment retry after a timeout.',
+    sourceText,
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: {
+      instruction: 'Answer the exact last comment with a grounded, useful point.',
+      rules: ['Use only the current thread as factual authority.'],
+      writingFeedbackRules: ['Make the reader consequence explicit.']
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.repairAttempts, 0, 'the example must pass first time');
+  assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
+  const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
+  assert.match(prompt, /first-person stance/i);
+  assert.match(prompt, /clear contrast/i);
+  assert.match(prompt, /practical reader-value cue/i);
+  assert.match(prompt, /distinctive noun and verb/i);
+  assert.match(prompt, /serious or technical topics/i);
+  assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
+    'the stronger first-pass prompt must remain inside the protected notification reservation');
+});
+
+
 test('compact notification and follow-up prompts preserve source context inside the 1,800-character reservation', async () => {
   for (const scenario of [
     { purpose: 'notification-reply', response: 'That kettle needs a lid; otherwise the tea goes cold before anyone gets a sip.' },
