@@ -1703,11 +1703,28 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
         return {
           accepted: false,
           reason: 'writing-quality-rejected',
+          rejectedText: 'A queue is a thing that does work, and that is worth thinking about.',
+          firstAttemptRejectedText: 'A queue is useful because it handles work.',
           draftDiagnostics: { reasons: [
             'editorial-personality-needs-improvement',
-            'editorial-wit-and-edge-needs-improvement',
+            'editorial-wit-and-edge-below-minimum',
             'editorial-score-below-threshold'
-          ] }
+          ] },
+          editorialReview: {
+            scores: { originality: 2, specificity: 2, personality: 0, readerValue: 1, witAndEdge: 0 },
+            total: 5,
+            maximum: 10,
+            passed: false,
+            failedCategories: ['personality', 'witAndEdge']
+          },
+          firstAttemptDiagnostics: {
+            editorialReview: {
+              scores: { originality: 2, specificity: 1, personality: 0, readerValue: 1, witAndEdge: 0 },
+              total: 4,
+              passed: false,
+              failedCategories: ['specificity', 'personality', 'witAndEdge']
+            }
+          }
         };
       }
       return {
@@ -1735,9 +1752,20 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
   assert.equal(candidate.draftQaAttemptCount, 1);
   assert.deepEqual(candidate.draftQaFeedback.reasons, [
     'editorial-personality-needs-improvement',
-    'editorial-wit-and-edge-needs-improvement',
+    'editorial-wit-and-edge-below-minimum',
     'editorial-score-below-threshold'
   ]);
+  assert.deepEqual(candidate.draftQaFeedback.scores, {
+    originality: 2, specificity: 2, personality: 0, readerValue: 1, witAndEdge: 0
+  });
+  assert.equal(candidate.draftQaFeedback.total, 5);
+  assert.equal(candidate.draftQaFeedback.maximum, 10);
+  assert.deepEqual(candidate.draftQaFeedback.failedCategories, ['personality', 'witAndEdge']);
+  assert.equal(candidate.lastRejectedDraftText,
+    'A queue is a thing that does work, and that is worth thinking about.');
+  assert.equal(candidate.firstRejectedDraftText, 'A queue is useful because it handles work.');
+  assert.equal(candidate.lastRejectedDraftPromptVersion, 'rusty-final-v2-initial-comment-2026-12-16');
+  assert.equal(candidate.lastRejectedDraftAt, '2026-12-13T08:00:00.000Z');
   assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.terminalSkip, true);
   assert.equal(candidate.skipUntil, null);
