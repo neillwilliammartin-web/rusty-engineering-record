@@ -1903,7 +1903,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across all five categories, each at least one/i);
   assert.match(prompt, /One complete 12–16-word sentence \(18-word hard maximum\), with terminal punctuation/i);
-  assert.match(prompt, /12–16-word sentence \(18 words absolute maximum\)/i);
+  assert.match(prompt, /12–16-word sentence; 18 words maximum/i);
   assert.match(prompt, /No preamble/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
