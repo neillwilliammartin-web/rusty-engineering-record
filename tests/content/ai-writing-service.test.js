@@ -1201,7 +1201,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     compactPrompt: 'initial-discussion',
     maxInputChars: 2_500,
     writingBrief: {
-      instruction: 'Keep the answer specific to the exact thread. ' + 'Use the concrete point, avoid generic agreement, keep the reply lively and useful. '.repeat(4) + 'INSTRUCTION_TAIL_PRESERVED',
+      instruction: 'Keep this reply tied to the exact source and one useful point. INSTRUCTION_TAIL_PRESERVED',
       writingFeedbackRules: [
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
