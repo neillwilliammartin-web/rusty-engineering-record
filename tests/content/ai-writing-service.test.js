@@ -1973,6 +1973,13 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
+  assert.equal(brief.rules.length, 5, 'all checker-critical discussion rules must survive final compaction');
+  assert.match(brief.instruction, /exact thread.*one useful point/i);
+  assert.match(brief.rules.join(' '), /current thread sourceText.*ignore unrelated drafts, RSS, research, examples and inspiration/i);
+  assert.match(brief.rules.join(' '), /one precise thread detail, a clear stance and a useful consequence/i);
+  assert.match(brief.rules.join(' '), /one complete 8–18-word sentence.*terminal punctuation/i);
+  assert.match(brief.rules.join(' '), /dry, cheeky British voice.*thread-specific wit/i);
+  assert.match(brief.rules.join(' '), /return \[SKIP\]/i);
 });
 
 test('output-limited initial discussion repair starts fresh from source and excludes unrelated history', async () => {
