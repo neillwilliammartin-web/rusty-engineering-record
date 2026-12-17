@@ -1089,8 +1089,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             creativeIngredients: creativeContext.inspiration,
             recentHistory: [...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10),
             recentStyleGuard: buildRecentStyleGuard([...recentDraftHistory, ...[...creativeContext.recentHistory].reverse()].slice(0, 10)),
-            // RSS/research facts are not injected into first-time thread replies:
-            // only the exact thread is a factual source for this contribution.
+            researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
             instruction: 'Reply like Rusty, not a technical helpdesk. Use one precise detail from this thread, take a clear point of view and make one sharp point with a useful consequence. On light or neutral topics, use one natural British personality marker and a fresh dry comic turn or fair cheeky challenge tied to that detail; on serious topics, stay human and useful without forced humour. Translate technical points into everyday British English. Do not summarise, blandly agree, reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. Cockney expressions are optional and occasional. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
