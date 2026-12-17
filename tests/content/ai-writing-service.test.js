@@ -1931,7 +1931,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(brief.research?.length ?? 0, 0, 'unrelated RSS topics must not enter an initial discussion reply');
   assert.equal(brief.inspiration?.length ?? 0, 0, 'stock inspiration must not compete with the current thread');
   assert.doesNotMatch(prompt + userPrompt, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE|FIXED_FEE_VOCABULARY|FIXED_FEE_IDEA/u);
-  assert.ok(prompt.length + userPrompt.length <= 5_200);
+  assert.ok(prompt.length + userPrompt.length <= 2_500);
 });
 
 test('output-limited initial discussion repair starts fresh from the exact source and excludes unrelated history', async () => {
