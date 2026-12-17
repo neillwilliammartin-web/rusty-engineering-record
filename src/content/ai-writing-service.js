@@ -344,15 +344,17 @@ function buildRecentCommentStyleGuard(history) {
   if (texts.filter(text => /^\s*that\s+bit\s+about\b/iu.test(text)).length >= 2) avoidOpenings.push('That bit about opening');
   const inspirationCounts = new Map();
   for (const item of comments) {
-    for (const id of briefStrings(item?.inspirationIds, 9, 64)) {
+    // The first ID is the selected inspiration card; later IDs can be
+    // supporting techniques/authors and must not crowd out newer cards.
+    for (const id of briefStrings(item?.inspirationIds, 1, 64)) {
       inspirationCounts.set(id, (inspirationCounts.get(id) ?? 0) + 1);
     }
   }
-  // Cool down repeated cards in newest-first order. Frequency must not let an
-  // older card displace a newer repeated card from the rolling ten-comment window.
+  // Cool down the two newest repeated cards. Frequency must not let an older
+  // card displace a newer repeated card from the rolling ten-comment window.
   const avoidInspirationIds = [...inspirationCounts.entries()]
     .filter(([, occurrences]) => occurrences >= 2)
-    .slice(0, 3)
+    .slice(0, 2)
     .map(([id]) => id);
   const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 3);
   const avoidMechanisms = [...new Set(comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean))].slice(0, 3);
@@ -1482,7 +1484,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const discussionBriefLimit = inputLimit <= 2_500 ? 640 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
         instructionLimit: 300,
-        feedbackLimit: 40, feedbackItems: 4,
+        feedbackLimit: 60, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
