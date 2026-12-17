@@ -80,6 +80,11 @@ function d1OfflineResult(error, at, staleRunRecovery = null) {
     retryAt: offline.offUntil,
     state: offline,
     errorName: String(error?.name ?? 'Error').slice(0, 80),
+    errorCode: 'RST-RES-001',
+    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+    errorCategory: 'resource',
+    severity: 'warning',
+    retryable: false,
     ...(staleRunRecovery ? { staleRunRecovery } : {})
   };
 }
