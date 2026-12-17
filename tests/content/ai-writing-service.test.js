@@ -1738,7 +1738,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Sound like Rusty: dry, cheeky and naturally British/);
   assert.match(inputs[0].messages[0].content, /one exact detail and take a clear, fair stance/i);
-  assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Add a useful consequence, distinction or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
