@@ -1107,7 +1107,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /vary the opening and sentence shape/i);
+      assert.match(firstPrompt, /vary the opening and angle/i);
     }
     assert.match(firstPrompt, /Reply in Rusty’s dry British voice|Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
     if (scenario.purpose === 'initial-discussion-comment') {
@@ -1192,7 +1192,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /vary the opening and sentence shape/i);
+  assert.match(prompt, /vary the opening and angle/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
   assert.match(prompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
   assert.match(prompt, /reader-value cue such as so, prevents, saves or in practice/i);
@@ -1921,7 +1921,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
   assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
-  assert.match(prompt, /one useful implication or consequence/i);
+  assert.match(prompt, /a useful consequence/i);
   assert.match(prompt, /include one precise thread detail, a first-person stance and a useful consequence/i);
   assert.match(prompt, /Take a clear, fair stance with reader value/i);
   assert.match(prompt, /Silently verify the source detail and contrast/i);
