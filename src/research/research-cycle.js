@@ -286,7 +286,15 @@ async function planDiscoveredFollowJobs({
     const evidence = qualifyingFollowEvidence(record, now);
     if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
     stats.evidenceQualified += 1;
-    if (stats.profilesChecked >= maxProfilesPerCycle) break;
+    if (stats.profilesChecked >= maxProfilesPerCycle) {
+      stats.status = 'deferred';
+      stats.reason = 'optional-research-budget';
+      const currentFollowBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      stats.remainingRequests = Number.isFinite(currentFollowBudget?.remaining)
+        ? currentFollowBudget.remaining : null;
+      break;
+    }
     try {
       stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
