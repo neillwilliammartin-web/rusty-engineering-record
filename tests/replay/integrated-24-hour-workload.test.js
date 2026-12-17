@@ -471,7 +471,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const profileAScans = feedScanSummaries.filter(item => item.profile === 'a').flatMap(item => item.scans);
   const profileBScans = feedScanSummaries.filter(item => item.profile === 'b').flatMap(item => item.scans);
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'deferred'),
-    'Profile A must persist the arXiv cursor when the five-request pool is exhausted after its discussion read');
+    'Profile A must persist the arXiv cursor when the five-request pool is exhausted after its discussion read: ' +
+    JSON.stringify({ profileAScans, profileBScans, feedReads, poolUsage, researchProfiles }));
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked'),
     'a later natural Profile A wake must retry and complete the deferred arXiv feed after a runtime restart');
   assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'deferred'),
