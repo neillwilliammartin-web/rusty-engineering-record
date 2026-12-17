@@ -135,20 +135,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       return typeof client.getBudgetSnapshot === 'function'
         ? client.getBudgetSnapshot() : null;
     },
-    async listAgents({ limit = 50 } = {}) {
-      // A hot-only scan repeatedly rediscovers the same popular authors.
-      // Mix newest, hot and rising posts so follow discovery sees fresh agents
-      // as well as established contributors. One unavailable feed must not
-      // discard the other successful reads.
-      const feedResults = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
-        try {
-          return await readPublicPostsAfterTransientFailure(client, { sort, limit });
-        } catch {
-          return null;
-        }
-      }));
-      const availableFeeds = feedResults.filter(Boolean);
-      if (!availableFeeds.length) throw new Error('agent-discovery-all-feed-sorts-unavailable');
+    async listAgents({ limit = 50, now = Date.now() } = {}) {
+      // Rotate one feed per due scan. Three parallel reads used to consume
+      // most of the optional pool before discussion threads could be checked.
+      // The repository merges evidence across scans, so rotation preserves
+      // coverage without spending three requests in one heartbeat.
+      const scanTimeMs = typeof now === 'number' ? now : Date.parse(now);
+      const scanWindow = Number.isFinite(scanTimeMs) ? Math.floor(scanTimeMs / (2 * 60 * 60_000)) : 0;
+      const sort = ['new', 'hot', 'rising'][((scanWindow % 3) + 3) % 3];
+      let availableFeeds;
+      try {
+        availableFeeds = [await readPublicPostsAfterTransientFailure(client, { sort, limit })];
+      } catch {
+        throw new Error('agent-discovery-feed-unavailable:' + sort);
+      }
       const byId = new Map();
       for (const post of availableFeeds.flatMap(postsFrom)) {
         const author = authorFrom(post);
@@ -367,8 +367,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         return { available: false, reason: 'thread-readback-shape-unavailable' };
       }
       // Moltbook returns a nested comment tree and supports cursor pagination.
-      // Read a bounded number of pages so active conversations do not silently
-      // lose older top-level branches when they grow beyond the first 100.
+      // One page is the per-thread request contract for the live research lane.
+      // It contains the newest 100 comments; older branches are deferred rather
+      // than allowing one busy thread to consume the entire optional pool.
       const topLevel = [];
       let cursor = null;
       let commentsSource = 'authenticated-thread-comments';
@@ -393,7 +394,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       let firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
       if (commentsSource === 'authenticated-thread-comments') {
         cursor = firstNextCursor;
-        for (let page = 1; page < 5 && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
+        for (let page = 1; page < 1 && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
           const response = await client.getPostComments(postId, { sort: 'new', limit: 100, cursor });
           const root = response?.data ?? response;
           const pageComments = root?.comments ?? root?.data?.comments;
