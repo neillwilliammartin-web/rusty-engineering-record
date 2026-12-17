@@ -190,6 +190,24 @@ test('joined discussion snapshots use embedded post comments when the comments e
   assert.deepEqual(snapshot.comments.map(comment => comment.id), ['embedded-old', 'embedded-new']);
 });
 
+test('joined discussion refuses a post response whose ID differs from the requested thread', async () => {
+  let commentReads = 0;
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost() { return { post: { id: 'different-thread', title: 'Unrelated discussion', content: 'Wrong source.' } }; },
+    async getPostComments() { commentReads += 1; return { comments: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionThread('requested-thread');
+  assert.equal(snapshot.available, false);
+  assert.equal(snapshot.reason, 'thread-post-id-mismatch');
+  assert.equal(snapshot.requestedPostId, 'requested-thread');
+  assert.equal(snapshot.returnedPostId, 'different-thread');
+  assert.equal(commentReads, 0);
+});
+
 test('joined discussion snapshots return comments in chronological order even when the API sorts newest first', async () => {
   const client = {
     async getPosts() { return { posts: [] }; },
