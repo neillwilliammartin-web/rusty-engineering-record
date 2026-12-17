@@ -1409,7 +1409,7 @@ test('D1 task claims are atomic across separate runtime instances and fence stal
 });
 
 
-test('runtime uses the curated feed list when feed settings are not overridden', async () => {
+test('runtime rotates through the curated feed list across natural hourly wakes', async () => {
   const clock = createFakeClock('2026-12-07T23:00:00.000Z');
   const calls = [];
   const runtime = createD1HeartbeatRuntime({
@@ -1422,7 +1422,12 @@ test('runtime uses the curated feed list when feed settings are not overridden',
       }
     }
   });
-  await runtime.run({ runId: 'default-feed-list', leaseMs: 60000 });
+  for (let index = 0; index < DEFAULT_RESEARCH_FEEDS.length; index += 1) {
+    await runtime.run({ runId: `default-feed-list-${index + 1}`, leaseMs: 60000 });
+    if (index < DEFAULT_RESEARCH_FEEDS.length - 1) clock.advanceBy(60 * 60_000);
+  }
+  assert.equal(calls.length, DEFAULT_RESEARCH_FEEDS.length,
+    'one feed is read per due hourly wake');
   assert.deepEqual(calls.map(feed => feed.id).sort(), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id).sort());
   assert.deepEqual(
     Object.fromEntries(calls.map(feed => [feed.id, feed.url])),
