@@ -754,6 +754,9 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/i);
   assert.match(prompt, /reader-useful consequence or distinction using a cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /as if, as though, formal complaint, filed a complaint/i);
+  assert.match(prompt, /The final clause must literally contain one checker cue/i);
+  assert.match(prompt, /A mechanism label alone does not count/i);
+  assert.match(prompt, /translate it into one listed cue that fits the same premise/i);
   assert.match(prompt, /two premise details, the practical consequence and the comic turn all appear in the sentence/i);
   assert.match(prompt, /useful consequence, trade-off or recommendation/i);
   assert.doesNotMatch(prompt, /State the useful implication with because, which means/i);
@@ -1113,6 +1116,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail from the thread/i);
       assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
       assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
+      assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1173,6 +1177,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1902,6 +1907,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /reader-value cue such as so, otherwise, prevents, saves/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if, as though, formal complaint, on strike/i);
+  assert.match(prompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
   assert.match(prompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
