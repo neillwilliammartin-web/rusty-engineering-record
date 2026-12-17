@@ -1017,7 +1017,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
-  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, never more than 25 words/u);
+  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 2);
@@ -1750,11 +1750,11 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape\. Obey recentStyleGuard/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
@@ -2313,6 +2313,13 @@ test('compact notification and follow-up prompts preserve source context inside 
     assert.equal(requests.length, 1);
     const systemPrompt = requests[0].messages[0].content;
     const userPrompt = requests[0].messages[1].content;
+    if (scenario.purpose === 'notification-reply') {
+      const promptText = systemPrompt + '\\n' + userPrompt;
+      assert.match(promptText, /all five editorial qualities/i);
+      assert.match(promptText, /One 8–18-word sentence, max 25/i);
+      assert.match(promptText, /terminal punctuation/i);
+      assert.match(promptText, /dry, cheeky or pointed turn/i);
+    }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
     const userData = JSON.parse(userPrompt);
