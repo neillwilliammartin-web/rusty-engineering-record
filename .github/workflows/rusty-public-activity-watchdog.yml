@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   offline-tests:
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -31,7 +31,7 @@ jobs:
         run: node --test tests/rusty-public-activity-watchdog.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -41,12 +41,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Find the latest scheduled or on-demand public activity checkpoint
+      - name: Find the latest scheduled public activity checkpoint
         id: previous
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event --jq --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "schedule" or .event == "workflow_dispatch") and (.databaseId | tostring) != $current)][0] // {}')"
+          previous_run="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion --jq '[.[]][0] // {}')"
           echo "run_id=$(echo "$previous_run" | jq -r '.databaseId // empty')" >> "$GITHUB_OUTPUT"
           echo "run_status=$(echo "$previous_run" | jq -r '.status // empty')" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=$(echo "$previous_run" | jq -r '.conclusion // empty')" >> "$GITHUB_OUTPUT"
