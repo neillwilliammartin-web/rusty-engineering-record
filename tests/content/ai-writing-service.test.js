@@ -1889,7 +1889,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Write as Rusty: a sharp, funny British bloke with light Cockney character/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
-  assert.match(prompt, /one precise detail/i);
+  assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /Take a clear, fair stance/i);
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /Rusty: a sharp, funny British bloke/i);
