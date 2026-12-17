@@ -1113,7 +1113,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, state a grounded view with I reckon, I think or I do not buy plus a fair contrast/i);
+      assert.match(firstPrompt, /Serious\/technical: give a grounded view plus fair contrast/i);
       assert.match(firstPrompt, /reader-value cue such as so, otherwise, prevents, saves/i);
       assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
     }
@@ -1743,7 +1743,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
   assert.match(inputs[0].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.match(inputs[0].messages[0].content, /new consequence, counterpoint or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape/i);
+  assert.match(inputs[0].messages[0].content, /Vary the opening and angle; change the thought, angle and sentence shape/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point\. Do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1900,7 +1900,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /silently check fresh angle, exact detail/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
-  assert.match(prompt, /Vary the opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary the opening and angle; change the thought, angle and sentence shape/i);
   assert.match(prompt, /Obey recentStyleGuard.*inspiration IDs/i);
   assert.match(prompt, /Serious\/technical: give a grounded view plus fair contrast/i);
   assert.match(prompt, /practical cue \(so, otherwise, prevents, saves or in practice\)/i);
