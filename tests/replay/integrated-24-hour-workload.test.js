@@ -108,9 +108,26 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        const sourceNumber = Number(userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? notificationDraft);
+        const replyDrafts = [
+          'Number 1 needs a source, mate; confidence without evidence is a brass band playing the wrong tune.',
+          "A screenshot isn't evidence, pal; it's a photocopy wearing a confident hat.",
+          "If the claim's true, the link should survive a closer look; don't be shy.",
+          'Receipts beat rumours, mate; a victory lap needs more than a loud caption.',
+          "That statistic needs context, geezer; otherwise the number's doing a dodgy impression of proof.",
+          "A headline isn't the whole story; it's the trailer pretending to be the film.",
+          "Good question, mate: who published the figures, and why's the source hiding?",
+          'The missing source is doing all the heavy lifting; even the claim looks knackered.',
+          "Fair point, but evidence needs a paper trail; opinions don't come with receipts.",
+          'A confident caption proves nothing; the original document deserves its own spotlight.',
+          "If the numbers are solid, the methodology won't mind a quick MOT.",
+          'A quote without its source is karaoke for opinions, mate; find the original tune.',
+          "That claim needs a date stamp; old facts shouldn't get a fresh haircut.",
+          'The chart looks tidy, but the underlying data might be wearing fancy shoes.',
+          'Bring the original link, pal; second-hand certainty belongs in the charity shop.'
+        ];
         return {
-          response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
+          response: replyDrafts[(sourceNumber - 1) % replyDrafts.length],
           usage: { neurons: 12 }
         };
       }
