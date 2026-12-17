@@ -250,7 +250,7 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
-function classifyErrorDetails(type, details) {
+export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
   const reason = typeof details.reason === 'string' ? details.reason : null;
