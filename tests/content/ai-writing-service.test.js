@@ -777,7 +777,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const repo = repository();
   const prompts = [];
   const outputs = [
-    { response: 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.', usage: { neurons: 8 } },
+    { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
     { response: 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
