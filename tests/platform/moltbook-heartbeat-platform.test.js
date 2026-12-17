@@ -571,7 +571,7 @@ test('comment readback falls back to identity-checked unauthenticated public pro
       async getPublicPostComments() {
         throw Object.assign(new Error('public thread read unavailable'), { code: 'CONNECTION_FAILED' });
       },
-      async getPublicAgentProfile(name) {
+      async getAgentProfile(name) {
         profileReads += 1;
         assert.equal(name, 'Rusty');
         return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' } } };
@@ -618,7 +618,7 @@ test('public profile comment fallback refuses a name match when the stable agent
       async getPublicPostComments() {
         throw Object.assign(new Error('public thread read unavailable'), { code: 'CONNECTION_FAILED' });
       },
-      async getPublicAgentProfile() {
+      async getAgentProfile() {
         return { success: true, data: { agent: { id: 'different-agent', name: 'Rusty' } } };
       },
       async getPublicAgentComments() {
