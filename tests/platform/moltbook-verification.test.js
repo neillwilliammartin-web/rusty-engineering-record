@@ -363,6 +363,31 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('preflights a one-unit total-force question with two exertion clauses and no direction', async () => {
+  const challengeText = 'A lobster dominant claw eXxErTtSs twenty six newtons and the submissive claw eXxErTtSs fourteen; what is the tO tAaL fOrC e?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-one-unit-force-direction-hold',
+    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_one_unit_force_direction_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:25:00.000Z'
+  } } }, { actionId: 'one-unit-force-direction-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+});
+
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
@@ -1353,6 +1378,25 @@ test('accepts a source-grounded rate-times-duration product when solver operands
   assert.deepEqual(submissions, [{
     verification_code: 'moltbook_verify_rate_duration_reversed', answer: '24.00'
   }]);
+});
+
+test('rejects a rate-times-duration quote that bundles the neighbouring speed number into the duration evidence', async () => {
+  const challengeText = "Lo]bSt-Er SwImS^ aT/ FoUr \\\\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?";
+  const submissions = [];
+  const interpretation = { operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second', bE: 'four for six seconds', opE: '*',
+    qE: 'How far did the loobsssStEr go?' };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k', clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_ambiguous', challenge_text: challengeText,
+    expires_at: '2026-12-17T17:20:00.000Z'
+  } } });
+  assert.notEqual(out.status, 'verified');
+  assert.equal(submissions.length, 0, 'ambiguous multi-number evidence must never be submitted');
 });
 
 test('does not infer a rate-duration product from a bare time operand without the source word for', async () => {
