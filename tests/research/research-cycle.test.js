@@ -1703,11 +1703,19 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
         return {
           accepted: false,
           reason: 'writing-quality-rejected',
-          draftDiagnostics: { reasons: [
-            'editorial-personality-needs-improvement',
-            'editorial-wit-and-edge-needs-improvement',
-            'editorial-score-below-threshold'
-          ] }
+          rejectedText: 'Thanks for sharing, that is certainly something worth considering.',
+          draftDiagnostics: {
+            reasons: [
+              'editorial-personality-needs-improvement',
+              'editorial-wit-and-edge-needs-improvement',
+              'editorial-score-below-threshold'
+            ],
+            editorialReview: {
+              scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+              total: 6, passed: false,
+              failedCategories: ['personality', 'witAndEdge']
+            }
+          }
         };
       }
       return {
@@ -1738,6 +1746,12 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
+  assert.equal(candidate.lastDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
+  assert.deepEqual(candidate.lastDraftEditorialReview, {
+    scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+    total: 6, passed: false,
+    failedCategories: ['personality', 'witAndEdge']
+  });
   assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.terminalSkip, true);
   assert.equal(candidate.skipUntil, null);
@@ -1815,6 +1829,15 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
       return {
         accepted: true,
         text: 'Mate, a queue checking its receipt beats one printing the same ticket forever.',
+        firstAttemptFailure: 'writing-quality-rejected',
+        firstAttemptRejectedText: 'Thanks for sharing, that is certainly something worth considering.',
+        firstAttemptDiagnostics: {
+          reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
+          editorialReview: {
+            scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+            total: 6, passed: false, failedCategories: ['personality', 'witAndEdge']
+          }
+        },
         aiWriting: {
           provider: 'cloudflare-workers-ai',
           model: '@cf/openai/gpt-oss-20b',
@@ -1840,6 +1863,11 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v2-initial-comment-2026-12-16');
   assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
   assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
+  assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
+  assert.deepEqual(candidate.firstDraftEditorialReview, {
+    scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+    total: 6, passed: false, failedCategories: ['personality', 'witAndEdge']
+  });
 });
 
 test('a rejected discussion draft does not end the heartbeat while relevant alternatives remain', async t => {
