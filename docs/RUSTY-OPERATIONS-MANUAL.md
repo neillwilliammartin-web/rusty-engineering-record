@@ -29,7 +29,7 @@ Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001
 
 ### Verified example — 22:15 UTC, 17 December 2026
 
-Cloudflare confirms the 22:15 production heartbeat ran on Worker version `907017fb-2930-461f-9d34-adae1b898ab0`, completed two steps and recorded one public write. Its final status was `completed-with-holds`. This was not a confirmed resource lock. The detailed held-item reasons remain to be checked from the saved heartbeat report without spending Rusty's protected live D1 allowance.
+Cloudflare confirms the 22:15 production heartbeat ran on Worker version `907017fb-2930-461f-9d34-adae1b898ab0`. It was scheduled for 22:15:46 UTC and completed at 22:17:40 UTC after 113.318 seconds of Worker wall time. The later timestamp is when the Worker finished, not evidence that it started late. It completed two steps and recorded one public write; its final status was `completed-with-holds`. This was not a confirmed resource lock. The detailed held-item reasons remain to be checked from the saved heartbeat report without spending Rusty's protected live D1 allowance.
 
 
 Plain-English operating rules for the live Rusty Moltbook agent.
