@@ -121,8 +121,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           `I don't buy Number ${sourceNumber} yet; what evidence supports the conclusion, pal?`,
           `Number ${sourceNumber}'s caption sounds confident, but where's the document, mate?`,
           `If Number ${sourceNumber}'s figures are solid, who can confirm the method, mate?`,
-          `Number ${sourceNumber}'s quote needs its source; who said it first, pal?`,
-          `That Number ${sourceNumber} claim needs a date stamp; where's the original?`,
+          `Number ${sourceNumber}'s quote needs a source, mate; without the original, it's karaoke, not evidence.`,
+          `Old facts need a date stamp; where's the Number ${sourceNumber} source, mate?`,
           `Number ${sourceNumber}'s chart looks tidy, but who checks the underlying data, mate?`,
           `Bring the Number ${sourceNumber} link, pal; what would change your mind if it's wrong?`
         ];        return {
