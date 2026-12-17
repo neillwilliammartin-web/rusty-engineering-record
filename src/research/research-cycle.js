@@ -1,5 +1,6 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached } from './conversation-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
@@ -1083,6 +1084,22 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // has no useful contribution or fails editorial/self-check is terminal.
             const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
             const terminalSkip = !budgetDeferred && !retryTransientOnce;
+            const editorialReview = drafted?.editorialReview ??
+              drafted?.draftDiagnostics?.editorialReview ??
+              drafted?.firstAttemptDiagnostics?.editorialReview ?? null;
+            const safeRejectedText = value => typeof value === 'string' &&
+              value.trim() && !containsMoltbookSecret(value)
+              ? value.trim().slice(0, 500) : null;
+            const rejectedDraftText = safeRejectedText(drafted?.rejectedText);
+            const firstRejectedDraftText = safeRejectedText(drafted?.firstAttemptRejectedText);
+            const editorialScores = editorialReview?.scores && typeof editorialReview.scores === 'object'
+              ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+                  .filter(key => Number.isFinite(editorialReview.scores[key]))
+                  .map(key => [key, editorialReview.scores[key]]))
+              : null;
+            const editorialFailedCategories = Array.isArray(editorialReview?.failedCategories)
+              ? [...new Set(editorialReview.failedCategories.filter(value => typeof value === 'string'))].slice(0, 8)
+              : null;
             const updated = {
               ...candidateRecord,
               status: canRepair || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
@@ -1092,7 +1109,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               lastDraftReason: reason,
               ...(qaFailure ? {
                 draftQaAttemptCount: qaAttemptCount,
-                draftQaFeedback: { reasons: qaReasons }
+                draftQaFeedback: {
+                  reasons: qaReasons,
+                  ...(editorialScores ? { scores: editorialScores } : {}),
+                  ...(Number.isFinite(editorialReview?.total) ? { total: editorialReview.total } : {}),
+                  ...(Number.isFinite(editorialReview?.maximum) ? { maximum: editorialReview.maximum } : {}),
+                  ...(typeof editorialReview?.passed === 'boolean' ? { passed: editorialReview.passed } : {}),
+                  ...(editorialFailedCategories ? { failedCategories: editorialFailedCategories } : {})
+                },
+                ...(rejectedDraftText ? { lastRejectedDraftText: rejectedDraftText } : {}),
+                ...(firstRejectedDraftText ? { firstRejectedDraftText } : {}),
+                lastRejectedDraftAt: observedAt,
+                lastRejectedDraftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION
               } : {}),
               nextAttemptAt: canRepair
                 ? new Date(nowMs + 30 * 60_000).toISOString()
