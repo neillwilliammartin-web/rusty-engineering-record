@@ -165,11 +165,35 @@ export function mergeHistory(currentItems, previousState = {}, observedAt) {
 
 function endpointEvidence(response, startedMs) {
   return { url: PROFILE_ENDPOINT, method: 'GET', authenticated: false, httpStatus: response?.status ?? null,
-    responseMs: Date.now() - startedMs, rateLimit: {
-      limit: response?.headers?.get?.('x-ratelimit-limit') ?? null,
-      remaining: response?.headers?.get?.('x-ratelimit-remaining') ?? null,
-      reset: response?.headers?.get?.('x-ratelimit-reset') ?? null
+    responseMs: Date.now() - startedMs, pagesRequested: 1, rateLimit: {
+      limit: first(response?.headers?.get?.('x-ratelimit-limit'), response?.headers?.get?.('ratelimit-limit')) ?? null,
+      remaining: first(response?.headers?.get?.('x-ratelimit-remaining'), response?.headers?.get?.('ratelimit-remaining')) ?? null,
+      reset: first(response?.headers?.get?.('x-ratelimit-reset'), response?.headers?.get?.('ratelimit-reset')) ?? null,
+      retryAfter: response?.headers?.get?.('retry-after') ?? null
     } };
+}
+function compareProfile(previous, current) {
+  if (!previous) return [];
+  const changes = [];
+  for (const key of Object.keys(current)) {
+    if (current[key] !== null && previous[key] !== current[key]) {
+      changes.push({ field: key, previous: previous[key] ?? null, current: current[key] });
+    }
+  }
+  return changes;
+}
+function summarizeDailyActivity(items) {
+  const days = new Map();
+  for (const item of items) {
+    if (!item.createdAt) continue;
+    const day = item.createdAt.slice(0, 10);
+    const record = days.get(day) ?? { date: day, posts: 0, comments: 0, lastActivityAt: null };
+    if (item.type === 'post') record.posts += 1;
+    if (item.type === 'comment') record.comments += 1;
+    if (!record.lastActivityAt || item.createdAt > record.lastActivityAt) record.lastActivityAt = item.createdAt;
+    days.set(day, record);
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 function failedReport(errorType, startedAt, detail, response = null) {
   return { ok: false, status: 'failed', startedAt, checkedAt: new Date().toISOString(),
@@ -216,9 +240,10 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
     posts, comments, timeline, scheduledPostSlots, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
-    coverage: { ...extracted.coverage, complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
+    coverage: { ...extracted.coverage, windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
+      complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
       coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
-    errors, nextState: { version: 1, checkedAt, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
+    errors, nextState: { version: 1, checkedAt, profile: extracted.profile, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
 }
 
 export function formatSummary(report) {
@@ -228,11 +253,15 @@ export function formatSummary(report) {
     '**Endpoint:** ' + (report.endpoint?.method ?? 'GET') + ' ' + (report.endpoint?.url ?? PROFILE_ENDPOINT),
     '**Authentication:** ' + (report.endpoint?.authenticated === false ? 'None (public read only)' : 'Unknown'),
     '**HTTP status:** ' + (report.endpoint?.httpStatus ?? 'not available'),
-    '**Response time:** ' + (report.endpoint?.responseMs ?? 'not measured') + ' ms', ''];
+    '**Response time:** ' + (report.endpoint?.responseMs ?? 'not measured') + ' ms',
+    '**Records received:** ' + (report.endpoint?.recordsReceived ?? 'not available') + '; pages requested: ' + (report.endpoint?.pagesRequested ?? 'not available'),
+    '**Workflow run:** ' + (report.workflow?.url ?? 'not available'), ''];
   if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
     '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
     '; totals: ' + (report.profile.postsCount ?? 'not exposed') + ' posts / ' + (report.profile.commentsCount ?? 'not exposed') + ' comments.', '');
   lines.push('**History checkpoint:** ' + (report.history?.status ?? 'not available') + '; previous records: ' + (report.history?.previousItemsAvailable ? 'restored' : 'none') + '.');
+  lines.push('**Coverage window:** ' + (report.coverage?.windowStart ?? 'no previous checkpoint') + ' to ' + (report.coverage?.windowEnd ?? report.checkedAt ?? 'unknown') + '.');
+  lines.push('**Last public activity timestamp:** ' + (report.lastPublicActivity ?? 'not exposed in the recent activity window') + '.');
   lines.push('**Items in latest profile window:** ' + (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
     ' posts; ' + (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0) + ' comments.');
   lines.push('**Coverage:** ' + (report.coverage?.complete ? 'complete for fields returned by this endpoint' : 'partial or unavailable') +
@@ -246,6 +275,16 @@ export function formatSummary(report) {
     lines.push('## Public activity timeline (UTC)');
     for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
       ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+    lines.push('');
+  }
+  if (report.profileChanges?.length) {
+    lines.push('## Public profile changes');
+    for (const change of report.profileChanges) lines.push('- ' + change.field + ': ' + JSON.stringify(change.previous) + ' → ' + JSON.stringify(change.current));
+    lines.push('');
+  }
+  if (report.dailyTotals?.length) {
+    lines.push('## Daily totals (retained observed items only)');
+    for (const day of report.dailyTotals) lines.push('- ' + day.date + ': ' + day.posts + ' posts, ' + day.comments + ' comments; last: ' + (day.lastActivityAt ?? 'unknown'));
     lines.push('');
   }
   if (report.changes?.length) { lines.push('## Changes since previous observation'); for (const change of report.changes) lines.push('- ' + change.type + ': ' + (change.itemType ?? '') + ' ' + (change.id ?? '') + ' ' + (change.reason ?? '')); lines.push(''); }
@@ -265,7 +304,16 @@ async function main() {
   const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'previous-state/next-state.json';
   let previousState = {};
   if (existsSync(previousPath)) { try { previousState = JSON.parse(readFileSync(previousPath, 'utf8')); } catch { previousState = {}; } }
-  const report = await runPublicWatchdog({ previousState, historyStatus: process.env.RUSTY_WATCHDOG_HISTORY_STATUS ?? null }), summary = formatSummary(report);
+  const report = await runPublicWatchdog({ previousState, historyStatus: process.env.RUSTY_WATCHDOG_HISTORY_STATUS ?? null });
+  const server = process.env.GITHUB_SERVER_URL ?? 'https://github.com';
+  report.workflow = { name: process.env.GITHUB_WORKFLOW ?? 'Rusty public activity watchdog',
+    runId: process.env.GITHUB_RUN_ID ?? null, runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
+    eventName: process.env.GITHUB_EVENT_NAME ?? null, repository: process.env.GITHUB_REPOSITORY ?? null,
+    commitSha: process.env.GITHUB_SHA ?? null,
+    url: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY ? server + '/' + process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID : null };
+  report.endpoint.recordsReceived = (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
+    (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0);
+  const summary = formatSummary(report);
   process.stdout.write(JSON.stringify(report) + '\n');
   mkdirSync('state', { recursive: true });
   writeFileSync('state/report.json', JSON.stringify(report, null, 2) + '\n');
