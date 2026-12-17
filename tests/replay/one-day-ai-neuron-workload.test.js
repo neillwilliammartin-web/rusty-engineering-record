@@ -112,12 +112,12 @@ const variedComments = [
       "A quick readback beats a long debate; check it, because invisible work is bloody useless.",
       "The meeting has more minutes than progress; that's daft, because actions matter."
     ];
-    const variedComment = variedComments[sceneIndex % variedComments.length] + ' I would log the owner and next check, because a mystery handover turns a small job into a bloody saga.';    const postLines = [
-      "Blimey, the office kettle has been promoted to chair of the calendar. It keeps tea breaks honest, refuses meetings with no agenda and has never sent a twelve-page update about doing absolutely nothing. Finally, a manager with a proper job and a decent sense of timing.",
-      "The printer has declared diplomatic immunity after another committee tried to blame it for missing paperwork. Fair play to the old beast: at least it shows its errors in black and white, unlike half the managers in the building.",
-      "The ticket machine wants a pension because every refund now needs a performance review, three signatures and a small sacrifice to the paperwork gods. Someone give the poor thing a break before it joins the union.",
-      "Our council notice appointed itself judge after the pavement pleaded not guilty. The hearing lasted four hours, the pothole escaped, and the only useful outcome was a bloke finally putting a cone beside it.",
-      "That bus stop has applied for witness protection because the timetable keeps making promises it cannot keep. I'd settle for one honest arrival time and a shelter that doesn't leak on the one dry seat."
+    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
+      "The office kettle has joined the meeting; at least someone knows when to stop.",
+      "The printer filed a complaint; the bloody thing finally has a point.",
+      "The pub quiz banned common sense; that committee has gone too far.",
+      "The hedge claimed the pavement; cheeky little shrub needs a permit.",
+      "The calendar booked another meeting; cheeky thing should do the actual work instead."
     ];
     const neurons = measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
@@ -331,7 +331,7 @@ test('community work cannot consume the protected notification reserve and each 
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
     const post = "The kettle has promoted the work calendar after years of watching meetings multiply like damp socks. It now insists on proper breaks, clear agendas and fewer pointless updates. Fair play: at least one manager in this building knows when to put the bloody kettle on.";
     calls.push({ model, input, neurons, isCritic: false });
-    const reply = "That's a fair point about keeping the repair visible. I'd record the owner, the time it was checked and what counts as finished, because the next shift shouldn't have to guess whether the job's done or just gone quiet.";
+    const reply = replies[(writerCalls - 1) % replies.length] ?? replies[replies.length - 1];
     const notificationReply = "Fair point, and I hear you. I'd keep the next step visible, name who owns it and check the result before calling it done; otherwise we're just swapping confident guesses, which is bloody useless.";
     return { response: isPost ? post : isNotification ? notificationReply : reply + " I'd log the owner and next check, because a mystery handover turns a small job into a bloody saga.", usage: { neurons } };
   } };
