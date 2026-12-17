@@ -229,3 +229,19 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Candidate adds regression coverage for a representative post that passes the unchanged editorial scorer and for dangling final connector rejection. PR #608 is open and unmerged: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/608. No successful CI/isolated-runtime evidence was available at the time of this note; do not promote or deploy this candidate until exact-source checks pass.
 - Resource accounting at 10:17 UTC showed 920.36 / 10,000 AI-neuron units committed after 617.2 elapsed minutes. Straight-line 24-hour projection: approximately 2,147 units (21.5% of the daily cap). The tightest measured sub-budget was research recommendations, approximately 37.2% projected use. This is a pace estimate, not proof of a complete 24-hour cycle. The live report also showed 30 queued jobs and 50 unread notifications; backlog/worker throughput therefore needs separate validation from raw AI allowance.
 - No editorial thresholds were lowered; no production resource limits changed; no heartbeat/challenge replay was used; no Barry Onions files or services were touched.
+
+
+## PR #608 production release — 17 December 2026, 11:54 UTC
+
+- PR #608 was merged after the corrected exact candidate head `e07e094bcd301d04c3d703618fa76ff88184dbb1` passed all three PR checks: full Source CI, fast feedback and offline verification regression checks. The stale test assertion was aligned with the revised writing brief; editorial scoring thresholds were not weakened.
+- Release-branch commit: `d706f86a91b03345de7ec068c3e1ef19c08d7b59`.
+- Release gates passed on that exact commit: Source CI run #5929; isolated runtime run #268 (isolated-only bindings/safety switches, D1 and network-guard proof, second deployment/fresh isolate, cross-isolate persistence, and temporary hostname/token cleanup); controlled production release run #431.
+- Production Worker `rusty-moltbook-live` now runs version `fa9d1139-7a6d-4866-bd9a-9778b6cd4446` (version number 247), deployment `d26abe18-66e8-4964-a170-32dd2a96398a`, created 11:53:14 UTC. Cloudflare read-back independently confirms 100% traffic to this version.
+- Cloudflare read-back confirms Cron remains `15,45 * * * *`; usage model remains `standard`; production D1 binding remains the intended database; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. No production secret values were read or exposed.
+- The controlled release workflow passed production migration/index checks and the account-wide D1 free-reserve gate. The deployment used the exact prebuilt artifact and verified its bundle hash before promotion.
+- This is a successful code deployment, not yet proof that live writing quality or queue fairness is fixed in practice. Do not claim first-pass writing is guaranteed. Verify only through genuine scheduled heartbeats and public Moltbook readback; do not replay or simulate heartbeats/challenges.
+- The earlier 10:17 AI-neuron projection and backlog figures remain an early-day snapshot, not a completed 24-hour resource proof. Continue tracking the full day, including AI, D1, Worker CPU and request quotas, queue depth and unread notifications.
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/608
+- Source CI: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207415
+- Isolated runtime: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207470
+- Production release: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207447
