@@ -1266,3 +1266,13 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 - Removed workflow-only files from the automatic production-release path filter, so workflow maintenance alone cannot deploy a Worker.
 - Changes reviewed and merged through PR #671 (main) and PR #672 (production release branch). Both release-branch offline CI and fast PR feedback passed. The main-branch policy check passed; its application tests were skipped because that baseline has no package lockfile.
 - No production Worker, D1, KV, or Moltbook action was changed by this work. The next genuine heartbeat remains the production behaviour proof.
+
+
+## 2026-12-17 23:15 UTC — Independent Cron wake watchdog candidate
+
+- Found and verified Cloudflare's dedicated GraphQL dataset `workersInvocationsScheduled`. Live schema introspection confirmed `scriptName`, `cron`, `scheduledDatetime`, `datetime`, `status`, `environmentName` and `cpuTimeUs` fields.
+- Tested a narrow account query filtered to `rusty-moltbook-live`, production, and exact Cron `15,45 * * * *`. It returned the actual 21:15, 21:45, 22:15 and 22:45 scheduled invocations, all with status `success`. Cloudflare's recorded scheduled timestamps were at :46 seconds, so the monitor uses a small two-minute matching tolerance.
+- The tested GraphQL query cost was 1,066,666; the response reported 947,200,008 remaining query budget. This replaces the expensive generic OTel query approach; no broad telemetry query will be polled.
+- Added an offline-only watchdog script and tests plus a GitHub Actions workflow. It reads only the dedicated scheduled-invocation dataset; it does not call the production Worker or touch D1, KV, Workers AI or Moltbook. It checks both expected Cron slots with a 15-minute grace period and reports stable errors `RST-WDG-001` to `RST-WDG-004`.
+- GitHub standard hosted runners are free for public repositories. The workflow uses standard `ubuntu-latest`; it does not use larger runners or any paid monitoring service.
+- **Not yet active:** the PR needs offline CI proof, then a dedicated Cloudflare `Account Analytics Read` token must be added to GitHub as secret `CLOUDFLARE_ANALYTICS_API_TOKEN`. Only after the workflow is merged into default branch `main` will its scheduled checks start. Do not reuse the production deployment token. No production Worker or live allowance was changed.
