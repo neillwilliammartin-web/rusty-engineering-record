@@ -1137,7 +1137,7 @@ for (const scenario of [
       assert.match(firstPrompt, /On serious or technical topics, use I reckon, I think or I do not buy, a literal contrast word/i);
       assert.match(firstPrompt, /reader-value cue such as so, prevents, saves or in practice/i);
       assert.match(firstPrompt, /Keep the stance, contrast and practical consequence in the same sentence/i);
-      assert.match(firstPrompt, /Do not use otherwise as the contrast/i);
+      assert.match(firstPrompt, /Use otherwise only when it genuinely contrasts outcomes/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
