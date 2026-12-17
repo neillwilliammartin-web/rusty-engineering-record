@@ -993,6 +993,7 @@ export async function runHeartbeat(input, ports) {
   // Reconcile them independently of the public-write action slot so a busy
   // queue of fresh comments/follows cannot starve authoritative readback.
   let threadRecoveryChecksRemaining = 2;
+  let lastThreadReadbackRecoveryResult = null;
   const runReservedThreadReadbackLane = async () => {
     if (threadRecoveryChecksRemaining <= 0 ||
         typeof ports.communityActions?.readback !== 'function') return 0;
@@ -1021,6 +1022,7 @@ export async function runHeartbeat(input, ports) {
       if (result?.readbackRequestUsed === true) threadRecoveryChecksRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
+      lastThreadReadbackRecoveryResult = result;
       processed += 1;
       if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
         const visible = result.publicReadback === 'visible';
@@ -1252,6 +1254,15 @@ export async function runHeartbeat(input, ports) {
     return finish(input, ports, now, 'safe-work-pending', {
       reason: commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-inbox-unavailable',
       safeWorkAllowed: false
+    });
+  }
+  if (!job && lastThreadReadbackRecoveryResult) {
+    const { status: recoveryStatus, ...recoveryDetails } = lastThreadReadbackRecoveryResult;
+    return finish(input, ports, now, recoveryStatus, {
+      ...recoveryDetails,
+      readbackOnlyRecovery: true,
+      publicWrites: 0,
+      ordinaryCommentsSent: 0
     });
   }
   if (!job) return finish(input, ports, now, 'idle', commentCapReached
