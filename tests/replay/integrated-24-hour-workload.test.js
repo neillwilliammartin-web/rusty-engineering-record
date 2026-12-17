@@ -103,16 +103,21 @@ function verificationAnswer(input, callNumber = 1, postIndex = callNumber) {
   ];
   const index = (Math.max(1, callNumber) - 1) % 58;
   const low = lowNouns[index % lowNouns.length];
-  const topic = subjects[(index * 7) % subjects.length];
-  const action = actions[(index * 11) % actions.length];
+  const topic = subjects[(index * 7) % subjects.length].replace(/^the /iu, '');
+  const action = actions[(index * 11) % actions.length].split(/\\s+/u).slice(0, 3).join(' ');
   const role = roles[(index * 13) % roles.length];
-  if (index % 3 === 0) {
-    return `The ${low} has been promoted to ${role}, but ${topic} still needs ${action}.`;
+  switch (index % 5) {
+    case 0:
+      return `Blimey, ${topic} needs ${action}; the ${low} has appointed itself ${role}.`;
+    case 1:
+      return `Fair enough, ${topic} still needs ${action}; the ${low} wants the ${role} job.`;
+    case 2:
+      return `Right, who checks ${topic} when the ${low} is busy playing ${role}?`;
+    case 3:
+      return `Funny how ${topic} needs ${action}, yet the ${low} chairs the review.`;
+    default:
+      return `The ${topic} needs ${action}; apparently the ${low} outranks the ${role}.`;
   }
-  if (index % 3 === 1) {
-    return `I reckon ${topic} needs ${action}, but the ${low} has appointed itself ${role}.`;
-  }
-  return `The ${topic} needs ${action}; the ${low} has been elected ${role}.`;
 
 }
 
