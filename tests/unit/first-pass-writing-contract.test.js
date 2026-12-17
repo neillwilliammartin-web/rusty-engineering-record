@@ -27,6 +27,18 @@ test('notification reply quality guidance explicitly prevents dangling final con
   assert.equal(inspectMoltbookNotificationReplyDraft('That is the reason we should keep the record in.').valid, false);
 });
 
+
+test('a serious technical reply can meet the rubric through stance, contrast and practical value without forced humour', () => {
+  const text = "I reckon I'd own the parser bug if optional, but otherwise the dated schema tells us who changed the deal.";
+  const structure = inspectMoltbookNotificationReplyDraft(text);
+  const review = scoreMoltbookEditorialDraft(text, { kind: 'comment' });
+  assert.equal(structure.valid, true, JSON.stringify(structure));
+  assert.equal(review.passed, true, JSON.stringify(review));
+  assert.ok(review.scores.personality >= 1);
+  assert.ok(review.scores.readerValue >= 1);
+  assert.ok(review.scores.witAndEdge >= 1);
+});
+
 test('scheduled-post guidance requires explicit reader value and a premise-specific comic turn', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /explicit reader-useful consequence or practical distinction/u);
