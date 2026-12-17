@@ -1903,8 +1903,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /one useful implication or consequence/i);
   assert.match(prompt, /one precise thread detail/i);
-  assert.match(prompt, /Take a clear, fair stance with reader value/i);
-  assert.match(prompt, /Silently check for a fresh angle and exact source detail/i);
+  assert.match(prompt, /a first-person stance and one useful implication or consequence/i);
+  assert.match(prompt, /one exact concrete word from sourceText/i);
   assert.match(prompt, /natural Rusty personality/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /Vary the opening, angle and sentence shape; change the thought and angle/i);
@@ -1916,7 +1916,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /This stance-plus-contrast is the personality and wit/edge signal; no joke is needed/i);
   assert.match(prompt, /On serious or technical topics, the sentence MUST include I reckon, I think or I do not buy AND an explicit contrast word/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10; every category at least one/i);
+  assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -1976,7 +1976,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts and unrelated topics, RSS, research or examples/i);
   assert.match(systemPrompt, /one precise thread detail, one exact concrete word from sourceText, a first-person stance and one useful implication or consequence/i);
   assert.match(systemPrompt, /One complete 8–18-word sentence (max 25), with terminal punctuation/i);
-  assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
+  assert.match(systemPrompt, /Target 8\/10 or better; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, add one visible, thread-specific dry turn when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
