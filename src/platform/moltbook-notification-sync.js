@@ -241,6 +241,9 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       job.payload?.draftOutcome === 'content-rejected' &&
       ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
+    (job.reason === NOTIFICATION_DRAFT_RETRYABLE_REASON &&
+      job.payload?.draftOutcome === 'transient-failure' &&
+      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
     (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
       ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
   const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
