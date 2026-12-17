@@ -394,7 +394,8 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       let firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
       if (commentsSource === 'authenticated-thread-comments') {
         cursor = firstNextCursor;
-        for (let page = 1; page < 1 && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
+        const maxCommentPages = 1;
+        for (let page = 1; page < maxCommentPages && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
           const response = await client.getPostComments(postId, { sort: 'new', limit: 100, cursor });
           const root = response?.data ?? response;
           const pageComments = root?.comments ?? root?.data?.comments;
