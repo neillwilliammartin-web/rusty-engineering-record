@@ -28,7 +28,9 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 48 na
   let fetchCalls = 0;
   let nextPost = 0;
 
-  platform.readPublic = async (id) => ({
+  platform.readPublic = async (id) => {
+    platform.readbacks.push(id);
+    return ({
     available: true,
     authoritative: true,
     visible: true,
@@ -39,7 +41,8 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 48 na
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     threadListed: true,
     readbackSource: 'authenticated-thread-comments'
-  });
+    });
+  };
 
   const ai = {
     async run(model, input) {
@@ -100,7 +103,7 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 48 na
     const result = await runtime.runScheduledStep({ runId: `actual-day-wake-${index + 1}` });
     wakeResults.push(result);
     assert.equal(result.ran, true, `natural wake ${index + 1} should run`);
-    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete`);
+    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete: ${JSON.stringify({result,readbacks:platform.readbacks})}`);
   }
 
   const finalRuntime = createRuntime();
@@ -137,7 +140,9 @@ test('overlapping first Cron wakes yield to one saved heartbeat instead of crash
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
   let aiCalls = 0;
-  platform.readPublic = async (id) => ({
+  platform.readPublic = async (id) => {
+    platform.readbacks.push(id);
+    return ({
     available: true,
     authoritative: true,
     visible: true,
@@ -148,7 +153,8 @@ test('overlapping first Cron wakes yield to one saved heartbeat instead of crash
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     threadListed: true,
     readbackSource: 'authenticated-thread-comments'
-  });
+    });
+  };
   const ai = { async run() { aiCalls += 1; return { response: DISTINCT_POSTS[0], usage: { neurons: 12 } }; } };
 
   const createRuntime = () => {
@@ -192,10 +198,13 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
   let aiCalls = 0;
   const aiCallTimes = [];
   let nextPost = 0;
-  platform.readPublic = async (id) => ({
+  platform.readPublic = async (id) => {
+    platform.readbacks.push(id);
+    return ({
     available: true, authoritative: true, visible: true,
     remoteId: `offline-readback-${id}`, verified: true, verificationStatus: 'verified'
-  });
+    });
+  };
   const ai = { async run(model, input) {
     aiCalls += 1;
     aiCallTimes.push(clock.now());
@@ -225,7 +234,7 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
   const jobs = await Promise.all(slots.map((slot) => runtime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)));
   assert.equal(results.length, 48);
   assert.equal(jobs.length, 5);
-  assert.ok(jobs.every((job) => job?.state === 'completed'), 'scheduled post jobs: ' + JSON.stringify(jobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason}))));
+  assert.ok(jobs.every((job) => job?.state === 'completed'), 'scheduled post jobs: ' + JSON.stringify({jobs:jobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason})),readbacks:platform.readbacks}));
   assert.equal(platform.writes.length, 5, 'recovery must not create a sixth or duplicate post');
   assert.equal(new Set(platform.writes.map((write) => write.id ?? write.sourceId)).size, 5);
   assert.equal(aiCalls, 6, 'one failed draft attempt followed by five successful drafts');
