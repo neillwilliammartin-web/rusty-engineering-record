@@ -9,6 +9,7 @@ import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspi
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
+import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 import { runImprovementCouncil } from './improvement-council.js';
@@ -46,6 +47,51 @@ const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
 const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v2-initial-comment-2026-12-16';
+
+const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
+  'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
+]);
+
+function captureDiscussionDraftDiagnostics(result) {
+  if (!result || typeof result !== 'object') return {};
+  const finalSource = result.draftDiagnostics ?? {};
+  const firstSource = result.firstAttemptDiagnostics ?? {};
+  const captureReview = review => {
+    if (!review || typeof review !== 'object') return null;
+    const scores = review.scores && typeof review.scores === 'object'
+      ? Object.fromEntries(EDITORIAL_DIAGNOSTIC_CATEGORIES
+          .filter(category => Number.isFinite(review.scores[category]))
+          .map(category => [category, review.scores[category]]))
+      : null;
+    return {
+      ...(scores && Object.keys(scores).length ? { scores } : {}),
+      ...(Number.isFinite(review.total) ? { total: review.total } : {}),
+      ...(typeof review.passed === 'boolean' ? { passed: review.passed } : {}),
+      ...(Array.isArray(review.failedCategories)
+        ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
+        : {})
+    };
+  };
+  const safeText = value => typeof value === 'string' && value.trim() &&
+    !containsMoltbookSecret(value) ? value.trim().slice(0, 500) : null;
+  const finalReview = captureReview(result.editorialReview ?? finalSource.editorialReview);
+  const firstReview = captureReview(firstSource.editorialReview);
+  const reasons = Array.isArray(finalSource.reasons)
+    ? [...new Set(finalSource.reasons.filter(item => typeof item === 'string'))].slice(0, 8)
+    : Array.isArray(firstSource.reasons)
+      ? [...new Set(firstSource.reasons.filter(item => typeof item === 'string'))].slice(0, 8) : [];
+  const rejectedText = safeText(result.rejectedText);
+  const firstAttemptRejectedText = safeText(result.firstAttemptRejectedText);
+  const failure = result.firstAttemptFailure ?? result.reason ?? null;
+  return {
+    ...(rejectedText ? { rejectedText } : {}),
+    ...(firstAttemptRejectedText ? { firstAttemptRejectedText } : {}),
+    ...(finalReview && Object.keys(finalReview).length ? { editorialReview: finalReview } : {}),
+    ...(firstReview && Object.keys(firstReview).length ? { firstAttemptEditorialReview: firstReview } : {}),
+    ...(reasons.length ? { reasons } : {}),
+    ...(typeof failure === 'string' ? { failure: failure.slice(0, 100) } : {})
+  };
+}
 
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was too short; write at least four complete words.',
@@ -1067,6 +1113,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
+            const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
             const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
               ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
@@ -1094,6 +1141,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 draftQaAttemptCount: qaAttemptCount,
                 draftQaFeedback: { reasons: qaReasons }
               } : {}),
+              ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
+              ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
+              ...(draftDiagnostics.editorialReview ? { lastDraftEditorialReview: draftDiagnostics.editorialReview } : {}),
+              ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
+              ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
+              ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
               nextAttemptAt: canRepair
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : budgetDeferred
@@ -1145,11 +1198,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
           } });
           await repository.saveJob(job);
+          const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
             joinDraftedAt: observedAt, joinDraftText: commentText,
-            lastDraftReason: null, draftQaAttemptCount: 0,
+            lastDraftReason: draftDiagnostics.failure ?? null,
+            ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
+            ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
+            ...(draftDiagnostics.editorialReview ? { lastDraftEditorialReview: draftDiagnostics.editorialReview } : {}),
+            ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
+            ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
+            draftQaAttemptCount: 0,
             draftQaFeedback: null,
             nextAttemptAt: null, skipUntil: null
           });
