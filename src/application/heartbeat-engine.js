@@ -775,6 +775,8 @@ async function finish(input, ports, now, status, details = {}) {
     notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
+    ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
+      ? { readbackRecoveries: input.readbackRecoveries } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
@@ -993,6 +995,56 @@ export async function runHeartbeat(input, ports) {
   };
 
   const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
+  // Older joined-thread reservations use their own two-request recovery pool.
+  // Reconcile them independently of the public-write action slot so a busy
+  // queue of fresh comments/follows cannot starve authoritative readback.
+  let threadRecoveryChecksRemaining = 2;
+  let lastThreadReadbackRecoveryResult = null;
+  const runReservedThreadReadbackLane = async () => {
+    if (threadRecoveryChecksRemaining <= 0 || heartbeatDeadlineReached(input, ports) ||
+        typeof ports.communityActions?.readback !== 'function') return 0;
+    const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
+      candidate.kind === 'thread-participation' &&
+      isReadbackRecoveryJob(candidate) &&
+      ['queued', 'deferred', 'held'].includes(candidate.state) &&
+      isDue({ ...candidate, state: 'queued' }, nowMs)
+    ));
+    let processed = 0;
+    let candidatesChecked = 0;
+    for (const candidate of candidates) {
+      if (threadRecoveryChecksRemaining <= 0 || candidatesChecked >= 4) break;
+      candidatesChecked += 1;
+      let result;
+      try {
+        result = await executeCommunityActionJob({
+          job: candidate, now, storage: ports.storage,
+          communityActions: ports.communityActions, jobs: input.jobs,
+          readbackOnly: true
+        });
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        continue;
+      }
+      if (result?.readbackRequestUsed === true) threadRecoveryChecksRemaining -= 1;
+      if (result?.readbackOnlyRecovery !== true) continue;
+      heldReadbackRecoveryIds.delete(candidate.id);
+      lastThreadReadbackRecoveryResult = result;
+      processed += 1;
+      if (!Array.isArray(input.readbackRecoveries)) input.readbackRecoveries = [];
+      input.readbackRecoveries.push({
+        jobId: candidate.id,
+        kind: candidate.kind,
+        publicReadback: result.publicReadback ?? 'unavailable',
+        resolution: result.resolution ?? null,
+        publicWrites: 0,
+        recoveryPoolLimit: 2,
+        readbackRequestUsed: result.readbackRequestUsed === true
+      });
+      now = refreshClock();
+      nowMs = Date.parse(now);
+    }
+    return processed;
+  };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
     if (isReadbackRecoveryJob(candidate)) return true;
@@ -1139,11 +1191,14 @@ export async function runHeartbeat(input, ports) {
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
     const runnable = input.jobs.filter(isRunnableNow);
-    // Saved-intent recovery is readback-only. It must not consume the action
-    // slot while unrelated fresh public work is runnable, regardless of the
-    // recovery's retained numeric priority.
-    const fresh = runnable.filter(candidate => !isReadbackRecoveryJob(candidate));
-    return sortWorkByPriority(fresh.length ? fresh : runnable)[0] ?? null;
+    // Thread-participation readback recovery is handled in its own reserved
+    // lane above and must never fall back into a public submission path.
+    const withoutThreadRecovery = runnable.filter(candidate =>
+      candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
+    );
+    // Other saved-intent recovery remains behind fresh public work.
+    const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
+    return sortWorkByPriority(fresh.length ? fresh : withoutThreadRecovery)[0] ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
@@ -1156,6 +1211,7 @@ export async function runHeartbeat(input, ports) {
   now = refreshClock();
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
+  await runReservedThreadReadbackLane();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -1171,6 +1227,7 @@ export async function runHeartbeat(input, ports) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    await runReservedThreadReadbackLane();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
@@ -1189,6 +1246,15 @@ export async function runHeartbeat(input, ports) {
     return finish(input, ports, now, 'safe-work-pending', {
       reason: commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-inbox-unavailable',
       safeWorkAllowed: false
+    });
+  }
+  if (!job && lastThreadReadbackRecoveryResult) {
+    const { status: recoveryStatus, ...recoveryDetails } = lastThreadReadbackRecoveryResult;
+    return finish(input, ports, now, recoveryStatus, {
+      ...recoveryDetails,
+      readbackOnlyRecovery: true,
+      publicWrites: 0,
+      ordinaryCommentsSent: 0
     });
   }
   if (!job) return finish(input, ports, now, 'idle', commentCapReached
