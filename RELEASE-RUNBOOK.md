@@ -294,3 +294,11 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - No editorial thresholds, retry limits, AI budgets, public-action caps, credential boundaries or production D1 backfills were changed. No heartbeat, challenge replay, AI inference or Moltbook public action was invoked by these checks.
 - This supersedes older appended status notes saying PR #610 was unmerged or Worker version 247 remained current. Earlier historical entries are retained as the record of what was true at their timestamps.
 - Remaining proof is operational, not deployment-related: observe genuine scheduled heartbeats and independently verify public posts/comments and first-pass writing outcomes. A successful deployment does not by itself prove future drafts will always pass first time or that a full day's free allowance is sufficient.
+
+
+## 17 December 2026 — final live readback clarification
+
+- Cloudflare reports the controlled release as **Worker v248**, version ID `cd6c3e04-3df3-430f-b754-dc86917d8d24`, deployment ID `d229d722-003a-4d8a-9a33-00493ca8fe34`, with **100% traffic** from 14:14:42 UTC. The deployed bundle SHA-256 is `eda2a2abdcf806cfcac48342e9d90080b2552e0a94ce70350bcd9ba3dcefe995`.
+- Exact release evidence: source CI run #5975 passed; isolated runtime run #271 passed D1 persistence/lease, bounded network-guard proof, phase-two fresh-isolate deployment, and cross-isolate restart persistence; controlled production release run #434 passed all gates.
+- An earlier isolated attempt timed out while performing the network self-test after the D1 proof. Its cleanup succeeded (temporary hostname disabled and diagnostic token removed); the bounded profile-only network proof then passed on the subsequent isolated run. No production promotion occurred from the failed attempt.
+- Duplicate PR #611 was closed as superseded because the corrected fix had already landed on the release branch and passed the full release pipeline.
