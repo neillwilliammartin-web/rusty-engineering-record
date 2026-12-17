@@ -989,6 +989,65 @@ export async function runHeartbeat(input, ports) {
   };
 
   const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
+  // Older joined-thread reservations use their own two-request recovery pool.
+  // Reconcile them independently of the public-write action slot so a busy
+  // queue of fresh comments/follows cannot starve authoritative readback.
+  let threadRecoveryChecksRemaining = 2;
+  const runReservedThreadReadbackLane = async () => {
+    if (threadRecoveryChecksRemaining <= 0 ||
+        typeof ports.communityActions?.readback !== 'function') return 0;
+    const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
+      candidate.kind === 'thread-participation' &&
+      isReadbackRecoveryJob(candidate) &&
+      ['queued', 'deferred', 'held'].includes(candidate.state) &&
+      isDue({ ...candidate, state: 'queued' }, nowMs)
+    ));
+    let processed = 0;
+    for (const candidate of candidates) {
+      if (threadRecoveryChecksRemaining <= 0) break;
+      threadRecoveryChecksRemaining -= 1;
+      let result;
+      try {
+        result = await executeCommunityActionJob({
+          job: candidate, now, storage: ports.storage,
+          communityActions: ports.communityActions, jobs: input.jobs,
+          readbackOnly: true
+        });
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        continue;
+      }
+      if (result?.readbackOnlyRecovery !== true) continue;
+      heldReadbackRecoveryIds.delete(candidate.id);
+      processed += 1;
+      if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+        const visible = result.publicReadback === 'visible';
+        const visibleUnverified = result.publicReadback === 'visible-unverified';
+        await ports.storage.recordHeartbeatEvent({
+          id: `${input.runId}:readback-recovery:${candidate.id}`,
+          heartbeatId: input.logicalHeartbeatId,
+          at: now,
+          type: 'public-action-readback-recovery',
+          description: visible
+            ? 'Rusty confirmed an older reply is publicly visible by readback only; it was not resent.'
+            : visibleUnverified
+              ? 'Rusty found an older reply in the public thread, but challenge verification remains pending; it was not resent.'
+              : 'Rusty rechecked an older reply without resending it, but public visibility remains unconfirmed.',
+          details: {
+            workerRunId: input.runId,
+            jobId: candidate.id,
+            publicReadback: result.publicReadback ?? 'unavailable',
+            resolution: result.resolution ?? null,
+            publicWrites: 0,
+            recoveryPoolLimit: 2
+          }
+        });
+      }
+      now = refreshClock();
+      nowMs = Date.parse(now);
+    }
+    return processed;
+  };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
     if (isReadbackRecoveryJob(candidate)) return true;
@@ -1135,11 +1194,14 @@ export async function runHeartbeat(input, ports) {
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
     const runnable = input.jobs.filter(isRunnableNow);
-    // Saved-intent recovery is readback-only. It must not consume the action
-    // slot while unrelated fresh public work is runnable, regardless of the
-    // recovery's retained numeric priority.
-    const fresh = runnable.filter(candidate => !isReadbackRecoveryJob(candidate));
-    return sortWorkByPriority(fresh.length ? fresh : runnable)[0] ?? null;
+    // Thread-participation readback recovery is handled in its own reserved
+    // lane above and must never fall back into a public submission path.
+    const withoutThreadRecovery = runnable.filter(candidate =>
+      candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
+    );
+    // Other saved-intent recovery remains behind fresh public work.
+    const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
+    return sortWorkByPriority(fresh.length ? fresh : withoutThreadRecovery)[0] ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
@@ -1152,6 +1214,7 @@ export async function runHeartbeat(input, ports) {
   now = refreshClock();
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
+  await runReservedThreadReadbackLane();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -1167,12 +1230,14 @@ export async function runHeartbeat(input, ports) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    await runReservedThreadReadbackLane();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    await runReservedThreadReadbackLane();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
