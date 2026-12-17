@@ -732,7 +732,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle files a formal complaint, so calendar meetings stop stealing tea breaks.",
+        response: "The kettle has filed a formal complaint because the calendar keeps stealing tea breaks.",
         usage: { neurons: 14 }
       };
     } },
@@ -779,7 +779,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: "The kettle files a formal complaint, so calendar meetings stop stealing tea breaks.", usage: { neurons: 10 } }
+    { response: "The kettle has filed a formal complaint because the calendar keeps stealing tea breaks.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1036,7 +1036,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
-      { response: "Check the saved result first; otherwise your API's a bloody photocopier on strike.", usage: { neurons: 12 } }
+      { response: "I reckon repeating the API action is risky, but checking the saved result first prevents duplicates.", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
