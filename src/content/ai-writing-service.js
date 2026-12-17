@@ -1196,20 +1196,38 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         }));
       }
       if (compactDiscussionPrompt) {
-        // First comments must keep the exact thread and all four lessons, not
-        // spend the small prompt reservation on unrelated research or history.
+        // The ten-item style guard carries the full cooldown; the tight lane
+        // keeps one recent example, one RSS cue and one comedy technique.
+        const tightDiscussionBrief = inputLimit <= 2_500;
+        const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: brief.instruction,
-          rules: [(brief.rules ?? []).slice(0, 2).join(' ')].filter(Boolean),
-          writingFeedbackRules: retainedWritingFeedbackRules.slice(0, inputLimit <= 2_500 ? 2 : 4),
-          ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
-          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, inputLimit <= 2_500 ? 2 : 3) } : {}),
-          ...(brief.research?.length ? { research: brief.research.slice(0, 2) } : {}),
-          ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
-          ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
-          ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {}),
-          ...(brief.successfulExamples?.length ? { successfulExamples: brief.successfulExamples.slice(0, 1) } : {})
+          instruction: briefText(brief.instruction, tightDiscussionBrief ? 100 : 160),
+          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 36 : 48),
+          writingFeedbackRules: retainedWritingFeedbackRules.slice(0, tightDiscussionBrief ? 4 : 4)
+            .map(item => briefText(item, tightDiscussionBrief ? 32 : 60)),
+          ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
+            window: guard.window,
+            avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
+            avoidFrames: briefStrings(guard.avoidFrames, 3, 26),
+            avoidOpenings: briefStrings(guard.avoidOpenings, 2, 24),
+            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 4, 40)
+          } : guard } : {}),
+          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, tightDiscussionBrief ? 1 : 3)
+            .map(item => tightDiscussionBrief ? {
+              text: briefText(item.text, 48), category: briefText(item.category, 16),
+              jokeMechanism: briefText(item.jokeMechanism, 18), openingKey: briefText(item.openingKey, 18)
+            } : item) } : {}),
+          ...(brief.research?.length ? { research: brief.research.slice(0, 1).map(item => ({
+            title: briefText(item.title, tightDiscussionBrief ? 40 : 64),
+            summary: briefText(item.summary, tightDiscussionBrief ? 24 : 48)
+          })) } : {}),
+          ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1).map(item => ({
+            kind: briefText(item.kind, 20), guidance: briefText(item.guidance, tightDiscussionBrief ? 24 : 48)
+          })) } : {}),
+          ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1).map(item => ({
+            phrase: briefText(item.phrase, 12), meaning: briefText(item.meaning, 16)
+          })) } : {})
         };
       }
     }
