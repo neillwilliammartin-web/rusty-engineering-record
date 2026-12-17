@@ -1841,7 +1841,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
+      return { response: "Check the source before taking sides; otherwise the rumour gets a bloody head start.", usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1902,7 +1902,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /on serious or technical topics, use a fair, useful challenge instead of forced humour/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10 across all five categories, each at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, never more than 25(?: words)?, with terminal punctuation/i);
+  assert.match(prompt, /One complete 12–16-word sentence \(18-word hard maximum\), with terminal punctuation/i);
+  assert.match(prompt, /12–16-word sentence \(18 words absolute maximum\)/i);
+  assert.match(prompt, /no preamble, second sentence or explanation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
