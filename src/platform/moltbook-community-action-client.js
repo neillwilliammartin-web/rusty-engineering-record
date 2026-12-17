@@ -476,30 +476,51 @@ export function createMoltbookCommunityActionClient({
       let threadReadbackSource = null;
       let inspected = {};
       if (recovery) {
-        // One public thread-comments read is the authoritative recovery check
-        // for this reservation. It proves public visibility without sending
-        // credentials to the public-read route. Absence remains uncertain and
-        // never permits a resend; the two-request lane can still check two jobs.
-        if (typeof activeReadClient.getPublicPostComments !== 'function') {
-          return {
-            available: false, authoritative: false, visible: false,
-            evidence: 'recovery-public-thread-comments-capability-unavailable'
-          };
+        // Reconcile old uncertain actions through public, unauthenticated reads
+        // only. Spend at most the two-request recovery allowance: first inspect
+        // the exact thread, then (only if still unresolved) Rusty's public
+        // comments feed. A positive exact match proves visibility; absence from
+        // either partial feed never proves non-publication or permits a resend.
+        if (typeof activeReadClient.getPublicPostComments === 'function') {
+          try {
+            commentsResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+            rows = commentRows(commentsResponse);
+            inspected = rows
+              ? inspectCommentRows(rows, {
+                  expectedCommentId, content, postId, parentId: expectedParentId,
+                  ownId, ownName, submittedAt
+                })
+              : {};
+            readbackSource = 'public-thread-comments';
+            if (inspected.match) threadReadbackSource = 'public-thread-comments-fallback';
+          } catch (error) {
+            if (isHardReadbackBudgetExhaustion(error)) throw error;
+            publicThreadReadbackError = error;
+          }
         }
-        try {
-          commentsResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
-          rows = commentRows(commentsResponse);
-          inspected = rows
-            ? inspectCommentRows(rows, {
+        const recoveryBudget = typeof activeReadClient.getBudgetSnapshot === 'function'
+          ? activeReadClient.getBudgetSnapshot() : null;
+        const recoveryReadAvailable = !Number.isFinite(recoveryBudget?.remaining) || recoveryBudget.remaining > 0;
+        if (!inspected.match && !inspected.mismatch && recoveryReadAvailable &&
+            ownName && typeof activeReadClient.getPublicAgentComments === 'function') {
+          try {
+            const profileCommentsResponse = await activeReadClient.getPublicAgentComments(ownName, { limit: 100 });
+            const profileRows = commentRows(profileCommentsResponse);
+            readbackSource = 'public-agent-profile-comments';
+            if (profileRows) {
+              const profileInspection = inspectCommentRows(profileRows, {
                 expectedCommentId, content, postId, parentId: expectedParentId,
-                ownId, ownName, submittedAt
-              })
-            : {};
-          readbackSource = 'public-thread-comments';
-          if (inspected.match) threadReadbackSource = 'public-thread-comments-fallback';
-        } catch (error) {
-          if (isHardReadbackBudgetExhaustion(error)) throw error;
-          publicThreadReadbackError = error;
+                ownId, ownName, submittedAt, profileFeed: true
+              });
+              if (profileInspection.match || profileInspection.mismatch) {
+                inspected = profileInspection;
+                threadReadbackSource = null;
+              }
+            }
+          } catch (error) {
+            if (isHardReadbackBudgetExhaustion(error)) throw error;
+            publicProfileReadbackError = error;
+          }
         }
       } else {
         try {
