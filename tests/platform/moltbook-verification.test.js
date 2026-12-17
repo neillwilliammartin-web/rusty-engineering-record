@@ -388,34 +388,6 @@ test('preflights a one-unit total-force question with two exertion clauses and n
   assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
 });
 
-test('uses the source-level for cue for speed-times-time when model operation evidence only names the unit', async () => {
-  const challengeText = 'A swimmer moves at four meters per second for six seconds. How far did they travel?';
-  const interpretation = {
-    operandA: 4, operandB: 6, operator: '*', confidence: 0.99,
-    aE: 'four meters per second', bE: 'six seconds',
-    opE: '*second', qE: 'How far did they travel?'
-  };
-  const passes = [];
-  const submissions = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-source-grounded-speed-time',
-    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
-    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true });
-    }
-  });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_source_grounded_speed_time',
-    challenge_text: challengeText,
-    expires_at: '2026-12-17T17:25:00.000Z'
-  } } });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
-  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
-});
-
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
@@ -1295,51 +1267,88 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /One controlled correction pass: Correct once from source; return fresh JSON/iu);
-  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
-  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
+  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
+  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
   assert.ok(prompt.includes('qE quotes the final question; opE quotes one explicit operation cue or symbol.'));
   assert.match(prompt, /return fresh JSON/iu);
 });
 
-
-test('uses the source-level for cue for speed-times-time when model operation evidence only names the unit', async () => {
-  const challengeText = 'A swimmer moves at four meters per second for six seconds. How far did they travel?';
-  const interpretation = { operandA: 4, operandB: 6, operator: '*', confidence: 0.99,
-    aE: 'four meters per second', bE: 'six seconds', opE: '*second', qE: 'How far did they travel?' };
-  const passes = [], submissions = [];
+test('an explicit verification-required flag without a challenge is held and recorded', async () => {
+  let saved = null;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-source-grounded-speed-time',
-    clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
-    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
-    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => { throw new Error('solver should not run'); },
+    fetchImpl: async () => { throw new Error('verification should not submit'); }
   });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_source_grounded_speed_time',
-    challenge_text: challengeText, expires_at: '2026-12-17T17:25:00.000Z'
-  } } });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
-  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_source_grounded_speed_time', answer: '24.00' }]);
+  const out = await handler({ success: true, data: { verification_required: true, post: { id: 'p1' } } }, {
+    actionId: 'missing-challenge-action', kind: 'post'
+  });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-object-missing');
+  assert.equal(out.verificationRequired, true);
+  assert.equal(out.learningRecordSaved, true);
+  assert.equal(saved.reason, 'challenge-object-missing');
 });
 
-test('accepts a noisy rate-times-duration challenge when the solver reports multiplication', async () => {
-  const challengeText = "Lo]bSt-Er SwImS^ aT/ FoUr \\\\MeTeRs~ PeR| SeCoNd{ aNd- SwAmS <FoUr> FoR SiX] SeCoNdS, HoW/ FaR dId ThE lOoobsssStEr Go?";
-  const passes = [], submissions = [];
-  const interpretation = { operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
-    aE: 'Four meters per second', bE: 'six seconds', opE: '*',
-    qE: 'How far did the loobsssStEr go?' };
+
+test('grounds a noisy compound speed phrase split across many OCR fragments', async () => {
+  const challengeText = String.raw`A] lO-bS tEr S^wImS| aT/ tW]eN-tY ThR eE MeTeRs~ PeR< SeCoNd, Um- bUt^ sLoW s| By/ SeV eN MeTeRs- PeR\\ SeCoNd, WhA{t Is- ThE} nEw~ SpEeD?`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '-', confidence: 1,
+    aE: 'twentythree', bE: 'seven', opE: 'slows by', qE: 'What is the new speed?'
+  };
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'k', clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T03:15:50.000Z'),
     solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
-    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
   });
   const out = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_rate_duration', challenge_text: challengeText,
-    expires_at: '2026-12-17T17:20:00.000Z'
+    verification_code: 'moltbook_verify_noisy_compound_speed',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:20:00.000Z'
   } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], 'both independent parses pass without repair retries');
-  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_rate_duration', answer: '24.00' }]);
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_noisy_compound_speed', answer: '16.00' }]);
+});
+
+test('accepts an exact OCR-grounded speed-for-duration product when the solver reports the multiplication symbol', async () => {
+  const challengeText = String.raw`A] lOoBStEr S^wImS aT/ FoUr MeTeRs~ PeR| SeCoNd, aNd- SwAmS FoUr FoR SiX] SeCoNdS, HoW/ FaR dId It Go?`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second', bE: 'six seconds',
+    opE: '*', qE: 'How far did it go?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-17T17:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_rate_duration_product',
+    challenge_text: challengeText,
+    expires_at: '2026-12-17T17:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_rate_duration_product',
+    answer: '24.00'
+  }]);
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
@@ -1390,69 +1399,31 @@ test('rejects a rate-times-duration quote that bundles the neighbouring speed nu
   assert.equal(submissions.length, 0, 'ambiguous multi-number evidence must never be submitted');
 });
 
-test('does not infer rate-times-duration from a bare time operand without the source duration cue', async () => {
-  const challengeText = 'A lobster swims at four meters per second, mentions six seconds, and asks how far it went.';
-  const passes = [], submissions = [];
-  const interpretation = { operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
-    aE: 'four meters per second', bE: 'six seconds', opE: '*', qE: 'how far it went' };
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k', clock: () => Date.parse('2026-12-17T17:16:50.000Z'),
-    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
-    fetchImpl: async (_url, options) => { submissions.push(JSON.parse(options.body)); return response({ success: true }); }
-  });
-  const out = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_rate_duration_negative', challenge_text: challengeText,
-    expires_at: '2026-12-17T17:20:00.000Z'
-  } } });
-  assert.notEqual(out.status, 'verified');
-  assert.equal(submissions.length, 0, 'unsupported operation evidence must never be submitted');
-});
-
-test('an explicit verification-required flag without a challenge is held and recorded', async () => {
-  let saved = null;
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-08T01:59:00Z'),
-    saveAttempt: async record => { saved = record; return true; },
-    solveChallenge: async () => { throw new Error('solver should not run'); },
-    fetchImpl: async () => { throw new Error('verification should not submit'); }
-  });
-  const out = await handler({ success: true, data: { verification_required: true, post: { id: 'p1' } } }, {
-    actionId: 'missing-challenge-action', kind: 'post'
-  });
-  assert.equal(out.status, 'quarantined');
-  assert.equal(out.reason, 'challenge-object-missing');
-  assert.equal(out.verificationRequired, true);
-  assert.equal(out.learningRecordSaved, true);
-  assert.equal(saved.reason, 'challenge-object-missing');
-});
-
-
-test('grounds a noisy compound speed phrase split across many OCR fragments', async () => {
-  const challengeText = String.raw`A] lO-bS tEr S^wImS| aT/ tW]eN-tY ThR eE MeTeRs~ PeR< SeCoNd, Um- bUt^ sLoW s| By/ SeV eN MeTeRs- PeR\\ SeCoNd, WhA{t Is- ThE} nEw~ SpEeD?`;
-  const passes = [];
+test('does not infer a rate-duration product from a bare time operand without the source word for', async () => {
+  const challengeText = String.raw`A] lOoBStEr S^wImS aT/ FoUr MeTeRs~ PeR| SeCoNd aNd/ LaStS- SiX] SeCoNdS, HoW/ FaR dId It Go?`;
   const submissions = [];
   const interpretation = {
-    operandA: 23, operandB: 7, operator: '-', confidence: 1,
-    aE: 'twentythree', bE: 'seven', opE: 'slows by', qE: 'What is the new speed?'
+    operandA: 4, operandB: 6, operator: '*', confidence: 0.97,
+    aE: 'Four meters per second', bE: 'six seconds',
+    opE: '*', qE: 'How far did it go?'
   };
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
-    clock: () => Date.parse('2026-12-14T03:15:50.000Z'),
-    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    clock: () => Date.parse('2026-12-17T17:00:00.000Z'),
+    solveChallenge: async () => interpretation,
     fetchImpl: async (_url, options) => {
       submissions.push(JSON.parse(options.body));
       return response({ success: true });
     }
   });
   const out = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_noisy_compound_speed',
+    verification_code: 'moltbook_verify_rate_duration_negative',
     challenge_text: challengeText,
-    expires_at: '2026-12-14T03:20:00.000Z'
+    expires_at: '2026-12-17T17:05:00.000Z'
   } } });
-  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
-  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_noisy_compound_speed', answer: '16.00' }]);
+  assert.equal(out.status, 'quarantined');
+  assert.deepEqual(submissions, []);
+  assert.ok(out.verificationAttempts.every(attempt => !attempt.acceptedByLocalChecks));
 });
 
 test('accepts the source-grounded torque force-times-distance formula', async () => {
@@ -1534,10 +1505,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Same-source counts scale one quantity; separate forces need an explicitly shared direction.'));
  assert.ok(prompt.includes('Conflicts or unclear cues hold.'));
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
- assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
+ assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
-  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
+  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
@@ -1566,7 +1537,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
+ assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
  assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
@@ -1578,7 +1549,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Keep compound numbers whole/iu);
  assert.match(prompt, /Factor of N multiplies/u);
  assert.ok(prompt.includes('Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.'));
- assert.match(prompt, /smallest complete phrase for exactly one numeric operand plus its unit/u);
+ assert.match(prompt, /Use two distinct finite operands\. aE\/bE each quote the smallest complete phrase for exactly one numeric operand/u);
  assert.ok(prompt.length <= 2_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -2064,10 +2035,10 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
   assert.equal(captured.input.reasoning_effort, 'low',
     'GPT-OSS must keep hidden reasoning from consuming the short structured-answer allowance');
-  assert.match(captured.input.messages[0].content, /smallest complete phrase for exactly one numeric operand plus its unit/u);
+  assert.match(captured.input.messages[0].content, /Use two distinct finite operands\. aE\/bE each quote the smallest complete phrase for exactly one numeric operand/u);
   assert.match(captured.input.messages[0].content, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/iu);
-  assert.match(captured.input.messages[0].content, /quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
-  assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit; never include a neighbouring number or both operands in one quote. Units alone are not operands.'));
+  assert.match(captured.input.messages[0].content, /smallest complete phrase for exactly one numeric operand/u);
+  assert.ok(captured.input.messages[0].content.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
 });
 
 
@@ -3283,8 +3254,8 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /smallest complete phrase for exactly one numeric operand plus its unit/u);
-  assert.match(prompt, /quote the smallest complete phrase for exactly one numeric operand plus its unit/u);
+  assert.match(prompt, /Use two distinct finite operands\. aE\/bE each quote the smallest complete phrase for exactly one numeric operand/u);
+  assert.match(prompt, /smallest complete phrase for exactly one numeric operand/u);
   assert.match(prompt, /units alone are not operands/i);
   assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);

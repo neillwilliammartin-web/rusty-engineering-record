@@ -131,7 +131,7 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   // GPT-OSS handles high-value original posts, first-time discussion joins and
   // verification; GLM handles routine high-volume replies; Gemma is the repair
-  // specialist. This mix is performance-led and keeps a 330-Neuron protected reserve.
+  // specialist. This mix is performance-led and keeps a 250-Neuron protected reserve.
   scheduledPosts: '@cf/openai/gpt-oss-20b',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
@@ -165,8 +165,8 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 384 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 320 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.

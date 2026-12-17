@@ -564,7 +564,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 2_500);
-  assert.equal(writerInput.maxOutputTokens, 256);
+  assert.equal(writerInput.maxOutputTokens, 384);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
@@ -687,6 +687,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
   }));
   const queued = [];
   let writerCalls = 0;
+  let capturedDraftInput = null;
   const sources = {
     async listDiscussions() { return discussions; },
     async getDiscussionThread(id) {
@@ -727,17 +728,26 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
 test('AI decides to skip a new discussion and the same candidate is not repeatedly drafted', async t => {
   const { repository } = await temporaryRepository(t);
   let writerCalls = 0;
+  let capturedDraftInput = null;
   const sources = {
     async listDiscussions() { return [{ id: 'skip-thread', title: 'A discussion about agent memory',
       summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
       tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z', commentCount: 1,
       url: 'https://www.moltbook.com/post/skip-thread', authorId: 'human', authorName: 'Human' }]; },
-    async getDiscussionThread() { return { available: true, post: { title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
+    async getDiscussionThread(id) { return { available: true, post: { id, title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
   };
-  const writing = { async draftComment() { writerCalls += 1; return { accepted: false, reason: 'no-worthy-contribution' }; } };
+  const writing = { async draftComment(input) {
+    writerCalls += 1;
+    capturedDraftInput = input;
+    return { accepted: false, reason: 'no-worthy-contribution' };
+  } };
   const repo = { ...repository, async saveJob() { throw new Error('skip must not queue'); } };
   const first = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
   assert.equal(first.initialCommentsSkipped, 1, JSON.stringify(first));
+  assert.equal(writerCalls, 1, JSON.stringify({ first, writerCalls }));
+  assert.equal(first.initialCommentsDraftFailures, 0, JSON.stringify({ first, writerCalls }));
+  assert.equal(capturedDraftInput.maxOutputTokens, 384,
+    'initial discussion drafts use the expanded, separately budgeted output allowance');
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.terminalSkip, true);

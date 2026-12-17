@@ -366,6 +366,15 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       if (!post || typeof client.getPostComments !== 'function') {
         return { available: false, reason: 'thread-readback-shape-unavailable' };
       }
+      const returnedPostId = post.id ?? post.post_id ?? post.postId ?? null;
+      if (returnedPostId === null || String(returnedPostId) !== String(postId)) {
+        return {
+          available: false,
+          reason: 'thread-post-id-mismatch',
+          requestedPostId: String(postId),
+          returnedPostId: returnedPostId === null ? null : String(returnedPostId)
+        };
+      }
       // Moltbook returns a nested comment tree and supports cursor pagination.
       // One page is the per-thread request contract for the live research lane.
       // It contains the newest 100 comments; older branches are deferred rather
