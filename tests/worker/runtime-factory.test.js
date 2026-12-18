@@ -83,9 +83,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   assert.equal(budget.workingLimit, 8_152);
   assert.equal(budget.safetyReserve, 1_848);
   assert.equal(calculateAiDailyBudget().workingLimit, 8_292,
-    'the GPT-OSS high-value lanes reserve two independent parses and bounded fallbacks');
+    'the approved Gemma/GLM mix reserves two independent parses and bounded fallbacks');
   assert.equal(calculateAiDailyBudget().safetyReserve, 1_708,
-    'the measured GPT-OSS workload remains below the Cloudflare Free daily ceiling');
+    'the measured Gemma/GLM workload preserves the existing Cloudflare Free reserve');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
@@ -960,7 +960,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 1_235, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 990, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
