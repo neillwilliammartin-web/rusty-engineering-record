@@ -32,7 +32,7 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
-  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
