@@ -1200,7 +1200,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt, inputLimit
     });
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
-      const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
+      // The fixed scheduled-post rubric is intentionally detailed. On the
+      // 4,299-character free input cap, reserve more room for the approved
+      // premise/seed JSON and its JSON escaping instead of letting the brief
+      // consume the entire request before the source is added.
+      const budgetShare = compactScheduledPostPrompt
+        ? inputLimit <= 5_000 ? 0.34 : 0.42
+        : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(620, Math.max(620, Math.floor((inputLimit - 800) * 0.36)))
