@@ -563,7 +563,7 @@ test('compact Newton evidence can verify when the source explicitly states the s
   assert.equal(submissions, 1);
 });
 
-test('holds two force magnitudes with an explicit plus but no shared direction before model calls', async () => {
+test('holds two force magnitudes with an explicit plus but no shared direction after independent parses', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
@@ -585,7 +585,7 @@ test('holds two force magnitudes with an explicit plus but no shared direction b
   } } });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.deepEqual(passes, [], 'directionless force vectors must be held before solver calls');
+  assert.deepEqual(passes, [1, 2], 'two independent parses must agree before the direction guard quarantines the vector sum');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
 });
