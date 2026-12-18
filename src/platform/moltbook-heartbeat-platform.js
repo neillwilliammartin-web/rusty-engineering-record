@@ -665,7 +665,17 @@ export function createMoltbookHeartbeatPlatform({
       }
 
       let renderedProfile = null;
-      if (typeof readClient.getPublicAgentProfilePage === 'function') {
+      // The five required profile reads span the core and anonymous readback
+      // pools. Do not spend a sixth request on optional HTML when those five
+      // reads have already consumed the profile-health allowance.
+      const coreBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      const publicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
+        ? readbackClient.getBudgetSnapshot() : null;
+      const profileReadsUsed = coreBudget && publicBudget
+        ? coreBudget.used + publicBudget.used : null;
+      const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
+      if (optionalPageAllowed && typeof readClient.getPublicAgentProfilePage === 'function') {
         try {
           const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
           const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
