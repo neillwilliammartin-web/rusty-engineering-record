@@ -679,6 +679,52 @@ function fitCompactWritingBrief(value, maxChars, {
       };
     }
   }
+  // Scheduled post source JSON is a protected input. Keep the optional history
+  // and examples inside the brief's own reservation so they can never consume
+  // the remaining characters needed for the approved premise and seed.
+  if (compactScheduledPostPrompt && JSON.stringify(compact).length > maxChars) {
+    compact.recentHistory = Array.isArray(compact.recentHistory)
+      ? compact.recentHistory.slice(0, 2).map(item => ({
+          text: briefText(item.text, 28),
+          category: briefText(item.category, 12),
+          jokeMechanism: briefText(item.jokeMechanism, 14),
+          openingKey: briefText(item.openingKey, 12)
+        }))
+      : [];
+    if (JSON.stringify(compact).length > maxChars) compact.recentHistory = compact.recentHistory.slice(0, 1);
+    if (JSON.stringify(compact).length > maxChars) compact.recentHistory = [];
+    if (JSON.stringify(compact).length > maxChars) {
+      compact.successfulExamples = compact.successfulExamples?.slice(0, 1).map(item => ({
+        tier: item.tier,
+        text: briefText(item.text, 32),
+        instruction: 'Craft only; never copy.'
+      })) ?? [];
+    }
+    if (JSON.stringify(compact).length > maxChars) compact.successfulExamples = [];
+    if (JSON.stringify(compact).length > maxChars) {
+      compact.research = [];
+      compact.inspiration = [];
+      compact.cockneyVocabulary = [];
+      compact.ideaPromptPool = [];
+    }
+    if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard) {
+      compact.recentStyleGuard = {
+        window: compact.recentStyleGuard.window,
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 16),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 2, 20),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 2, 20),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 32),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 16),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 16)
+      };
+    }
+    if (JSON.stringify(compact).length > maxChars) {
+      compact.voice = [];
+      compact.rules = briefStrings(source.rules, 1, 36);
+      compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 60);
+      compact.instruction = briefText(source.instruction, 100);
+    }
+  }
   // Optional craft references never displace the task's required source text.
   // For the other compact routes, remove the example only as a last resort.
   if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt && !compactDiscussionPrompt) {
