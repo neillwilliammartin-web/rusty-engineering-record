@@ -1232,7 +1232,7 @@ test('legacy notification drafts held only for missing AI proof can be safely re
 });
 
 
-test('one saved v3 or v4 quality, format or provider failure gets one v5 recovery without advancing a failed inbox cursor', async () => {
+test('one saved v3, v4 or v5 quality, format or provider failure gets one v6 recovery without advancing a failed inbox cursor', async () => {
   for (const fixture of [
     { suffix: 'quality-v3', policyVersion: 'notification-reply-draft-v3',
       reason: 'notification-draft-content-rejected', draftOutcome: 'content-rejected',
@@ -1248,7 +1248,10 @@ test('one saved v3 or v4 quality, format or provider failure gets one v5 recover
       draftFailureReason: 'notification-reply-incomplete-or-too-long' },
     { suffix: 'retryable-quality-v4', policyVersion: 'notification-reply-draft-v4',
       reason: 'notification-draft-rejected-retryable', draftOutcome: 'transient-failure',
-      draftFailureReason: 'writing-quality-rejected' }
+      draftFailureReason: 'writing-quality-rejected' },
+    { suffix: 'retryable-quality-v5-after-prior-recovery', policyVersion: 'notification-reply-draft-v5',
+      reason: 'notification-draft-rejected-retryable', draftOutcome: 'transient-failure',
+      draftFailureReason: 'writing-quality-rejected', recoveryCount: 1 }
   ]) {
     const repository = makeRepository();
     const commentId = 'comment-policy-upgrade-' + fixture.suffix;
@@ -1272,7 +1275,7 @@ test('one saved v3 or v4 quality, format or provider failure gets one v5 recover
         originalAuthor: 'OtherAgent', originalComment: 'That is a fair point; what would you change first?',
         notificationReceivedAt: receivedAt, draftOutcome: fixture.draftOutcome,
         draftFailureReason: fixture.draftFailureReason, draftPolicyVersion: fixture.policyVersion,
-        draftPolicyRecoveryCount: 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
+        draftPolicyRecoveryCount: fixture.recoveryCount ?? 0, draftDayUtc: '2026-12-15', draftAttemptCount: 2
       }
     }));
 
@@ -1308,8 +1311,9 @@ test('one saved v3 or v4 quality, format or provider failure gets one v5 recover
     assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor', 'a failed inbox read must not advance its saved cursor');
     assert.equal(savedJob.state, 'queued', fixture.suffix);
     assert.equal(savedJob.idempotencyKey, jobId, fixture.suffix);
-    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v5', fixture.suffix);
-    assert.equal(savedJob.payload.draftPolicyRecoveryCount, 1, fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyVersion, 'notification-reply-draft-v6', fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyRecoveryCount, Number(fixture.recoveryCount ?? 0) + 1, fixture.suffix);
+    assert.equal(savedJob.payload.draftPolicyRecoveryVersion, 'notification-reply-draft-v6', fixture.suffix);
     assert.equal(savedJob.payload.draftAttemptCount, 3, fixture.suffix);
 
     await sync.sync({ now });
@@ -2792,6 +2796,10 @@ test('provider rejection diagnostics are retained without storing raw provider m
     textCharacters: 0,
     inputTokens: 42,
     outputTokens: 0,
+    editorialReview: {
+      scores: { originality: 2, specificity: 2, personality: 1.5, readerValue: 1, witAndEdge: 1 },
+      total: 6.5, passed: false, failedCategories: [], tier: 'rejected'
+    },
     rawMessage: 'do not persist this raw provider message'
   };
   const sync = createMoltbookNotificationSynchronizer({
@@ -2824,6 +2832,10 @@ test('provider rejection diagnostics are retained without storing raw provider m
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCode, 'upstream-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCauseCode, 'UND_ERR_SOCKET');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerMessageFingerprint, 'deadbeef12345678');
+  assert.deepEqual(job.payload.draftFailureDiagnostics.editorialReview.scores,
+    { originality: 2, specificity: 2, personality: 1.5, readerValue: 1, witAndEdge: 1 });
+  assert.equal(job.payload.draftFailureDiagnostics.editorialReview.total, 6.5);
+  assert.equal(job.payload.draftFailureDiagnostics.editorialReview.passed, false);
   assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
 });
 
