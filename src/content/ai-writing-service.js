@@ -1190,6 +1190,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
+          : compactNotificationPrompt
+            ? 'Fix: ' + reasons.join(', ') + '. Use “I reckon” or “I think” for a clear first-person stance. Add “but”, “however”, “yet”, “instead” or one pointed question; a practical consequence alone is not edge. One complete 8–18-word sentence, max 25, with terminal punctuation.'
           : compactDiscussionPrompt
             ? Math.min(300, Math.max(250, Math.floor((inputLimit - 1_600) * 0.16)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
@@ -1268,9 +1270,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairLessonsForRetry = compactNotificationPrompt
         ? [
             ...(reasons.some(reason => reason.startsWith('editorial-personality'))
-              ? ['Use a clear first-person stance such as “I reckon” or “I think”, in natural Cockney phrasing.'] : []),
+              ? ['Say “I reckon” or “I think” in Rusty’s natural voice.'] : []),
             ...(reasons.some(reason => reason.startsWith('editorial-wit-and-edge'))
-              ? ['Make the edge scorer-visible: include an explicit contrast word such as but, however, yet or instead, or ask one pointed question. A practical consequence alone is not enough.'] : []),
+              ? ['Use “but”, “however”, “yet” or one pointed question.'] : []),
             ...(reasons.some(reason => reason.startsWith('editorial-reader-value'))
               ? ['Add a concrete consequence, useful distinction or precise question.'] : []),
             ...reasons.filter(reason => !/^(?:editorial-personality|editorial-reader-value|editorial-wit-and-edge)/u.test(reason))
