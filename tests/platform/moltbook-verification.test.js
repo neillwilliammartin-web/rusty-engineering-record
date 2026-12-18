@@ -388,6 +388,38 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('quarantines the exact live two-force total challenge when direction is missing', async () => {
+  const challengeText = 'A] LoOoBbSsStEr^ ClAw- ExErTs~ ThIrTy tWo] NeWtOnS, Um{ AnD- AnTeNnA/ ApPlIeS~ SeVeN} NeWtOnS, HoW+ MuCh< ToTaL> FoRcE?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-ambiguous-force-addition',
+    clock: () => Date.parse('2026-12-18T17:17:37.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_live_ambiguous_force_addition',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:25:00.000Z'
+    } }
+  }, { actionId: 'live-ambiguous-force-addition', kind: 'notification-reply' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+  assert.equal(saved.at(-1).challengeText, challengeText);
+  assert.equal(saved.at(-1).verificationCode, undefined);
+});
+
 test('preflights a one-unit total-force question with two exertion clauses and no direction', async () => {
   const challengeText = 'A lobster dominant claw eXxErTtSs twenty six newtons and the submissive claw eXxErTtSs fourteen; what is the tO tAaL fOrC e?';
   let solverCalls = 0;
