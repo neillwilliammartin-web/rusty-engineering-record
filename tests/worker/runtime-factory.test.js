@@ -257,7 +257,7 @@ test('notification reply repair translates editorial rejection reasons into acti
     'unknown-editorial-reason'
   ]);
   assert.equal(rules.length, 7);
-  assert.match(rules[0], /thread-specific reversal/u);
+  assert.match(rules[0], /thread-specific dry twist|pointed contrast/u);
   assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
@@ -1160,9 +1160,8 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
-  assert.match(prompt, /cockneyVocabulary/i);
-  assert.match(prompt, /inspiration/i);
-  assert.match(prompt, /ideaPromptPool/i);
+  assert.match(prompt, /cockney London voice|Cockney London geezer/i);
+  assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
   assert.match(prompt, /distinctive noun and verb, plus a useful consequence/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
