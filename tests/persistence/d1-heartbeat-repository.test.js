@@ -436,6 +436,39 @@ test('D1 outstanding job listing includes queued, deferred, running and held but
   );
 });
 
+test('job equality ignores object key order but preserves array order', async () => {
+  const { repository } = fixture();
+  const original = {
+    ...job('same-job'),
+    payload: {
+      text: 'same payload',
+      metadata: { first: 1, second: { alpha: true, beta: false }, metric: Number.NaN, signedZero: -0 },
+      tags: ['one', 'two']
+    }
+  };
+  await repository.saveJob(original);
+
+  const sameWithReorderedKeys = {
+    ...original,
+    payload: {
+      tags: ['one', 'two'],
+      metadata: { second: { beta: false, alpha: true }, signedZero: 0, metric: Number.NaN, first: 1 },
+      text: 'same payload'
+    }
+  };
+  const saved = await repository.saveJob(sameWithReorderedKeys);
+  assert.equal(saved.payload.metadata.metric, null);
+  assert.equal(saved.payload.metadata.signedZero, 0);
+  assert.deepEqual(saved.payload.tags, ['one', 'two']);
+
+  const differentArrayOrder = {
+    ...original,
+    payload: { ...original.payload, tags: ['two', 'one'] }
+  };
+  await assert.rejects(repository.saveJob(differentArrayOrder), /job ID conflict/);
+});
+
+
 test('job idempotency prevents a second conflicting job', async () => {
   const { repository } = fixture();
   const original = job('job-one');
