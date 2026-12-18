@@ -966,3 +966,12 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - After each natural :15/:45 heartbeat, use the scheduled unauthenticated public readback to confirm posts, comments and replies are visible. A Cron wake or successful API submission is not proof of public visibility.
 - If the scheduled public readback is delayed or missing, report evidence as stale/unavailable. Do not substitute manual public GETs, simulated heartbeats or replayed challenges.
 - The first post-v262 :45 heartbeat and its scheduled public readback remain pending at the time of this entry. Update this section only after the real public evidence arrives.
+
+
+## 18 December 2026 — interpreting CPU rollover observations
+
+- Cloudflare Free allows 10 ms CPU per Cron invocation. The independent Cron watchdog records `cpuTimeUs`; divide by 1,000 for milliseconds. A successful invocation with a higher reported value is not, by itself, proof of a failed or billable invocation: Cloudflare documents rollover behaviour that can produce CPU readings above the nominal limit without an invocation error.
+- The 24-hour Workers Analytics snapshot recorded 48 scheduled invocations, zero errors, total CPU time 27,414,168 µs, P50 490,607 µs, P90 900,926 µs and P99 1,676,678 µs. The four individual events checked by the latest Cron watchdog were all successful but reported 354,553–444,607 µs.
+- Treat these repeated high readings as a material resource investigation, not as either a confirmed quota failure or an acceptable steady-state guarantee. Continue observing natural Cron events and invocation outcomes; investigate CPU profiling if the readings persist. Do not raise CPU limits, upgrade, use paid fallback, or consume Rusty's production allowances for tests.
+- A genuine exceeded-resource outcome (for example Cloudflare's `exceededCpu` / Error 1102) is a failure and must be reported separately from successful invocations with rollover readings.
+- Reference: [Cloudflare Workers limits and CPU rollover](https://developers.cloudflare.com/workers/platform/limits/).
