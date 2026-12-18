@@ -1032,7 +1032,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 
 ## Report-time freshness
 
-Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs at :00, :15, :20, :30, :45 and :50 UTC make one unauthenticated public GET.
+Pull-request and manually dispatched runs remain offline-fixture-only. Scheduled runs at :00, :15, :20, :30, :45 and :50 UTC and automatic post-Cron workflow_run follow-ups each make one unauthenticated public GET.
 
 When a heartbeat report is requested, use the :20/:50 scheduled post-slot readback for the :15/:45 heartbeat, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks are boundary snapshots; the :20/:50 checks provide the post-slot readback. The :00/:30 checks are pre-heartbeat snapshots. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
 
@@ -1086,7 +1086,7 @@ The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, 
 - :00 and :30 are pre-checks for the next heartbeat and later follow-up readbacks for the preceding heartbeat.
 - :15 and :45 are boundary checks for the heartbeat just becoming due; they do not prove that it has finished.
 - :20 and :50 are the primary post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts.
-- At a :15 report, use the :50 readback for the preceding :45 heartbeat (falling back to the :00 snapshot only if the :50 run is delayed or unavailable). At a :45 report, use the :20 readback for the preceding :15 heartbeat (falling back to the :30 snapshot only if the :20 run is delayed or unavailable). Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
+- At a :15 report, use the latest available readback after the preceding :45 heartbeat, preferring :50 and then a later :00 or Cron-triggered snapshot. At a :45 report, use the latest available readback after the preceding :15 heartbeat, preferring :20 and then a later :30 or Cron-triggered snapshot. Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
 - For a report requested later, use the newest available :20/:50 or later readback for that heartbeat.
 - Always use the actual checkedAt timestamp, HTTP status, history checkpoint status and coverage window. GitHub Actions may delay scheduled runs, so never treat the cron minute as the observation timestamp. If the relevant readback is delayed, stale or unavailable, say so plainly.
 - PR and manual workflow_dispatch runs remain offline-fixture-only. Live Moltbook reads happen only on scheduled runs. Never trigger a manual live GET or Rusty's Worker/heartbeat to produce a report.
