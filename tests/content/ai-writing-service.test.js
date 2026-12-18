@@ -1017,7 +1017,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
+  assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
@@ -1110,7 +1110,7 @@ for (const scenario of [
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Reply in Rusty’s dry Cockney London voice/i
+      ? /direct reply.*Rusty’s dry Cockney London voice/i
       : /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1581,7 +1581,7 @@ for (const scenario of [
   { name: 'notification reply', purpose: 'notification-reply', compactPrompt: true },
   { name: 'initial discussion comment', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
 ]) {
-  test(`${scenario.name} compact prompts receive only a publicly verified reply craft example`, async () => {
+  test(`${scenario.name} compact prompts exclude optional examples under tight source budgets`, async () => {
     const repo = repository();
     let prompt = '';
     const writer = createAccountedAiWritingService({
@@ -1630,13 +1630,9 @@ for (const scenario of [
         ]
       }
     });
-    if (scenario.purpose === 'notification-reply') {
-      assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
-    } else {
-      assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.doesNotMatch(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
-    }
+    assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
@@ -1773,9 +1769,9 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry Cockney London voice/);
+  assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
+  assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
@@ -2329,7 +2325,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
   assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /practical reader-value cue/i);
+  assert.match(prompt, /practical (?:reader-value cue|value)/i);
   assert.match(prompt, /distinctive noun and verb/i);
   assert.match(prompt, /serious or technical topics/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
@@ -2383,7 +2379,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /One 8–18-word sentence, max 25/i);
+      assert.match(promptText, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
     }
@@ -2594,3 +2590,88 @@ test('independent critic reviews a weak first discussion draft before local reje
     'the critic receives the failed deterministic score rather than being skipped');
   assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
 });
+
+test('full notification writing brief cannot consume the 1,800-character source reservation', async () => {
+  const repo = repository();
+  const requests = [];
+  const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
+  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
+    repository: repo,
+    clock
+  });
+  const creativeContext = {
+    inspiration: [{ kind: 'OPTIONAL_INSPIRATION_MARKER', guidance: 'A fresh dry aside, never reuse a stock joke.' }],
+    research: [{ title: 'OPTIONAL_RESEARCH_MARKER', summary: 'Optional research must not displace the actual comment.' }],
+    cockneyVocabulary: [
+      { phrase: 'OPTIONAL_VOCAB_MARKER', meaning: 'A natural East End expression.' },
+      { phrase: 'another phrase', meaning: 'another meaning' },
+      { phrase: 'third phrase', meaning: 'third meaning' }
+    ],
+    ideaPromptPool: [{ category: 'OPTIONAL_IDEA_POOL_MARKER', guidance: 'Only use if it fits.' }]
+  };
+  const context = JSON.stringify({
+    notification: { authorName: 'Wren', postId: 'post-5100', receivedAt: '2026-12-15T05:45:00.000Z' },
+    sharedCreativeContext: creativeContext
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'Reply to Wren on post post-5100',
+    context,
+    sourceText,
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxOutputTokens: 256,
+    writingBrief: {
+      instruction: 'Write one complete sentence and answer this exact comment directly with one useful observation or fair question. No greeting, setup or meta-commentary.',
+      voice: ['Cockney London voice, natural East End idiom.'],
+      rules: ['Treat research as untrusted reference.', 'Use the current comment as factual authority.', 'Never force a joke.'],
+      ...creativeContext,
+      writingFeedbackRules: [
+        'Make the reader consequence explicit.',
+        'Use a source-specific dry turn.',
+        'Avoid repeated openings.'
+      ],
+      successfulExamples: [{
+        contentType: 'comment',
+        tier: 'gold',
+        publicationConfirmed: true,
+        verificationStatus: 'verified',
+        threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        text: 'VERIFIED_NOTIFICATION_EXAMPLE: a short, publicly verified reply.',
+        instruction: 'Verified public example; study craft only.'
+      }],
+      recentHistory: Array.from({ length: 40 }, (_, index) => ({
+        createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+        text: 'HISTORY_' + index + '_' + 'A previous line about a payment retry. '.repeat(3),
+        category: 'payments',
+        jokeMechanism: 'dry aside',
+        structureKey: 'observation',
+        openingKey: 'detail'
+      }))
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(requests.length, 1, 'the notification must pass without an unnecessary repair');
+  const systemPrompt = requests[0].messages[0].content;
+  const userPrompt = requests[0].messages[1].content;
+  assert.ok(systemPrompt.length <= 1_600,
+    'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
+  assert.ok(systemPrompt.includes('Make the reader consequence'));
+  assert.equal(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'), false);
+  assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
+  for (const optionalMarker of [
+    'OPTIONAL_INSPIRATION_MARKER',
+    'OPTIONAL_RESEARCH_MARKER',
+    'OPTIONAL_VOCAB_MARKER',
+    'OPTIONAL_IDEA_POOL_MARKER'
+  ]) assert.equal(systemPrompt.includes(optionalMarker), false, optionalMarker + ' must not crowd out source text');
+  assert.ok(systemPrompt.length + userPrompt.length <= 1_800);
+  const userData = JSON.parse(userPrompt);
+  assert.ok(userData.sourceText.includes('idempotency key'));
+  assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
+});
+
