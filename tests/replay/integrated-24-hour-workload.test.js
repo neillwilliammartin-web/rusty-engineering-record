@@ -58,7 +58,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
     `No messing, "${first}" is on strike; check "${second}" before tea, mate.`,
     `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `Oddly enough, "${first}" jumped the queue; check "${second}" before tea.`,
+    `My take: "${first}" needs a timestamp; otherwise "${second}" is on strike until tea, mate.`,
     `Well, "${first}" filed a formal complaint; give "${second}" a named owner, mate.`,
     `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
     `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
@@ -658,7 +658,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
   assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
-  assert.equal(aiCalls.length, 20, 'five post and fifteen notification AI calls must be accounted');
+  const writerAiCalls = aiCalls.filter(call => !String(call.model).includes('glm-4.7-flash'));
+  const criticAiCalls = aiCalls.filter(call => String(call.model).includes('glm-4.7-flash'));
+  assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
+  assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
