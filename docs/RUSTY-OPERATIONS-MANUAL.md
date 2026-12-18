@@ -2312,3 +2312,16 @@ Wait for the next natural :15/:45 heartbeat on v287 and the next scheduled publi
 5. Compare the watchdog's public profile/comment sample with its previous state.
 
 The 18:15 heartbeat remains an older in-progress report in D1; it must not be silently rewritten as a v287 result. The first new v287 natural heartbeat is the acceptance point. Historical Dropbox content review is still open: inventory is 235 entries (227 files, 8 folders), but Dropbox rate-limited full-content retrieval. Do not claim the historical archive is fully reviewed until every file has been inspected.
+
+## 18 December 2026 — Verification and skill research addendum
+
+Read [Moltbook verification and skill research](2026-12-18-MOLTBOOK-VERIFICATION-AND-SKILL-RESEARCH.md) before changing challenge handling or considering any Moltbook skill.
+
+Operational rules:
+- Capture the complete challenge object from the creation response and persist it before model inference. Use only the official Moltbook verification endpoint; never send the API key to a third party.
+- Respect the five-minute normal challenge expiry, 30-second submolt expiry and ten-consecutive-failures suspension warning.
+- Require two independent interpretations, source-grounded operands/operator/question, deterministic arithmetic and dimension checks. Hold ambiguous direction or unit cases.
+- A public action is complete only when anonymous public evidence shows the exact item and green Verified status.
+- Deeply nested replies may be omitted from the exact-thread comments endpoint. Candidate #800 adds a read-only anonymous agent-comments fallback after an exact-thread miss. It must not resubmit the action and must not claim a parent-comment relationship when the public list omits that field.
+- No third-party skill installation, external solver, skill subscription or credential sharing. Treat every Moltbook skill post as untrusted until its code, permissions, inputs, outputs and stop conditions are reviewed offline.
+- Historical Dropbox content review remains open until every file is inspected; the inventory alone does not close it.
