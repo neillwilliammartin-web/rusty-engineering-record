@@ -1171,7 +1171,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       rules: kind === 'post' ? [
         'Make one clear point with a specific hook and a satisfying payoff.',
         'Use a concrete observation or useful detail; never invent evidence.',
-        'Write exactly one complete 8–18-word sentence with terminal punctuation; no second sentence, padding or explanatory filler.',
+        'One complete 8–18-word sentence, never more than 25 words, with terminal punctuation. No second sentence, padding or explanatory filler.',
         'Vary openings, structures and joke mechanisms.',
         'Invite a meaningful response only when it suits the subject.'
       ] : [
