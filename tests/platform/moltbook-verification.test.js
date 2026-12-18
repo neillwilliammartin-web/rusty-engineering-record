@@ -3549,6 +3549,67 @@ test('accepts a standalone plus between two claw-force operands', async () => {
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('persists the one-time challenge response before solving and clears its code after verification', async () => {
+  const events = [];
+  const captures = [];
+  const challengeText = 'A lobster has twenty apples and adds five apples. What is the total?';
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-challenge-capture',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    saveChallenge: async record => {
+      captures.push(record);
+      events.push(record.status === 'captured' ? 'capture' : 'complete');
+      return true;
+    },
+    solveChallenge: async () => {
+      events.push('solve');
+      return {
+        operandA: 20, operandB: 5, operator: '+', confidence: 0.99,
+        aE: 'twenty apples', bE: 'five apples', opE: 'adds', qE: 'What is the total?'
+      };
+    },
+    fetchImpl: async (_url, init) => {
+      events.push('submit');
+      assert.equal(JSON.parse(init.body).answer, '25.00');
+      return response({ success: true, content_type: 'comment', content_id: 'challenge-capture-comment' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_capture_before_solve',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'capture-before-solve', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified');
+  assert.deepEqual(events, ['capture', 'solve', 'submit', 'complete']);
+  assert.equal(captures[0].verificationCode, 'moltbook_verify_capture_before_solve');
+  assert.equal(captures[0].challengeText, challengeText);
+  assert.equal(captures[0].status, 'captured');
+  assert.equal(captures[1].verificationCode, null);
+  assert.equal(captures[1].challengeText, null);
+  assert.equal(captures[1].status, 'verified');
+});
+
+test('does not solve or submit when the one-time challenge response cannot be persisted', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-challenge-capture-failure',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    saveChallenge: async () => false,
+    solveChallenge: async () => { solverCalls += 1; return { operandA: 20, operandB: 5, operator: '+' }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('must not submit without challenge capture'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_capture_failure',
+    challenge_text: 'A lobster has twenty apples and adds five apples. What is the total?',
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'capture-failure', kind: 'thread-participation' });
+  assert.equal(result.status, 'unresolved');
+  assert.equal(result.reason, 'challenge-capture-not-persisted');
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
   const solver = createWorkersAiChallengeSolver({
     async run() {
