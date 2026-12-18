@@ -3815,3 +3815,85 @@ test('factor-of multipliers are recognised for force while unsupported word frag
     assert.equal(rejectedSubmissions.length, 0, id + ' must not reach Moltbook');
   }
 });
+
+test('force multiplied by velocity is accepted only as a source-grounded power calculation and preserves decimal operands', async () => {
+  const challengeText = 'A lobster claw exerts twenty three newtons and swims at two point five meters per second. What is the power?';
+  const interpretation = {
+    operandA: 23, operandB: 2.5, operator: '*', confidence: 1,
+    aE: 'twenty three newtons', bE: 'two point five meters per second',
+    opE: 'power', qE: 'What is the power?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-power',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_force_velocity_power',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'force-velocity-power', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '57.50');
+
+  const wrongDecimalSubmissions = [];
+  const wrongDecimal = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-wrong-decimal',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({ ...interpretation, operandB: 5 }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      wrongDecimalSubmissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const wrongDecimalResult = await wrongDecimal({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_wrong_decimal',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'wrong-decimal', kind: 'thread-participation' });
+  assert.notEqual(wrongDecimalResult.status, 'verified');
+  assert.equal(wrongDecimalSubmissions.length, 0, '2.5 must never be silently parsed as 5');
+
+  const forceResultSubmissions = [];
+  const forceResult = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-not-force-total',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({
+      ...interpretation,
+      opE: 'product',
+      qE: 'What is the total force?'
+    }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      forceResultSubmissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const forceResultOutcome = await forceResult({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_not_force_total',
+      challenge_text: challengeText + ' What is the total force?',
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'not-force-total', kind: 'thread-participation' });
+  assert.notEqual(forceResultOutcome.status, 'verified');
+  assert.equal(forceResultSubmissions.length, 0, 'force and velocity cannot be treated as a force resultant');
+});
