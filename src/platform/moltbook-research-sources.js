@@ -225,11 +225,12 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? Math.floor(searchTimeMs / (15 * 60_000)) : 0;
       const discoveryCycle = Number.isFinite(searchTimeMs)
         ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
+      const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
       const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
-        ((searchWindow % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+        ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
       ];
       const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
-        ((searchWindow % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+        ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
       const useCommunitySource = discoveryCycle % 2 === 1;
       const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
@@ -261,7 +262,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
 
       // Alternate the supplementary search with one verified non-general
       // community feed. This preserves forum diversity without starving reads.
-      const communityStart = ((discoveryCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+      const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
         DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
       const selectedCommunities = useCommunitySource
         ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
