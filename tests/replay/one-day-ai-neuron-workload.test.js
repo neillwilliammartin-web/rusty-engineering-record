@@ -112,10 +112,18 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const options = [
-    'I reckon "' + first + '" needs evidence, but "' + second + '" still deserves an independent check.',
-    'I reckon "' + first + '" is not enough on its own, but "' + second + '" needs evidence before we trust it.',
-    'I reckon "' + first + '" and "' + second + '" need checking, but confidence is no substitute for evidence.',
-    'I reckon "' + first + '" deserves a fair hearing, but "' + second + '" still needs proof before we call it settled.'
+    `Blimey, check "${first}" against the receipt before anyone signs it off, mate.`,
+    `I'd verify "${first}" first; "${second}" can wait until the numbers agree, guv.`,
+    `Who owns "${first}" when "${second}" goes walkabout, boss?`,
+    `That "${first}" needs a timestamp; otherwise "${second}" becomes another mystery, chief.`,
+    `If "${first}" changes, record "${second}" before the next shift inherits it, sunshine.`,
+    `No point trusting "${first}" until "${second}" survives an independent check, mate.`,
+    `Cor, "${first}" deserves a proper test, not another confident nod about "${second}".`,
+    `Keep "${first}" visible and give "${second}" an owner before handover, guv.`,
+    `I'd ask who checked "${first}" and where "${second}" is recorded, boss.`,
+    `A quick readback of "${first}" beats guessing what happened to "${second}", chief.`,
+    `Put "${first}" on the checklist; "${second}" needs proof, not promises, mate.`,
+    `Oi, show the receipt for "${first}" before blaming "${second}", sunshine.`
   ];
   const numericVariation = Number(variation);
   const index = Number.isFinite(numericVariation)
