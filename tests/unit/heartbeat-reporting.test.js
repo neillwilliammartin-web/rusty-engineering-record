@@ -745,7 +745,7 @@ test('an attempted public comment with unavailable readback reports FAIL and ret
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentActionsUnconfirmed, 1);
   assert.equal(report.counts.commentActionsNotVisible, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
@@ -991,7 +991,7 @@ test('green public Verified badge is required and counted as the successful outc
     ]
   });
   assert.equal(report.outcome, 'PASS');
-  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVisible, 1);
   assert.equal(report.counts.commentsConfirmed, 1);
@@ -1016,17 +1016,29 @@ test('notification replies using verificationStatus alone count correctly in hea
         details: {
           wakeSlot: '2026-12-18T17:15:00.000Z',
           actionKind: 'notification-reply', attempted: true, confirmed: true,
-          resolution: 'visible', verificationRequired: true, verificationStatus: 'verified'
+          resolution: 'visible', verificationRequired: true,
+          verificationStatus: 'verified', publicVerificationStatus: 'verified'
         }
       }),
       createHeartbeatEvent({
         id: 'notification-reply-held', heartbeatId: 'hb-notification-verification-field',
         at: '2026-12-18T17:17:00.000Z', type: 'public-action-confirmed',
-        description: 'A notification reply is visible but its challenge remains unresolved.',
+        description: 'A notification reply is visible but its public badge remains unresolved.',
         details: {
           wakeSlot: '2026-12-18T17:15:00.000Z',
           actionKind: 'notification-reply', attempted: true, confirmed: true,
-          resolution: 'visible', verificationRequired: true, verificationStatus: 'quarantined'
+          resolution: 'visible', verificationRequired: true,
+          verificationStatus: 'verified', publicVerificationStatus: 'quarantined'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'notification-reply-missing-public-proof', heartbeatId: 'hb-notification-verification-field',
+        at: '2026-12-18T17:17:30.000Z', type: 'public-action-confirmed',
+        description: 'Submission passed, but no public badge readback was saved.',
+        details: {
+          wakeSlot: '2026-12-18T17:15:00.000Z',
+          actionKind: 'notification-reply', attempted: true, confirmed: true,
+          resolution: 'visible', verificationRequired: true, verificationStatus: 'verified'
         }
       })
     ]
@@ -1037,9 +1049,9 @@ test('notification replies using verificationStatus alone count correctly in hea
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.notificationRepliesConfirmed, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
 });
 
 test('a visible post is not reported as verified until the green public badge is confirmed', () => {
