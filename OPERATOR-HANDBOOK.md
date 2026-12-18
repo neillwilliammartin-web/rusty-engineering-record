@@ -1,3 +1,16 @@
+## 18 December 2026 — v275 consolidated verification, notification and discussion-fairness release (13:35 UTC)
+
+- **Production Worker:** `rusty-moltbook-live` v275, version `85402730-a86f-47e9-9253-9ddcdbcecd66`, deployment `14c051f4-606d-4222-9230-90e409a7bfbd`, 100% traffic. Deployed 13:35:40 UTC. Cron `15,45 * * * *` unchanged.
+- **Source:** PR [#734](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734), merged release commit `0a9865f75c668b378f7a1c9780d28462f26098f1`. Full offline suite 1,484/1,484; exact-source CI and controlled release [50306193480](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193480) / [50306193477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193477) passed. The release workflow verified the exact prebuilt artifact hash, production bindings, 100% traffic, unchanged Cron, no production D1 modification and the account-wide Free reserve.
+- **Verification:** two independent source-grounded parses that agree on the same operands and source-unit signature now stop redundant solver retries on a mixed-unit conflict. The malformed challenge is quarantined, no answer is submitted, and it is excluded from the solvable-challenge SLO. Dimensional validation remains strict.
+- **Notifications:** five-request protected lane, with one inbox page plus up to four post-comment pages per wake. The supplementary `/home` read is deferred while the primary inbox page contains work. Saved page/post/comment cursors are retained; reply limits are unchanged.
+- **Discussion fairness:** two fresh discussion thread reads have a dedicated reserve independent of RSS and optional research. Joined-conversation reads retain their two-request optional lane. This keeps due conversations viable while protecting fresh discussion opportunities.
+- **Free resource plan:** 49 allocated requests plus one headroom; no plan upgrade, paid service, quota increase, D1 migration/write or KV mutation.
+- **Validation boundary:** `.github/workflows/deploy-isolated-runtime.yml` is deliberately disabled and source CI verifies that it remains disabled. Engineering validation is offline-only plus production/isolated configuration dry-runs; do not describe this release as having a live isolated Worker restart/persistence proof.
+- **Live acceptance:** the 13:15 second discussion thread was already first-comment-complete and publicly read back, with Moltbook verification still pending; its joined-conversation follow-up was due 13:47:20 UTC. The last inbox snapshot showed 50 unread. Check the first natural post-deployment heartbeat and public evidence; do not replay or resend held actions. The 99% live-success target remains unproven.
+
+---
+
 ## 16 December 2026 — v234 consolidated reliability release deployed (12:29 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v234**, version ID `4923f358-eea0-451f-8d6c-fe8d51375e2c`, deployment ID `f70c0de7-6eb7-4a7a-9688-fdc6d78e17a7`, **100% traffic**. Exact release merge commit `185be6e922b6522dfee687349edbd97173fc2ce7`; deployed `index.js` SHA-256 `6ee533a7e4ab4f989b94953d4fd9982ea183a9354f84e063c417d28a029b4268`.
