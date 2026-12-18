@@ -164,7 +164,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
     preflight: async ({ env, controller, maxStepsPerCron }) => {
       assert.equal(env.off, true);
       assert.equal(controller.cron, '15,45 * * * *');
-      assert.equal(maxStepsPerCron, 4);
+      assert.equal(maxStepsPerCron, 2);
       return {
         skip: true,
         result: {
@@ -190,7 +190,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
   assert.equal(result.operationMode, 'off');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
-  assert.equal(result.stepBatch.maxStepsPerCron, 4);
+  assert.equal(result.stepBatch.maxStepsPerCron, 2);
   assert.deepEqual(result.steps, []);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].preflight, true);
