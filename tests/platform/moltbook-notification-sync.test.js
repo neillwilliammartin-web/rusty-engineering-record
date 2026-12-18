@@ -2864,8 +2864,9 @@ test('failed inbox-page cursor persistence retains the post-scan cursor for safe
 });
 
 
-test('exhausted notification request lane defers comment GET before sending it and retains retry state', async () => {
+test('exhausted notification request lane defers comment GET without failure marker or warning', async () => {
   const repository = makeRepository();
+  let used = 0;
   let commentReads = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository,
@@ -2873,8 +2874,9 @@ test('exhausted notification request lane defers comment GET before sending it a
     clock: { now: () => '2026-12-16T23:30:00.000Z' },
     maxPosts: 1,
     readClient: {
-      getBudgetSnapshot() { return { name: 'notifications', limit: 11, used: 11, remaining: 0 }; },
+      getBudgetSnapshot() { return { name: 'notifications', limit: 1, used, remaining: 1 - used }; },
       async getNotifications() {
+        used += 1;
         return { notifications: [{ id: 'notification-budget-one', post_id: 'post-budget-one' }], has_more: false };
       },
       async getHomeActivity() { return { posts: [] }; },
@@ -2889,13 +2891,14 @@ test('exhausted notification request lane defers comment GET before sending it a
   const result = await sync.sync();
   assert.equal(commentReads, 0);
   assert.equal(result.postsChecked, 0);
-  assert.equal(result.postScanBlocked, true);
-  assert.match(result.warnings.join(' '), /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-budget-one'), {
-    cursor: null,
-    processedCommentIds: [],
-    retry: true
-  });
+  assert.equal(result.postScanBlocked, false);
+  assert.equal(result.postScanDeferredForBudget, true);
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationInboxReadDeferredForBudget, false);
+  assert.equal(result.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
+  assert.equal(await repository.getNotificationCommentPageState('post-budget-one'), null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(result.postsRemainingInPage, true);
 });
 
 
