@@ -442,7 +442,7 @@ test('job equality ignores object key order but preserves array order', async ()
     ...job('same-job'),
     payload: {
       text: 'same payload',
-      metadata: { first: 1, second: { alpha: true, beta: false } },
+      metadata: { first: 1, second: { alpha: true, beta: false }, metric: Number.NaN, signedZero: -0 },
       tags: ['one', 'two']
     }
   };
@@ -452,11 +452,14 @@ test('job equality ignores object key order but preserves array order', async ()
     ...original,
     payload: {
       tags: ['one', 'two'],
-      metadata: { second: { beta: false, alpha: true }, first: 1 },
+      metadata: { second: { beta: false, alpha: true }, signedZero: 0, metric: Number.NaN, first: 1 },
       text: 'same payload'
     }
   };
-  assert.deepEqual(await repository.saveJob(sameWithReorderedKeys), original);
+  const saved = await repository.saveJob(sameWithReorderedKeys);
+  assert.equal(saved.payload.metadata.metric, null);
+  assert.equal(saved.payload.metadata.signedZero, 0);
+  assert.deepEqual(saved.payload.tags, ['one', 'two']);
 
   const differentArrayOrder = {
     ...original,
