@@ -1433,7 +1433,7 @@ function hasUnresolvedTwoActorForceProductConflict(challengeText) {
   // of multiplication for this disputed story frame. Hold it rather than guess.
   const twoActorStrikeBack = /(?:another|second)(?:lobster|claw)strikesback/u.test(source);
   const forceOperands = [...source.matchAll(/newtons?/gu)].length >= 2;
-  const explicitNarrativeMultiplier = /(?:multipliedby|multiplyby|factorof|times)(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)/u.test(source);
+  const explicitNarrativeMultiplier = /(?:multipliedby|multipliesby|multiplyingby|multiplyby|factorof|times)(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)/u.test(source);
   return twoActorStrikeBack && forceOperands && !explicitNarrativeMultiplier;
 }
 
