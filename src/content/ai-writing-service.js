@@ -1683,9 +1683,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
-        inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 520 : 640, {
-        instructionLimit: purpose === 'notification-reply' ? 180 : inputLimit <= 1_500 ? 72 : 300,
-        feedbackLimit: purpose === 'notification-reply' ? 75 : inputLimit <= 1_500 ? 56 : 110,
+        inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 360 : 640, {
+        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 120 : 180) : inputLimit <= 1_500 ? 72 : 300,
+        feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 60 : 75) : inputLimit <= 1_500 ? 56 : 110,
         feedbackItems: purpose === 'notification-reply' ? 2 : inputLimit <= 1_500 ? 2 : 3,
         preserveFeedback: true, preserveHistory: true,
         compactHistory: true,
@@ -1750,11 +1750,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (compactNotificationPrompt) {
       if (repairAttempt > 0 && purpose === 'notification-reply') {
         notificationSystemPrompt = 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
-          '; keep the original point and do not return [SKIP]. Reply in Rusty’s dry Cockney London voice. ' +
-          'Use one exact thread detail and a new consequence, counterpoint or pointed question. ' +
+          '; keep the point and do not reconsider [SKIP]. Preserve the original point. Reply in Rusty’s dry Cockney voice. ' +
+          'Use one exact thread detail; use the distinctive noun and verb, plus a useful consequence or pointed question; include a first-person stance. ' +
           'Light: use a source-specific comic turn; serious: fair contrast, no gag. Challenge claims, not people. ' +
           'Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
-          'One complete 8–18-word sentence, max 25, with terminal punctuation. Target 8/10, each category at least one. ' +
+          'One complete 8–18-word sentence, max 25, terminal punctuation. Target 8/10; each category at least one. ' +
           'No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.';
       } else if (purpose === 'notification-reply') {
         notificationSystemPrompt = 'Write a direct reply to this exact notification in Rusty’s dry Cockney London voice, ' +
