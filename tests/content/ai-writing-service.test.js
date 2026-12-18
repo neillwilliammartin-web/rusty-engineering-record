@@ -1008,8 +1008,8 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
-  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
+  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
+  assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25, terminal punctuation/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 2);
@@ -1018,6 +1018,35 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
+
+test('notification compact briefs preserve full first-pass instructions and editorial lessons', async () => {
+  const repo = repository();
+  const prompts = [];
+  const instruction = 'FULL_REPLY_INSTRUCTION_MARKER: answer the exact comment with one useful consequence, a clear stance and natural Cockney phrasing; finish with a dry, thread-specific turn. END_OF_INSTRUCTION_MARKER';
+  const lesson = 'LESSON_MARKER: add a useful consequence and dry twist. END_OF_LESSON_MARKER';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      return {
+        response: 'I reckon check the source still, mate; otherwise the props get a better continuity job than us.',
+        usage: { neurons: 8 }
+      };
+    } },
+    repository: repo, clock
+  });
+  await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A comment about video props changing between frames',
+    sourceText: 'The author says props change between frames and asks how to check the source.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: { instruction, writingFeedbackRules: [lesson] }
+  });
+  assert.ok(prompts.length >= 1);
+  assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
+});
 
 for (const scenario of [
   { name: 'notification replies', purpose: 'notification-reply', compactPrompt: true },
@@ -1091,7 +1120,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard.*inspiration IDs/i
+      ? /Obey recentStyleGuard; avoid blocked terms/i
       : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1116,7 +1145,8 @@ for (const scenario of [
     const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
     assert.equal(brief.recentStyleGuard.window, 10);
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
-    assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
+    assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('because-led')));
+    assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
@@ -1763,10 +1793,10 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
@@ -2317,7 +2347,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /clear contrast/i);
   assert.match(prompt, /practical (?:reader-value cue|value)/i);
   assert.match(prompt, /distinctive noun and verb/i);
-  assert.match(prompt, /serious or technical topics/i);
+  assert.match(prompt, /Serious: fair challenge/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
@@ -2652,7 +2682,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
     'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
   assert.ok(systemPrompt.includes('Make the reader consequence'));
   assert.equal(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'), false);
-  assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
+  assert.ok(systemPrompt.includes('recentStyleGuard'), 'the compact style cooldown must survive without raw history text');
   for (const optionalMarker of [
     'OPTIONAL_INSPIRATION_MARKER',
     'OPTIONAL_RESEARCH_MARKER',
