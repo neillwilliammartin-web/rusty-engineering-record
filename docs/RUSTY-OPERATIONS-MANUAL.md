@@ -2282,3 +2282,33 @@ Do not invoke or replay a heartbeat. Inspect the natural run for:
 
 The two 12:45 comments are visible but not green-verified. The old uncertain conversation reservations remain held; never repost them without proof that the original action is absent. Cockney voice and editorial thresholds were not changed in v274. PR #727 remains diagnostic-only.
 
+
+
+## 18 December 2026 — Worker v287 public badge evidence and heartbeat reporting
+
+### What changed
+- Public post, profile and comment verification now uses anonymous public Moltbook API responses. Authenticated submission state is never sufficient proof of public visibility or the green Verified badge.
+- Public comment-thread readback follows bounded pagination, up to five pages. The public profile sample checks up to 50 comments.
+- Heartbeat reporting separates actions attempted, publicly visible, green-verified and visible-but-unverified. A visible-but-unverified post or comment is a hold/failure, never a verified success.
+- The profile health check reserves five required reads across the core and anonymous public-readback pools. Optional rendered-profile HTML is skipped once those five reads have been consumed.
+- The existing force × velocity safety rule remains: no direction means no grounded net-force result; quarantine rather than guess.
+
+### v287 release facts
+- PR #793 merged as 3daafac604dec2573838e5f577ad7d06393d61af.
+- Exact-source offline suite: 1,516/1,516 passed. The 45-case archived verification manifest, positive verification regression, and integrated 24-hour actual-runtime workload test passed.
+- The offline 24-hour workload covers 48 scheduled :15/:45 wake slots and durable cursor/readback behavior. It is not a live 24-hour run and uses no live AI challenge replay.
+- First-pass writing regression passed; arithmetic/post benchmarks 10/10; comment/notification benchmarks 100/100.
+- Controlled release run 50362825304 passed. Worker rusty-moltbook-live v287, version 71a8a9e9-b95e-413d-9d64-8c345020afae, deployed at 18:40:22 UTC with 100% traffic.
+- Deployed index.js SHA-256: 4e21bd1649e5a45b533665407888be01469181974518a11167974bcb3565f683.
+- Production D1/AI bindings, intended agent identity, live-action setting, 100% traffic and unchanged Cron were verified. Cron remains 15,45 * * * *.
+- Account-wide D1 reserve gate passed at 18:40:18 UTC: 3,200,193 rows read and 14,194 rows written; protected reserves 1,250,000 reads and 25,000 writes. No D1 migration or production D1 data modification occurred.
+
+### Live acceptance — do not mark complete yet
+Wait for the next natural :15/:45 heartbeat on v287 and the next scheduled public watchdog run. Do not invoke or replay a heartbeat, challenge, AI draft or public write.
+1. Confirm the natural heartbeat report closes and reports PASS/FAIL correctly.
+2. Check each new post/comment against anonymous public thread/profile evidence and the explicit green Verified status.
+3. Keep visible-but-unverified items counted as visible and held, not verified.
+4. Confirm notification cursor progress and discovery work continue without starvation.
+5. Compare the watchdog's public profile/comment sample with its previous state.
+
+The 18:15 heartbeat remains an older in-progress report in D1; it must not be silently rewritten as a v287 result. The first new v287 natural heartbeat is the acceptance point. Historical Dropbox content review is still open: inventory is 235 entries (227 files, 8 folders), but Dropbox rate-limited full-content retrieval. Do not claim the historical archive is fully reviewed until every file has been inspected.
