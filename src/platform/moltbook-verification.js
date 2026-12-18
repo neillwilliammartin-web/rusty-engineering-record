@@ -1401,6 +1401,20 @@ function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   return Boolean(number && !number.ambiguous && number.size === tokens.length);
 }
 
+function isUnanswerableForceVelocityProduct(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const units = unitSignature(challengeText);
+  const hasForce = physicalDimension(challengeText) === 'force';
+  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units);
+  const asksForProduct = source.includes('productof') ||
+    /(?:multiply|multiplied|multiplication)/u.test(source);
+  const hasDirection = /(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(source);
+  // Force × velocity is a directional (dot) product. Without an explicit
+  // direction, its magnitude cannot be inferred safely; quarantine before
+  // spending model calls rather than trying repeated repairs.
+  return hasForce && hasVelocity && asksForProduct && !hasDirection;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
@@ -2837,6 +2851,14 @@ export function createMoltbookVerificationHandler({
         : Number.NaN;
     if (!Number.isFinite(expiry)) {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expiry-unknown' });
+    }
+    if (isUnanswerableForceVelocityProduct(challenge.challengeText)) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: 'force-direction-ambiguous'
+      });
     }
     const sourceUnitConflict = classifySourceUnitConflict(challenge.challengeText);
     if (sourceUnitConflict) {

@@ -3536,3 +3536,29 @@ test('deterministic source parser verifies the exact live force-multiplied-by-fo
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.responseDiagnostics?.solverMethod === 'deterministic-source-parser'));
 });
+
+test('quarantines an undirected force-times-velocity product before spending AI or submitting a challenge', async () => {
+  const challengeText = 'A] lOoOoBbSsT-eR^ uSeS/ a] cLaW^ fOrCe- oF tHiRtY~ nOoOtOnS, uMm/ aNd- sWiMmS[ aT tW]o~ mEeTeRs- pEr^ sEeCoNd, uHh {wHaT} iS| tHe^ pRoDuCt- oF tHeSe?';
+  const saved = [];
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-direction',
+    clock: () => Date.parse('2026-12-18T12:16:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return null; },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_force_velocity',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T12:20:00.000Z'
+  } } }, { actionId: 'live-force-velocity-direction', kind: 'post' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
