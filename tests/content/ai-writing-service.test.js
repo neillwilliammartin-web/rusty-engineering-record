@@ -2134,7 +2134,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London (?:voice|phrasing)/u);
       }
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
@@ -2210,7 +2210,7 @@ for (const historical of [
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
@@ -2274,7 +2274,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /Make the useful point explicit/u);
+    assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
     assert.match(repairPrompt, /recognisable Cockney London voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
