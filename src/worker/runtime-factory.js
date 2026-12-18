@@ -385,10 +385,9 @@ export function createRustyWorkerRuntime(env, {
     // thread-read allowance.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
-    // Both joined-conversation checks and fresh discussion context use the
-    // dedicated discussion reserve, never the RSS/optional pool.
-    getDiscussionThread: researchDiscussionSources.getDiscussionThread,
-    getDiscussionComments: researchDiscussionSources.getDiscussionComments,
+    // Only fresh first-comment context uses the dedicated discussion reserve.
+    // Joined-conversation follow-ups stay on the bounded optional research lane.
+    getFreshDiscussionComments: researchDiscussionSources.getDiscussionComments,
     listDiscussions: researchDiscoverySources.listDiscussions,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
