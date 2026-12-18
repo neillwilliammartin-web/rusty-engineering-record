@@ -1699,10 +1699,16 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
 });
 
-test('a notification is not acknowledged when the real-shaped public reply readback is uncertain', async () => {
+test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
+  platform.readPublic = async () => ({
+    available: true, visible: true, verified: false,
+    verificationStatus: 'quarantined',
+    remoteId: 'comment-77',
+    evidence: 'public-comment-visible-but-verification-pending'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const notificationSync = createMoltbookNotificationSynchronizer({
     repository: runtime.repository,
@@ -1730,12 +1736,19 @@ test('a notification is not acknowledged when the real-shaped public reply readb
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
   assert.equal(notification.replyJobId, 'notification-reply:comment-77');
   const events = await runtime.repository.listHeartbeatEvents('logical-notification-17-15');
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), false);
+  assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
+  const actionEvent = events.find((event) => event.type === 'public-action-held');
+  assert.ok(actionEvent);
+  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.confirmed, false);
+  assert.equal(actionEvent.details.publicVerificationStatus, 'quarantined');
 });
 
 test('uncertain community reply is rechecked after restart without a second public submission', async () => {
