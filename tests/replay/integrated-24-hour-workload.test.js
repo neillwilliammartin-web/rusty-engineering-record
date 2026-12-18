@@ -48,7 +48,7 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
-function makeFullDaySourceAlignedComment(input, variation = 0) {
+function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = []) {
   const payload = getFixtureUserPayload(input);
   const evidence = [];
   const visit = (value, key = '') => {
@@ -76,8 +76,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     }
   };
   visit(payload);
-  const rawUserText = getFixtureUserText(input);
-  const source = [...evidence, rawUserText].join(' ');
+  const rawUserText = [\n    ...(input?.messages ?? []).map(message => String(message?.content ?? '')),\n    String(input?.system ?? ''), String(input?.user ?? ''), String(input?.prompt ?? '')\n  ].join(' ');\n  const sourceIndex = Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);\n  const exactThreadSource = sourceTexts[sourceIndex] ?? '';\n  const source = [exactThreadSource, ...evidence, rawUserText].filter(Boolean).join(' ');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
@@ -197,7 +196,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to '))) {
         notificationDraft += 1;
-        const response = makeFullDaySourceAlignedComment(input, notificationDraft);
+        const response = makeFullDaySourceAlignedComment(input, notificationDraft, notificationSourceTexts);
         notificationDraftResponses.push({
           attempt: notificationDraft,
           response,
