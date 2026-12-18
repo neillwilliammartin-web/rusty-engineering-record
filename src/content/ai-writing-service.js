@@ -721,8 +721,8 @@ function fitCompactWritingBrief(value, maxChars, {
     if (JSON.stringify(compact).length > maxChars) {
       compact.voice = [];
       compact.rules = briefStrings(source.rules, 1, 36);
-      compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 60);
-      compact.instruction = briefText(source.instruction, 100);
+      compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 4, 120);
+      compact.instruction = briefText(source.instruction, 80);
     }
   }
   // Optional craft references never displace the task's required source text.
@@ -1540,13 +1540,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // entire reserved input and leave no room for the source card.
       // This projection deliberately preserves one verified example and the
       // comedian-technique cue while shrinking history and optional garnish.
-      const postBriefLimit = Math.min(1_900, Math.max(1_300, Math.floor(inputLimit * 0.30)));
+      const postBriefLimit = inputLimit <= 2_000 ? 420
+        : inputLimit <= 5_000 ? 1_450
+          : Math.min(2_800, Math.floor(inputLimit * 0.24));
       compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
-        instructionLimit: 180,
-        feedbackLimit: 96,
-        feedbackItems: 3,
+        instructionLimit: 160,
+        feedbackLimit: 160,
+        feedbackItems: 4,
         preserveFeedback: true,
-        preserveHistory: true,
+        preserveHistory: inputLimit > 2_000,
         compactHistory: false,
         compactScheduledPostPrompt: true
       });
