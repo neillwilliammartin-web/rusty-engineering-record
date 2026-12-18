@@ -112,8 +112,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('reply to ')) {
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        const notificationOpenings = [
+          'Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well',
+          'Fair play', 'Right', 'Oi', 'Crikey', 'Perhaps', 'Maybe', 'Surely'
+        ];
+        const opening = notificationOpenings[(Number(sourceNumber) - 1) % notificationOpenings.length];
         return {
-          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
+          response: `${opening}, Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
           usage: { neurons: 12 }
         };
       }
