@@ -2088,7 +2088,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       personality: 'editorial-personality-needs-improvement',
       readerValue: 'editorial-reader-value-needs-improvement',
       witAndEdge: 'editorial-wit-and-edge-needs-improvement',
-      premiseAlignment: 'editorial-premise-alignment-below-minimum'
+      premiseAlignment: 'editorial-premise-alignment-below-minimum',
+      questionAlignment: 'editorial-question-alignment-below-minimum'
     };
     const criticRepairReasons = criticReview?.verdict === 'revise'
       ? [...new Set(criticReview.categories.map(category => criticReasonByCategory[category]).filter(Boolean))]
