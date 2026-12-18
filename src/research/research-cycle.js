@@ -1239,20 +1239,28 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      try {
-        await recordOneCarefulVote({
-          now: observedAt,
-          discussions: ranked,
-          settings,
-          sources,
-          repository,
-          summary,
-          ownAgentName,
-          publicActionState
-        });
-      } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
-        summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+      // A vote is optional research too. Keep four requests in reserve so the
+      // due RSS scan still has a fair chance after discussion-thread reads.
+      const voteBudget = typeof sources.getBudgetSnapshot === 'function'
+        ? sources.getBudgetSnapshot() : null;
+      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
+        try {
+          await recordOneCarefulVote({
+            now: observedAt,
+            discussions: ranked,
+            settings,
+            sources,
+            repository,
+            summary,
+            ownAgentName,
+            publicActionState
+          });
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+        }
+      } else {
+        summary.voteDeferredByPriorityResearch = true;
       }
       await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
