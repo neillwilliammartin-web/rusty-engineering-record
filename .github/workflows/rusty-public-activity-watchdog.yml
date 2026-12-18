@@ -5,6 +5,9 @@ on:
     - cron: '0,30 * * * *'
     - cron: '20 * * * *'
     - cron: '50 * * * *'
+  workflow_run:
+    workflows: ["Rusty independent Cron wake watchdog"]
+    types: [completed]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -105,7 +108,9 @@ jobs:
 
 
   collect-public-activity:
-    if: ${{ github.event_name == 'schedule' && (github.event.schedule == '20 * * * *' || github.event.schedule == '50 * * * *') }}
+    if: >-
+      (github.event_name == 'schedule' && (github.event.schedule == '20 * * * *' || github.event.schedule == '50 * * * *')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Rusty independent Cron wake watchdog' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -162,12 +167,27 @@ jobs:
           else
             echo "status=unavailable" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check whether the public readback is due
+        id: freshness
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+          import { isPublicReadbackDue } from './scripts/rusty-public-activity-watchdog.mjs';
+          let previous = {};
+          if (existsSync('previous-state/next-state.json')) {
+            try { previous = JSON.parse(readFileSync('previous-state/next-state.json', 'utf8')); } catch { previous = {}; }
+          }
+          const due = isPublicReadbackDue(previous);
+          console.log('Public readback due:', due, 'previous checkedAt:', previous.checkedAt ?? 'none');
+          appendFileSync(process.env.GITHUB_OUTPUT, `due=${due}\n`);
+          NODE
       - name: Read Rusty's public profile and recent activity
+        if: ${{ steps.freshness.outputs.due == 'true' }}
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
           RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
         run: |
-          echo "Scheduled public activity readback at ${{ github.run_id }} (${{ github.event.schedule }})"
+          echo "Public activity readback at ${{ github.run_id }} (event: ${{ github.event_name }}, schedule: ${{ github.event.schedule || 'workflow_run fallback' }})"
           node scripts/rusty-public-activity-watchdog.mjs
       - name: Save compact observation history
         if: ${{ always() && hashFiles('state/next-state.json') != '' }}
