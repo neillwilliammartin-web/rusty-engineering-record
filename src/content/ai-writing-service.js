@@ -767,9 +767,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 300 :
-        compactNotificationPrompt && repairAttempt > 0 ? 260 :
-          compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 300 :
-            compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
+        compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 420) :
+          compactDiscussionPrompt ? 300 : compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
     ...(compactScheduledPostPrompt && typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
@@ -778,7 +777,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
-      compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 220 : compactMode ? 44 : 80)
+      compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 220 :
+        compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 110) : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
