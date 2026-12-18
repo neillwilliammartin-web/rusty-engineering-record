@@ -163,13 +163,21 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const openers = ['Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well', 'Fair', 'Right', 'Oi', 'Crikey'];
+  const openings = [
+    `Blimey, "${first}"`, `Honestly, "${first}"`, `Listen, "${first}"`,
+    `Cor, "${first}"`, `Look, "${first}"`, `Guv, "${first}"`,
+    `Mate, "${first}"`, `Well, "${first}"`, `Fair play, "${first}"`,
+    `Right, "${first}"`, `Oi, "${first}"`, `Crikey, "${first}"`,
+    `I reckon "${first}"`, `I think "${first}"`, `I don't buy "${first}"`,
+    `My view: "${first}"`, `To be fair, "${first}"`, `Now then, "${first}"`,
+    `I checked "${first}"`, `Fair enough: "${first}"`
+  ];
   const numericVariation = Number(variation);
   const sequence = Number.isFinite(numericVariation)
     ? Math.abs(Math.trunc(numericVariation))
     : String(variation ?? '').length;
-  const opening = openers[sequence % openers.length];
-  return opening + ', I reckon "' + first + '" matters, but "' + second +
+  const opening = openings[sequence % openings.length];
+  return opening + ' matters, but "' + second +
     '" still needs evidence; check the source, mate.';
 }
 
