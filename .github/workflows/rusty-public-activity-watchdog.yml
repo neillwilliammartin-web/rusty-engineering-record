@@ -59,7 +59,7 @@ jobs:
             echo "::warning::Could not read previous scheduled watchdog runs; checkpoint carry-forward will be skipped."
             exit 0
           fi
-          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
+          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "schedule" or .event == "workflow_run") and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
             echo "::warning::Could not parse previous scheduled watchdog run data; checkpoint carry-forward will be skipped."
             exit 0
           fi
@@ -133,7 +133,7 @@ jobs:
             echo "::warning::Could not read previous scheduled watchdog runs; current public read will continue with incomplete history."
             exit 0
           fi
-          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
+          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "schedule" or .event == "workflow_run") and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
             echo "::warning::Could not parse previous scheduled watchdog run data; current public read will continue with incomplete history."
             exit 0
           fi
