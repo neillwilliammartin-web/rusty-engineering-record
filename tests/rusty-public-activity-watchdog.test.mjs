@@ -90,7 +90,7 @@ test('exact thread readbacks are capped and skipped comments remain unknown', as
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
     if (url === PROFILE_ENDPOINT) return response(FIXTURE);
     if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-    const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
     if (match) {
       threadCalls += 1;
       const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
