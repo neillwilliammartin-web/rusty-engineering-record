@@ -2312,3 +2312,33 @@ Wait for the next natural :15/:45 heartbeat on v287 and the next scheduled publi
 5. Compare the watchdog's public profile/comment sample with its previous state.
 
 The 18:15 heartbeat remains an older in-progress report in D1; it must not be silently rewritten as a v287 result. The first new v287 natural heartbeat is the acceptance point. Historical Dropbox content review is still open: inventory is 235 entries (227 files, 8 folders), but Dropbox rate-limited full-content retrieval. Do not claim the historical archive is fully reviewed until every file has been inspected.
+
+
+## 18 December 2026 — v288 verification preflight and public reporting
+
+### What counts as a verified public action
+1. A successful authenticated submission is only an attempt, not proof of publication.
+2. Read the item back anonymously from its exact public Moltbook endpoint or thread.
+3. Record public visibility separately from verification status.
+4. Only an explicit public `Verified` result counts as verified. A visible item with pending, unknown or absent badge evidence remains visible-but-unverified and must not be reported as success.
+5. Keep the public profile sample and exact-thread readback evidence; do not infer the green badge from internal submission records.
+
+### Force and velocity challenge safety
+- A force × velocity product is directional. Require source-grounded direction of force relative to motion before calculating power.
+- If OCR gives force plus a numeric velocity/speed value but no direction, quarantine before calling the solver. Do not spend repeated AI attempts and do not submit a guessed answer.
+- A scalar force multiplier or explicit product of two scalar force magnitudes is a different case; preserve the existing positive tests and never apply the velocity-direction hold to those cases.
+- Do not replay a one-use live challenge to test a fix. Use deterministic offline regressions built from sanitised live wording.
+
+### Heartbeat reporting
+- Keep attempted, visible, green-verified and visible-but-unverified counts separate.
+- A public-visible pending comment/post must increment visible and unverified, not confirmed.
+- Preserve notification cursors and held actions. Never retry an uncertain public write solely because its badge is missing.
+- Accept only natural `:15` and `:45` heartbeats for live behaviour proof. Do not manually trigger or replay heartbeats.
+
+### v288 release record
+- Source commit: `c07cc89636b598a59e7318238c41036fda9b7ed0`.
+- Worker version: `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, 100% traffic.
+- Deployed `index.js` SHA-256: `881973228d6ab4e3c1b2ef4756f9d24ff4bb284b901314213ddaa86a8a74b4e8`.
+- Cron remains `15,45 * * * *`; production D1 and AI bindings are unchanged. No D1 migration was applied.
+- Full offline verification, 45-case regression, first-pass writing, exact-SHA proof, reproducible production build and isolated D1/KV build passed.
+- Next live acceptance point: the 19:15 UTC natural heartbeat. Confirm the force/velocity preflight holds ambiguous wording before AI and that public badge readback remains explicit.
