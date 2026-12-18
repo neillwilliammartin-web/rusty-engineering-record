@@ -955,8 +955,10 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   });
   await runtimeBeforeReset.repository.saveJob(job);
 
+  const scheduledPostBudget = await runtimeBeforeReset.repository.getBudgetSnapshot('aiScheduledPosts', start);
+  assert.ok(scheduledPostBudget.dailyLimit > 0);
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 990, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', scheduledPostBudget.dailyLimit, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
