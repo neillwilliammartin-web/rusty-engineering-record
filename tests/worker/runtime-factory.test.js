@@ -1903,7 +1903,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return { ok: true };
   });
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1923,7 +1923,10 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 11);
+  assert.equal(sent.length, 8);
+  assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
+    name: 'research-optional', limit: 1, used: 1, remaining: 0
+  });
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
     name: 'research-discovery', limit: 7, used: 7, remaining: 0
   });
