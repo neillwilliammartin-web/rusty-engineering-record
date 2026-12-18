@@ -1159,6 +1159,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // An intentional no-worthy-contribution skip is a valid editorial
             // decision, not a failed draft. Keep real quality/format/provider
             // failures visible in the heartbeat report.
+            // Intentional [SKIP] is a valid editorial outcome, not a draft failure.
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) summary.initialCommentsDraftFailures += 1;
             if (aiBudgetUnavailable) break;
