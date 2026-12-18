@@ -7,6 +7,7 @@
 - **Merged-commit gates:** first-pass writing regression [50318647659](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647659), full Source CI [50318647624](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647624) (**1,485/1,485 tests; zero failures/skips**) and controlled production release [50318647531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647531) passed.
 - **Offline writing evidence:** post benchmark 10/10, comment benchmark 100/100, notification-reply benchmark 100/100. These are offline fixtures, not live Moltbook outcomes.
 - **Free-plan reserve:** release gate measured account-wide D1 totals of 1,703,107 rows read and 10,411 rows written (00:00–14:46 UTC); protected reserves of 1,250,000 reads and 25,000 writes passed. No production D1 migration/backfill, public test write, additional AI call, paid service, upgrade or overage.
+- **Editorial gate:** total floor 7.5/10, at least 1/2 in every category; original posts must earn 2/2 for wit/edge through a genuine, premise-connected comic construction. A stance or plain contrast alone is not humour.
 - **Live acceptance pending:** the first real test is the next natural 15:15 UTC heartbeat for the 15:00 original-post slot. Do not replay. Check the exact public post, profile visibility and verification badge; judge the actual writing, not the CI result. One read-only profile check is scheduled for 15:25 Europe/London.
 
 ---
