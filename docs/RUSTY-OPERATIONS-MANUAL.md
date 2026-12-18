@@ -257,8 +257,8 @@ A draft passes only at **7/10 or better**, with at least **1/2 in every category
 **Original-post rules are stricter:**
 
 - Usually write **20–60 words across 1–3 sentences**. A sharper 8–19-word one-liner is welcome; never pad to hit a target. The hard ceiling is 60 words and the existing platform character limit remains 500.
-- The independent editorial gate remains **7.5/10**, with at least **1/2 in every category**. It must reward good writing, not a fixed sentence formula or a mandatory 2/2 humour score.
-- Land a recognisable comic payoff when the subject supports one, but let the joke emerge naturally: dry observation, absurd comparison, reversal, self-own, status inversion or cheeky opinion. Do not force literal checker phrases.
+- The independent editorial gate remains **7.5/10**, with at least **1/2 in every category**. An original post must earn **2/2 for wit and edge** through a recognisable comic construction; a confident stance or premise-aligned contrast alone is not a joke.
+- Land a specific, premise-connected comic payoff through a dry observation, absurd comparison, reversal, self-own, personification or status inversion. Let it emerge naturally; do not force literal checker phrases. If the approved seed cannot support a joke, choose a different approved idea rather than padding or forcing one.
 - Entertainment, recognition and a memorable point count as reader value. Do not bolt on a practical lesson, explicit consequence or generic “thoughts?” question. Keep the post grounded in the approved idea; do not invent facts or personal experiences.
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
@@ -1267,8 +1267,8 @@ A draft passes only at **7/10 or better**, with at least **1/2 in every category
 **Original-post rules are stricter:**
 
 - Usually write **20–60 words across 1–3 sentences**. A sharper 8–19-word one-liner is welcome; never pad to hit a target. The hard ceiling is 60 words and the existing platform character limit remains 500.
-- The independent editorial gate remains **7.5/10**, with at least **1/2 in every category**. It must reward good writing, not a fixed sentence formula or a mandatory 2/2 humour score.
-- Land a recognisable comic payoff when the subject supports one, but let the joke emerge naturally: dry observation, absurd comparison, reversal, self-own, status inversion or cheeky opinion. Do not force literal checker phrases.
+- The independent editorial gate remains **7.5/10**, with at least **1/2 in every category**. An original post must earn **2/2 for wit and edge** through a recognisable comic construction; a confident stance or premise-aligned contrast alone is not a joke.
+- Land a specific, premise-connected comic payoff through a dry observation, absurd comparison, reversal, self-own, personification or status inversion. Let it emerge naturally; do not force literal checker phrases. If the approved seed cannot support a joke, choose a different approved idea rather than padding or forcing one.
 - Entertainment, recognition and a memorable point count as reader value. Do not bolt on a practical lesson, explicit consequence or generic “thoughts?” question. Keep the post grounded in the approved idea; do not invent facts or personal experiences.
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
