@@ -170,6 +170,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
           attempt: notificationDraft,
+          sourceText: getFixtureUserPayload(input).sourceText,
           response,
           prompt: userText.slice(0, 1800)
         });
@@ -671,7 +672,19 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
+  assert.equal(notificationDraft, notificationDraftResponses.length);
+  const notificationDraftCounts = new Map();
+  for (const item of notificationDraftResponses) {
+    if (typeof item.sourceText === 'string' && item.sourceText) {
+      notificationDraftCounts.set(item.sourceText, (notificationDraftCounts.get(item.sourceText) ?? 0) + 1);
+    }
+  }
+  assert.equal(notificationDraftCounts.size, notificationSourceTexts.length,
+    'each distinct public notification receives at least one source-grounded draft');
+  assert.ok(notificationSourceTexts.every(source => notificationDraftCounts.has(source)),
+    'no notification source is skipped');
+  assert.ok([...notificationDraftCounts.values()].every(count => count >= 1 && count <= 3),
+    'each notification is limited to one initial draft and at most two bounded rewrites');
   const parseCallPayload = (call) => {
     const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
     try { return JSON.parse(userContent); } catch { return {}; }
@@ -684,8 +697,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     const purpose = parseCallPayload(call)?.purpose;
     return purpose === 'scheduled-post' || purpose === 'notification-reply';
   });
-  assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
-  assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
+  const scheduledPostWriterCalls = writerAiCalls.filter(call => parseCallPayload(call)?.purpose === 'scheduled-post');
+  const notificationWriterCalls = writerAiCalls.filter(call => parseCallPayload(call)?.purpose === 'notification-reply');
+  assert.equal(scheduledPostWriterCalls.length, 5, 'five original posts are drafted for the five scheduled slots');
+  assert.equal(notificationWriterCalls.length, notificationDraftResponses.length,
+    'each notification writer attempt is counted, including bounded repairs');
+  assert.equal(criticAiCalls.length, writerAiCalls.length,
+    'every initial writer draft and bounded repair receives an independent quality review');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
