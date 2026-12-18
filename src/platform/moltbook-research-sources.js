@@ -152,6 +152,7 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
     return { available: false, reason: 'thread-readback-shape-unavailable' };
   }
   const topLevel = [...firstPageComments];
+  const firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
   // Only the newest page is needed for candidate selection. Older cursor pages
   // are deliberately deferred so this path remains exactly one subrequest.
   const flattened = [];
