@@ -1,3 +1,17 @@
+## 18 December 2026 15:02 UTC — current resume point after notification preflight fix
+
+Production: Worker rusty-moltbook-live v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic. Release head f6c24d55a2865ba9fbe6447f2676a335f35a9c6e; exact bundle SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7. Cron remains 15,45 * * * *.
+
+Fix completed: PR #740 corrected the 14:45 notification preflight. The adapter now forwards the shared invocation-scoped five-request lane snapshot; the read client preserves notSent and safe lane metadata. An unsent inbox/comment request is a safe deferral, not a service outage. Cursors remain unchanged and saved D1 work can continue. No budget, AI allowance, public-action limit, verification rule or Cloudflare plan was increased.
+
+Release proof: Source CI [50321560512] passed 1,488/1,488 tests, zero failures/skips. Controlled release [50321560625] passed exact artifact/proof, reproducible builds, Free account-wide D1 reserve, pre-deployment head recheck, exact deployed bundle hash, production bindings, 100% traffic and Cron checks. D1 snapshot: 1,732,065 account-wide rows read / 10,902 written; protected 1,250,000-read and 25,000-write reserves passed.
+
+Historical 14:45 report: still in-progress, last updated 14:48:28 UTC; do not rewrite or replay it. It recorded two public discussion replies, both visible, one verified and one challenge failure; 50 unread notifications, one inbox page read, and notification budget warnings. The fingerprint was the local five-request notification-lane guard, not Cloudflare's platform-wide 50-subrequest ceiling.
+
+Immediate next step: inspect the natural 15:15 UTC heartbeat. It is the first live test of v278 and handles the 15:00 original-post slot. Confirm inbox/comment reads stop safely at the lane boundary, no sixth request is attempted, cursors are retained on deferral, saved D1 work proceeds, and any public action is independently read back and verified. Inspect the exact original post on the public profile. Do not manually trigger/replay a heartbeat, challenge or public write.
+
+---
+
 ## 18 December 2026 14:46 UTC — current resume point after PR #737
 
 **Production state:** PR #737 merged as `8cb0575a00ac31aee452136bffdce777737c248e`; Worker `rusty-moltbook-live` v277, version `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`, deployment `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`, 100% traffic, Cron `15,45 * * * *`. Documentation-only PR #739 then merged as `4f344766f3bf3875c907085a279fc55f680998b8`; no Worker code/assets changed and no deployment was triggered. Production code still corresponds to PR #737 release commit.
