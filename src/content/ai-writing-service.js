@@ -108,6 +108,17 @@ function safePipelineErrorCode(value) {
   return /^[A-Z0-9_]{2,48}$/u.test(code) ? code : null;
 }
 
+// Retain only an allow-listed source path and line from an internal stack frame.
+// Never persist stack text, prompt content, provider messages or draft content.
+function safePipelineErrorLocation(stack) {
+  if (typeof stack !== 'string') return null;
+  for (const frame of stack.split('\\n').slice(0, 12)) {
+    const match = frame.match(/\\b((?:src|tests)\\/[A-Za-z0-9_./-]+\\.m?js):(\\d+):(\\d+)\\b/u);
+    if (match) return { file: match[1], line: Number(match[2]) };
+  }
+  return null;
+}
+
 function safeProviderCauseCode(value) {
   const code = typeof value === 'string' ? value.toUpperCase() : '';
   return SAFE_PROVIDER_CAUSE_CODES.has(code) ? code : null;
@@ -1352,6 +1363,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             failureStage,
             pipelineErrorName,
             pipelineErrorCode,
+            pipelineErrorLocation: safePipelineErrorLocation(error?.stack),
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
