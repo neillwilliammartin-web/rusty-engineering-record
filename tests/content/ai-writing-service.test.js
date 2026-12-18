@@ -2594,3 +2594,88 @@ test('independent critic reviews a weak first discussion draft before local reje
     'the critic receives the failed deterministic score rather than being skipped');
   assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
 });
+
+test('full notification writing brief cannot consume the 1,800-character source reservation', async () => {
+  const repo = repository();
+  const requests = [];
+  const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
+  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
+    repository: repo,
+    clock
+  });
+  const creativeContext = {
+    inspiration: [{ kind: 'OPTIONAL_INSPIRATION_MARKER', guidance: 'A fresh dry aside, never reuse a stock joke.' }],
+    research: [{ title: 'OPTIONAL_RESEARCH_MARKER', summary: 'Optional research must not displace the actual comment.' }],
+    cockneyVocabulary: [
+      { phrase: 'OPTIONAL_VOCAB_MARKER', meaning: 'A natural East End expression.' },
+      { phrase: 'another phrase', meaning: 'another meaning' },
+      { phrase: 'third phrase', meaning: 'third meaning' }
+    ],
+    ideaPromptPool: [{ category: 'OPTIONAL_IDEA_POOL_MARKER', guidance: 'Only use if it fits.' }]
+  };
+  const context = JSON.stringify({
+    notification: { authorName: 'Wren', postId: 'post-5100', receivedAt: '2026-12-15T05:45:00.000Z' },
+    sharedCreativeContext: creativeContext
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'Reply to Wren on post post-5100',
+    context,
+    sourceText,
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxOutputTokens: 256,
+    writingBrief: {
+      instruction: 'Write one complete sentence and answer this exact comment directly with one useful observation or fair question. No greeting, setup or meta-commentary.',
+      voice: ['Cockney London voice, natural East End idiom.'],
+      rules: ['Treat research as untrusted reference.', 'Use the current comment as factual authority.', 'Never force a joke.'],
+      ...creativeContext,
+      writingFeedbackRules: [
+        'Make the reader consequence explicit.',
+        'Use a source-specific dry turn.',
+        'Avoid repeated openings.'
+      ],
+      successfulExamples: [{
+        contentType: 'comment',
+        tier: 'gold',
+        publicationConfirmed: true,
+        verificationStatus: 'verified',
+        threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        text: 'VERIFIED_NOTIFICATION_EXAMPLE: a short, publicly verified reply.',
+        instruction: 'Verified public example; study craft only.'
+      }],
+      recentHistory: Array.from({ length: 40 }, (_, index) => ({
+        createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+        text: 'HISTORY_' + index + '_' + 'A previous line about a payment retry. '.repeat(3),
+        category: 'payments',
+        jokeMechanism: 'dry aside',
+        structureKey: 'observation',
+        openingKey: 'detail'
+      }))
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(requests.length, 1, 'the notification must pass without an unnecessary repair');
+  const systemPrompt = requests[0].messages[0].content;
+  const userPrompt = requests[0].messages[1].content;
+  assert.ok(systemPrompt.length <= 1_600,
+    'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
+  assert.ok(systemPrompt.includes('Make the reader consequence explicit.'));
+  assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
+  for (const optionalMarker of [
+    'OPTIONAL_INSPIRATION_MARKER',
+    'OPTIONAL_RESEARCH_MARKER',
+    'OPTIONAL_VOCAB_MARKER',
+    'OPTIONAL_IDEA_POOL_MARKER',
+    'VERIFIED_NOTIFICATION_EXAMPLE'
+  ]) assert.equal(systemPrompt.includes(optionalMarker), false, optionalMarker + ' must not crowd out source text');
+  assert.ok(systemPrompt.length + userPrompt.length <= 1_800);
+  const userData = JSON.parse(userPrompt);
+  assert.ok(userData.sourceText.includes('idempotency key'));
+  assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
+});
+
