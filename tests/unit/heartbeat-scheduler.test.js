@@ -182,6 +182,9 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(closedReport.counts.publicActionsConfirmed, 0);
   assert.equal(closedReport.counts.initialCommentsDraftFailures, 1);
   assert.deepEqual(closedReport.problems, ['logical-heartbeat-slot-window-ended']);
+  assert.equal(closedReport.statusText,
+    'This online heartbeat reached the end of its 30-minute :15/:45 slot. Unfinished work remains queued or held for the next heartbeat.');
+  assert.match(closedReport.whatHappened, /Unfinished work remains queued or held for the next heartbeat/);
   assert.equal(store.state.activeLogicalHeartbeat, null);
 });
 
