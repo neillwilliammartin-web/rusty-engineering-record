@@ -308,7 +308,8 @@ test('resumes a persisted one-time challenge without repeating the public creati
       assert.equal(context.kind, 'notification-reply');
       return {
         status: 'verified', verified: true, verificationRequired: true,
-        contentId: pending.contentId, verificationAttemptCount: 2
+        contentId: pending.contentId, verificationAttemptCount: 2,
+        answerSubmissionAttempted: true
       };
     }
   });
@@ -321,6 +322,7 @@ test('resumes a persisted one-time challenge without repeating the public creati
   assert.equal(result.remoteId, pending.contentId);
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.verified, true);
+  assert.equal(result.answerSubmissionAttempted, true);
   assert.equal(publicWrites, 0);
   assert.equal(verificationCalls, 1);
 });
@@ -382,7 +384,7 @@ test('original posts and comments both complete Moltbook challenges through the 
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
     readClient: readClient(), fetchImpl: fake.fetchImpl,
-    verificationHandler: async value => { seen.push(value); return { status: 'verified', verified: true, contentId: 'verified-id' }; }
+    verificationHandler: async value => { seen.push(value); return { status: 'verified', verified: true, contentId: 'verified-id', answerSubmissionAttempted: true }; }
   });
   const post = await platform.submit({ id: 'post', idempotencyKey: 'post-key', kind: 'post', sourceId: 'slot', payload: { text: 'A post.', title: 'Title' } });
   const comment = await platform.submit({ id: 'comment', idempotencyKey: 'comment-key', kind: 'ordinary-comment', sourceId: 'post-1', payload: { text: 'A comment.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } } });
@@ -391,6 +393,8 @@ test('original posts and comments both complete Moltbook challenges through the 
   assert.equal(post.published, true);
   assert.equal(comment.verificationStatus, 'verified');
   assert.equal(comment.published, true);
+  assert.equal(post.answerSubmissionAttempted, true);
+  assert.equal(comment.answerSubmissionAttempted, true);
   assert.equal(fake.calls.length, 2);
 });
 
