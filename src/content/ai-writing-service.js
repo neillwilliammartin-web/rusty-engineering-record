@@ -463,7 +463,10 @@ function fitCompactWritingBrief(value, maxChars, {
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
     rules: briefStrings(source.rules, 2, 48),
-    writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
+    writingFeedbackRules: compactNotificationPrompt && maxChars > 300
+      ? (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, feedbackItems)
+        .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : [])
+      : briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
     // Current-thread source text must outrank other discussions and RSS context.
     // Retain the style-avoidance metadata below, but never feed unrelated topics
     // or historical comment text into an initial discussion reply.
@@ -550,7 +553,7 @@ function fitCompactWritingBrief(value, maxChars, {
     // The compact comment and notification lanes preserve up to three learned
     // rules and a short style guard; optional garnish yields before thread,
     // safety or editorial instructions.
-    compact.instruction = briefText(source.instruction, 36);
+    compact.instruction = briefText(source.instruction, 220);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = [];
@@ -558,7 +561,8 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 40);
+    compact.writingFeedbackRules = (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
+      .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -1227,7 +1231,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 700
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 620
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1486,7 +1490,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               // At the 1,800-character notification limit, source text outranks
               // optional research, vocabulary, inspiration and example payloads.
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 180)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map((item, index) => briefText(item, index === 0 ? 180 : 110)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 120) } : {}),
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
@@ -1710,7 +1714,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 700, {
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 620, {
         instructionLimit: inputLimit <= 1_500 ? 72 : 220,
         feedbackLimit: inputLimit <= 1_500 ? 80 : 180,
         feedbackItems: inputLimit <= 1_500 ? 2 : 3,
