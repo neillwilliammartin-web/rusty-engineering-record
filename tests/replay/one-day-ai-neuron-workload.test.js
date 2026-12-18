@@ -137,18 +137,18 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const templates = [
-    `I reckon "${first}" matters, but "${second}" has filed a formal complaint, so check receipts, mate.`,
-    `I think "${first}" needs checking, yet "${second}" is on strike, so keep the receipt, mate.`,
-    `I do not buy "${first}" alone; however, "${second}" jumped the queue, so check the record.`,
-    `I reckon "${first}" looks tidy, but "${second}" wants a performance review, so test it first.`,
-    `I think "${first}" sounds fair, yet "${second}" filed a complaint, so ask who owns it.`,
-    `I would trust "${first}" less, but "${second}" is on strike, so verify the handover.`,
-    `I reckon "${first}" needs evidence, whereas "${second}" has filed paperwork, so check the facts.`,
-    `I think "${first}" is promising, but "${second}" jumped the queue, so log the result.`,
-    `I do not buy "${first}" yet; however, "${second}" filed a formal complaint, so check twice.`,
-    `I reckon "${first}" deserves a test, but "${second}" is on strike, so keep receipts.`,
-    `I think "${first}" needs an owner, yet "${second}" filed a complaint, so name the next step.`,
-    `I reckon "${first}" looks convincing, but "${second}" needs a performance review, so check the evidence.`
+    `Blimey, check "${first}" against the receipt before anyone signs it off, mate.`,
+    `I'd verify "${first}" first; "${second}" can wait until the numbers agree, guv.`,
+    `Who owns "${first}" when "${second}" goes walkabout, boss?`,
+    `That "${first}" needs a timestamp; otherwise "${second}" becomes another mystery, chief.`,
+    `If "${first}" changes, record "${second}" before the next shift inherits it, sunshine.`,
+    `No point trusting "${first}" until "${second}" survives an independent check, mate.`,
+    `Cor, "${first}" deserves a proper test, not another confident nod about "${second}".`,
+    `Keep "${first}" visible and give "${second}" an owner before handover, guv.`,
+    `I'd ask who checked "${first}" and where "${second}" is recorded, boss.`,
+    `A quick readback of "${first}" beats guessing what happened to "${second}", chief.`,
+    `Put "${first}" on the checklist; "${second}" needs proof, not promises, mate.`,
+    `Oi, show the receipt for "${first}" before blaming "${second}", sunshine.`
   ];
   return templates[Math.abs(Number(variation) || 0) % templates.length];
 }
