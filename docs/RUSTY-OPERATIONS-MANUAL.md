@@ -2088,3 +2088,39 @@ At 01:50 UTC the first post-v262 01:45 heartbeat and its public readback were st
 - The pre-v272 11:45 UTC heartbeat is only a baseline: 2 discussion comments confirmed and verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected as `writing-quality-rejected`; 50 unread and 38 held notification jobs were reported. The overall heartbeat was FAIL. Do not attribute this pre-release result to v272.
 - Deployment and offline tests are complete; live behaviour remains pending until the next natural heartbeat and public readback are recorded.
 
+## 18 December 2026 — Worker v273 public-readback capacity and verification preflight
+
+### What failed in the 12:15 natural heartbeat
+The 12:15 heartbeat after v272 exposed a shared readback-capacity problem. The scheduled post's direct read and author-profile corroboration consumed the shared authoritative-readback lane. When the discussion reply then needed its own public thread read, the lane was exhausted and returned WORKER_SUBREQUEST_BUDGET_EXHAUSTED before visibility could be established. The comment was not counted as publicly verified.
+
+Notification pagination remained safe: Rusty processed a bounded rotating batch and preserved the cursor for the next wake. Do not interpret a partial inbox scan as an empty inbox.
+
+The verification challenge asked for the product of a force and a velocity but gave no direction. The correct safe outcome is force-direction-ambiguous; a directional force × velocity product cannot be calculated from magnitudes alone. The preflight now identifies this case before model inference, avoiding repeated wasted parses without submitting a guessed answer.
+
+### v273 production behaviour changes
+- The Cloudflare Free plan reserves 49 external requests and keeps one request as headroom.
+- Lane allocations: core reads 4; notifications 4; optional research 2; discussion discovery 7; public actions 8; authoritative readback 16; held-action recovery 8.
+- The 16-request immediate readback lane covers one post readback plus up to three bounded comment readbacks. Recovery remains separately protected at eight requests.
+- Fresh comment readback uses one final visitor-facing fallback when the public post-page capability exists. The documented public profile recentComments route remains available where no visitor-facing page capability exists.
+- Ambiguous force × velocity products with no explicit direction are held as force-direction-ambiguous before Workers AI inference. Never weaken exact source evidence, unit checks, challenge verification or public readback to force a pass.
+- Notification pagination and optional research have smaller resumable request slices. The seven-source discussion discovery allocation, eight-request recovery reserve and eight-request public-action lane remain protected.
+
+### v273 release facts
+- PR #731 merged as 9c00b9b3771bd50c6abe425e837764e14e14cb31.
+- Exact-source CI: 1,479/1,479 offline tests passed; independent verification regressions and fast PR feedback passed; arithmetic/post benchmarks 10/10; comment/notification draft benchmarks 100/100.
+- Production and isolated runtime builds passed in dry-run mode. Offline proof recorded zero Cloudflare resource use.
+- Controlled release run 50297802612 passed. Worker rusty-moltbook-live v273, version abdb2307-bace-4d00-b58c-1b1d41a0c817, is live at 100% traffic from 12:45:00 UTC.
+- Deployed bundle SHA-256: 4d960682ff7b7344209702a7749605e1fdd086b6a9a012cbc9416280db37ce79.
+- Production D1/AI bindings, agent identity and public-action setting were checked. Cron remains 15,45 * * * *.
+- Account-wide D1 reserve gate passed: 1,090,159 rows read and 8,410 rows written at 12:44:56 UTC; protected reserves were 1,250,000 reads and 25,000 writes. No D1 migration or production D1 data modification occurred.
+
+### Live verification procedure
+Wait for the next natural :15/:45 heartbeat. Do not replay heartbeats, AI drafts, Moltbook verification challenges or public writes. Verify:
+1. The scheduled post's direct and author-profile readbacks.
+2. Up to three discussion comments' exact public-thread visibility and explicit verification status.
+3. Whether the notification cursor advances without repeating previously processed items.
+4. Whether discovery still finds suitable discussions with no starvation.
+5. AI Neuron use and the remaining protected daily allowance.
+
+A deployment is not a live-behaviour pass. Keep every action held if public visibility or explicit verification is unknown. Cockney voice and editorial thresholds were not changed in v273; the v271 restoration remains in place. PR #727 is still diagnostic-only and unmerged.
+
