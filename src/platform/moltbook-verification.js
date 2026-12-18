@@ -1455,7 +1455,7 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
   if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
-  if (!/(?:\\+|\\bplus\\b)/iu.test(raw)) return false;
+  if (!(raw.includes('+') || /\bplus\b/iu.test(raw))) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
@@ -1471,8 +1471,8 @@ function isExplicitTwoClawScalarTotal(challengeText) {
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  const asksTotalForce = normalizeEvidence(question ?? '').includes('totalforce') ||
-    source.includes('totalforce');
+  const asksTotalForce = /(?:totalforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
+    /(?:totalforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (isExplicitTwoClawScalarTotal(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
@@ -2396,7 +2396,7 @@ export function buildVerificationLearningGuidance(records = []) {
   let used = 0;
   for (const lesson of lessons) {
     const cost = lesson.length + (bounded.length ? 1 : 0);
-    if (used + cost > 850) break;
+    if (used + cost > 700) break;
     bounded.push(lesson);
     used += cost;
   }
@@ -2475,7 +2475,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Force direction explicit; counts need matching nouns.',
+        'Rule: Force direction explicit; otherwise hold.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
@@ -2663,7 +2663,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Same-source counts scale one quantity. Two claw magnitudes may be added only with an explicit other-claw reference, a plus cue and a scalar total-force question; net/resultant force still needs direction.',
+      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction unless the explicit other-claw plus scalar-total exception applies. Net/resultant force always needs direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
