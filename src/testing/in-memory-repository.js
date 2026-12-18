@@ -382,8 +382,25 @@ export function createInMemoryRepository({ clock, limits } = {}) {
 
   return {
     saveJob,
+    async updateJob(job) {
+      if (!job || typeof job !== 'object') throw new TypeError('job is required');
+      const id = requiredText(job.id, 'job.id');
+      const key = requiredText(job.idempotencyKey, 'job.idempotencyKey');
+      const existing = jobs.get(id);
+      if (existing && existing.idempotencyKey !== key) throw new Error('job idempotency conflict');
+      jobs.set(id, clone(job));
+      return clone(job);
+    },
     getJob(jobId) {
       return clone(jobs.get(jobId) ?? null);
+    },
+    async listOpenJobs(limit = 500) {
+      const boundedLimit = positiveInteger(limit, 'limit', 2000);
+      return [...jobs.values()]
+        .filter(job => ['queued', 'deferred', 'running', 'held'].includes(job.state))
+        .sort(sortByPriorityAndTime)
+        .slice(0, boundedLimit)
+        .map(clone);
     },
     async listDueJobs(now, limit) {
       const at = Date.parse(validIso(now, 'now'));
