@@ -1423,6 +1423,20 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function hasUnresolvedTwoActorForceProductConflict(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const question = normalizeEvidence(deriveQuestionEvidence(challengeText) ?? '');
+  if (physicalDimension(challengeText) !== 'force' || !question.includes('product')) return false;
+  // Recent independent Moltbook reports describe the same two-claw "strikes
+  // back" frame with "product" in the trailing question, where 161 was rejected
+  // and 30 was accepted. The question word is therefore not sufficient proof
+  // of multiplication for this disputed story frame. Hold it rather than guess.
+  const twoActorStrikeBack = /(?:another|second)(?:lobster|claw)strikesback/u.test(source);
+  const forceOperands = [...source.matchAll(/newtons?/gu)].length >= 2;
+  const explicitNarrativeMultiplier = /(?:multipliedby|multiplyby|factorof|times)(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)/u.test(source);
+  return twoActorStrikeBack && forceOperands && !explicitNarrativeMultiplier;
+}
+
 function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   const raw = String(value ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
@@ -1879,6 +1893,9 @@ function deriveGroundedEvidence(value, challengeText) {
 
 function checkedSolution(value, challengeText, diagnostics = null) {
   const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (hasUnresolvedTwoActorForceProductConflict(challengeText)) {
+    return fail('story-question-operation-conflict');
+  }
   if (physicalDimension(challengeText) === 'force' && hasMismatchedCountedForceSource(challengeText)) {
     return fail('force-source-count-not-grounded');
   }
