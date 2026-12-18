@@ -2902,6 +2902,34 @@ test('exhausted notification request lane defers comment GET without failure mar
 });
 
 
+test('an unsent inbox budget error is deferred rather than reported as a read failure', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-18T14:45:00.000Z' },
+    readClient: {
+      getBudgetSnapshot() { return { name: 'notifications', limit: 5, used: 4, remaining: 1 }; },
+      async getNotifications() {
+        const error = new Error('Protected external subrequest lane exhausted (notifications).');
+        error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+        error.notSent = true;
+        throw error;
+      },
+      async getPostComments() { throw new Error('no comment read expected'); }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationInboxReadDeferredForBudget, true);
+  assert.equal(result.available, true);
+  assert.equal(result.notificationPagesRead, 0);
+  assert.equal(result.warnings.length, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
 test('bounded notification page scan checks four posts and defers /home while the inbox is busy', async () => {
   const repository = makeRepository();
   const posts = Array.from({ length: 6 }, (_, index) => ({
