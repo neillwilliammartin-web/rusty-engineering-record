@@ -2003,7 +2003,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
+  assert.match(systemPrompt, /one complete 8–18-word sentence \(max 25\)/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
