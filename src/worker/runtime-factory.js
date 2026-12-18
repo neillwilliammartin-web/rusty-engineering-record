@@ -432,6 +432,18 @@ export function createRustyWorkerRuntime(env, {
         kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
       });
     },
+    saveChallenge: async record => {
+      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function' ||
+          typeof record?.actionId !== 'string' || !record.actionId) return false;
+      return saveResearchRecordWithTransientRetry(runtime.researchRepository, {
+        ...record,
+        id: 'verification-challenge-capture:' + record.actionId,
+        kind: 'verification-challenge-capture',
+        lane: 'owner_other',
+        subjectId: record.contentId ?? record.actionId,
+        createdAt: record.capturedAt
+      });
+    },
     saveAttempt: async record => {
       if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
