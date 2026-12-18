@@ -619,31 +619,30 @@ test('adds two separately measured claw forces only for an explicit scalar total
   assert.equal(submissions, 1);
 });
 
-test('recognises plus between claw-force units when OCR fragments both number words', async () => {
-  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe?';
-  const interpretation = {
-    operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
-    aE: 'tHiRr T yY t wOo nEe-UtOnS', bE: 'FoUrT EeN nOoTOnS',
-    opE: 'total', qE: 'hOw^ mUcH ToTaL fOrCe?'
-  };
+test('does not treat a plus attached to and as an arithmetic cue between claw-force operands', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS thirty two newtons, um ~ aNd+ ThE oThEr- ClAw iS fourteen newtons, hOw^ mUcH ToTaL fOrCe?';
+  let solverCalls = 0;
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-two-claw-ocr-plus',
+    apiKey: 'offline-and-plus-is-not-arithmetic',
     clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
-    solveChallenge: async () => interpretation,
-    fetchImpl: async (_url, init) => {
-      submissions += 1;
-      assert.equal(JSON.parse(init.body).answer, '46.00');
-      return response({ success: true, content_type: 'comment', content_id: 'two-claw-ocr-plus' });
-    }
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
+      aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'plus',
+      qE: 'how much total force?'
+    }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('punctuation attached to and is not an arithmetic cue'); }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_two_claw_ocr_plus',
+    verification_code: 'moltbook_verify_and_plus_is_not_arithmetic',
     challenge_text: challengeText,
     expires_at: '2026-12-18T20:05:00.000Z'
-  } } }, { actionId: 'two-claw-ocr-plus', kind: 'notification-reply' });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(submissions, 1);
+  } } }, { actionId: 'and-plus-is-not-arithmetic', kind: 'notification-reply' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
 });
 
 test('keeps directionless net-force wording held even when an explicit plus cue is present', async () => {
@@ -3511,14 +3510,12 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(submissions, 0);
 });
 
-test('accepts a grounded and-plus symbol between noisy separate force operands', async () => {
-  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
+test('accepts a grounded plus after the second claw-force operand despite noisy punctuation', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS thirty two newtons, um ~ aNd- ThE oThEr- ClAw iS fourteen newtons +, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
   const interpretation = {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
-    aE: 'tHiRr T yY t wOo nEe-UtOnS',
-    bE: 'FoUrT EeN nOoTOnS',
-    // The model may quote the nearby question word rather than the symbol.
-    // The source-grounded and+ between these exact operands is authoritative.
+    aE: 'thirty two newtons',
+    bE: 'fourteen newtons',
     opE: 'total',
     qE: 'hOw^ mUcH ToTaL fOrCe?'
   };
