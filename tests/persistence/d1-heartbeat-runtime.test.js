@@ -1510,6 +1510,61 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
 });
 
 
+test('visible-but-unverified post evidence is carried into the persisted heartbeat event and counts', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-18T18:15:00.000Z');
+  const platform = createFakePlatform();
+  platform.submit = async () => ({
+    accepted: true,
+    status: 201,
+    remoteId: 'visible-unverified-post-id',
+    submittedAt: clock.now(),
+    verificationRequired: true,
+    verificationStatus: 'quarantined',
+    verified: false,
+    verificationReason: 'force-direction-ambiguous',
+    verificationAttemptCount: 0
+  });
+  platform.readPublic = async () => ({
+    available: true,
+    visible: true,
+    verified: false,
+    remoteId: 'visible-unverified-post-id',
+    verificationStatus: 'pending',
+    profileListed: false,
+    profileVerificationStatus: 'unknown',
+    apiVerificationStatus: 'pending',
+    readbackSource: 'authenticated-individual-post-api',
+    evidence: 'individual-post-visible-but-verification-pending'
+  });
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
+  await runtime.repository.saveJob(createJob({
+    id: 'visible-unverified-post-job',
+    idempotencyKey: 'visible-unverified-post-key',
+    priority: 1,
+    reason: 'post challenge is pending',
+    kind: 'post',
+    sourceId: '2026-12-18:everyday-verdict',
+    payload: { postSlotKey: '2026-12-18:everyday-verdict', text: 'A visible post whose challenge is pending.' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  }));
+
+  const result = await runtime.runScheduledStep({ runId: 'visible-unverified-post-worker' });
+  const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
+  const actionEvent = report.events.find(event => event.type === 'public-action-attempted');
+
+  assert.ok(actionEvent);
+  assert.equal(actionEvent.details.publicReadbackVisible, true);
+  assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
+  assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
+  assert.equal(report.report.counts.postsVisible, 1);
+  assert.equal(report.report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.report.counts.postsVerified, 0);
+  assert.equal(report.report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.report.outcome, 'FAIL');
+});
+
 test('a deferred post with a future retry time is not reported as due work', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-08T23:55:00.000Z');
