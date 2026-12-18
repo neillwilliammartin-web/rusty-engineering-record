@@ -527,6 +527,7 @@ export function createMoltbookHeartbeatPlatform({
           verificationRequired: true,
           verificationStatus: verification.status,
           verified: verification.verified === true,
+          answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
           published: verification.verified === true,
           resumedChallenge: true,
           ...(verification.reason ? { verificationReason: verification.reason } : {}),
@@ -635,6 +636,7 @@ export function createMoltbookHeartbeatPlatform({
       verificationRequired: verification.verificationRequired === true || challengeRequired,
       verificationStatus: verification.status,
       verified: verification.verified === true,
+      answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
       published: verification.status === 'not-required' || verification.verified === true,
       ...(verification.reason ? { verificationReason: verification.reason } : {}),
       ...(Number.isInteger(verification.verificationAttemptCount)
