@@ -189,6 +189,54 @@ test('public read checks the profile, dedicated agent comments and exact thread 
   assert.equal(report.comments[0].verificationStatus, 'verified');
   assert.equal(report.verificationSummary.verified, 1);
 });
+test('bounded exact-thread readbacks rotate across the public comment window between scheduled runs', async () => {
+  const comments = Array.from({ length: 12 }, (_, index) => ({
+    id: 'rotating-comment-' + (index + 1),
+    content: 'Public comment ' + (index + 1),
+    created_at: new Date(Date.parse(NOW) - index * 60_000).toISOString(),
+    author: { name: 'rustybollocks' },
+    post: { id: 'rotating-post-' + (index + 1), title: 'Thread ' + (index + 1), submolt: { name: 'general' } }
+  }));
+  const firstReads = [];
+  const first = await runPublicWatchdog({
+    now: new Date(NOW),
+    fetchImpl: async (url, options = {}) => {
+      assert.equal(options.method, 'GET');
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+      const post = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post.id));
+      if (post) {
+        firstReads.push(post.post.id);
+        return response({ success: true, comments: [{ ...post, verification_status: 'verified' }] });
+      }
+      throw new Error('Unexpected watchdog URL: ' + url);
+    }
+  });
+  assert.equal(firstReads.length, 10);
+  assert.equal(first.nextState.items.filter(item => item.type === 'comment' && item.threadReadbackAttemptedAt).length, 10);
+
+  const secondReads = [];
+  const second = await runPublicWatchdog({
+    now: new Date('2026-12-18T01:00:00.000Z'),
+    previousState: first.nextState,
+    fetchImpl: async (url, options = {}) => {
+      assert.equal(options.method, 'GET');
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+      const post = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post.id));
+      if (post) {
+        secondReads.push(post.post.id);
+        return response({ success: true, comments: [{ ...post, verification_status: 'verified' }] });
+      }
+      throw new Error('Unexpected watchdog URL: ' + url);
+    }
+  });
+  assert.ok(secondReads.includes('rotating-post-11'));
+  assert.ok(secondReads.includes('rotating-post-12'));
+  assert.equal(secondReads.length, 10);
+  assert.equal(second.nextState.items.filter(item => item.type === 'comment' && item.threadReadbackAttemptedAt).length, 12);
+});
+
 test('HTTP 429 stops immediately with a dedicated rate-limit error', async () => {
   let calls = 0;
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { calls += 1; return response({}, 429); } });
