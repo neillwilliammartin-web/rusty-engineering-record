@@ -105,7 +105,14 @@ function safeErrorName(value) {
 
 function safePipelineErrorCode(value) {
   const code = typeof value === 'string' ? value.toUpperCase() : '';
-  return /^[A-Z0-9_]{2,48}$/u.test(code) ? code : null;
+  if (/^[A-Z0-9_]{2,48}$/u.test(code)) return code;
+  const message = typeof value === 'string' ? value.toLowerCase() : '';
+  if (/not a function/u.test(message)) return 'TYPEERROR_NOT_A_FUNCTION';
+  if (/cannot read properties of undefined/u.test(message)) return 'TYPEERROR_UNDEFINED_PROPERTY';
+  if (/cannot read properties of null/u.test(message)) return 'TYPEERROR_NULL_PROPERTY';
+  if (/not iterable/u.test(message)) return 'TYPEERROR_NOT_ITERABLE';
+  if (/cannot convert undefined or null to object/u.test(message)) return 'TYPEERROR_INVALID_OBJECT';
+  return null;
 }
 
 function safeProviderCauseCode(value) {
@@ -1336,7 +1343,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
-        const pipelineErrorCode = safePipelineErrorCode(error?.code) ?? (error?.name?.toLowerCase() === 'typeerror' ? safePipelineErrorCode(error?.message?.match(/(?:reading|setting) '([A-Za-z0-9_]+)'/u)?.[1]) : null);
+        const pipelineErrorCode = safePipelineErrorCode(error?.code) ?? safePipelineErrorCode(error?.message);
         const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
           ? error.stage : 'repair-pipeline';
         return {
