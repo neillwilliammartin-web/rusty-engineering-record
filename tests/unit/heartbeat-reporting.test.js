@@ -760,7 +760,7 @@ test('a visible comment with an unresolved challenge is visible but not verified
       at: '2026-12-17T19:16:00.000Z', type: 'public-action-held',
       description: 'The comment is publicly visible, but its verification badge is not confirmed; it remains held.',
       details: {
-        actionKind: 'thread-participation', attempted: true, confirmed: true, visible: true,
+        actionKind: 'thread-participation', attempted: true, confirmed: true, visible: false,
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
