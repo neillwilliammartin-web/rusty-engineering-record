@@ -6,11 +6,11 @@ This monitor independently reads Rusty's public Moltbook profile so heartbeat re
 
 ## Trigger and timing
 
-- The monitor runs independently at :00, :20, :30 and :50 UTC.
-- The :00 and :30 checks provide boundary snapshots; :20 and :50 are the post-heartbeat public readbacks for the preceding :15 and :45 heartbeat.
-- It does not depend on another GitHub workflow completing first, so a delayed Cron watchdog cannot silently suppress public readback.
-- It performs unauthenticated public GETs only. Pull-request and manual runs use offline fixtures and do not contact Moltbook.
-- The latest successful scheduled checkpoint is restored from a short-lived GitHub Actions artifact. If history cannot be restored, the report marks coverage as incomplete rather than inventing first-seen or deletion history.
+- The monitor runs directly on GitHub Actions at **:20 and :50 UTC** on the default `main` branch.
+- Each scheduled run performs one public read. Pull-request and manually dispatched runs remain offline-fixture-only; they do not perform a live GET.
+- The direct schedule deliberately avoids depending on a `workflow_run` event from the separate Cron watchdog. A successful scheduled parent run was recorded, but GitHub created no downstream workflow-run record. The monitor must not silently stop because that hand-off is absent.
+- At a :20 report, use the newest completed public readback after the :15 heartbeat. At :50, use the newest completed readback after the :45 heartbeat. If GitHub delays the schedule, use the actual timestamps and mark the evidence late or stale.
+- The heartbeat just becoming due at :15/:45 remains pending/in progress until its own execution and later public readback are available. The Cron wake watchdog continues independently at :00 and :30 UTC.
 
 ## Public request and safety limits
 
@@ -32,8 +32,8 @@ Where the public endpoint exposes the fields, the report retains:
 - Parent post/comment and community details.
 - Public counters and verification status only when explicitly returned.
 - Profile status and counters, latest public activity, daily totals and a chronological timeline.
-- HTTP status, response time, rate-limit headers, record counts, history/checkpoint status and workflow run links.
-- Parent Cron watchdog run ID, event, actual creation time, conclusion and URL.
+- HTTP status, response time, rate-limit headers, record counts, history/checkpoint status and the public-readback workflow run link.
+- Scheduled trigger time and actual observation time; Cron wake evidence remains in the separate Cron watchdog report.
 
 Heartbeat attribution is **time-window-only**. A nearby timestamp does not prove which heartbeat caused an action.
 
@@ -49,7 +49,7 @@ A missing post or comment in the endpoint's recent window is not proof it was de
 
 ## Rollout status — 18 December 2026
 
-- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the public-readback monitor; its original 15 offline tests passed.
-- The event-driven follow-up is now on `main`: public readback follows the scheduled Cron watchdog completion, instead of relying on a separate GitHub schedule. The workflow, report metadata and boundary tests passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188).
-- The Cron watchdog's first scheduled run completed in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730) at 00:25 UTC, approximately 25 minutes after its :00 schedule. It matched four eligible Cron slots, all successful.
-- **First chained public GET is still pending.** Do not claim the Moltbook anonymous endpoint or its returned post/comment schema is verified until the child workflow completes and its HTTP status and actual records are inspected.
+- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the public-readback monitor and its original 15 offline tests passed.
+- The first scheduled Cron watchdog run completed successfully in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730). It found four eligible Rusty Cron slots and all four were successful. This verifies scheduled wakes only, not public posts or comments.
+- The attempted `workflow_run` hand-off produced no downstream run, despite the successful scheduled parent. The public monitor is therefore being changed to its own :20/:50 schedule in branch `fix/public-readback-direct-schedule-20261218`.
+- **Direct-schedule change is not yet deployed to `main`.** The first scheduled anonymous Moltbook GET and its returned post/comment coverage remain unverified. Do not report the monitor as live until the new workflow passes offline CI, is merged to `main`, and a scheduled run's HTTP response and actual records are inspected.
