@@ -108,7 +108,28 @@ function sourceTextFromInput(input) {
 function sourceAnchors(input) {
   const source = sourceTextFromInput(input);
   const tokens = source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
-  const anchors = [...new Set(tokens.filter(token => !SOURCE_STOPWORDS.has(token.toLowerCase())))].slice(0, 2);
+  const actionWords = new Set([
+    'joined','joins','join','needs','need','needed','has','have','had','does','do','did',
+    'asks','ask','asked','considers','consider','considered','charging','charge','charged',
+    'recommends','recommend','recommended','saving','save','saved','teaches','teach','taught',
+    'finding','find','found','looks','look','looked','says','say','said','states','state',
+    'stated','means','mean','matters','matter','protect','protects','protecting','steals',
+    'steal','stole','breed','breeds','breeding','trim','trims','trimmed','photograph',
+    'photographed','check','checks','checked','verify','verifies','verified','promote',
+    'promotes','promoted','file','files','filed','review','reviews','reviewed','banned',
+    'bans','claims','claimed','wants','want','wanted','deserve','deserves','owns','own',
+    'owned','told','skip','skips','skipped','open','opened','spotted','failed','fail',
+    'fails','late','before','again','finally','proper','bloody','cheeky','daft','rubbish',
+    'honestly','blimey','fair','play','right','then','next','another','every','someone',
+    'anyone','thing','things','always','never','just','would','wouldnt','trust','gets',
+    'get','got','getting','planning','plan','planned','catches','catch','signs','signed',
+    'dated','read','reading','saves','saved','joined','shiny','tidy','quick','useful',
+    'guessing','guessed','expensive','wet','same','whole','one'
+  ]);
+  const anchors = [...new Set(tokens.filter(token => {
+    const lower = token.toLowerCase().replace(/['’]s$/u, '');
+    return !SOURCE_STOPWORDS.has(lower) && !actionWords.has(lower);
+  }))].slice(0, 2);
   if (!anchors.length) throw new Error('writing fixture requires a source-aligned premise token');
   return anchors;
 }
@@ -143,16 +164,13 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const openers = ['Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well', 'Fair', 'Right', 'Oi', 'Crikey'];
-  const sequence = Number.isFinite(Number(variation)) ? Math.abs(Math.trunc(Number(variation))) : 0;
-  const opening = openers[Math.floor(sequence / 5) % openers.length];
-  const patterns = [
-    `${opening}, "${first}" needs a formal complaint; who checks "${second}" before tea, mate?`,
-    `${opening}, "${first}" has gone on strike; the next shift needs "${second}" checked.`,
-    `${opening}, I wouldn't trust "${first}" until "${second}" gets legal counsel, mate.`,
-    `${opening}, "${first}" deserves a performance review; "${second}" can chair the inquiry.`,
-    `${opening}, "${first}" jumped the queue; "${second}" deserves a proper investigation.`
-  ];
-  return patterns[sequence % patterns.length];
+  const numericVariation = Number(variation);
+  const sequence = Number.isFinite(numericVariation)
+    ? Math.abs(Math.trunc(numericVariation))
+    : String(variation ?? '').length;
+  const opening = openers[sequence % openers.length];
+  return opening + ', I reckon "' + first + '" matters, but "' + second +
+    '" still needs evidence; check the source, mate.';
 }
 
 function measuredNeurons(input, model) {

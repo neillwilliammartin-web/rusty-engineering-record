@@ -140,7 +140,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
             `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
             `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
-            `What gets me is "${premiseDetail}" and "${seedDetail}" jumping the queue; where's the evidence?`,
+            `What gets me is "${premiseDetail}" and "${seedDetail}" they have jumped the queue, so where's the evidence?`,
             `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
           ];
           return {
