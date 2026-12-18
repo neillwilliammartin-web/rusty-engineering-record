@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
@@ -131,4 +132,36 @@ test('items outside the recent profile window are retained historically, not dec
   const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
   const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
   assert.equal(result.items[0].currentlyVisible, false); assert.equal(result.changes[0].type, 'not_in_latest_profile_window');
+});
+
+
+test('live public readback is triggered only by a scheduled Cron watchdog completion', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /workflow_run:\s*\n\s*workflows:\s*\["Rusty independent Cron wake watchdog"\]/u);
+  assert.match(workflow, /github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'/u);
+  assert.doesNotMatch(workflow, /schedule:\s*\n\s*- cron:/u);
+  assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
+});
+
+test('summary includes the scheduled parent run used to trigger the public readback', () => {
+  const summary = formatSummary({
+    status: 'passed',
+    checkedAt: '2026-12-18T00:25:30.000Z',
+    endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200 },
+    workflow: {
+      url: 'https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/123',
+      parentRun: {
+        id: '456',
+        event: 'schedule',
+        createdAt: '2026-12-18T00:25:00.000Z',
+        conclusion: 'success',
+        url: 'https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/456'
+      }
+    },
+    history: { status: 'first-run', previousItemsAvailable: false },
+    coverage: { complete: true, postsFieldExposed: true, commentsFieldExposed: true, truncated: false },
+    posts: [], comments: [], timeline: [], scheduledPostSlots: [], profileChanges: [], dailyTotals: [], changes: [], errors: []
+  });
+  assert.match(summary, /Scheduled parent run: https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
+  assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
 });
