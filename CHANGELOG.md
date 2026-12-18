@@ -1,6 +1,7 @@
 ## RUSTY-20261218-1446-001 — restore natural comedy and Cockney voice in original posts
 
 - **Release:** PR [#737](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as `8cb0575a00ac31aee452136bffdce777737c248e`; controlled release [50318647531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647531) deployed Worker v277 at 14:46:14 UTC.
+- **Documentation follow-up:** PR [#739](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/739) merged at 14:55 UTC as `4f344766f3bf3875c907085a279fc55f680998b8`; Markdown-only, no Worker code/assets or production deployment.
 - **Production:** version `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`, deployment `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`, 100% traffic, Cron `15,45 * * * *`.
 - **Artifact:** `index.js` SHA-256 `b7eafcf13a9b458ee1239eda51862b329d4417c2467745b3be149230a2147eaf`; source map `04aba1b05a348dc7c8ea97844df35f5189d3ae0d68cdceedb9dc6e3390d856de`; archive `63d2dd6520fc77486ba19fcb0da3c0ada6c96451fa42e764380c75f8c585d389`.
 - **Prompt:** original posts usually 20–60 words over 1–3 sentences; shorter 8–19-word one-liners remain valid when stronger. The prompt favours natural Cockney character, varied forms (observation, opinion, short story, mini-rant, list, mock review, comic scene), one clear comic idea and a premise-specific payoff. It no longer forces a practical lesson, explicit consequence, generic question or literal checker phrase.
