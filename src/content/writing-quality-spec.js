@@ -72,8 +72,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, write one complete sentence of 8–18 words, never more than 25; for a comment, obey the one-sentence 4–25-word limit.',
-  'editorial-post-format-below-minimum': 'Rewrite the post as one complete, punchy sentence of 8–18 words, never more than 25; remove the explanation and padding.',
+  'draft-length-out-of-range': 'For a public post, write a natural, complete post of roughly 20–60 words (12–80 permitted), using 1–3 sentences; comments retain their short-reply rules.',
+  'editorial-post-format-below-minimum': 'Rewrite as a natural, complete 20–60-word post (12–80 permitted), using 1–3 sentences; keep the joke clear and remove only genuine padding.',
   'too-few-words': 'Write at least four complete words.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
@@ -318,7 +318,7 @@ export function scoreMoltbookEditorialDraft(text, {
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
-    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
+    passed: kind !== 'post' || (wordCount >= 12 && wordCount <= 80 && sentenceCount >= 1 && sentenceCount <= 3 && clean.length <= 500 && hasCompleteSentences)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);

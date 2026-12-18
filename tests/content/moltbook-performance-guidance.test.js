@@ -56,12 +56,12 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('scheduled posts require a comic payoff while serious comments still carry a scorer-recognised edge cue', async () => {
+test('scheduled posts prioritise entertainment without forcing a checklist while serious comments retain an edge cue', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(posts, /Every scheduled original post must still have a natural, premise-specific comic payoff/u);
-  assert.match(posts, /if the seed cannot support one, hold it and choose a different idea/u);
+  assert.match(posts, /Write for entertainment first/u);
+  assert.match(posts, /do not force a lesson, reader benefit, question, slang marker/u);
   assert.match(comments, /clear stance plus contrast or a pointed question/u);
   assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
 });

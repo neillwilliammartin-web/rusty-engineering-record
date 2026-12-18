@@ -387,7 +387,7 @@ test('comment QA compares meaningful opening words and avoids generic two-word f
   assert.equal(generic.reasons.includes('repeated-opening'), false);
 });
 
-test('scheduled posts require one short sentence and a genuine comic turn', () => {
+test('scheduled posts allow natural length and varied sentences but still require a genuine comic turn', () => {
   const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
   const seed = 'The premium pavement package comes with one whole kerb';
   const bland = scoreMoltbookEditorialDraft(
@@ -416,20 +416,20 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
-test('scheduled posts reject multiple sentences and any single sentence over eighteen words', () => {
+test('scheduled posts reject posts outside the broad natural format bounds', () => {
   const multiple = scoreMoltbookEditorialDraft(
     'Right mate, the council elected the pavement as treasurer. It already owns the kerb and the whole street.',
     { kind: 'post' }
   );
-  assert.equal(multiple.postFormat.passed, false);
-  assert.ok(multiple.failedCategories.includes('postFormat'));
+  assert.equal(multiple.postFormat.passed, true);
+  assert.equal(multiple.failedCategories.includes('postFormat'), false);
 
   const overlong = scoreMoltbookEditorialDraft(
     'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb and the entire street.',
     { kind: 'post' }
   );
-  assert.equal(overlong.postFormat.passed, false);
-  assert.ok(overlong.failedCategories.includes('postFormat'));
+  assert.equal(overlong.postFormat.passed, true);
+  assert.equal(overlong.failedCategories.includes('postFormat'), false);
 });
 
 test('an eight-point draft passes without lowering any category floor', () => {

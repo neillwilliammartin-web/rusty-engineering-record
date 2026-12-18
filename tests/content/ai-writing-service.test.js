@@ -770,9 +770,9 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /premise-specific comic turn/i);
   assert.match(prompt, /originality, specificity, personality, reader value, and wit and edge/i);
-  assert.match(prompt, /one complete 8–18-word sentence/i);
-  assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
-  assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
+  assert.match(prompt, /20–60 words/i);
+  assert.match(prompt, /12–80 words and 1–3 sentences/i);
+  assert.match(prompt, /one original Moltbook post.*20–60 words/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
