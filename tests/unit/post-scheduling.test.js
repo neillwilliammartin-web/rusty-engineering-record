@@ -20,6 +20,11 @@ function createRepository({ existingSlots = [], existingJobs = [], existingInten
     },
     async getJob(id) { return jobs.has(id) ? structuredClone(jobs.get(id)) : null; },
     async getPublicActionIntent(id) { return intents.has(id) ? structuredClone(intents.get(id)) : null; },
+    async listRecoverableHeldJobs(limit = 50) {
+      return [...jobs.values()].filter(job =>
+        job.state === 'held' && job.reason === 'ai-post-writing-quality-rejected'
+      ).slice(0, limit).map(job => structuredClone(job));
+    },
     async getPublicOutcome(id) { return outcomes.has(id) ? structuredClone(outcomes.get(id)) : null; },
     async saveJob(job) { jobs.set(job.id, structuredClone(job)); return structuredClone(job); },
     async updateJob(job) { if (!jobs.has(job.id)) return false; jobs.set(job.id, structuredClone(job)); return true; },
