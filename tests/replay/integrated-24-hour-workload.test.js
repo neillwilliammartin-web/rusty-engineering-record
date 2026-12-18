@@ -73,20 +73,20 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
     `Hang on, I don't buy "${first}" without "${second}"; otherwise it's guesswork.`,
-    `Here's the snag: I reckon "${first}" needs "${second}" in the record, but it isn't there.`,
-    `Fair enough, but I wouldn't trust "${first}" until "${second}" is checked.`,
-    `The awkward bit? I disagree: "${first}" isn't proof of "${second}" without evidence.`,
+    `Here's the snag: I reckon "${first}" needs "${second}" in the record; otherwise we're guessing.`,
+    `Fair enough, but I wouldn't trust "${first}" without "${second}"; who checked it?`,
+    `I disagree: "${first}" isn't proof of "${second}" without evidence.`,
     `Before signing off, I'm not convinced; where's "${second}" backing up "${first}"?`,
     `One thing's missing: I don't buy "${first}" without "${second}" in the record.`,
-    `That sounds tidy, but I reckon "${first}" needs "${second}" before anyone signs.`,
-    `Look, I disagree with "${first}" standing alone; "${second}" is the evidence.`,
-    `The test is simple: I wouldn't trust "${first}" until "${second}" is checked.`,
+    `That sounds tidy, but I reckon "${first}" needs "${second}"; otherwise we're guessing.`,
+    `Look, I disagree with "${first}" standing alone; without "${second}", it's guesswork.`,
+    `The test is simple: I wouldn't trust "${first}" without "${second}"; who checked it?`,
     `I see the point, but I don't buy "${first}" unless "${second}" backs it up.`,
-    `Here's my objection: "${first}" isn't enough; I reckon "${second}" must be visible.`,
+    `Here's my objection: "${first}" isn't enough; without "${second}", we're guessing.`,
     `Worth asking: I don't buy "${first}" without "${second}"; who checked the record?`,
     `On this, I'm not convinced: "${second}" must support "${first}", otherwise we're guessing.`,
-    `A fair challenge: I wouldn't treat "${first}" as proof until "${second}" is recorded.`,
-    `The record decides it: I don't buy "${first}" alone, because "${second}" still needs checking.`
+    `A fair challenge: I wouldn't treat "${first}" as proof without "${second}"; who checks?`,
+    `The record decides it: I don't buy "${first}" alone; without "${second}", we're guessing.`
   ];
   const recentTexts = Array.isArray(payload.recentHistory)
     ? payload.recentHistory.map(item => typeof item === 'string' ? item : item?.text).filter(value => typeof value === 'string')
