@@ -179,3 +179,13 @@ Every material issue/fix must record:
 ## Safety boundaries
 
 No heartbeat replay, AI challenge replay, synthetic live SLO attempts, test public writes, unsafe retry of uncertain public actions, production D1 query while the daily read allowance is exhausted, paid services, plan upgrades, overages or reduced safety limits. Do not touch Barry Onions.
+
+
+## 18 December 2026 01:32 UTC — current reliability candidate and resource observation
+
+- Consolidated candidate PR [#692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692), tested commit `6ad930e37e5ddf193b521f06b24484abae426ecd`, passed all four exact-commit CI checks: writing regression, offline verification, full source CI and fast PR feedback. Full source CI includes the complete offline suite, reproducible build, exact artifact and isolated D1/KV build checks.
+- The offline 24-hour workload proof now includes post and notification editorial reviews in its shared AI accounting: 40 calls and 2,980 Neurons. It verifies the configured daily work caps and durable readback/cursor behaviour without live public actions.
+- A scheduled Cloudflare Cron watchdog run [50201526323](https://github.com/neillwilliammartin-web/actions/runs/50201526323) found all four expected wakes, each with successful invocation status. CPU metrics were 354,553–444,607 microseconds. Candidate warning `RST-WDG-005` surfaces values above the 10 ms Free-plan threshold. Cloudflare documents rollover CPU time that can exceed the nominal limit without an invocation error; this is a monitoring warning, not a confirmed failed wake. Keep watching for repeated overruns or actual `exceededCpu` outcomes.
+- The CPU warning still needs to be synced to the default `main` branch because scheduled watchdogs execute from that branch. The first scheduled public activity readback is also still pending.
+- Production remains unchanged on Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c` at 100% traffic. PR #692 has not been merged or deployed. No production resources or live Moltbook actions were used for engineering checks.
+- Outstanding release work: merge this one candidate only after the exact current head remains green; require merge-commit source CI and the account-wide Free reserve gate; deploy through the controlled release workflow; verify the exact Cloudflare version and natural public evidence.

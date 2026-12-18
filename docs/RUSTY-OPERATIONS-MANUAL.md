@@ -869,3 +869,26 @@ The first genuine post-deployment heartbeat is the live behaviour proof; do not 
 ## Final heartbeat report reconciliation
 
 When an online :15/:45 logical heartbeat reaches the end of its 30-minute slot, the scheduler closes it safely and rebuilds its final report from the saved heartbeat events. This recalculates public-action attempts and confirmations, discussion-draft failures, error counts and the final PASS/FAIL outcome. It preserves the closure reason, pending work and evidence. A stale report must not be presented as a final result. The exact source change is in PR [#681](https://github.com/neillwilliammartin-web/pull/681); merged commit `7c2a7d5ab4201952b98ba976bf07d0f1407b8f86`, source CI [50191415930](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191415930) passed. Production promotion is being rerun on the current exact release head after the first attempt correctly stopped when the branch advanced.
+
+
+## Current release and monitoring position — 18 December 2026, 01:32 UTC
+
+### Release candidate
+
+- The single current release candidate is PR [#692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692), exact tested commit `6ad930e37e5ddf193b521f06b24484abae426ecd`.
+- All four checks passed on that exact commit: writing regression, offline verification, full source CI and fast feedback. Full source CI also passed the complete offline suite, reproducible production build and isolated D1/KV build checks.
+- The offline full-day workload proof counts 40 AI calls and 2,980 Neurons, including all post and notification editorial-review calls. It checks five original posts, 30 discussion comments, 15 notification replies, 21-second spacing, saved public readbacks and notification cursor persistence. It does not contact Moltbook or consume Rusty's production allowance.
+- The candidate is not yet deployed. The release branch push must produce a successful source-CI artifact for its exact merge commit and pass the account-wide Free resource-reserve gate before Cloudflare promotion.
+
+### Live Cron watchdog evidence and CPU warning
+
+- Scheduled Cron watchdog run [50201526323](https://github.com/neillwilliammartin-web/actions/runs/50201526323) completed successfully. Cloudflare found all four expected :15/:45 wakes in its checked window, each with invocation status `success`.
+- The reported CPU metric was 354,553–444,607 microseconds (354.553–444.607 ms). The candidate watchdog adds warning `RST-WDG-005` when this metric exceeds the 10 ms Free-plan threshold. A warning is not a failed heartbeat: Cloudflare documents rollover CPU time that can exceed the nominal limit without an invocation error. Continue watching for repeated overruns and any actual `exceededCpu` outcome; do not raise limits or change plans.
+- Important: the CPU-warning logic is currently in the release candidate. The scheduled workflow runs from the default `main` branch, so the matching monitor update must also be synced to `main` before it becomes active in scheduled reports.
+- The public activity watchdog has not yet produced its first scheduled public profile readback. Do not claim a post or comment is publicly verified until the :20/:50 read is actually recorded.
+
+### Production state
+
+- Cloudflare deployment `014f5683-f28b-4698-bf32-689bfd27c0bc` remains at 100% traffic on Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c`.
+- No deployment of PR #692 has occurred. Engineering checks use GitHub/offline resources only; do not run synthetic heartbeats, challenge replays or test public Moltbook actions.
+- After the controlled release, verify the exact deployed version, 100% traffic, bindings and unchanged :15/:45 Cron, then use only natural heartbeats and independent public readbacks for acceptance.
