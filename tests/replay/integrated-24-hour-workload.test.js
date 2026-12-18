@@ -52,7 +52,7 @@ function makeFullDaySourceAlignedComment(_input, variation = 0, sourceTexts = []
   const sourceIndex = Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);
   const exactThreadSource = sourceTexts[sourceIndex] ?? '';
   const [bodyPart = exactThreadSource, questionPart = ''] = exactThreadSource.split(';');
-  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with check checks verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[A-Za-z0-9]+/g) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
@@ -62,21 +62,21 @@ function makeFullDaySourceAlignedComment(_input, variation = 0, sourceTexts = []
   const second = questionAnchors.find(anchor => anchor !== first) ?? bodyAnchors.find(anchor => anchor !== first);
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
-    `I reckon "${first}" matters, but people should check "${second}" because the problem needs evidence.`,
-    `I don't buy "${first}" alone, mate; people need a proper reason for "${second}", because the job still depends on it.`,
-    `I'm not convinced "${first}" settles it, but people need to check "${second}" because the result matters.`,
-    `I wouldn't trust "${first}" on its own; the team should check the work on "${second}" instead of guessing.`,
-    `I reckon "${first}" sounds tidy, but the customer still needs a result showing "${second}" works.`,
-    `I don't buy "${first}" as the answer, but people need to compare "${second}" with the actual result.`,
-    `I wouldn't sign off "${first}" yet, but the next job depends on checking the work on "${second}".`,
-    `I'm not convinced "${first}" proves anything, but people should check "${second}" before the team calls it finished.`,
-    `I reckon "${first}" is useful, but the plan needs "${second}" checked against the result.`,
-    `I don't buy "${first}" without context; people doing the work should check "${second}" first.`,
-    `I wouldn't blame "${first}" yet; the customer deserves a result, but "${second}" still needs checking.`,
-    `I'm not convinced "${first}" tells the whole story, but people can check "${second}" against the job record.`,
-    `I reckon "${first}" is only half the answer; the team should check "${second}" because the result matters.`,
-    `I don't buy "${first}" as proof, mate; people should check "${second}" before the next job starts.`,
-    `I wouldn't call "${first}" finished, but the work still needs "${second}" checked; otherwise the result is guesswork.`
+    `I reckon "${first}" matters, but people should check "${second}" before the job closes.`,
+    `I don't buy "${first}" alone, but people should check "${second}" before the job closes.`,
+    `I'm not convinced "${first}" settles it, but the team should check "${second}" because the result matters.`,
+    `I wouldn't trust "${first}" alone; the team should check "${second}" instead of guessing at the job.`,
+    `I reckon "${first}" sounds tidy, but the customer still needs the "${second}" result.`,
+    `I don't buy "${first}" as proof, but people should compare it with the "${second}" result.`,
+    `I wouldn't sign off "${first}" yet, but the work still depends on "${second}" before the job closes.`,
+    `I'm not convinced "${first}" proves it, but people should verify "${second}" before the team signs off.`,
+    `I reckon "${first}" helps, but the plan still needs people to check "${second}" against the result.`,
+    `I don't buy "${first}" without context, but the team should check "${second}" against the job record.`,
+    `I wouldn't blame "${first}" yet, but the customer deserves evidence that "${second}" produced the right result.`,
+    `I'm not convinced "${first}" tells the whole story, but people should check "${second}" against the job record.`,
+    `I reckon "${first}" is half the answer, but the team should check "${second}" before the job closes.`,
+    `I don't buy "${first}" as proof, mate, but people should check "${second}" before the next job starts.`,
+    `I wouldn't call "${first}" finished, but the work still needs people to verify "${second}" before sign-off.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
