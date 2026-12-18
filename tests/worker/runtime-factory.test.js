@@ -584,7 +584,7 @@ test('runtime outcome records preserve both bounded comment repair attempts', as
   const outputs = [
     'I reckon the parser is a proper mess until somebody checks the source.',
     'I reckon the parser is still a proper mess until somebody checks the source.',
-    "Blimey, that parser's been promoted to chief inspector before quoting the exact source words."
+    "Blimey, I reckon that parser's been promoted to chief inspector, but still can't quote the source words."
   ];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
