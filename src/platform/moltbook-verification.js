@@ -1868,14 +1868,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Require exact, unique speed and duration spans and the nearby "for" cue.
   const explicitDurationRelation = speedStart >= 0 && durationStart > speedStart &&
     source.slice(Math.max(speedStart + speedNeedle.length, durationStart - 24), durationStart).endsWith('for');
-  const speedTimeProduct = effectiveOperator === '*' &&
+  const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     explicitDurationRelation &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
   // The explicit torque formula "force * distance" is a grounded scalar
   // product, not a same-dimension addition/subtraction. Both operands and
   // their units must still be independently grounded below.
-  const torqueProduct = effectiveOperator === '*' && dimensionA === 'force' && dimensionB === 'distance' &&
+  const torqueProduct = value.operator === '*' && dimensionA === 'force' && dimensionB === 'distance' &&
     operationCueMatches(/forcedistance/u, challengeText) &&
     containsNoisyTerm(challengeText, ['torque']);
 
@@ -1888,7 +1888,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
-  let effectiveOperator = effectiveOperator;
+  let effectiveOperator = value.operator;
   const forceVelocityDimensions = (dimensionA === 'force' && dimensionB === 'speed') ||
     (dimensionA === 'speed' && dimensionB === 'force');
   const forceVelocityPowerRequest = forceVelocityDimensions &&
