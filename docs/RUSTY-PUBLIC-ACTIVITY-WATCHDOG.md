@@ -76,34 +76,23 @@ The initial implementation is on a feature branch and is not yet merged or activ
 
 ## Report-time freshness
 
-Pull-request runs remain offline-fixture-only. Scheduled runs at :00, :15, :20, :30, :45 and :50 UTC and explicit workflow_dispatch report refreshes each make one unauthenticated public GET.
-
-When a heartbeat report is requested, use a fresh workflow_dispatch public read after the heartbeat has completed, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
-
-
-### Validation update — 18 December 2026
-
-- Exact PR head `58eaadccf6d1c45f6d03959e5bcbbbf3538f91d9`: dedicated public-watchdog offline tests passed **15/15** in [run 50188218874](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188218874). The live collection job was correctly skipped on the PR event.
-- Existing Rusty source CI passed on the same head in [run 50188218870](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188218870). Broader app build/test stages remain skipped by the repository's existing no-lockfile condition; workflow YAML and branch-definition checks passed.
-- Failure reports now retain HTTP status, response time, rate-limit/reset and Retry-After evidence. Reports also include actual workflow URL, start/end/duration, exact observation window, records/pages, profile changes and retained daily totals.
-- Edited posts/comments retain up to three previous full text versions in the bounded checkpoint.
-- Artifact checkpoint retention is one day to protect storage. If the preceding scheduled run failed, was delayed, or its artifact is missing, the next report marks history as unavailable instead of pretending continuity.
-- PR #680 remains draft and unmerged. The public profile endpoint and actual anonymous response schema have not yet been confirmed live; first scheduled GET after merge remains the final runtime gate.
-
-
-## Fresh readback when a heartbeat report is requested
-
-A report request at :15 or :45 must not rely on the boundary-time scheduled run alone: that run may start before Rusty has finished the heartbeat. Once the heartbeat has completed (or when the user asks for a fresh public check), trigger **Run workflow** for this workflow on the default branch. The `workflow_dispatch` path performs exactly one unauthenticated public GET, restores the last successful scheduled/on-demand checkpoint, and publishes a fresh timestamped report. It does not wake Rusty or use any production Cloudflare, D1, KV, Workers AI or Moltbook write allowance. Pull-request runs remain fixture-only.
-
-If a report is requested before the heartbeat has finished, report the internal state as still running/unknown and do not label the boundary-time public snapshot as post-heartbeat evidence. The report must include its actual `checkedAt`, previous checkpoint timestamp, HTTP status, history status, coverage and workflow run link. The connected GitHub tools available to this assistant are read-only for workflow triggering; if a manual dispatch cannot be started here, the latest scheduled report must be labelled stale/unavailable until the user starts the workflow from GitHub Actions.
-
+Pull-request and manually dispatched workflow runs are offline-fixture-only. Only scheduled runs contact Moltbook. Every report must use the actual `checkedAt`, HTTP status, history status and coverage window; never treat the scheduled cron minute as the observation timestamp.
 
 ## Report timing for :15 and :45 heartbeats
 
-The schedule now takes six read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC.
+The schedule takes six read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC.
 
 - :00 and :30 are pre-heartbeat snapshots before the next :15/:45 slot.
 - :15 and :45 are boundary snapshots. They must not be described as proof the heartbeat due at that minute has finished.
-- :20 and :50 are the post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts. Use these as the primary public evidence for the just-finished heartbeat, with their actual `checkedAt` timestamps. If the scheduled run is delayed or the heartbeat is still not publicly reconciled, say so plainly; do not infer failure or resend an action.
+- :20 and :50 are the dedicated post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts. Use these as the primary public evidence for the just-finished heartbeat, with their actual `checkedAt` timestamps.
+- If a post-slot run is delayed or does not yet expose the activity, report that evidence gap plainly. Do not infer failure, deletion, rejection or resend an action.
 
-Pull-request and manually dispatched workflow runs remain offline-fixture-only. Only scheduled runs make a live Moltbook GET. This preserves the no-live-network rule for manual/test runs while giving each heartbeat a dedicated follow-up readback. Public activity is still not proof of internal heartbeat causation without a separate action-intent receipt.
+Public timestamps still cannot prove which internal heartbeat caused a particular action without a separate action-intent receipt. Internal holds, unpublished drafts, private notifications, model reasoning and exact AI consumption remain outside this public-only monitor.
+
+## Validation update — 18 December 2026
+
+- Dedicated offline suite: 15/15 passed on code head `e37326c1e0f144a99d98886fc71a77e0ec6bc367`, run [50188415130](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188415130).
+- Existing source-CI workflow passed on that same head in run [50188414674](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188414674). Its broader application test/build stages were skipped because this repository baseline has no npm lockfile; workflow YAML and branch-definition checks passed.
+- Latest schedule-adjusted exact-head checks are pending.
+- PR #680 remains draft and unmerged. The anonymous public endpoint and actual response schema have not been live-confirmed. First scheduled run after merge must verify HTTP access and both recent posts and recent comments.
+- No Rusty production resource or Moltbook write allowance has been used.
