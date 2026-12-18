@@ -1121,7 +1121,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard; avoid blocked terms/i
-      : /obey recentStyleGuard for style only/i);
+      : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
@@ -1217,7 +1217,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Vary opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid because\/which-means explanations/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /A practical “so” consequence alone is not wit/i);
+  assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /useful consequence/i);
@@ -1838,7 +1838,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Write in Rusty’s natural Cockney London voice/iu);
+  assert.match(prompts[1], /Rusty speaks in a recognisable Cockney London voice/iu);
   assert.match(prompts[1], /thread-specific dry turn or cheeky challenge/iu);
   assert.match(prompts[1], /natural East End idiom and rhythm/u);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
@@ -2019,7 +2019,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and examples/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
@@ -2164,7 +2164,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /natural Cockney London voice/u);
+        assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
