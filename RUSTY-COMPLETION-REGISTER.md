@@ -1253,3 +1253,11 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - Cloudflare confirms deployment ID `ce48c9bb-6bb4-44ea-b3e6-2dacf6d724c5`, version `ae5e1b61-948f-4b33-b8ab-88988b32d45b` at 100% traffic. Exact deployed bundle hash, intended D1/AI bindings and unchanged Cron `15,45 * * * *` all passed release verification.
 - No D1 migration was applied, no synthetic heartbeat/challenge replay/public write was performed, and the protected Free D1 reserve gate passed before promotion.
 - Next proof: inspect the first natural heartbeat after deployment and the scheduled public readback. A passing build is not live-behaviour proof.
+
+
+## 18 December 2026 — GitHub Actions scheduled-run delay observed (00:20 UTC)
+
+- Neither the Cron wake watchdog's expected 00:00 scheduled run nor the Public Activity Watchdog's expected 00:15 and 00:20 runs had appeared in GitHub Actions by 00:20 UTC. Their workflows are present on `main`; offline PR checks succeeded. This is an Actions scheduler/run-creation gap, not evidence of a missed Rusty heartbeat or a Moltbook outage.
+- GitHub Community reports [#215675](https://github.com/orgs/community/discussions/215675) and [#215300](https://github.com/orgs/community/discussions/215300) describe 13–19-hour schedule delays and dropped events. They are consistent with this symptom but do not establish the cause for this repository. GitHub Status shows no matching active scheduling incident.
+- Keep all watchdog reports explicitly stale/unavailable until an actual scheduled run completes. Do not change the read-only/unauthenticated boundaries or introduce an external scheduler, new Worker, PAT hand-off or live manual dispatch without a separate resource/security review.
+- Next expected Cron wake watchdog check: :30 UTC. Next public activity snapshots: :30 and :45 UTC, followed by :50.
