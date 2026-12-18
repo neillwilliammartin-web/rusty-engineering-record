@@ -746,7 +746,7 @@ test('accepts an explicit arithmetic multiplication product of force and velocit
   assert.equal(result.verified, true);
   // The submitted answer is asserted in fetchImpl; the public result intentionally omits it.
   assert.deepEqual(passes, [1, 2]);
-  assert.equal(result.verificationAttemptCount, 1);
+  assert.equal(result.verificationAttemptCount, 2, 'two independent interpretations are required before the single submission');
   assert.equal(submissions, 1);
 });
 
