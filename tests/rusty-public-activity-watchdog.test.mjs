@@ -162,6 +162,6 @@ test('summary includes the scheduled parent run used to trigger the public readb
     coverage: { complete: true, postsFieldExposed: true, commentsFieldExposed: true, truncated: false },
     posts: [], comments: [], timeline: [], scheduledPostSlots: [], profileChanges: [], dailyTotals: [], changes: [], errors: []
   });
-  assert.match(summary, /\*\*Scheduled parent run:\*\* https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
+  assert.match(summary, /\\*\\*Scheduled parent run:\\*\\* https:\\/\\/github\\.com\\/neillwilliammartin-web\\/rusty-engineering-record\\/actions\\/runs\\/456/u);
   assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
 });
