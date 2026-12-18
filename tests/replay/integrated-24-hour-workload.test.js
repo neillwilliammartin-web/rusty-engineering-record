@@ -102,7 +102,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
         const discussion = String(review?.discussion ?? '').toLowerCase();
         const premiseAligned = words.some(word => word.length > 4 && discussion.includes(word.toLowerCase()));
-        const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
+        const valid = words.length >= 12 && words.length <= 35 && premiseAligned;
         return {
           response: JSON.stringify({
             verdict: valid ? 'pass' : 'revise',
