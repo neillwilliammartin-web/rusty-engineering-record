@@ -1465,26 +1465,19 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
-  const source = normalizeEvidence(raw);
-  const units = [...source.matchAll(/newtons?/gu)];
-  if (units.length !== 2) return false;
-  const between = source.slice(units[0].index + units[0][0].length, units[1].index);
-  if (/plus/u.test(between)) return true;
-  const symbol = /\\+/gu;
+  const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
+  const symbolPattern = /\+/gu;
   let match;
-  while ((match = symbol.exec(raw)) !== null) {
-    const left = raw.slice(0, match.index);
-    const right = raw.slice(match.index + 1);
-    const before = raw[match.index - 1] ?? '';
-    const after = raw[match.index + 1] ?? '';
-    const leftUnits = (normalizeEvidence(left).match(/newtons?/gu) ?? []).length;
-    const rightUnits = (normalizeEvidence(right).match(/newtons?/gu) ?? []).length;
-    const attachedToUnit = /newtons?$/u.test(normalizeEvidence(left));
-    const standalone = !/[a-z]/iu.test(before) && !/[a-z]/iu.test(after);
-    if (leftUnits === 1 && rightUnits === 1 && (standalone || attachedToUnit)) return true;
+  while ((match = symbolPattern.exec(raw)) !== null) {
+    const hasWhitespaceOnBothSides = match.index > 0 &&
+      /\s/u.test(raw[match.index - 1]) && /\s/u.test(raw[match.index + 1] ?? '');
+    if (hasWhitespaceOnBothSides &&
+        hasOneForceUnit(raw.slice(0, match.index)) &&
+        hasOneForceUnit(raw.slice(match.index + 1))) return true;
   }
   return false;
 }
+
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
@@ -1528,7 +1521,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
+  const explicitForceChange = operationCueMatches(
     /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
