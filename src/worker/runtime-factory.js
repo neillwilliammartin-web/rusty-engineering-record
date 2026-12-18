@@ -1102,9 +1102,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Five calls cover one inbox page and four post-comment pages. The
+    // Ten calls cover one inbox page and nine post-comment pages. The
     // supplementary /home read waits until the primary inbox page is empty.
-    maxPosts: 4,
+    maxPosts: 9,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block
