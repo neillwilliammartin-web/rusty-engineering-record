@@ -1435,7 +1435,8 @@ function isUnanswerableForceVelocityProduct(challengeText) {
     const magnitude = numberWordMatch(velocityTokens, nextIndex);
     return Boolean(magnitude && !magnitude.ambiguous && magnitude.distance === 0);
   });
-  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) || hasVelocityMagnitude;
+  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
+    hasVelocityMagnitude;
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
