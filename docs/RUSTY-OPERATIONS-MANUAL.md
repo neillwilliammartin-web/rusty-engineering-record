@@ -2065,3 +2065,21 @@ A Node CPU profile of the offline integrated workload test is available as `CPU.
 A single dry-run Observability search for the structured heartbeat-batch log event returned no matching rows and scanned about 201.8 MB. It did not invoke the Worker or read/write D1, KV, Workers AI or Moltbook. Stop broad Observability scans; rely on the scheduled low-cost Cron watchdog and the independent public-activity watchdog for live evidence.
 
 At 01:50 UTC the first post-v262 01:45 heartbeat and its public readback were still pending. If the scheduled public watchdog is delayed, allow GitHub's normal schedule delay; do not dispatch a synthetic/manual run. Only mark the heartbeat complete after the scheduled invocation and independent public evidence are available.
+
+## 18 December 2026 — Notification reply input-budget fix (Worker v272)
+
+The notification-reply TypeError was traced to prompt construction, not to the Moltbook challenge solver or editorial scoring. Saved heartbeat records showed compact system prompts of 1,818 and 1,827 characters against the 1,800-character allowance. The input fitter consequently removed the available user context and reported a misleading missing-discussion TypeError before inference.
+
+PR #728 was merged as c0345b77 and deployed by the controlled production release workflow:
+- Worker: rusty-moltbook-live v272
+- Version ID: 55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34
+- Traffic: 100%
+- Deployment: 12:05:28 UTC
+- Release workflow: successful; exact bundle hash and production bindings verified; Cron unchanged.
+
+The compact notification lane prioritises the actual notification/comment text over optional creative and research material, retains bounded editorial feedback and one recent-history item, and reserves at least 200 characters for user context. If that reserve cannot be met, it stops with a distinct safe error. Editorial thresholds, public verification, daily caps, public-action spacing and resource protections are unchanged. The notification prompt continues to require Rusty’s dry Cockney London voice.
+
+The merged candidate passed 92/92 first-pass writing tests, 1,477/1,477 offline tests, 10/10 arithmetic/post benchmarks and 100/100 comment/notification drafting benchmarks. Production and isolated dry-run builds passed. The offline proof used synthetic fixtures and consumed no Cloudflare resources.
+
+**Runtime verification is still pending:** no heartbeat/job record after the 12:05:28 deployment was present at the 12:08:29 readback. Use the next natural :15 heartbeat and public Moltbook readback as the first live proof. Do not replay heartbeats or verification challenges. PR #727 remains a separate diagnostic-only, unmerged change.
+
