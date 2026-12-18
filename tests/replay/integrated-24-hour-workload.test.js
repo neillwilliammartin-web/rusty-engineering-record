@@ -12,18 +12,63 @@ const DAY = '2026-12-17';
 const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
-function makeFullDayPremiseAlignedPost(input) {
+function makeFullDayPremiseAlignedPost(input, variation = 0) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
   const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
-  const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
-  const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
-  if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with every one step'.split(' '));
+  const verbs = new Set('asks asked ask considers considered consider charging charge charged recommends recommended recommend saving saved save teaches taught teach finding found find joined join joins resisted resist resists needs need needed wants want wanted offers offered offer uses used use keeps kept keep says said say works worked work become became becoming'.split(' '));
+  const anchors = value => [...new Set(tokens(value).map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token) && !verbs.has(token)))];
+  const premiseAnchors = anchors(premise);
+  const seedAnchors = anchors(seed);
+  if (premiseAnchors.length < 2 || !seedAnchors.length) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
+  const openings = ['Blimey,', 'Honestly,', 'Right then,', 'Fair play,', 'Look,'];
+  const index = Math.abs(Number.isFinite(Number(variation)) ? Math.floor(Number(variation)) : 0) % openings.length;
+  return openings[index] + ' the ' + premiseAnchors[0] + ' ' + premiseAnchors[1] +
+    ' deserves a formal complaint; otherwise, check ' + seedAnchors.at(-1) + ' before tea.';
+}
+
+function makeFullDaySourceAlignedComment(input, variation = 0) {
+  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
+  const payload = JSON.parse(userMessage?.content ?? '{}');
+  let source = payload.sourceText ?? '';
+  if (typeof source === 'string') {
+    try {
+      const parsed = JSON.parse(source);
+      if (parsed && typeof parsed === 'object') {
+        source = [parsed.ideaPremise, parsed.ideaSeed, parsed.title, parsed.content, parsed.body, parsed.text]
+          .filter(value => typeof value === 'string').join(' ');
+      }
+    } catch { /* ordinary parent comment text is already the source */ }
+  } else if (source && typeof source === 'object') {
+    source = Object.values(source).filter(value => typeof value === 'string').join(' ');
+  }
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer'.split(' '));
+  const anchors = [...new Set(tokens(String(source)).map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
+  if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const patterns = [
+    `Blimey, "${first}" has filed a formal complaint; otherwise, check "${second}" before tea, mate.`,
+    `Right then, "${first}" is on strike, so "${second}" needs checking before the next shift.`,
+    `Fair play, "${first}" deserves a performance review; otherwise, verify "${second}" before tea.`,
+    `Look, "${first}" jumped the queue, so "${second}" needs a proper check, mate.`,
+    `Honestly, "${first}" needs legal counsel; otherwise, "${second}" gets blamed again.`,
+    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
+    `Here's the snag: "${first}" retired before tea, so check "${second}" before signing off.`,
+    `Could "${first}" face a performance review unless "${second}" gets checked before tea?`,
+    `One thing: "${first}" is on strike; otherwise, "${second}" inherits the same mess.`,
+    `A useful check: "${first}" filed paperwork, so "${second}" needs a named owner.`,
+    `No messing, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
+    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -88,9 +133,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
+          response: makeFullDaySourceAlignedComment(input, notificationDraft),
           usage: { neurons: 12 }
         };
       }
@@ -130,41 +174,15 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             /Retry the missed original post slot/i.test(userText)) {
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
-          const approvedSource = JSON.parse(approvedSourceText);
-          const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
-          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
-          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
-          const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
-          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
-          const postPatterns = [
-            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
-            `Why did "${premiseDetail}" and "${seedDetail}" need legal counsel; who approved the paperwork?`,
-            `I reckon "${premiseDetail}" and "${seedDetail}" filed a formal complaint; otherwise, check the record.`,
-            `What gets me is "${premiseDetail}" and "${seedDetail}" jumping the queue; where's the evidence?`,
-            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" is on strike before tea.`
-          ];
           return {
-            response: postPatterns[(postDraft - 1) % postPatterns.length],
+            response: makeFullDayPremiseAlignedPost(input, postDraft),
             usage: { neurons: 12 }
           };
         }
-        let source = approvedSourceText;
-        try {
-          const nested = JSON.parse(source);
-          if (nested && typeof nested === 'object') {
-            source = [nested.ideaPremise, nested.ideaSeed, nested.title, nested.content]
-              .filter(value => typeof value === 'string').join(' ');
-          }
-        } catch { /* ordinary comment source is already plain text */ }
-        const anchors = [...new Set((source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [])
-          .filter(word => word.length > 4))].slice(0, 2);
-        if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
-        const first = anchors[0];
-        const second = anchors[1] ?? first;
         return {
-          response: `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
+          response: makeFullDaySourceAlignedComment(input, aiCalls.length),
           usage: { neurons: 12 }
-        };
+        };;
       }
 
       throw new TypeError(`unexpected AI workload in full-day fixture: ${model}`);
