@@ -821,7 +821,9 @@ function unitSignature(value) {
     .replace(/\bthirr\s+t\s+yy\s+t\s+woo\b/gu, 'thirty two')
     .replace(/\bnee[-\s]?utons?\b/gu, 'newtons')
     // Exact OCR variant observed in the live challenge: "neuw/tons".
-    .replace(/\bneuw\/?tons?\b/gu, 'newtons');
+    .replace(/\bneuw\/?tons?\b/gu, 'newtons')
+    // OCR may concatenate the spelled number and its following force unit.
+    .replace(/thirtytwo(?=newtons?)/gu, 'thirty two ');
   const tokens = normalizedValue.replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
