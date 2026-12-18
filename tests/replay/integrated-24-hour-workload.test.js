@@ -162,7 +162,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         String(input?.prompt ?? '')
       ].join('\n');
       const normalized = allPromptText.toLowerCase();
-      const isCritic = String(model).includes('glm-4.7-flash');
+      const isCritic = normalized.includes('independent editorial critic') || normalized.includes('critic task:');
 
       if (!isCritic && (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
@@ -177,7 +177,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         return { response, usage: { neurons: 12 } };
       }
 
-      if (String(model).includes('glm-4.7-flash')) {
+      if (isCritic) {
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
         const draft = String(review?.draft ?? '');
@@ -200,7 +200,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         };
       }
 
-      if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
+      if (!isCritic) {
         let parsed = {};
         try { parsed = JSON.parse(userText); } catch { /* malformed prompt must not invent a source */ }
         const approvedSourceText = parsed?.sourceText;
