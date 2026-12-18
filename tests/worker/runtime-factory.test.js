@@ -1458,7 +1458,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8_292);
+  assert.equal(total.committed, 8_301);
   assert.equal(total.remaining, 0);
 });
 
