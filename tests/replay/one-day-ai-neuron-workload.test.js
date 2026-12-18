@@ -348,7 +348,13 @@ const variedComments = [
   const writingCalls = calls.filter(call => !call.isCritic);
   assert.equal(writingCalls.length, accepted.length + 3,
     'the three deliberate first attempts are repaired without weakening the quality gate: ' +
-    JSON.stringify(writingCalls.map((call, index) => ({ index, response: call.response })).slice(-18)));
+    JSON.stringify({
+      attempts: attempts.map((result, index) => ({
+        index, accepted: result.accepted, reason: result.reason,
+        diagnostics: result.draftDiagnostics ?? result.editorialReview ?? null
+      })).filter(item => !item.accepted),
+      recentWriterCalls: writingCalls.map((call, index) => ({ index, response: call.response })).slice(-18)
+    }));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
   assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
