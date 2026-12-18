@@ -2915,6 +2915,7 @@ export function createMoltbookVerificationHandler({
       challengeText: challenge.challengeText?.slice(0, 1200) ?? null,
       expiresAt: challenge.expiresAt ?? null,
       capturedAt: new Date(clock()).toISOString(),
+      createdAt: typeof context.createdAt === 'string' ? context.createdAt : new Date(clock()).toISOString(),
       status: 'captured',
       kind: 'verification-challenge-capture',
       lane: 'owner_other',
