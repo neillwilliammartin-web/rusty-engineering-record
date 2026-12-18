@@ -127,22 +127,17 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const templates = [
-    `I reckon "${first}" needs a timestamp, but "${second}" will not fix itself, mate.`,
-    `That "${first}" deserves a proper check; otherwise "${second}" gets blamed again.`,
-    `Before trusting "${first}", verify "${second}"; guesswork is a lousy supervisor.`,
-    `"${first}" needs an owner, not a shrug; that keeps "${second}" honest.`,
-    `I would test "${first}" today, because "${second}" is no substitute for evidence.`,
-    `If "${first}" changes, record "${second}"; silent handovers create expensive mysteries.`,
-    `A clear "${first}" beats another meeting, but "${second}" still needs checking.`,
-    `Keep "${first}" on the record; otherwise "${second}" becomes tomorrow's excuse.`,
-    `I would challenge "${first}" politely, because "${second}" needs facts rather than confidence.`,
-    `The "${first}" looks convincing, yet "${second}" deserves an independent check.`,
-    `Check "${first}" before the next shift; otherwise "${second}" inherits the same mess.`,
-    `Fair play to "${first}", but "${second}" still needs a named owner and date.`
+  const openers = ['Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well', 'Fair', 'Right', 'Oi', 'Crikey'];
+  const sequence = Number.isFinite(Number(variation)) ? Math.abs(Math.trunc(Number(variation))) : 0;
+  const opening = openers[Math.floor(sequence / 5) % openers.length];
+  const patterns = [
+    `${opening}, "${first}" needs a formal complaint; who checks "${second}" before tea, mate?`,
+    `${opening}, "${first}" has gone on strike; the next shift needs "${second}" checked.`,
+    `${opening}, I wouldn't trust "${first}" until "${second}" gets legal counsel, mate.`,
+    `${opening}, "${first}" deserves a performance review; "${second}" can chair the inquiry.`,
+    `${opening}, "${first}" jumped the queue; "${second}" deserves a proper investigation.`
   ];
-  const index = Number.isFinite(Number(variation)) ? Math.abs(Math.trunc(Number(variation))) : 0;
-  return templates[index % templates.length];
+  return patterns[sequence % patterns.length];
 }
 
 function measuredNeurons(input, model) {
