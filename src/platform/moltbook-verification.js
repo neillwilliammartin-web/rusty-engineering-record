@@ -2879,6 +2879,7 @@ export function createMoltbookVerificationHandler({
   solveChallenge = null,
   loadLearning = null,
   saveAttempt = null,
+  saveChallenge = null,
   clock = () => Date.now(),
   timeoutMs = 12000,
   maxResponseBytes = 256000
@@ -2912,6 +2913,21 @@ export function createMoltbookVerificationHandler({
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
+    const challengeCapture = challenge ? {
+      id: 'verification-challenge-capture:' + (actionId ?? contentId ?? 'unknown'),
+      actionId,
+      contentId,
+      actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
+      verificationCode: challenge.verificationCode || null,
+      challengeText: challenge.challengeText?.slice(0, 1200) ?? null,
+      expiresAt: challenge.expiresAt ?? null,
+      capturedAt: new Date(clock()).toISOString(),
+      status: 'captured',
+      kind: 'verification-challenge-capture',
+      lane: 'owner_other',
+      subjectId: contentId ?? actionId
+    } : null;
+    let challengeCaptureSaved = false;
 
     const finish = async (result) => {
       const verificationAttempts = attempts.map(item => item);
@@ -2982,6 +2998,18 @@ export function createMoltbookVerificationHandler({
           learningRecordSaved = false;
         }
       }
+      if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
+        const terminalCapture = {
+          ...challengeCapture,
+          status: result.status,
+          completedAt: new Date(clock()).toISOString(),
+          verificationCode: ['unresolved', 'reconciliation-required'].includes(result.status)
+            ? challengeCapture.verificationCode : null,
+          challengeText: ['unresolved', 'reconciliation-required'].includes(result.status)
+            ? challengeCapture.challengeText : null
+        };
+        try { await saveChallenge(terminalCapture); } catch { /* final learning record remains authoritative */ }
+      }
       return {
         ...result,
         decision: result.decision ?? (result.status === 'uncertain' ? 'fresh-challenge-required' :
@@ -3027,6 +3055,19 @@ export function createMoltbookVerificationHandler({
       }
     };
 
+    if (challenge && typeof saveChallenge === 'function') {
+      try {
+        challengeCaptureSaved = await saveChallenge(challengeCapture) !== false;
+      } catch {
+        challengeCaptureSaved = false;
+      }
+      if (!challengeCaptureSaved) {
+        return finish({
+          status: 'unresolved', verified: false, reason: 'challenge-capture-not-persisted',
+          decision: 'hold-without-submission', verificationRequired: true
+        });
+      }
+    }
     if (!challenge) {
       return finish({ status: 'quarantined', verified: false, reason: 'challenge-object-missing' });
     }
