@@ -1303,7 +1303,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: briefText(brief.instruction, 300),
           rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2, tightDiscussionBrief ? 60 : 80),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, inputLimit <= 2_000 ? 180 : inputLimit <= 5_000 ? 260 : 320)),
+            .map(item => briefText(item, 40)),
           ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 3, 18),
@@ -1507,9 +1507,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules)
-              ? compactBriefSource.writingFeedbackRules.slice(0, compactScheduledPostPrompt ? 4 : briefLimit <= 1500 ? 1 : 3)
-                .map(value => String(value).slice(0, compactScheduledPostPrompt ? 220 : briefLimit <= 1500 ? 80 : 110)) : [],
+            writingFeedbackRules: compactScheduledPostPrompt
+              ? retainedWritingFeedbackRules.slice(0, 4).map(value => String(value).slice(0, 220))
+              : Array.isArray(compactBriefSource.writingFeedbackRules)
+                ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3)
+                  .map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
