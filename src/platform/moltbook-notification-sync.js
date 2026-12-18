@@ -506,67 +506,76 @@ export function createMoltbookNotificationSynchronizer({
       let notificationPagesRemaining = false;
       let paginationCursorUnavailable = false;
       let notificationInboxReadFailed = false;
+      let notificationInboxReadDeferredForBudget = false;
       let notificationInboxReadError = null;
       let notificationInboxRecoveryRetries = 0;
       let notificationInboxItemCount = 0;
-      try {
-        // Read one bounded API page per wake. A second read is safe because
-        // this is an idempotent GET with the exact same saved cursor. Never
-        // advance that cursor unless the page is fully processed.
-        let pageResponse;
+      const inboxRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      if (Number.isFinite(inboxRequestBudget?.remaining) && inboxRequestBudget.remaining < 1) {
+        // The protected lane is already spent in this heartbeat. Leave the
+        // durable inbox cursor untouched and continue with saved D1 work only.
+        notificationInboxReadDeferredForBudget = true;
+      } else {
         try {
-          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+          // Read one bounded API page per wake. A second read is safe because
+          // this is an idempotent GET with the exact same saved cursor. Never
+          // advance that cursor unless the page is fully processed.
+          let pageResponse;
+          try {
+            pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
+            notificationInboxRecoveryRetries = 1;
+            await new Promise(resolve => setTimeout(resolve, 250));
+            pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+          }
+          const page = notificationPage(pageResponse);
+          if (!Array.isArray(page.items)) {
+            notificationInboxReadFailed = true;
+            notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
+          } else {
+            notificationInboxItemCount = page.items.length;
+            for (const item of page.items) {
+              const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
+              const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
+              const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
+              const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
+              if (seenNotificationKeys.has(key)) continue;
+              seenNotificationKeys.add(key);
+              notifications.push(item);
+            }
+            notificationPagesRead = 1;
+            notificationPagesRemaining = page.hasMore;
+            nextPageCursor = page.nextCursor;
+            if (page.hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
+              paginationCursorUnavailable = true;
+            }
+          }
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
-          notificationInboxRecoveryRetries = 1;
-          await new Promise(resolve => setTimeout(resolve, 250));
-          pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
-        }
-        const page = notificationPage(pageResponse);
-        if (!Array.isArray(page.items)) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+          // Do not abandon durable notification work when the live inbox endpoint
+          // is unavailable. The saved records below remain safe to process; the
+          // inbox cursor is retained so this page is retried on the next wake.
           notificationInboxReadFailed = true;
-          notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
-        } else {
-          notificationInboxItemCount = page.items.length;
-          for (const item of page.items) {
-            const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
-            const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
-            const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
-            const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
-            if (seenNotificationKeys.has(key)) continue;
-            seenNotificationKeys.add(key);
-            notifications.push(item);
-          }
-          notificationPagesRead = 1;
-          notificationPagesRemaining = page.hasMore;
-          nextPageCursor = page.nextCursor;
-          if (page.hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
-            paginationCursorUnavailable = true;
-          }
+          notificationInboxReadError = {
+            code: error?.code ?? error?.name ?? 'unknown',
+            retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
+              ? error.retryAttempts : null,
+            fallbackHostTried: error?.fallbackHostTried === true,
+            transportErrorName: typeof error?.transportErrorName === 'string' ? error.transportErrorName : null,
+            transportErrorCode: typeof error?.transportErrorCode === 'string' ? error.transportErrorCode : null,
+            transportErrorFingerprint: typeof error?.transportErrorFingerprint === 'string' ? error.transportErrorFingerprint : null,
+            message: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
+            status: Number.isInteger(error?.status) ? error.status : null,
+            failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+            endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+            platformError: typeof error?.platformError === 'string' ? error.platformError : null,
+            platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
+            responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+          };
         }
-      } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-        // Do not abandon durable notification work when the live inbox endpoint
-        // is unavailable. The saved records below remain safe to process; the
-        // inbox cursor is retained so this page is retried on the next wake.
-        notificationInboxReadFailed = true;
-        notificationInboxReadError = {
-          code: error?.code ?? error?.name ?? 'unknown',
-          retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
-            ? error.retryAttempts : null,
-          fallbackHostTried: error?.fallbackHostTried === true,
-          transportErrorName: typeof error?.transportErrorName === 'string' ? error.transportErrorName : null,
-          transportErrorCode: typeof error?.transportErrorCode === 'string' ? error.transportErrorCode : null,
-          transportErrorFingerprint: typeof error?.transportErrorFingerprint === 'string' ? error.transportErrorFingerprint : null,
-          message: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
-          status: Number.isInteger(error?.status) ? error.status : null,
-          failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
-          endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
-          platformError: typeof error?.platformError === 'string' ? error.platformError : null,
-          platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
-          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
-        };
       }
 
       // The notifications endpoint is the primary inbox. When it has work,
@@ -577,7 +586,7 @@ export function createMoltbookNotificationSynchronizer({
         ? readClient.getBudgetSnapshot() : null;
       const homeReadDeferredForBudget = notificationBudget &&
         Number.isFinite(notificationBudget.remaining) &&
-        (notificationInboxReadFailed && notificationBudget.remaining < 1 ||
+        (notificationInboxReadDeferredForBudget || notificationBudget.remaining < 1 ||
           notificationInboxItemCount > 0 || notificationPagesRemaining);
       if (typeof readClient.getHome === 'function' && !homeReadDeferredForBudget) {
         try {
@@ -705,7 +714,7 @@ export function createMoltbookNotificationSynchronizer({
       const summary = {
         // Durable saved records may still be processed after an inbox outage,
         // but the live inbox itself is not available until its read succeeds.
-        available: !notificationInboxReadFailed,
+        available: !notificationInboxReadFailed && !notificationInboxReadDeferredForBudget,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
         homeActivityPostsExpired,
@@ -713,6 +722,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
+        notificationInboxReadDeferredForBudget,
         notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
@@ -746,6 +756,7 @@ export function createMoltbookNotificationSynchronizer({
         postsRemainingInPage: false,
         postScanBlocked: false,
         postScanIncomplete: false,
+        postScanDeferredForBudget: false,
         paginationCursorUnavailable,
         pendingNotificationRecordsLoaded: pendingNotificationRecords.length,
         pendingNotificationReadFailed,
@@ -1093,6 +1104,12 @@ export function createMoltbookNotificationSynchronizer({
           commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+            summary.postScanDeferredForBudget = true;
+            summary.postScanIncomplete = true;
+            summary.pendingWork.push('The next notification comment page is safely deferred until the protected request lane resets.');
+            break;
+          }
           let readError = error;
           // Comment threads are public. If the authenticated GET fails only at
           // the connection layer, retry the same page through the official
@@ -1799,7 +1816,8 @@ export function createMoltbookNotificationSynchronizer({
       const pagePendingCommentPagePostIds = [...pendingCommentPagePostIds]
         .filter(id => currentPagePostIdSet.has(id));
       const pageFullyProcessed = pageScanOrder.length <= pagePostsSelected &&
-        !pendingNotificationReadFailed && !notificationInboxReadFailed && !pagePostScanBlocked &&
+        !pendingNotificationReadFailed && !notificationInboxReadFailed &&
+        !notificationInboxReadDeferredForBudget && !summary.postScanDeferredForBudget && !pagePostScanBlocked &&
         !pagePostScanIncomplete && pagePendingCommentPagePostIds.length === 0 &&
         !pagePaginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
