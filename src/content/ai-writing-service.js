@@ -1400,7 +1400,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const targetedRepairInstruction = failedEditorialCategories.length
         ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') + '. ' +
           buildWritingLessonInstruction(reasons) +
-          ' Meet the 7.5/10 minimum (aim for 8/10), while preserving the approved premise and one-sentence format.'
+          ' Meet the 7.5/10 minimum (aim for 8/10), while preserving the approved premise and natural post format.'
         : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
