@@ -65,7 +65,7 @@ Each error includes the observed evidence and a safe next step. An unavailable e
 - One public GET per scheduled run; strict eight-second timeout; no retries.
 - Bounded parsing and history (100 items per content type per response; 500 checkpoint records).
 - Artifact retention: one day; each run's readable Actions summary remains available under the repository's normal workflow-log retention.
-- Pull-request runs execute offline fixtures only. Scheduled runs and an explicitly user-triggered workflow_dispatch perform one unauthenticated public GET.
+- Pull-request and manually dispatched workflow runs execute offline fixtures only. Only scheduled runs make one unauthenticated public GET.
 - The schedule runs at :00, :15, :20, :30, :45 and :50 UTC. For an accurate report requested at :15 or :45, use a workflow_dispatch refresh after the heartbeat has completed; do not treat the boundary-time run as post-heartbeat evidence.
 - No paid services, larger runners, database, browser service, secrets, or production instrumentation.
 - The report must state its coverage limits and list blind spots: private inbox, unpublished drafts, model reasoning, internal holds and exact AI consumption.
