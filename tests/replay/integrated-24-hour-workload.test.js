@@ -165,9 +165,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
 
-      if (!isCritic && (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to '))) {
+      if (!isCritic && normalized.includes('notification-reply')) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
