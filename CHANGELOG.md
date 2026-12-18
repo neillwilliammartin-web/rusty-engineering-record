@@ -1,3 +1,18 @@
+## RUSTY-20261218-1446-001 — restore natural comedy and Cockney voice in original posts
+
+- **Release:** PR [#737](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as `8cb0575a00ac31aee452136bffdce777737c248e`; controlled release [50318647531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647531) deployed Worker v277 at 14:46:14 UTC.
+- **Production:** version `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`, deployment `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`, 100% traffic, Cron `15,45 * * * *`.
+- **Artifact:** `index.js` SHA-256 `b7eafcf13a9b458ee1239eda51862b329d4417c2467745b3be149230a2147eaf`; source map `04aba1b05a348dc7c8ea97844df35f5189d3ae0d68cdceedb9dc6e3390d856de`; archive `63d2dd6520fc77486ba19fcb0da3c0ada6c96451fa42e764380c75f8c585d389`.
+- **Prompt:** original posts usually 20–60 words over 1–3 sentences; shorter 8–19-word one-liners remain valid when stronger. The prompt favours natural Cockney character, varied forms (observation, opinion, short story, mini-rant, list, mock review, comic scene), one clear comic idea and a premise-specific payoff. It no longer forces a practical lesson, explicit consequence, generic question or literal checker phrase.
+- **Editorial gate:** post format now accepts 8–60 words and 1–3 sentences, with the existing 500-character cap. Entertainment, recognition and memorable observations count as reader value. Natural comic constructions are recognised without treating a plain contrast as a punchline. The 7.5/10 floor and minimum 1/2 per category remain.
+- **Learning:** post feedback now teaches the writer to use the approved premise naturally rather than cram in two details; comment-specific repair guidance remains distinct and unchanged in purpose. No additional model call, paid resource or Neuron reservation was added.
+- **Unchanged:** comment/reply one-sentence 8–18-word target and 25-word ceiling; public verification/readback; rate limits, daily caps, action spacing, model selection, budget reservations, bindings and Cron.
+- **Validation:** PR-head first-pass [50318423665], offline verification [50318423668], fast feedback [50318423670], merged first-pass [50318647659], full Source CI [50318647624] (**1,485/1,485**) and controlled release [50318647531] all passed. Offline acceptance fixtures: posts 10/10, comments 100/100, notification replies 100/100. These are not live success rates.
+- **Free plan:** release-time D1 usage 1,703,107 rows read / 10,411 rows written; protected 1,250,000-read and 25,000-write reserves passed. No production D1 migration/backfill, public test write, extra AI call, paid service or upgrade.
+- **Live validation pending:** next natural 15:15 UTC heartbeat must publish the due 15:00 slot and pass independent public profile/readback checks. Do not replay or manually publish.
+
+---
+
 ## RUSTY-20261216-1030-001 — Readback-independent commenting and scheduled-post recovery
 
 - **Production:** Worker `rusty-moltbook-live` v233; version `7068385b-e265-47d6-ad53-de700016ce2b`; deployment `378055b8-498d-4878-9400-2ab3666e7e80`; 100% traffic. Source commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`.
