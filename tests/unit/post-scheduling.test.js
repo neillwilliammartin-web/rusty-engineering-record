@@ -37,7 +37,7 @@ test('launching after the last post slot does not publish the earlier slots as c
   const result = await ensureDailyPostJobs({ repository, at: '2026-12-08T22:00:00.000Z', liveStartedAt: '2026-12-08T21:13:00.000Z' });
   assert.deepEqual(result, { localDate: '2026-12-08', slotsChecked: 5, jobsCreated: 0 });
   assert.equal(repository.slots.size, 5);
-  assert.equal(repository.jobs.size, 5);
+  assert.equal(repository.jobs.size, 6, 'five new daily slots plus one recovered missed slot');
   assert.ok([...repository.jobs.values()].every(job => job.state === 'failed' && job.reason === 'slot-before-live-launch'));
 });
 
