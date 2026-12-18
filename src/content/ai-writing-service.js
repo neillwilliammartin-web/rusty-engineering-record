@@ -1267,7 +1267,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
-      const repairLessonsForRetry = compactNotificationPrompt
+      const providerRetry = failureReason === 'ai-provider-error';
+      const repairLessonsForRetry = providerRetry ? [] : compactNotificationPrompt
         ? [
             ...(reasons.some(reason => reason.startsWith('editorial-personality'))
               ? ['Say “I reckon” or “I think” in Rusty’s natural voice.'] : []),
@@ -1293,7 +1294,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
       const outputLimitedDiscussion = compactDiscussionPrompt && failureReason === 'ai-response-output-limited';
-      const repairInstruction = outputLimitedDiscussion
+      const repairInstruction = providerRetry
+         ? (typeof brief.instruction === 'string' ? briefText(brief.instruction, 520) : 'Reply to the exact current notification thread.') +
+           ' The previous provider call returned no text. Retry once from scratch using the same source and constraints; do not invent facts.'
+         : outputLimitedDiscussion
         ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': output one complete 8–18-word sentence, never exceed 25 words; no preamble or second sentence; include one exact thread detail, a clear stance and a useful reader consequence.'
         : failureReason === 'ai-response-output-limited'
           ? 'Complete the selected response; preserve its original point.'
@@ -1907,12 +1911,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
     }
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
-    if (responseDiagnostics.failureClass === 'provider-error') return {
-      accepted: false,
-      reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
-        ? 'ai-daily-neuron-quota-exhausted' : 'ai-provider-error',
-      neurons: settled, responseDiagnostics
-    };
+    if (responseDiagnostics.failureClass === 'provider-error') {
+      if (responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted' &&
+          purpose === 'notification-reply' && kind === 'comment' && repairAttempt === 0) {
+        const repaired = await retryCommentOnce({ reasons: ['provider-error'] }, 'ai-provider-error', undefined, '');
+        if (repaired) return repaired;
+      }
+      return {
+        accepted: false,
+        reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
+          ? 'ai-daily-neuron-quota-exhausted' : 'ai-provider-error',
+        neurons: settled, responseDiagnostics
+      };
+    }
     if (responseDiagnostics.failureClass === 'refusal') return {
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
     };
