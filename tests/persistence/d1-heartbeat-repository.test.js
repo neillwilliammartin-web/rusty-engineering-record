@@ -1213,21 +1213,32 @@ test('notification draft pacing rollback deletes only the reservation owned by t
   assert.equal(await f.repository.getNotificationDraftPacing(), null);
 });
 
-test('D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit', async () => {
+test('D1 preserves 1,000 notifications across bounded pending windows and batches ID lookups under the 100-bind limit', async () => {
   const f = fixture();
 
   const jobs = Array.from({ length: 100 }, (_, index) => job(`large-job-${index}`));
   for (const item of jobs) await f.repository.saveJob(item);
   assert.equal((await f.repository.listJobsByIds(jobs.map(item => item.id))).length, 100);
 
-  const notifications = Array.from({ length: 150 }, (_, index) => ({
+  const notifications = Array.from({ length: 1_000 }, (_, index) => ({
     id: `large-notification-${index}`,
     receivedAt: `2026-12-07T12:00:${String(index % 60).padStart(2, '0')}.000Z`,
     kind: 'comment',
     content: `notification ${index}`
   }));
   for (const item of notifications) await f.repository.saveNotification(item);
-  assert.equal((await f.repository.getNotificationsByIds(notifications.map(item => item.id))).length, 150);
+  assert.equal((await f.repository.getNotificationsByIds(notifications.map(item => item.id))).length, 1_000);
+
+  const firstPendingWindow = await f.repository.listPendingNotificationsWithJobs(500);
+  assert.equal(firstPendingWindow.length, 500);
+  const firstWindowIds = new Set(firstPendingWindow.map(item => item.id));
+  for (const item of firstPendingWindow) {
+    await f.repository.expireNotification(item.id, '2026-12-07T12:01:00.000Z', 'overflow-regression-window-complete');
+  }
+  const secondPendingWindow = await f.repository.listPendingNotificationsWithJobs(500);
+  assert.equal(secondPendingWindow.length, 500);
+  assert.ok(secondPendingWindow.every(item => !firstWindowIds.has(item.id)));
+  assert.equal(new Set([...firstWindowIds, ...secondPendingWindow.map(item => item.id)]).size, 1_000);
 
   const events = Array.from({ length: 26 }, (_, index) => ({
     id: `large-event-${index}`,
