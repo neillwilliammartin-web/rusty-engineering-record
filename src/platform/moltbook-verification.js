@@ -325,7 +325,7 @@ function normalizeEvidence(value) {
       // this exact number-word error so source-grounded evidence still matches.
       .replace(/threety/gu, 'thirty')
       // OCR can turn thirty into shirty; match only when a supported speed/force unit follows.
-      .replace(/shirty(?=(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?))/gu, 'thirty')
+      .replace(/\bshirty(?=(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?))/gu, 'thirty')
       // Moltbook community reports an OCR misspelling of "thirty" as "shirty".
       // This normalises only source evidence; operands still need a grounded unit and operation.
       .replace(/\bshirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
@@ -1923,10 +1923,20 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // velocity operand has a specific dimensional formula: force × velocity.
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
-  const forceVelocityPowerProduct = value.operator === '*' &&
+  const forceVelocityPowerRequest = value.operator === '*' &&
     ((dimensionA === 'force' && dimensionB === 'speed') ||
       (dimensionA === 'speed' && dimensionB === 'force')) &&
-    containsNoisyTerm(rawEvidence.question, ['power']) &&
+    containsNoisyTerm(rawEvidence.question, ['power']);
+  const forceVelocityDirectionText = normalizeEvidence(challengeText + ' ' + rawEvidence.question);
+  const forceVelocityOppositeDirection =
+    /oppositedirection|against(?:the)?motion|opposes?(?:the)?motion/u.test(forceVelocityDirectionText);
+  const forceVelocitySameDirection = !forceVelocityOppositeDirection &&
+    /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)/u
+      .test(forceVelocityDirectionText);
+  if (forceVelocityPowerRequest && !forceVelocitySameDirection) {
+    return fail('force-velocity-direction-unknown');
+  }
+  const forceVelocityPowerProduct = forceVelocityPowerRequest && forceVelocitySameDirection &&
     Boolean(unitSignature(rawEvidence.operandA) ||
       unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
       unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA)) &&
