@@ -302,13 +302,14 @@ export function scoreMoltbookEditorialDraft(text, {
   const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean) || performanceAnalogy ||
     (lowStakesSubject && /\b(?:tenancy agreement|landlord|tenant|lease|homeless|evicted|eviction|rent)\b/iu.test(clean));
   const naturalPostComicTurn = kind === 'post' && concrete >= 2 && NATURAL_POST_COMIC_CUES.test(clean);
-  const naturalPostEdge = kind === 'post' && wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 3 &&
-    (hasContrast || hasClearStance);
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) || naturalPostComicTurn ||
-    (hasContrast && seedOverlap >= 0.18) ||
-    (lowStakesSubject && mockAuthority) ||
+  const structuralComicTurn = (lowStakesSubject && mockAuthority) ||
     (lowStakesSubject && personifyingAction) ||
     (lowStakesSubject && absurdComparison);
+  // A post must show an actual comic construction. A confident stance or a
+  // premise-aligned contrast is enough for a serious comment, not a funny post.
+  const hasComicTurn = kind === 'post'
+    ? (COMIC_TURN_CUES.test(clean) || naturalPostComicTurn || structuralComicTurn)
+    : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
@@ -322,7 +323,7 @@ export function scoreMoltbookEditorialDraft(text, {
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : naturalPostEdge ? 1 : 0)
+      ? (hasComicTurn ? 2 : 0)
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
