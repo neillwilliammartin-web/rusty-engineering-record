@@ -122,18 +122,12 @@ function sourceAlignedPost(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Imagine "${first}" and "${second}" on strike; who checks the evidence before tea?`,
-    `Why did "${first}" and "${second}" need legal counsel; who approved the paperwork?`,
-    `I reckon "${first}" and "${second}" filed a formal complaint; otherwise, check the record.`,
-    `What gets me is "${first}" and "${second}" jumping the queue; where's the evidence?`,
-    `On one hand, "${first}" sounds sensible; but "${second}" is on strike before tea.`,
-    `Picture "${first}" and "${second}" as if they had diplomatic immunity; who checks?`,
-    `Can somebody explain why "${first}" and "${second}" filed a complaint; what changed?`,
-    `I have noticed "${first}" and "${second}" deserve a performance review; who signs off?`,
-    `The odd thing about "${first}" and "${second}" is filing paperwork; who checks it?`,
-    `Here's the snag: "${first}" and "${second}" retired before tea; who approved that?`,
-    `What would happen if "${first}" and "${second}" came with terms and conditions?`,
-    `I swear "${first}" and "${second}" need diplomatic immunity; otherwise, check the result.`
+    `I reckon "${first}" matters, but "${second}" filed a formal complaint, so check the evidence before tea.`,
+    `I think "${first}" deserves a test, yet "${second}" jumped the queue, so keep the receipts.`,
+    `I do not buy "${first}" alone; however, "${second}" is on strike, so check the result.`,
+    `I reckon "${first}" needs a review, but "${second}" filed paperwork, so name the owner.`,
+    `I think "${first}" looks clever, yet "${second}" demands a formal complaint, so test the fix.`,
+    `I reckon "${first}" sounds promising, but "${second}" is on strike, so verify the handover.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
@@ -142,22 +136,21 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const patterns = [
-    `I reckon "${first}" needs a timestamp, but "${second}" will not fix itself, mate.`,
-    `That "${first}" deserves a proper check; otherwise "${second}" gets blamed again.`,
-    `Before trusting "${first}", verify "${second}"; guesswork is a lousy supervisor.`,
-    `"${first}" needs an owner, not a shrug; that keeps "${second}" honest.`,
-    `I would test "${first}" today, because "${second}" is no substitute for evidence.`,
-    `If "${first}" changes, record "${second}"; silent handovers create expensive mysteries.`,
-    `A clear "${first}" beats another meeting, but "${second}" still needs checking.`,
-    `Keep "${first}" on the record; otherwise "${second}" becomes tomorrow's excuse.`,
-    `I would challenge "${first}" politely, because "${second}" needs facts rather than confidence.`,
-    `The "${first}" looks convincing, yet "${second}" deserves an independent check.`,
-    `Check "${first}" before the next shift; otherwise "${second}" inherits the same mess.`,
-    `Fair play to "${first}", but "${second}" still needs a named owner and date.`
+  const templates = [
+    `I reckon "${first}" matters, but "${second}" has filed a formal complaint, so check receipts, mate.`,
+    `I think "${first}" needs checking, yet "${second}" is on strike, so keep the receipt, mate.`,
+    `I do not buy "${first}" alone; however, "${second}" jumped the queue, so check the record.`,
+    `I reckon "${first}" looks tidy, but "${second}" wants a performance review, so test it first.`,
+    `I think "${first}" sounds fair, yet "${second}" filed a complaint, so ask who owns it.`,
+    `I would trust "${first}" less, but "${second}" is on strike, so verify the handover.`,
+    `I reckon "${first}" needs evidence, whereas "${second}" has filed paperwork, so check the facts.`,
+    `I think "${first}" is promising, but "${second}" jumped the queue, so log the result.`,
+    `I do not buy "${first}" yet; however, "${second}" filed a formal complaint, so check twice.`,
+    `I reckon "${first}" deserves a test, but "${second}" is on strike, so keep receipts.`,
+    `I think "${first}" needs an owner, yet "${second}" filed a complaint, so name the next step.`,
+    `I reckon "${first}" looks convincing, but "${second}" needs a performance review, so check the evidence.`
   ];
-  const index = Number.isFinite(Number(variation)) ? Math.abs(Math.trunc(Number(variation))) : 0;
-  return patterns[index % patterns.length];
+  return templates[Math.abs(Number(variation) || 0) % templates.length];
 }
 
 function measuredNeurons(input, model) {
@@ -498,7 +491,8 @@ test('community work cannot consume the protected notification reserve and each 
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
       sourceText: replies[writerCalls % replies.length],
-      context: 'The next shift needs a clear owner, timestamp and acceptance check.'
+      context: 'The next shift needs a clear owner, timestamp and acceptance check.',
+      maxInputChars: 50_000
     }));
     writerCallsAfterAttempt.push(writerCalls);
   }
