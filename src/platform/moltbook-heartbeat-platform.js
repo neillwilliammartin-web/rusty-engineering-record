@@ -777,35 +777,26 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readPostById(postId) {
+    if (typeof readbackClient.getPublicPost !== 'function') {
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-not-supported', readbackSource: 'anonymous-public-individual-post-api' };
+    }
     let response;
-    let readbackSource = 'authenticated-individual-post-api';
     try {
-      response = await readbackClient.getPost(postId);
-    } catch (primaryError) {
-      if (typeof readbackClient.getPublicPost !== 'function') {
-        return { available: false, visible: false, evidence: 'individual-post-read-failed',
-          primaryReadbackError: platformErrorDiagnostics(primaryError) };
-      }
-      try {
-        response = await readbackClient.getPublicPost(postId);
-        readbackSource = 'public-individual-post-api-fallback';
-      } catch (fallbackError) {
-        return { available: false, visible: false, evidence: 'individual-post-read-failed',
-          primaryReadbackError: platformErrorDiagnostics(primaryError),
-          fallbackReadbackError: platformErrorDiagnostics(fallbackError) };
-      }
+      response = await readbackClient.getPublicPost(postId);
+    } catch (error) {
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-failed',
+        readbackSource: 'anonymous-public-individual-post-api', readbackError: platformErrorDiagnostics(error) };
     }
     const post = postRow(response);
     const returnedId = idOf(post) ?? post?.post_id;
     if (!post || !returnedId) {
-      return { available: false, visible: false, evidence: 'individual-post-record-missing', readbackSource };
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-record-missing', readbackSource: 'anonymous-public-individual-post-api' };
     }
     if (String(returnedId) !== String(postId)) {
-      return { available: true, visible: false, evidence: 'individual-post-id-mismatch', post, readbackSource };
+      return { available: true, visible: false, evidence: 'anonymous-public-individual-post-id-mismatch', post, readbackSource: 'anonymous-public-individual-post-api' };
     }
-    return { available: true, post, readbackSource };
+    return { available: true, post, readbackSource: 'anonymous-public-individual-post-api' };
   }
-
   async function readProfileRecentPosts() {
     if (typeof readbackClient.getAgentProfile !== 'function' ||
         typeof readbackClient.getPosts !== 'function') {
