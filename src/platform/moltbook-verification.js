@@ -1442,14 +1442,13 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
-  const question = normalizeEvidence(deriveQuestionEvidence(challengeText) ?? '');
-  const asksTotalOrNetForce = /(?:totalforce|netforce|resultantforce)/u.test(question) ||
-    /(?:totalforce|netforce|resultantforce)/u.test(source);
-  if (physicalDimension(challengeText) !== 'force' || !asksTotalOrNetForce) return false;
+  const question = deriveQuestionEvidence(challengeText);
+  const asksTotalForce = normalizeEvidence(question ?? '').includes('totalforce') ||
+    source.includes('totalforce');
+  if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
-  // A same-unit "total force" is the platform's scalar-sum form. Reserve the
-  // pre-solver direction hold for net/resultant or explicitly opposing-force
-  // wording, where direction genuinely changes the answer.
+  // Match the same explicit scalar-change exceptions used by checkedSolution.
+  // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
     /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
@@ -1461,9 +1460,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
     .filter(token => /^(?:exert|exerts|exerted|exerting)$/u.test(token)).length;
   const hasTwoForceOperands = forceUnitCount >= 2 ||
     (unitSignature(challengeText).split('|').includes('*newton') && exertionCount >= 2);
-  const hasOpposingForceCue = /(?:netforce|resultantforce|opponent|rival|pushesback|pushesagainst|opposes|opposing|opposite)/u
-    .test(source);
-  return !explicitForceChange && !explicitTorque && hasTwoForceOperands && hasOpposingForceCue;
+  return !explicitForceChange && !explicitTorque && hasTwoForceOperands;
 }
 function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
@@ -1903,9 +1900,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     return fail('force-source-count-not-grounded');
   }
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  // "Total force" is a source-grounded operation cue. The later force guard
-  // permits a scalar sum only when both operands share the same force unit and
-  // there is no multiplier, subtraction or opposing-force cue.
+  // "Total force" is a source-grounded request for a resultant, but it
+  // does not establish vector direction. Recognise it as operation evidence
+  // so the dedicated direction guard below reports the correct safe hold.
   const totalForceQuestion = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
     operationCueMatches(/totalforce/u, rawEvidence.question) &&
     operationCueMatches(/totalforce/u, challengeText);
@@ -1998,19 +1995,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (countedForceScaleEvidence ||
       (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  const hasOpposingForceCue = /(?:netforce|resultantforce|opponent|rival|pushesback|pushesagainst|opposes|opposing|opposite)/u
-    .test(questionAndSource);
-  const explicitScalarForceTotal = value.operator === '+' &&
-    totalForceEvidence &&
-    forceProductUsesMatchingUnits &&
-    (source.match(/newtons?/gu) ?? []).length === 2 &&
-    !forceProductOperation &&
-    !explicitForceReduction &&
-    !hasOpposingForceCue;
-  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction &&
-      !explicitForceIncrease && !explicitForceScale && !explicitScalarForceTotal && !torqueProduct) {
-    return fail('force-direction-ambiguous');
-  }
+  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2276,7 +2261,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Hold net/resultant or explicitly opposing-force questions when direction is missing. A total-force sum is allowed only for two grounded, same-unit force magnitudes with no competing operation cue.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
   'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
@@ -2362,7 +2347,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Hold net/resultant or opposing-force questions when direction is missing; same-unit total-force sums need two grounded force magnitudes and no competing cue.',
+  'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
@@ -2381,7 +2366,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Hold net/resultant or opposing-force questions; same-unit totals may sum only with no competing cue.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2395,7 +2380,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Hold net/resultant or opposing-force questions without direction; allow only grounded same-unit total-force sums.',
+    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2856,7 +2841,7 @@ export function createMoltbookVerificationHandler({
           challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.slice(0, 2).length === 2 && verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks === true),
           challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
           challengeSloTargetPercent: 100,
-          challengeSloVersion: 5,
+          challengeSloVersion: 4,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
