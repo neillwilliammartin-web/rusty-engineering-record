@@ -2396,7 +2396,7 @@ test('notification editorial repair fits the reserved input and preserves its fa
   const repairUserPrompt = inputs[1].messages[1].content;
   assert.ok(repairSystemPrompt.length + repairUserPrompt.length <= 1_800,
     'the repair system prompt and source must fit the reserved input limit');
-  assert.match(repairSystemPrompt, /reader consequence|useful consequence/i);
+  assert.match(repairSystemPrompt, /concrete consequence|new consequence|pointed question/i);
   assert.match(repairSystemPrompt, /recentStyleGuard/);
 });
 
