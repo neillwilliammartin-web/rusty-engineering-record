@@ -2379,7 +2379,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /One 8–18-word sentence, max 25/i);
+      assert.match(promptText, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
     }
