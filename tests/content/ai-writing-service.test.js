@@ -2290,7 +2290,7 @@ for (const historical of [
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /Use one exact thread detail, a clear stance and a useful consequence/u);
     assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
-    assert.match(repairPrompt, /natural, dry Cockney London voice/u);
+    assert.match(repairPrompt, /recognisable Cockney London voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
