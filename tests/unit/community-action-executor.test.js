@@ -243,7 +243,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('publicly visible comments complete for the owner while retaining pending platform verification', async () => {
+test('publicly visible comments remain held until platform verification is green', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -272,15 +272,15 @@ test('publicly visible comments complete for the owner while retaining pending p
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.job.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'the owner-visible action consumes its original reservation');
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
+  assert.equal(snapshot.buckets.ordinary_comment.used, 0);
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
   assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
 });
 
@@ -486,7 +486,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.equal(budget.buckets.ordinary_comment.remaining, 44);
 });
 
-test('reused uncertain action completes when exact public readback finds it visible but verification-pending', async () => {
+test('reused uncertain action stays held when public readback finds it visible but verification-pending', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -523,16 +523,16 @@ test('reused uncertain action completes when exact public readback finds it visi
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.job.reason, 'public-readback-confirmed-verification-pending');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
+  assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0, 'a visible item is never submitted again');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(budget.buckets.ordinary_comment.used, 1);
-  assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
+  assert.equal(budget.buckets.ordinary_comment.used, 0);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
   assert.equal(budget.buckets.ordinary_comment.remaining, 44);
 });
 
@@ -575,8 +575,9 @@ test('unknown-before-recovery thread participation is reconciled by readback onl
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
@@ -922,7 +923,8 @@ test('reused accepted reservation passes saved submission evidence, not the late
     jobs: [job],
     heartbeatState: h.heartbeatState
   }, ports);
-  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
