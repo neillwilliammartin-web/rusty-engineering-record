@@ -51,7 +51,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10, without padding or breaking the one-sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
-  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky Cockney London voice with East End idiom, without phonetic caricature or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
   'editorial-wit-and-edge-needs-improvement': 'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise make a clear grounded challenge.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
