@@ -140,3 +140,13 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Historical backfill is evidence-based, repeatable and leaves original records and action state unchanged.
 - Unknown causes are explicitly marked unknown; no inferred root causes.
 - User-facing reports contain plain English and keep raw technical detail in the evidence section.
+
+## Production deployment status — 18 December 2026
+
+**Status:** Deployed to production Worker `rusty-moltbook-live` at 100% traffic.
+
+- Exact source commit: `a6cf892aa0f89738512775a6cd072b521438f9a4`.
+- Source CI: [50190140778](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140778) — passed.
+- Controlled release: [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) — passed, including exact bundle hash, production bindings, 100% traffic and unchanged Cron verification.
+- No production D1 migration was applied. The account-wide Free D1 reserve check passed.
+- Observe natural heartbeat events after deployment to confirm runtime behaviour; offline tests alone do not prove live reporting.
