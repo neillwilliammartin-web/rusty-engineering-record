@@ -92,7 +92,7 @@ function parsePartialJsonObject(source) {
     qE: readPartialJsonString(source, 'qE')
   };
   if (!Number.isFinite(result.operandA) || !Number.isFinite(result.operandB) ||
-      !Number.isFinite(result.confidence) || !['+', '-', '*', '/'].includes(result.operator) ||
+      !Number.isFinite(result.confidence) || !['+', '-', '*', '/', 'max', 'min'].includes(result.operator) ||
       !result.aE || !result.bE || !result.opE) return null;
   return result;
 }
@@ -1076,7 +1076,9 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', 'grab away', 'grabs away', 'grabbed away', '-'],
   '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', 'factor of', 'force*distance', '*'],
-  '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
+  '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/'],
+  max: ['stronger', 'strongest', 'greater', 'greatest', 'larger', 'largest', 'higher', 'highest', 'maximum', 'max'],
+  min: ['weaker', 'weakest', 'smaller', 'smallest', 'lower', 'lowest', 'minimum', 'min']
 });
 
 const COMPARISON_CUES = Object.freeze({
@@ -1087,8 +1089,8 @@ const COMPARISON_CUES = Object.freeze({
 function comparisonCueFromQuestion(question) {
   const raw = String(question ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const maxMatches = [...normalized.matchAll(COMPARISON_CUES.max)];
-  const minMatches = [...normalized.matchAll(COMPARISON_CUES.min)];
+  const maxMatches = [...normalized.matchAll(new RegExp(COMPARISON_CUES.max.source, 'gu'))];
+  const minMatches = [...normalized.matchAll(new RegExp(COMPARISON_CUES.min.source, 'gu'))];
   if (maxMatches.length + minMatches.length !== 1) return null;
   const match = maxMatches[0] ?? minMatches[0];
   const operator = maxMatches.length === 1 ? 'max' : 'min';
@@ -1515,9 +1517,9 @@ function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
   if (!item) return value;
   const rawOperator = item.operator ?? item.op;
-  const operatorText = ['+', '-', '*', '/'].includes(rawOperator)
+  const operatorText = ['+', '-', '*', '/', 'max', 'min'].includes(rawOperator)
     ? rawOperator : strictModelEvidence(rawOperator) ?? rawOperator;
-  const normalizedOperator = ['+', '-', '*', '/'].includes(operatorText)
+  const normalizedOperator = ['+', '-', '*', '/', 'max', 'min'].includes(operatorText)
     ? operatorText
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
@@ -2301,7 +2303,7 @@ function summarizeSolverOutput(value, pass, challengeText) {
     pass,
     operandA: item ? finiteOperand(item.operandA) : null,
     operandB: item ? finiteOperand(item.operandB) : null,
-    operator: item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null,
+    operator: item && ['+', '-', '*', '/', 'max', 'min'].includes(item.operator) ? item.operator : null,
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
@@ -2312,7 +2314,7 @@ function summarizeSolverOutput(value, pass, challengeText) {
       numericConfidenceType: typeof (item.numeric_confidence ?? item.numericConfidence),
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
-      operatorValid: ['+', '-', '*', '/'].includes(item.operator),
+      operatorValid: ['+', '-', '*', '/', 'max', 'min'].includes(item.operator),
       operandAShape: item._solverValueShapes?.operandA ?? null,
       operandBShape: item._solverValueShapes?.operandB ?? null,
       confidenceShape: item._solverValueShapes?.confidence ?? null,
@@ -2519,11 +2521,12 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
   const verifiedRecord = source.find(record =>
     record?.status === 'verified' &&
     record.verifiedInterpretation &&
-    ['+', '-', '*', '/'].includes(record.verifiedInterpretation.operator)
+    ['+', '-', '*', '/', 'max', 'min'].includes(record.verifiedInterpretation.operator)
   );
   if (verifiedRecord && lessons.length < 5) {
     const operation = {
-      '+': 'addition', '-': 'subtraction', '*': 'multiplication', '/': 'division'
+      '+': 'addition', '-': 'subtraction', '*': 'multiplication', '/': 'division',
+      max: 'maximum-force comparison', min: 'minimum-force comparison'
     }[verifiedRecord.verifiedInterpretation.operator];
     lessons.push('Rule: A previous verified method used ' + operation +
       '; treat it only as a precedent. Re-derive current operands, units, operation and direction from this challenge; never copy old values or answer.');
@@ -2557,7 +2560,7 @@ function sanitisePreviousVerificationLearning(records = []) {
       status: record.status === 'verified' ? 'verified' : 'failed',
       reason: safeText(record.reason, 100) ?? 'unknown',
       solverAttempts,
-      ...( ['+', '-', '*', '/'].includes(operator)
+      ...( ['+', '-', '*', '/', 'max', 'min'].includes(operator)
         ? { verifiedInterpretation: { operator } } : {})
     };
   });
@@ -2700,7 +2703,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction.',
+      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. For a force-comparison question that explicitly asks for the stronger/strongest or weaker/weakest claw/force, use max/min only when both quoted operands are separate, same-unit newton values; never infer comparison from narrative wording alone.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
