@@ -1339,6 +1339,8 @@ test('a public post visible with verification pending is deferred for readback a
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.reason, 'post-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadbackEvidence.visible, true);
+  assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
