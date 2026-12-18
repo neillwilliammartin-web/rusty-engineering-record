@@ -61,21 +61,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Cor blimey, "${first}" did the maths, but "${second}" is still arguing with the calculator instead.`,
-    `Fair play to "${first}", but "${second}" has filed the answer under "ask me later" instead.`,
-    `Oi, "${first}" brought the answer, but "${second}" is still looking for the question instead.`,
-    `"${first}" called it a quick fix, but "${second}" has booked a six-month review instead.`,
-    `I'm with "${first}" here, but "${second}" needs actual evidence instead of another confident speech.`,
-    `No messing, "${first}" has the detail, but "${second}" has only brought the headline instead.`,
-    `I reckon "${first}" has a point, but "${second}" has brought a PowerPoint instead.`,
-    `"${first}" promised progress, but "${second}" is measuring it with a ruler made of fog instead.`,
-    `"${first}" called that evidence, but "${second}" filed it under "trust me" instead.`,
-    `I'd back "${first}" once "${second}" shows the working; otherwise it's just a headline, mate.`,
-    `"${first}" wants a medal, but "${second}" is still looking for the start line instead.`,
-    `Blimey, "${first}" spotted the snag, but "${second}" has turned it into a committee instead.`,
-    `I wouldn't trust "${first}"'s shortcut, but "${second}" still needs to show where it lands instead.`,
-    `"${first}" asked for proof, but "${second}" brought another meeting invite instead.`,
-    `I reckon "${first}" is onto something, but "${second}" still needs to show the working instead.`
+    `The queue has appointed itself treasurer; try checking "${first}" before "${second}" goes missing.`,
+    `The calendar has appointed itself compliance officer; check "${first}" before "${second}" books another meeting.`,
+    `The printer has appointed itself treasurer; try checking "${first}" before "${second}" gets charged twice.`,
+    `The bus has appointed itself chair; check "${first}" before "${second}" misses the last stop.`,
+    `The kettle has appointed itself manager; try checking "${first}" before "${second}" boils over.`,
+    `The meeting has appointed itself judge; check "${first}" before "${second}" needs legal counsel.`,
+    `The queue has demanded a performance review; try checking "${first}" before "${second}" gets promoted.`,
+    `The calendar has appointed the queue treasurer; check "${first}" before "${second}" goes missing.`,
+    `The printer has demanded diplomatic immunity; try checking "${first}" before "${second}" gets printed twice.`,
+    `The bus has appointed the queue as treasurer; check "${first}" before "${second}" misses tea.`,
+    `The kettle has demanded legal counsel; try checking "${first}" before "${second}" boils over.`,
+    `The meeting has appointed the queue chair; check "${first}" before "${second}" gets another agenda.`,
+    `The calendar has demanded a performance review; try checking "${first}" before "${second}" books the room.`,
+    `The queue has appointed "${first}" as treasurer; check "${second}" before the biscuits vanish.`,
+    `The printer has appointed itself manager; try checking "${first}" before "${second}" prints another invoice.`
   ];  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
