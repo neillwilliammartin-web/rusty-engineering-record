@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  FREE_PLAN_CRON_CPU_LIMIT_US,
   RUSTY_CRON,
   RUSTY_ENVIRONMENT,
   RUSTY_WORKER_NAME,
@@ -21,7 +22,7 @@ const ENV = {
 
 function makeEvents(slots = getExpectedSlots(NOW)) {
   return slots.map(slot => ({
-    cpuTimeUs: 437664,
+    cpuTimeUs: 8_000,
     cron: RUSTY_CRON,
     datetime: new Date(slot + 47_000).toISOString(),
     environmentName: RUSTY_ENVIRONMENT,
@@ -138,6 +139,25 @@ test('wrong Worker, Cron expression or environment cannot count as Rusty evidenc
   event.environmentName = 'preview';
   assert.equal(classifyScheduledEvents([event], slots).errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
 });
+
+test('successful wakes above the Free CPU allowance remain successful but raise a warning', () => {
+  const slots = getExpectedSlots(NOW, { count: 2 });
+  const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
+  const report = classifyScheduledEvents(events, slots);
+
+  assert.equal(FREE_PLAN_CRON_CPU_LIMIT_US, 10_000);
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'passed-with-warnings');
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.checks[0].cpuTimeMs, 437.664);
+  assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
+  assert.equal(report.warnings.length, 2);
+  assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code);
+  assert.equal(report.warnings[0].freePlanLimitUs, FREE_PLAN_CRON_CPU_LIMIT_US);
+  assert.match(formatSummary(report), /PASS WITH WARNINGS/u);
+  assert.match(formatSummary(report), /437\.664 ms/u);
+});
+
 
 test('duplicate evidence for one scheduled slot is reported as unclear', () => {
   const slots = getExpectedSlots(NOW, { count: 1 });
