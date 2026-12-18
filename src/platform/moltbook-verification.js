@@ -3006,8 +3006,7 @@ export function createMoltbookVerificationHandler({
       // evidence. A mixed-dimension source remains quarantined; no answer is sent.
       typeof attempts[0].unitDiagnostics?.source === 'string' &&
       attempts[0].unitDiagnostics.source.length > 0 &&
-      attempts[0].unitDiagnostics.source === attempts[1].unitDiagnostics?.source &&
-      attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
+      attempts[0].unitDiagnostics.source === attempts[1].unitDiagnostics?.source;
 
     // Repeating an identical source-grounded failure cannot repair a missing
     // operation cue. Keep correction available when the source contains a
