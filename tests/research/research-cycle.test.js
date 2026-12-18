@@ -2342,7 +2342,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
           commentCount: 2
         }];
       },
-      async getDiscussionComments(id) {
+      async getFreshDiscussionComments(id) {
         assert.equal(id, 'priority-thread');
         threadReads += 1;
         return { available: true, comments: [], complete: true };
