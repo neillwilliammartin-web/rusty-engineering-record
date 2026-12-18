@@ -162,7 +162,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         String(input?.prompt ?? '')
       ].join('\n');
       const normalized = allPromptText.toLowerCase();
-      const isCritic = normalized.includes('independent editorial critic') || normalized.includes('critic task:');
+      let criticPayload = {};
+      try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
+      const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
 
       if (!isCritic && (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
