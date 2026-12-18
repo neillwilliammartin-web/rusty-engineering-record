@@ -1225,24 +1225,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // premise/seed JSON and its JSON escaping instead of letting the brief
       // consume the entire request before the source is added.
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
-      const compactDiscussionRepair = compactDiscussionPrompt && repairAttempt > 0;
-      // Repairs must leave room for the exact thread source as well as their
-      // feedback. Trim optional brief material before the source reservation.
+      // Compact discussion prompts always preserve source room first. Keep
+      // optional brief material bounded on both the first draft and its repairs.
       const briefBudget = compactNotificationPrompt
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(620, Math.max(620, Math.floor((inputLimit - 800) * 0.36)))
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
-            ? compactDiscussionRepair
-              ? Math.min(300, Math.max(250, Math.floor((inputLimit - 1_600) * 0.2)))
-              : Math.min(650, Math.max(450, Math.floor((inputLimit - 1_600) * 0.35)))
+            ? Math.min(420, Math.max(300, Math.floor((inputLimit - 1_600) * 0.2)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? (repairAttempt > 0 ? 45 : 60) : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
@@ -1277,25 +1274,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (compactDiscussionPrompt) {
         // The ten-item style guard carries the full cooldown. Discussion content
         // comes only from the current thread; history and research never enter the brief.
-        const tightDiscussionRepair = repairAttempt > 0;
-        const tightDiscussionBrief = inputLimit <= 2_500 || tightDiscussionRepair;
+        const tightDiscussionBrief = true;
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
           instruction: briefText(brief.instruction, 300),
-          rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2,
-            tightDiscussionRepair ? 48 : tightDiscussionBrief ? 60 : 80),
+          rules: briefStrings(brief.rules, 1, 48),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-            .map(item => briefText(item, tightDiscussionRepair ? 32 : 40)),
-          ...(guard ? { recentStyleGuard: tightDiscussionBrief ? {
+            .map(item => briefText(item, 32)),
+          ...(guard ? { recentStyleGuard: {
             window: guard.window,
-            avoidTerms: briefStrings(guard.avoidTerms, tightDiscussionRepair ? 1 : 3, 18),
-            avoidFrames: briefStrings(guard.avoidFrames, tightDiscussionRepair ? 1 : 3, 26),
-            avoidOpenings: briefStrings(guard.avoidOpenings, tightDiscussionRepair ? 1 : 2, 24),
-            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, tightDiscussionRepair ? 1 : 2, 40),
-            avoidCategories: briefStrings(guard.avoidCategories, tightDiscussionRepair ? 1 : 2, 18),
-            avoidMechanisms: briefStrings(guard.avoidMechanisms, tightDiscussionRepair ? 1 : 2, 18)
-          } : guard } : {})
+            avoidTerms: briefStrings(guard.avoidTerms, 1, 18),
+            avoidFrames: briefStrings(guard.avoidFrames, 1, 26),
+            avoidOpenings: briefStrings(guard.avoidOpenings, 1, 24),
+            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 40),
+            avoidCategories: briefStrings(guard.avoidCategories, 1, 18),
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, 1, 18)
+          } : {})
         };
       }
     }
@@ -1786,17 +1781,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const minimumUserPromptChars = compactNotificationPrompt ? 200 :
-      compactDiscussionPrompt && repairAttempt > 0 ? 320 : 64;
+    const minimumUserPromptChars = compactNotificationPrompt ? 200 : compactDiscussionPrompt ? 320 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
       throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
     }
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 :
-      compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? (repairAttempt > 0 ? 0.03 : 0.05) : 0.08;
+      compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.03 : 0.08;
     const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 :
       compactNotificationPrompt && purpose === 'community-comment' ? 0.40 :
-      compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? (repairAttempt > 0 ? 0.05 : 0.08) :
+      compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.05 :
         kind === 'comment' ? 0.40 : 0.18;
     // Context wrappers can carry creative history and research that are already
     // supplied separately in the writing brief. Keep only the actual task
