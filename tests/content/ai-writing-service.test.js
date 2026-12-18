@@ -1823,7 +1823,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry Cockney London voice/iu);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
-  assert.match(prompts[1], /natural, dry Cockney London voice/u);
+  assert.match(prompts[1], /recognisable Cockney London voice/u);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
 
