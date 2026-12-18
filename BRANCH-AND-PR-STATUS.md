@@ -543,3 +543,16 @@
 - Documentation-only updates followed: `RUSTY-COMPLETION-REGISTER.md` commit `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; `docs/RUSTY-OPERATIONS-MANUAL.md` commit `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. No runtime source changed in these documentation commits.
 - The first post-v272 natural :15/:45 heartbeat and exact public readback remain pending. Do not dispatch or replay a heartbeat or public action to manufacture evidence.
 
+## 18 December 2026 13:03 UTC — Current release state: v274
+
+- PR #728: merged; notification prompt-overflow repair is in v272.
+- PR #731: merged; public readback capacity and force × velocity ambiguity preflight are in v273.
+- PR #732: merged; restored five core profile reads while retaining the four-request notification slice. Held-action recovery reserve is now seven requests and remains isolated.
+- Latest production commit: b3ae5cc66c621be06fb4e04093804c85fa4f672b.
+- Worker rusty-moltbook-live v274, version f661d747-6ceb-49e9-b8bc-9643f994da8b, 100% traffic from 13:02:38 UTC. Bundle SHA-256 28fbac10119b31ae513cba893f8c797c7e2cf9e1a34b1894c2e8bc5fd0d398f0.
+- Exact-source CI: 1,480/1,480 tests; verification regressions, fast feedback, 10/10 arithmetic/post benchmarks and 100/100 comment/notification draft benchmarks passed. Production and isolated dry-run builds passed.
+- Controlled release workflow 50300662241 passed; Free D1 reserve gate passed; no D1 migration, paid service, challenge replay or public test write. Cron unchanged at 15,45 * * * *.
+- 12:45 natural v273 heartbeat: two notification replies were publicly visible but verification-pending due ambiguous total-force challenges. Profile check failed because v273 core-read budget was four rather than five. Two old conversation reservations remain held, not resubmitted. Notification cursor advanced safely.
+- Next acceptance gate: natural 13:15 heartbeat on v274. Verify five core reads/profile check, notification pagination, discovery, and exact public visibility plus explicit verification. Do not replay a heartbeat or challenge.
+- PR #727 remains open, unmerged and diagnostic-only. Cockney voice and editorial thresholds are unchanged since v271.
+
