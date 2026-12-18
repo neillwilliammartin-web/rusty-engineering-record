@@ -324,6 +324,8 @@ function normalizeEvidence(value) {
       // Moltbook OCR can render "thirty" as "threety"; normalise only
       // this exact number-word error so source-grounded evidence still matches.
       .replace(/threety/gu, 'thirty')
+      // OCR can turn thirty into shirty; match only when a supported speed/force unit follows.
+      .replace(/shirty(?=(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?))/gu, 'thirty')
       // Moltbook community reports an OCR misspelling of "thirty" as "shirty".
       // This normalises only source evidence; operands still need a grounded unit and operation.
       .replace(/\bshirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
