@@ -511,7 +511,13 @@ test('community work cannot consume the protected notification reserve and each 
     try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
     const subject = String(promptPayload.subject ?? '');
     const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
-    const isNotification = /^Notification \d+$/u.test(subject) || /direct notification/i.test(subject) || /direct reply to the exact notification comment/i.test(systemText) || /Checker: first-person stance/i.test(systemText);
+    const serializedInput = JSON.stringify(input ?? {});
+    const isNotification = promptPayload.purpose === 'notification-reply' ||
+      /"purpose"\s*:\s*"notification-reply"/iu.test(serializedInput) ||
+      /^Notification \d+$/u.test(subject) || /direct notification/i.test(subject) ||
+      /notification/i.test(serializedInput) ||
+      /direct reply to the exact notification comment/i.test(systemText) ||
+      /Checker: first-person stance/i.test(systemText);
     // A deliberately high but bounded community-draft charge proves the
     // community lane stops before touching the separately protected inbox reserve.
     const neurons = isNotification ? 18.25 : 600;
@@ -570,15 +576,14 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notificationBudget.remaining, calculateAiDailyBudget().aiNotificationReplies);
 
   const beforeNotificationCalls = calls.length;
-  const beforeNotificationWriterCalls = writerCalls;
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
+    context: 'The parent comment asks how the next shift can tell whether the repair is finished.',
+    compactPrompt: true, maxInputChars: 1_800
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
-  assert.ok(writerCalls === accepted + 1 || writerCalls === accepted + 2,
-    'the notification draft may use its initial pass and at most one bounded repair');
+  assert.equal(writerCalls, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
   const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
   const notificationUsed = 18.25;
@@ -588,6 +593,7 @@ test('community work cannot consume the protected notification reserve and each 
 
   now = '2026-12-09T00:00:00.000Z';
   const beforeNextDayCalls = calls.length;
+  const beforeNextDayWriterCalls = writerCalls;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
     sourceText: JSON.stringify({
@@ -597,9 +603,7 @@ test('community work cannot consume the protected notification reserve and each 
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true, JSON.stringify({ reason: retriedPost.reason, diagnostics: retriedPost.draftDiagnostics ?? retriedPost.editorialReview ?? retriedPost.reservationDiagnostics, responseDiagnostics: retriedPost.responseDiagnostics, writerCalls, aiCalls: calls.slice(beforeNextDayCalls).map(call => ({ model: call.model, isCritic: call.isCritic, subject: (() => { try { return JSON.parse(call.input.messages.find(message => message.role === 'user')?.content ?? '{}').subject; } catch { return 'unparsed'; } })() })) }));
-  const notificationWriterCalls = writerCalls - beforeNotificationWriterCalls;
-  assert.ok(notificationWriterCalls >= 1 && notificationWriterCalls <= 3,
-    'the notification uses one initial writer call and no more than two bounded repairs');
+  assert.ok(writerCalls > beforeNextDayWriterCalls && writerCalls - beforeNextDayWriterCalls <= 3, 'the new UTC day must allow one bounded first draft and up to two repairs');
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayCalls = calls.slice(beforeNextDayCalls);
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
