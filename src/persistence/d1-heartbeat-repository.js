@@ -217,6 +217,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
+      const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
         WHERE job.record_type='job' AND (
           job.state IN ('queued','deferred')
@@ -258,7 +259,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
@@ -525,7 +526,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
