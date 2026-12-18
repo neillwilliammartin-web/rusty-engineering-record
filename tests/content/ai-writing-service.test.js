@@ -867,7 +867,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
     ai: { async run(model, input) {
       inferenceStarted = true;
       assert.equal(model, '@cf/google/gemma-4-26b-a4b-it', 'the configured Gemma model is used');
-      assert.equal(input.max_completion_tokens, 128);
+      assert.equal(input.max_completion_tokens, 256);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
