@@ -1466,13 +1466,18 @@ function hasExplicitPlusCue(value) {
   return false;
 }
 
+function hasExplicitPlusCue(challengeText) {
+  const raw = String(challengeText ?? '');
+  return /\\bplus\\b/iu.test(raw) || /(?:^|\\s)\\+(?=\\s|$)/u.test(raw);
+}
+
 function isExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
   if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
-  if (!(raw.includes('+') || /\bplus\b/iu.test(raw))) return false;
+  if (!hasExplicitPlusCue(raw)) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
@@ -2027,12 +2032,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = effectiveOperator === '-' &&
-    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) ||
-      symbolSupportsOperator) &&
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = effectiveOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
-      symbolSupportsOperator) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
