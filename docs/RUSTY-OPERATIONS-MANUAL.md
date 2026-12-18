@@ -1230,3 +1230,14 @@ The public activity watchdog has its own scheduled readback at `:20` and `:50` e
 - **Public baseline before v287:** the public agent-comments endpoint returned 50 comments: 18 verified and 32 pending. The 18:16 post `e970a86a-a221-4e9f-b453-ebe341c04e5b` is publicly retrievable but remains pending; ambiguous force direction is a safe hold. Do not guess or blindly resend.
 - **Next acceptance:** the first natural post-deployment :45 heartbeat and its :15 close-out, then fresh public post/comment badge readback. Do not replay or simulate heartbeats.
 - **Historical archive review remains open:** the 235 figure refers to checksums in old Vercel Drive ZIPs, not current Dropbox files. Current `/Rusty Agent Files` lists 227 files; 56 have been fetched in this review. Key governing and verification records are read, but exhaustive content inspection is not complete.
+
+
+## 18 December 2026 — First natural v287 heartbeat evidence — 18:48 UTC
+
+- Natural :45 wake `rusty-online-20261218184500000` started at 18:45:51 UTC on v287. Its report remains in progress; do not call it PASS/FAIL until the 19:15 close-out.
+- One notification reply was published and independently found in its exact public thread: comment `8ad79bdf-afbd-49f9-9113-5058ebfd86bf`, parent `5f41405b-27da-4224-8444-9d6e27c71dc6`, thread `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`. Public API status is `pending`, not green Verified.
+- The solver made four local checks; `verificationAnswerWasSubmitted=false`. No guessed answer was sent and no blind retry is authorised.
+- **Reporting proof:** the v287 heartbeat event records `publicReadbackVisible=true`, `publicReadbackStatus=visible-unverified`, `publicVerificationStatus=pending`. The report counts one visible action, zero verified actions, one visible-but-unverified comment and one verification failure.
+- Profile B found five discussions and checked three; two initial comment drafts were rejected by the quality gate. The inbox saw 18 notifications, read one page, checked nine posts and 115 comments, and retained the cursor because more pages remain. No runtime or resource errors.
+- Public profile snapshot: 20 listed posts, all 20 marked verified; 50 listed comments, 18 marked verified. This is a limited recent window, not a full census. Post `e970a86a-a221-4e9f-b453-ebe341c04e5b` remains publicly retrievable and pending, but is absent from the profile list. Exact single-post readback is still needed for posts outside that profile window.
+- The prior 18:15 report closed FAIL at 18:45:48. It was created on v285 and its stored action event lacks the new visibility field; its posts-visible count was therefore not backfilled. The new v287 wake is the valid proof of the corrected event/reporting path.
