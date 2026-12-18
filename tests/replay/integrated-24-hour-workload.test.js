@@ -84,17 +84,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
-      if (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
-        notificationDraft += 1;
-        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
-        return {
-          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
-          usage: { neurons: 12 }
-        };
-      }
-
       if (String(model).includes('glm-4.7-flash')) {
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
@@ -114,6 +103,17 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             verdict: valid ? 'pass' : 'revise',
             categories: valid ? [] : ['specificity']
           }),
+          usage: { neurons: 12 }
+        };
+      }
+
+      if (normalized.includes('notification-reply') ||
+          normalized.includes('notification reply') ||
+          normalized.includes('reply to ')) {
+        notificationDraft += 1;
+        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        return {
+          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
           usage: { neurons: 12 }
         };
       }
