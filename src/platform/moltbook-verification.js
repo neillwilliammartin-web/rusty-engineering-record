@@ -2999,10 +2999,14 @@ export function createMoltbookVerificationHandler({
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
       attempts[0].operator === attempts[1].operator &&
-      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
-      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
-      attempts[0].unitDiagnostics?.source === attempts[1].unitDiagnostics?.source &&
-      attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
+      // The local check has already proved that each quoted operand occurs in
+      // the source. OCR can make the two independent readers quote different
+      // spans (for example, one may omit "per second"), so compare the stable
+      // source-unit signature and operands rather than requiring byte-identical
+      // evidence. A mixed-dimension source remains quarantined; no answer is sent.
+      typeof attempts[0].unitDiagnostics?.source === 'string' &&
+      attempts[0].unitDiagnostics.source.length > 0 &&
+      attempts[0].unitDiagnostics.source === attempts[1].unitDiagnostics?.source &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
     // Repeating an identical source-grounded failure cannot repair a missing
