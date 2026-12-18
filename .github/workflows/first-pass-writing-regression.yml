@@ -4,19 +4,10 @@ on:
   pull_request:
     branches:
       - rusty-production-release-20261211
-    paths:
-      - src/content/ai-writing-service.js
-      - tests/unit/first-pass-writing-contract.test.js
-      - tests/content/ai-writing-service.test.js
-      - .github/workflows/first-pass-writing-regression.yml
   push:
     branches:
       - rusty-production-release-20261211
       - rusty-one-release-candidate-*
-    paths:
-      - src/content/ai-writing-service.js
-      - tests/unit/first-pass-writing-contract.test.js
-      - .github/workflows/first-pass-writing-regression.yml
 
 permissions:
   # Read-only checks: no AI calls, live heartbeats or challenge replay.
