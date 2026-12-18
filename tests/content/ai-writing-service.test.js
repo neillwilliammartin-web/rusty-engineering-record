@@ -1765,7 +1765,7 @@ test('comment QA permits at most two bounded repair attempts', async () => {
 });
 
 
-test('notification replies repair one output-limited response with a larger bounded token budget', async () => {
+test('notification replies repair one output-limited response within the same bounded token budget', async () => {
   const repo = repository();
   const inputs = [];
   const outputs = [
