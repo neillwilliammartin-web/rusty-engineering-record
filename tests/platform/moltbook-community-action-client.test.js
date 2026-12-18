@@ -1210,3 +1210,31 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
   assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
   assert.deepEqual(calls, ['public-thread']);
 });
+
+test('fresh comment readback uses only one final public fallback when the visitor-facing page route exists', async () => {
+  const calls = [];
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPublicPostComments() { calls.push('public-thread'); return { comments: [] }; },
+      async getPublicAgentComments() { calls.push('public-agent-comments'); return { comments: [] }; },
+      async getPublicPostPage() { calls.push('public-page'); return { html: '' }; },
+      async getPublicAgentProfile() { calls.push('public-profile'); return { recentComments: [] }; }
+    }),
+    fetchImpl: async () => response({ success: true })
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post-bounded-readback',
+    commentText: 'A short public reply.'
+  }), {
+    submittedAt: '2026-12-18T12:00:00.000Z',
+    verificationRequired: true,
+    verificationStatus: 'pending',
+    verified: false
+  });
+  assert.equal(result.visible, false);
+  assert.deepEqual(calls, ['public-thread', 'public-agent-comments', 'public-page'],
+    'the public profile API is not a fifth read after the visitor-facing page route was checked');
+});
