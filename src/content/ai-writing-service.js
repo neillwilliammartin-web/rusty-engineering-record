@@ -1475,13 +1475,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               // optional research, vocabulary and inspiration; retain one verified craft example.
               // Keep the verification receipt when projecting the already-validated
               // example; the final budget fitter validates it again.
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 48).map(item => ({
+              successfulExamples: repairAttempt > 0 ? [] : (Array.isArray(rawBrief.successfulExamples) ? rawBrief.successfulExamples.slice(0, 1) : []).map(item => ({
                 contentType: item.contentType,
                 tier: item.tier,
-                publicationConfirmed: true,
-                verificationStatus: item.verificationStatus,
-                threadListed: true,
-                readbackSource: item.readbackSource,
                 text: briefText(item.text, 40),
                 instruction: 'Study craft only; never copy wording or jokes.'
               })),
