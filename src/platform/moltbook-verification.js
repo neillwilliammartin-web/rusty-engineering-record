@@ -419,6 +419,17 @@ function normalizedTextWithOffsets(value) {
       cursor += correction.to.length;
     }
   }
+  // Keep the reported OCR typo contextual: "shirty" is thirty only when a supported unit follows.
+  cursor = 0;
+  while ((cursor = normalized.indexOf('shirty', cursor)) >= 0) {
+    const tail = normalized.slice(cursor + 'shirty'.length);
+    if (/^(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)/u.test(tail)) {
+      const original = offsets.slice(cursor, cursor + 'shirty'.length);
+      normalized = normalized.slice(0, cursor) + 'thirty' + normalized.slice(cursor + 'shirty'.length);
+      offsets.splice(cursor, 'shirty'.length, ...original);
+    }
+    cursor += 'thirty'.length;
+  }
   return { normalized, offsets };
 }
 
