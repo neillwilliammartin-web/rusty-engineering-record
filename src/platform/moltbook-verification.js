@@ -1478,8 +1478,8 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = operationCueMatches(
-    /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
+  const explicitForceChange = String(challengeText ?? '').includes('+') || operationCueMatches(
+    /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
@@ -1786,8 +1786,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) ||
-      (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '+')) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   // "grabs away" is a bounded, source-grounded reduction cue from a live
   // challenge. It is accepted only with both grounded operands and a force
