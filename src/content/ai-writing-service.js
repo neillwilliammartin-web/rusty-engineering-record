@@ -553,7 +553,7 @@ function fitCompactWritingBrief(value, maxChars, {
     // The compact comment and notification lanes preserve up to three learned
     // rules and a short style guard; optional garnish yields before thread,
     // safety or editorial instructions.
-    compact.instruction = briefText(source.instruction, 220);
+    compact.instruction = briefText(source.instruction, 36);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = [];
@@ -561,8 +561,7 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
-      .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 40);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -590,7 +589,7 @@ function fitCompactWritingBrief(value, maxChars, {
     // Notification replies have a 1,800-character total input ceiling. Keep
     // one verified reply example and one short, relevant research cue ahead of
     // optional vocabulary, idea cards and raw history.
-    compact.instruction = briefText(source.instruction, 36);
+    compact.instruction = briefText(source.instruction, 220);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = Array.isArray(compact.inspiration) ? compact.inspiration.slice(0, 1).map(item => ({
@@ -613,7 +612,8 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
       title: briefText(item.title, 48), summary: briefText(item.summary, 40)
     })) : [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 3, 48);
+    compact.writingFeedbackRules = (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
+      .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
