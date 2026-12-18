@@ -1046,8 +1046,8 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.equal(calls, 2);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /first-person stance such as “I reckon” or “I think”/u);
-  assert.match(prompts[1], /explicit contrast word such as but, however, yet or instead/u);
+  assert.match(prompts[1], /Say “I reckon” or “I think” in Rusty’s natural voice/u);
+  assert.match(prompts[1], /Use “but”, “however”, “yet” or one pointed question/u);
   assert.match(prompts[1], /pointed question/u);
 });
 
