@@ -1958,8 +1958,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
     explicitCompoundProduct || forceVelocityPowerProduct;
-  const sourceSymbolOperators = ['+', '-', '*', '/'].filter(symbol =>
-    operatorSymbolBetweenEvidence(challengeText, rawEvidence.operandA, rawEvidence.operandB, symbol));
   const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
     sourceSymbolOperators[0] === effectiveOperator;
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
