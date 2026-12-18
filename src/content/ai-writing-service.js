@@ -1710,6 +1710,24 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
+      // Keep the compact initial-discussion system prompt comfortably below its
+      // 2,500-character reservation while preserving every carried-forward
+      // editorial lesson and one strongest signal from each style-guard family.
+      const discussionGuard = compactBrief.recentStyleGuard ?? {};
+      compactBrief = {
+        kind: 'comment',
+        instruction: briefText(compactBrief.instruction, 120),
+        writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4).map(item => briefText(item, 60)),
+        recentStyleGuard: {
+          window: Math.max(0, Math.min(10, Number(discussionGuard.window) || 0)),
+          avoidTerms: briefStrings(discussionGuard.avoidTerms, 1, 16),
+          avoidFrames: briefStrings(discussionGuard.avoidFrames, 1, 16),
+          avoidOpenings: briefStrings(discussionGuard.avoidOpenings, 1, 16),
+          avoidInspirationIds: briefStrings(discussionGuard.avoidInspirationIds, 1, 20),
+          avoidCategories: briefStrings(discussionGuard.avoidCategories, 1, 16),
+          avoidMechanisms: briefStrings(discussionGuard.avoidMechanisms, 1, 16)
+        }
+      };
     } else if (compactScheduledPostPrompt) {
       // Route-specific history and carried-forward QA lessons are attached
       // after the first projection above. Refit once more before composing the
@@ -1773,7 +1791,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const minimumUserPromptChars = compactNotificationPrompt ? 200 : compactDiscussionPrompt ? 240 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
-      throw new Error('writing-system-prompt-exceeds-reserved-input-limit:' + systemPrompt.length + ':' + inputLimit + ':' + purpose + ':' + compactDiscussionPrompt);
+      throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
     }
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 :
