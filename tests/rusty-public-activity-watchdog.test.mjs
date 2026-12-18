@@ -24,6 +24,86 @@ test('extracts full post/comment text, timestamps, IDs and metadata', () => {
 });
 
 
+test('extracts the dedicated public agent-comments response', () => {
+  const result = extractAgentComments({ success: true, comments: FIXTURE.recentComments }, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(result.comments[0].metadata.postId, 'post-1');
+  assert.equal(result.comments[0].verificationStatus, 'verified');
+});
+
+test('exact public thread status overrides an unknown agent-list badge', async () => {
+  const comment = { ...FIXTURE.recentComments[0], verification_status: undefined };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+      success: true, comments: [{ ...comment, verification_status: 'pending' }]
+    });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.comments[0].verificationStatus, 'pending');
+  assert.equal(report.comments[0].verificationStatusSource, 'public_thread');
+  assert.equal(report.comments[0].threadReadbackStatus, 'visible');
+  assert.equal(report.verificationSummary.pending, 1);
+  assert.equal(report.verificationSummary.unknown, 0);
+});
+
+test('comments endpoint HTTP 429 stops before any thread reads', async () => {
+  const urls = [];
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    urls.push(url);
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({}, 429);
+    throw new Error('A thread read must not follow HTTP 429');
+  }});
+  assert.deepEqual(urls, [PROFILE_ENDPOINT, COMMENTS_ENDPOINT]);
+  assert.equal(report.status, 'partial');
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
+});
+
+test('thread HTTP 429 stops later thread requests without retrying', async () => {
+  const comments = [
+    { ...FIXTURE.recentComments[0], id: 'c-1', post_id: 'post-1', verification_status: undefined, created_at: '2026-12-18T00:14:00.000Z' },
+    { ...FIXTURE.recentComments[0], id: 'c-2', post_id: 'post-2', verification_status: undefined, created_at: '2026-12-18T00:13:00.000Z' }
+  ];
+  const urls = [];
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    urls.push(url);
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({}, 429);
+    throw new Error('Thread read continued after HTTP 429: ' + url);
+  }});
+  assert.equal(urls.length, 3);
+  assert.equal(report.status, 'partial');
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
+  assert.equal(report.threadReadbacks[0].status, 'rate_limited');
+});
+
+test('exact thread readbacks are capped and skipped comments remain unknown', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
+    id: 'comment-' + index, content: 'A useful public comment ' + index,
+    post_id: 'post-' + index, created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    author: { name: 'rustybollocks' }
+  }));
+  let threadCalls = 0;
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+    if (match) {
+      threadCalls += 1;
+      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
+      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
+    }
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(threadCalls, MAX_THREAD_READBACKS_PER_RUN);
+  assert.equal(report.coverage.threadReadbacksSkipped, 1);
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_LIMIT.code));
+  assert.equal(report.verificationSummary.unknown, 1);
+});
+
 test('scheduled post slots use Europe/London time and match only public timestamps in the slot window', () => {
   const winter = buildScheduledPostSlots('2026-12-18T10:00:00.000Z', [{
     id: 'slot-post', createdAt: '2026-12-18T09:12:00.000Z', url: 'https://www.moltbook.com/post/slot-post'
