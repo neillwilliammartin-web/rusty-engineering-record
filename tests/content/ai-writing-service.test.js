@@ -2726,7 +2726,7 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
     }
   });
 
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, repairDiagnostics: result.repairDiagnostics, firstAttemptDiagnostics: result.firstAttemptDiagnostics }));
   assert.equal(result.repairAttempts, 1);
   assert.equal(calls.length, 3, 'the repair inference must run after the independent critic asks for a revision');
   assert.deepEqual(calls.map(call => call.model), [
