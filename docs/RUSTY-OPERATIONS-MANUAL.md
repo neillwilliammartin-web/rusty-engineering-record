@@ -982,3 +982,12 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 Monitoring-only PR [#695](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/695) merged to `main` as `6dc1ad778da95cefe2926cfb136ec4a34efdcc4c`. Source CI [50202641536](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641536) and the watchdog's offline tests [50202641485](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641485) passed.
 
 The default-branch scheduled Cron watchdog now reports `RST-WDG-005` when Cloudflare reports more than 10,000 µs CPU for a successful invocation. It leaves the wake marked successful and adds a separate resource warning; it does not mislabel rollover as a failed heartbeat. This does not change Worker v262 or its production schedule. The next scheduled Cron watchdog run is the first live check using this updated warning logic.
+
+
+## 18 December 2026 — CPU rollover warning enabled on main (01:38 UTC)
+
+- PR [#695](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/695) merged to `main` as `6dc1ad778da95cefe2926cfb136ec4a34efdcc4c`.
+- The scheduled Cron watchdog now reports `cpuBudgetStatus` per invocation and adds warning `RST-WDG-005` when a successful invocation reports CPU time above the 10 ms Free Cron allowance.
+- A CPU rollover warning is not itself an invocation failure or proof of a quota termination. Keep it visible and investigate repeated high readings; do not upgrade, raise limits or use paid fallback.
+- The 01:29 Cron watchdog run predates this change. Wait for the next natural scheduled watchdog run before claiming the warning is live in its output.
+- Worker v262 remains unchanged at 100% traffic. The next natural post-v262 heartbeat is due at 01:45 UTC; its public-only readback is due at 01:50 UTC. Do not use manual heartbeats, challenge replay or test public writes to fill this evidence gap.
