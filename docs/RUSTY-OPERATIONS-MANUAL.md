@@ -999,3 +999,14 @@ The default-branch scheduled Cron watchdog now reports `RST-WDG-005` when Cloudf
 - CPU remains a separate open investigation. A bounded sample of 12 successful scheduled invocations reported 345–1,676 ms CPU, and a sampled trace had 491 spans with no trace errors. Cloudflare Free Cron allowance remains 10 ms. Rollover can explain occasional successful over-limit events, but repeated high readings are not an acceptable steady-state guarantee. Never raise CPU limits, upgrade or use paid fallback.
 - A broad read-only Observability query scanned 4.4 million rows / 7.65 GB. It did not touch Worker, D1, KV, Workers AI or Moltbook allowances, but further broad telemetry queries are prohibited. Prefer the dedicated `workersInvocationsScheduled` Analytics dataset for wake/CPU monitoring; do not scan the generic Observability datasets across a 24-hour window again.
 - The :20/:50 public activity watchdog still has no scheduled run in Actions. Its first natural scheduled readback is required before public profile/comment visibility can be marked verified. Do not dispatch manually or create synthetic public activity.
+
+
+## Offline CPU profile interpretation — 18 December 2026
+
+A Node CPU profile of the offline integrated workload test is available as `CPU.20261218.014612.2355.0.001.cpuprofile`. It sampled 2.158 seconds of CPU. Most samples were in the fake D1 test adapter (`all/first/run)), garbage collection, `structuredClone`, and D1 repository JSON parsing/stable serialization. Heartbeat reporting, editorial scoring, notification sync and heartbeat execution were smaller individual costs.
+
+**Do not treat this as a Cloudflare Worker CPU profile.** The offline harness uses Node and a fake D1 adapter; it cannot explain the live Analytics CPU readings or establish a production CPU budget. It is useful for improving test-harness overhead, not for claiming a live Worker CPU fix. Do not use production D1, Workers AI, KV or test public writes to profile Rusty.
+
+A single dry-run Observability search for the structured heartbeat-batch log event returned no matching rows and scanned about 201.8 MB. It did not invoke the Worker or read/write D1, KV, Workers AI or Moltbook. Stop broad Observability scans; rely on the scheduled low-cost Cron watchdog and the independent public-activity watchdog for live evidence.
+
+At 01:50 UTC the first post-v262 01:45 heartbeat and its public readback were still pending. If the scheduled public watchdog is delayed, allow GitHub's normal schedule delay; do not dispatch a synthetic/manual run. Only mark the heartbeat complete after the scheduled invocation and independent public evidence are available.
