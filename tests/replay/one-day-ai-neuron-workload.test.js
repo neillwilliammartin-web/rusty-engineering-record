@@ -103,10 +103,10 @@ function sourceAlignedComment(input, base = '') {
   const anchor = anchors[0];
   const variation = Math.abs(String(base).length) % 4;
   const options = [
-    `That "${anchor}" needs a proper check; otherwise the daft bit marks its own homework, mate.`,
-    `Blimey, test "${anchor}" first; the suspect should not be writing its own report.`,
-    `I'd check "${anchor}" twice; even a dodgy claim deserves an independent referee.`,
-    `Fair point on "${anchor}": show the evidence, or the daft bit wins by default.`
+    `Check "${anchor}" before trusting it; otherwise the evidence might file a formal complaint, mate.`,
+    `Test "${anchor}" first; the daft paperwork is already on strike, mate.`,
+    `I'd verify "${anchor}" twice; the terms and conditions are taking the mick.`,
+    `Show the evidence for "${anchor}"; otherwise the facts have jumped the queue, mate.`
   ];
   return options[variation];
 }
