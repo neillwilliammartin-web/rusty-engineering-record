@@ -46,7 +46,10 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
     saveJob: repository.saveJob.bind(repository),
     getJob: repository.getJob.bind(repository),
-    updateJob: repository.updateJob.bind(repository),
+    async updateJob(job) {
+      const existing = await repository.getJob(job.id);
+      return existing ? repository.updateJob(job) : repository.saveJob(job);
+    },
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
