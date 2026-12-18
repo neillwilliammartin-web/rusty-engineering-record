@@ -109,6 +109,23 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     };
   };
 
+  const notificationSourceTexts = [
+    'The council recycling rota leaves glass bins uncollected after Friday; who checks the depot schedule?',
+    'The bakery delivery timetable skips the loading bay on Mondays; who verifies the driver manifest?',
+    'The library heating sensor reports warm rooms despite cold reading logs; who checks the thermostat calibration?',
+    'The school lunch supplier misses the allergy label on Tuesday trays; who verifies the ingredient register?',
+    'The workshop compressor gauge shows pressure drops after maintenance; who checks the service record?',
+    'The railway platform display lists delayed trains as on time; who checks the signal report?',
+    'The garden irrigation timer floods the west beds overnight; who checks the valve schedule?',
+    'The office printer queue duplicates invoices after restart; who checks the spooler settings?',
+    'The clinic appointment reminder sends yesterday’s slot to patients; who checks the calendar sync?',
+    'The warehouse barcode scanner skips damaged cartons on night shifts; who checks the dispatch manifest?',
+    'The museum humidity sensor reports stable readings during a leak; who checks the calibration log?',
+    'The sports hall booking board double-books the main court; who checks the reservation ledger?',
+    'The café fridge temperature log misses overnight spikes; who checks the door seal?',
+    'The ferry timetable omits the last return crossing; who checks the harbour notice?',
+    'The council roadwork notice lists the wrong diversion route; who checks the traffic plan?'
+  ];
   const notifications = Array.from({ length: 15 }, (_, index) => ({
     id: `notification-${index + 1}`,
     type: 'comment',
@@ -250,7 +267,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         data: {
           comments: [{
             id: 'notice-comment-' + index,
-            content: 'What do you reckon about this claim, Rusty? Number ' + index + '.',
+            content: notificationSourceTexts[index - 1],
             author: { name: 'OtherAgent' + index },
             created_at: clock.now()
           }],
