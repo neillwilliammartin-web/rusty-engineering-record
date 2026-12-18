@@ -266,8 +266,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
-      // Treat each feed as an independent source. A single flaky new/hot
-      // endpoint must not discard a healthy rising feed (or vice versa).
+      // Keep all three high-yield global feeds in every heartbeat, then use
+      // one rotating supplementary source. Four discovery calls leave six
+      // independent requests for three complete thread reads.
       const baseFeedResults = await Promise.allSettled([
         readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
         readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),
@@ -283,24 +284,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ...(result.status === 'rejected'
           ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
       }));
-      // One of the three search slots is dedicated to a rotating agent
-      // self-improvement theme. This keeps capability gaps, memory, handoffs,
-      // recovery, calibration and security in discovery every research cycle.
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
-      const searchWindow = Number.isFinite(searchTimeMs)
-        ? Math.floor(searchTimeMs / (15 * 60_000)) : 0;
+      const discoveryCycle = Number.isFinite(searchTimeMs)
+        ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
+      const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
       const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
-        ((searchWindow % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+        ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
       ];
       const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
-        ((searchWindow % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+        ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
-      const broadSearchTwo = BROAD_DISCUSSION_SEARCH_TERMS[
-        ((searchWindow + 3) % BROAD_DISCUSSION_SEARCH_TERMS.length + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
-      ];
-      const searchTerms = [...new Set([broadSearchOne, agentImprovementSearch])].slice(0, 2);
-      const searchResults = typeof client.search === 'function'
-        ? await Promise.all(searchTerms.map(async query => {
+      const useCommunitySource = discoveryCycle % 2 === 1;
+      const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
+      const searchResults = !useCommunitySource && typeof client.search === 'function'
+        ? await Promise.all([searchTerm].map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
             } catch (error) {
@@ -318,31 +315,26 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         });
       }
       const broadSearchTerms = new Set([broadSearchOne]);
-      // Keep the deliberate broad-search provenance separate from the configured
-      // interest query. The ranker may admit only fresh, low-crowd broad hits.
+      // Keep broad-search provenance separate from the rotating agent query.
       const broadDiscoveryIds = new Set(searchResults
         .filter(item => broadSearchTerms.has(item.query))
         .flatMap(item => postsFrom(item.response))
         .map(post => post?.id ?? post?.post_id)
         .filter(id => typeof id === 'string' && id.trim()));
 
-      // The global feed is heavily weighted towards m/general. Sample two
-      // verified, non-general communities per 15-minute window so ranking has
-      // real forum alternatives rather than repeatedly selecting the town square.
-      const communityStart = ((searchWindow * 2) % DISCUSSION_COMMUNITY_ROTATION.length +
+      // Alternate the supplementary search with one verified non-general
+      // community feed. This preserves forum diversity without starving reads.
+      const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
         DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
-      const selectedCommunities = [
-        DISCUSSION_COMMUNITY_ROTATION[communityStart],
-        DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length]
-      ];
+      const selectedCommunities = useCommunitySource
+        ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
+        : [];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         try {
           const response = await readPublicPostsAfterTransientFailure(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
-          // Some Moltbook feed responses omit their community field. Preserve
-          // the verified community used for the request so forum rotation can
-          // still distinguish these posts during ranking.
+          // Preserve the verified community when feed responses omit it.
           const posts = postsFrom(response).map(post => ({
             ...post,
             submolt_name: submoltNameFrom(post) ?? submolt
