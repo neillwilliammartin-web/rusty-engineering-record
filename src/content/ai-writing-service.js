@@ -113,7 +113,7 @@ function safePipelineErrorCode(value) {
 function safePipelineErrorLocation(stack) {
   if (typeof stack !== 'string') return null;
   for (const frame of stack.split('\\n').slice(0, 12)) {
-    const match = frame.match(/\\b((?:src|tests)\\/[A-Za-z0-9_./-]+\\.m?js):(\\d+):(\\d+)\\b/u);
+    const match = frame.match(/\b((?:src|tests)\/[A-Za-z0-9_./-]+\.m?js):(\d+):(\d+)\b/u);
     if (match) return { file: match[1], line: Number(match[2]) };
   }
   return null;
