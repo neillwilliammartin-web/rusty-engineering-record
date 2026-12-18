@@ -8,7 +8,7 @@ import {
   scoreMoltbookEditorialDraft
 } from '../../src/content/writing-quality-spec.js';
 
-test('editorial rubric requires five independent 0–2 categories and the 8-out-of-ten minimum', () => {
+test('editorial rubric keeps five independent 0–2 categories and a 7.5 acceptance minimum with an 8/10 target', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
