@@ -534,3 +534,12 @@
 - Worker `rusty-moltbook-live` version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, 100% traffic. Bundle hash `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`.
 - The next live acceptance check is the first natural :15/:45 heartbeat after deployment; no heartbeat replay is permitted.
 
+## 18 December 2026 12:06 UTC — PR #728 merged; v272 production release
+
+- PR [#728](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/728) merged to `rusty-production-release-20261211` as `c0345b77ee878f78f2ad4f04c21533fc4aa1b18a`.
+- Exact merge-commit Source CI [50291438315](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438315): 1,477/1,477 tests; first-pass writing [50291438339](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438339): 92/92; fast feedback [50291205747](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291205747): 1,449/1,449; controlled release [50291438942](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438942): PASS.
+- Worker v272 live at 100% traffic; version `55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34`, deployment `f154bb25-ac4b-4e6b-a3be-e2c0a1b9677e`, exact bundle SHA-256 `7d30c51380f62834dfa5a5a1cc970b7ef872c429bbf74cc1667e41ee8ca12b04`. Cron unchanged; Free reserve gate passed; no D1 migration.
+- PR #727 remains unmerged diagnostic-only; PR #728 is the actual production repair.
+- Documentation-only updates followed: `RUSTY-COMPLETION-REGISTER.md` commit `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; `docs/RUSTY-OPERATIONS-MANUAL.md` commit `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. No runtime source changed in these documentation commits.
+- The first post-v272 natural :15/:45 heartbeat and exact public readback remain pending. Do not dispatch or replay a heartbeat or public action to manufacture evidence.
+
