@@ -1130,7 +1130,7 @@ for (const scenario of [
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
-      : /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
+      : /Write as Rusty in a sharp, funny Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1152,7 +1152,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /obey recentStyleGuard for style patterns only/i
+      ? /obey recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
@@ -1214,13 +1214,13 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
+  assert.match(prompt, /Vary opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid because\/which-means explanations/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful reader consequence/i);
+  assert.match(prompt, /A practical “so” consequence alone is not wit/i);
+  assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -1838,8 +1838,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Rusty speaks in a recognisable Cockney London voice/iu);
-  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
+  assert.match(prompts[1], /Write in Rusty’s natural Cockney London voice/iu);
+  assert.match(prompts[1], /thread-specific dry turn or cheeky challenge/iu);
   assert.match(prompts[1], /natural East End idiom and rhythm/u);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
@@ -1956,9 +1956,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
+  assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
+  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
@@ -2019,7 +2019,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and examples/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
@@ -2164,7 +2164,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /recognisable Cockney London (?:voice|phrasing)/u);
+        assert.match(repairPrompt, /natural Cockney London voice/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
