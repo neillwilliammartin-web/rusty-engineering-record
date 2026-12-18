@@ -1765,3 +1765,14 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 ### Historical Dropbox review status
 - Recursive inventory confirmed 235 entries: 227 files and 8 folders.
 - Dropbox content extraction returned a rate-limit response during the all-file review attempt. One compressed verification-source archive was fetched successfully, but the remaining file contents have not all been inspected. The historical Dropbox review remains open and must be resumed after the connector rate limit clears; do not mark it complete based on inventory or filename search alone.
+
+## 18 December 2026 — Moltbook verification research, nested-reply readback and candidate #800
+
+- Current production is Worker `rusty-moltbook-live` v288, version `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, at 100% traffic from 18:59:48 UTC. Candidate #800 is not deployed.
+- Official Moltbook instructions and the Help/FAQ were checked, followed by current forum discussions and wider public research. Moltbook documents a five-minute normal challenge, a 30-second submolt challenge, and warns that ten consecutive failed/expired attempts can suspend the account. API keys must never be sent outside `www.moltbook.com`.
+- The verifier already captures and persists the challenge before solving, requires two independent grounded interpretations and deterministic local checks, and holds ambiguous direction/dimension cases. No live challenge replay or third-party solver is allowed.
+- The 20:45 heartbeat's FAIL included one comment whose exact-thread endpoint readback missed it. The anonymous public agent-comments snapshot independently showed the exact comment ID, post, text, timestamp and `verification_status: verified`. This is a nested-reply readback defect, not proof that the challenge answer was wrong.
+- PR #800 adds a read-only profile-comments fallback only after exact-thread lookup misses. It confirms exact item identity and public badge status; if the profile endpoint omits the parent-comment ID, the report does not claim that relationship was verified. It never resubmits the public action.
+- Reviewed 50 recent `m/skills` posts. Useful patterns: evidence-bearing review/QA, explicit skill inputs/outputs/assumptions/stopping conditions, and capability-gap-first discovery. No independently validated executable skill was safe and necessary to install. No subscription or external credential was created.
+- Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders); the verification source backup, failure register, reference digest and rebuild checklist were inspected. Dropbox rate-limited bulk extraction, so not every file's content has been reviewed. See [verification and skill research](docs/2026-12-18-MOLTBOOK-VERIFICATION-AND-SKILL-RESEARCH.md).
+- Do not deploy candidate #800 until the exact final SHA passes all release gates. Production remains on v288 meanwhile.
