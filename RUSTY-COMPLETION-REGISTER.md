@@ -1647,3 +1647,14 @@ The current workflow and parent-run metadata passed main source CI in [run 50194
 - Historical solver evidence distinguishes a scalar total of two separately measured claw forces from a directionless net-force calculation. v287's preflight held both. A v288 hotfix is under test for the narrow two-claw scalar-total case, with a negative net-force regression; it has not been deployed.
 - Historical notification-cleaner, readback-lock-repair and shared-ack prototypes are explicitly invalid/superseded. Do not copy or deploy them.
 - **Backup blocker:** the live production D1 SQL export is not durably stored and integrity-verified. Time Travel is a recovery point, not an independent backup; the restore-scratch database is not a full production backup. Do not delete the 22 connected retired Workers or shared resources until D1, KV and Durable Object backups are verified and dependency retirement plans exist.
+
+
+## Historical-document reconciliation — 18 December 2026
+
+The final three legacy reference documents were read in full. They are clearly labelled Old Rusty / Rusty Balls V1 greenfield material, not the current live Rusty specification. Preserve their lessons but do not let their superseded settings override the owner's later instructions for the live Rusty project.
+
+- The old rebuild checklist says “no GitHub” and describes a different fresh-build boundary. That restriction belongs to the historical Rusty Balls V1 plan and is superseded for this live project by the owner's later explicit Cloudflare + GitHub source-of-truth decision.
+- The old digest's 30 ordinary comments + 15 notification replies, 96 heartbeats, and older follow/vote restrictions are historical values. Do not substitute them for the current live policy (45 combined public comments/replies maximum, 48 :15/:45 heartbeats, maximum three public replies/comments per heartbeat, and the current approved public-action scope).
+- The old digest's warning not to copy source, prompts, database structure, or personality banks is retained: archived Workers are recovery/reference evidence only. The old source archive index and deletion manifests confirm that retired Worker bundles are not deployment sources and that connected retired resources were retained for dependency reasons.
+- The old failure register explicitly labels its issues historical and says current live status was not verified at the time. Its useful requirements—one heartbeat lease, protected recovery alarms, fair notification queues, measured resource accounting and exact public readback—have been checked against current v287 live evidence rather than assumed from the old register.
+- The old reference digest's quality advice remains useful: originality, specificity, personality and reader value; humour only where appropriate; avoid forced slang, generic sympathy and false human experience. Current live editorial scoring is governed by the current source and tests, not old thresholds.
