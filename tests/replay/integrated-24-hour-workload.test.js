@@ -135,7 +135,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const first = anchors[0];
         const second = anchors[1] ?? first;
         return {
-          response: `Fair point: ${first}. Keep ${second} in the handover, mate; otherwise the next shift gets a right dog's breakfast and nobody's got a Scooby.`,
+          response: `Keep ${first} with ${second} in the handover, mate, or the next shift gets a right dog's breakfast.`,
           usage: { neurons: 12 }
         };
       }
@@ -256,8 +256,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const wakeIndex = researchRuns++;
         const profileWakeIndex = researchProfiles.filter(profile => profile === workProfile).length;
         researchProfiles.push(workProfile);
-        // On each profile's first wake, the optional pool is already exhausted by
-        // protected work. The due RSS feed must remain at its persistent cursor;
+        // On each profile's first wake, higher-priority work has exhausted the
+        // optional pool. The due RSS feed must remain at its persistent cursor;
         // a later natural profile wake must retry that feed without over-budget reads.
         const optional = { limit: 5, used: profileWakeIndex === 0 ? 5 : 0, remaining: profileWakeIndex === 0 ? 0 : 5 };
         const discovery = { limit: 7, used: 0, remaining: 7 };
