@@ -338,9 +338,21 @@ export function createRustyWorkerRuntime(env, {
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
+  const loadPendingChallenge = async actionId => {
+    if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return null;
+    const records = await runtime.researchRepository.listResearchRecords({
+      kind: 'verification-challenge-capture', lane: 'owner_other', limit: 32
+    });
+    return records.find(record =>
+      record.actionId === actionId &&
+      ['captured', 'unresolved', 'reconciliation-required'].includes(record.status) &&
+      typeof record.verificationCode === 'string' && record.verificationCode &&
+      typeof record.challengeText === 'string' && record.challengeText
+    ) ?? null;
+  };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
     apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient,
-    fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
+    fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, loadPendingChallenge
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
