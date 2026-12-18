@@ -1023,7 +1023,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
   const repo = repository();
   const prompts = [];
   const instruction = 'FULL_REPLY_INSTRUCTION_MARKER: answer the exact comment with one useful consequence, a clear stance and natural Cockney phrasing; finish with a dry, thread-specific turn. END_OF_INSTRUCTION_MARKER';
-  const lesson = 'FULL_EDITORIAL_LESSON_MARKER: add a practical implication or precise question, and make the wit specific to the comment rather than generic banter. END_OF_LESSON_MARKER';
+  const lesson = 'LESSON_MARKER: add a useful consequence and dry twist. END_OF_LESSON_MARKER';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompts.push(input.messages[0].content);
