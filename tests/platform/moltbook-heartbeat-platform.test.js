@@ -325,6 +325,42 @@ test('resumes a persisted one-time challenge without repeating the public creati
   assert.equal(verificationCalls, 1);
 });
 
+test('holds an uncertain submitting challenge instead of creating a duplicate public item', async () => {
+  let publicWrites = 0;
+  let verificationCalls = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'offline-uncertain-challenge-key',
+    agentName: 'rustybollocks',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    fetchImpl: async () => {
+      publicWrites += 1;
+      throw new Error('uncertain challenge state must never create a duplicate item');
+    },
+    loadPendingChallenge: async () => ({
+      actionId: 'uncertain-existing-action',
+      contentId: 'moltbook-existing-comment',
+      status: 'submitting',
+      reason: null,
+      verificationCode: null,
+      challengeText: null,
+      createdAt: '2026-12-18T21:05:00.000Z'
+    }),
+    verificationHandler: async () => { verificationCalls += 1; throw new Error('must not reuse a submitting code'); }
+  });
+  const result = await platform.submit({
+    id: 'uncertain-existing-action', idempotencyKey: 'uncertain-existing-action',
+    kind: 'notification-reply', sourceId: 'existing-post', payload: {}
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.remoteId, 'moltbook-existing-comment');
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.verificationReason, 'challenge-submission-state-uncertain');
+  assert.equal(result.challengeStateReused, true);
+  assert.equal(publicWrites, 0);
+  assert.equal(verificationCalls, 0);
+});
+
 test('post uses only the official www /posts route and returns the remote post ID', async () => {
   const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-123' } } })]);
   const platform = createMoltbookHeartbeatPlatform({
