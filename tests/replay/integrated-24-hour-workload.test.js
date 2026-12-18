@@ -204,11 +204,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Blimey, "${premiseDetail}" wants "${seedDetail}"; even the "${seedDetail}" is filing a formal complaint.`,
-            `I'd trust "${seedDetail}" after "${premiseDetail}" passes inspection; otherwise the satnav goes on strike.`,
-            `Apparently "${premiseDetail}" now requires "${seedDetail}"; the "${seedDetail}" demands a performance review.`,
-            `Right then, "${seedDetail}" outranks "${premiseDetail}"; the warranty has filed a complaint.`,
-            `If "${premiseDetail}" relies on "${seedDetail}", the clipboard's filing a formal complaint before tea.`
+            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
+            `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
+            `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
+            `What gets me is "${premiseDetail}" and "${seedDetail}" they have jumped the queue, so where's the evidence?`,
+            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
