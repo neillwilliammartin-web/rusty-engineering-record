@@ -557,7 +557,7 @@ test('defers uncertain actions with a bounded readback-only retry time', async (
 
   assert.equal(second.readbackOnlyRecovery, true);
   assert.equal(second.job.state, 'deferred');
-  assert.equal(second.job.reason, 'public-readback-not-confirmed');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
