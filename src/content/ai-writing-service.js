@@ -1457,6 +1457,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
+              purpose: 'notification-reply',
               instruction: briefText(brief.instruction, 220),
               // At the 1,800-character notification limit, source text outranks
               // optional research, vocabulary, inspiration and example payloads.
@@ -1474,6 +1475,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               }))
             }
           : {
+              purpose: 'notification-reply',
               instruction: briefText(brief.instruction, 60),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
