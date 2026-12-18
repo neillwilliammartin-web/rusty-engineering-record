@@ -1120,7 +1120,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons in Brief/i
+      ? /Obey recentStyleGuard; avoid blocked terms/i
       : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1792,7 +1792,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
