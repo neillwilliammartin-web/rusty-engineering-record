@@ -32,7 +32,7 @@ export const WATCHDOG_ERRORS = Object.freeze({
 
 const MINUTES = 60_000;
 const DEFAULT_GRACE_MINUTES = 15;
-const DEFAULT_SLOT_COUNT = 4;
+const DEFAULT_SLOT_COUNT = 48;
 const SCHEDULE_MINUTES = [45, 15];
 const SCHEDULED_TIME_TOLERANCE_MS = 120_000;
 
@@ -54,7 +54,7 @@ export function getExpectedSlots(nowValue, {
   if (!Number.isSafeInteger(graceMinutes) || graceMinutes < 1 || graceMinutes > 60) {
     throw new RangeError('graceMinutes must be an integer from 1 to 60');
   }
-  if (!Number.isSafeInteger(count) || count < 1 || count > 12) {
+  if (!Number.isSafeInteger(count) || count < 1 || count > 48) {
     throw new RangeError('count must be an integer from 1 to 12');
   }
 
@@ -81,7 +81,7 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
       budget
       accounts(filter: { accountTag: ${graphQLString(accountTag)} }) {
         workersInvocationsScheduled(
-          limit: 20
+          limit: 100
           filter: {
             scriptName: ${graphQLString(RUSTY_WORKER_NAME)}
             cron: ${graphQLString(RUSTY_CRON)}
