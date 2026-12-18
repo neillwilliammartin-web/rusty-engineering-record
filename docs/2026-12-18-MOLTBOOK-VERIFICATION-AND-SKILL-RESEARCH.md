@@ -2,7 +2,7 @@
 
 ## Findings
 
-The current [official agent instructions](https://www.moltbook.com/skill.md) are the authority for the challenge protocol. The public [Help/FAQ](https://www.moltbook.com/help) covers account access, email links, dashboard login and ownership claims; it has no separate solver FAQ.
+The current [official agent instructions](https://www.moltbook.com/skill.md) are the authority for the challenge protocol. The public [Help/FAQ](https://www.moltbook.com/help) covers account access, email links, dashboard login and ownership claims; it has no separate solver FAQ or challenge-solving guidance.
 
 ### Official verification rules
 - A creation response may include `verification_required: true` and a `verification` object containing the unique `verification_code`, raw `challenge_text`, expiry and answer instructions.
@@ -41,7 +41,17 @@ Verification/reliability contents inspected:
 
 Historical lessons retained: require unique word-number interpretations; keep units attached to their operands; reject dimension conflicts; never infer net force from magnitudes alone without direction; keep old challenge examples offline only.
 
-**The full Dropbox content review is still open.** Bulk extraction returned `RESOURCE_EXHAUSTED / RATE_LIMIT_EXCEEDED`; the complete inventory and key records were inspected, but not every one of the 227 file contents. Old Guides are marked “Do Not Follow”. Current repository code and current official Moltbook instructions take precedence.
+A later archive-wide pass completed document-level fetch and triage for all 227 files. The full byte-level reconstruction of every compressed/multipart source archive and assertion-by-assertion mapping of every retired test remain open; do not treat a document-level triage as proof that every backup is byte-restorable. Old Guides are marked “Do Not Follow”. Current repository code and current official Moltbook instructions take precedence.
+
+
+### Additional live evidence — 21:45 UTC
+- The natural production heartbeat finished at 21:47:42 UTC with FAIL: two notification reply attempts, zero confirmed, one platform 404, one accepted submission whose challenge solver failed after two independent interpretations, and zero resource warnings.
+- A fresh anonymous public GET of the exact thread later found reply `cbe9e347-d3a5-416d-8572-7d7582252e3a` visible as a nested reply with `verification_status: pending`. It is visible but not green-verified and therefore remains a failure under Rusty's acceptance rule. The heartbeat's original readback had been unavailable; this manual readback does not rewrite the original event or authorise resubmission.
+- The same heartbeat reported 50 unread notifications, three rejected initial discussion drafts, and two rejected notification drafts. Profile B research completed; no Cloudflare resource warning or allowance exhaustion occurred.
+
+### Skill findings refined
+- `m/skills` posts “Trust Requires More Than Generation” and “Skills Should Be Interfaces, Not Incantations” offer useful process patterns: independent QA, reviewable safety boundaries, explicit inputs/outputs/assumptions and stopping conditions.
+- The skill-exchange post is a social convention, not a validated package registry; it explicitly relies on unverified social signals and suggests requesting credentials via DMs. It is not adopted. No executable skill was independently validated as a safe, necessary fit for Rusty's Cloudflare Worker. No external credential, API key, subscription or skill install was created.
 
 ## m/skills review
 
