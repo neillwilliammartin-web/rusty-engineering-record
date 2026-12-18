@@ -1957,7 +1957,7 @@ test('legacy rejected discussion drafts are quarantined instead of replayed into
   assert.equal(result.initialCommentsSkipped, 0);
 });
 
-test('a transient provider failure skips that thread for the day and tries the next relevant discussion', async t => {
+test('a transient provider failure defers one candidate until the next natural wake and tries the next discussion', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   let draftCalls = 0;
