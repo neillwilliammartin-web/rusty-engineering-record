@@ -306,12 +306,14 @@ test('an unverified inbox never sends an old notification reply but does not blo
   const now = '2026-12-07T09:03:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-during-inbox-outage'] });
   h.ports.notifications = { async sync() { return { available: false, reason: 'inbox-unavailable' }; } };
+  const jobs = [
+    job('old-notification-reply', 'notification-reply', 1, now),
+    job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
+  ];
+  await Promise.all(jobs.map(item => h.ports.storage.saveJob(item)));
   const result = await engine.runHeartbeat({
     runId: 'safe-comment-during-inbox-outage', leaseMs: 60_000,
-    jobs: [
-      job('old-notification-reply', 'notification-reply', 1, now),
-      job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
-    ],
+    jobs,
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'processed');
@@ -1422,6 +1424,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   const h = createHarness({ now, visibleIds: [reply.id] });
   let syncCalls = 0;
   h.ports.notifications = { async sync() { syncCalls += 1; return { available: false }; } };
+  await h.ports.storage.saveJob(reply);
 
   // This is a continuation after a due post already caused inbox sync to be
   // skipped. The queued reply came from an earlier successful read, so it
@@ -1442,6 +1445,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   const blocked = createHarness({ now, visibleIds: [] });
   const unread = job('saved-notification-reply-after-failed-read', 'notification-reply', 3, now, now);
   blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
+  await blocked.ports.storage.saveJob(unread);
   const held = await engine.runHeartbeat({
     runId: 'worker-notification-failed-read',
     logicalHeartbeatId: 'rusty-normal-20261209081500000',
