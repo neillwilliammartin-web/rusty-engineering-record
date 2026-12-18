@@ -2146,7 +2146,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /recognisable Cockney London voice/u);
+        assert.match(repairPrompt, /recognisable Cockney London (?:voice|phrasing)/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
