@@ -658,7 +658,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
   assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
-  assert.equal(aiCalls.length, 25, 'five post drafts, five post quality reviews and fifteen notification drafts must be accounted');
+  assert.equal(aiCalls.length, 40, 'five post drafts, five post reviews, fifteen notification drafts and fifteen notification reviews must be accounted');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
@@ -674,9 +674,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
   assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
-  assert.equal(aiBudget.used, 2_800, 'measured shared use plus 25 Rusty generation and review calls is counted in one ledger');
-  assert.equal(usage.calls, 27, 'two other-Worker reservations plus 25 Rusty generation and review calls');
-  assert.equal(usage.measured, 2_800);
+  assert.equal(aiBudget.used, 2_980, 'measured shared use plus 40 Rusty generation and review calls is counted in one ledger');
+  assert.equal(usage.calls, 42, 'two other-Worker reservations plus 40 Rusty generation and review calls');
+  assert.equal(usage.measured, 2_980);
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.equal(researchRuns, 48, 'the actual research lane must complete on all production-schedule wakes');
 });
