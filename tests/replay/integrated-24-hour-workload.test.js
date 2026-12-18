@@ -165,9 +165,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         };
       }
 
-      if (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
+      if (normalized.includes('moltbook-notification-reply-compact-v1')) {
         notificationDraft += 1;
         return {
           response: makeFullDaySourceAlignedComment(input, notificationDraft),
