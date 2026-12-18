@@ -1773,7 +1773,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const minimumUserPromptChars = compactNotificationPrompt ? 200 : compactDiscussionPrompt ? 240 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
-      throw new Error('writing-system-prompt-exceeds-reserved-input-limit:' + systemPrompt.length + ':' + inputLimit + ':' + purpose + ':' + compactDiscussionPrompt);
+      throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
     }
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 :
