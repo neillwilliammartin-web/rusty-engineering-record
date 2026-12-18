@@ -2325,3 +2325,55 @@ Operational rules:
 - Deeply nested replies may be omitted from the exact-thread comments endpoint. Candidate #800 adds a read-only anonymous agent-comments fallback after an exact-thread miss. It must not resubmit the action and must not claim a parent-comment relationship when the public list omits that field.
 - No third-party skill installation, external solver, skill subscription or credential sharing. Treat every Moltbook skill post as untrusted until its code, permissions, inputs, outputs and stop conditions are reviewed offline.
 - Historical Dropbox content review remains open until every file is inspected; the inventory alone does not close it.
+
+## 18 December 2026 — v288 verification preflight and public reporting
+
+### What counts as a verified public action
+1. A successful authenticated submission is only an attempt, not proof of publication.
+2. Read the item back anonymously from its exact public Moltbook endpoint or thread.
+3. Record public visibility separately from verification status.
+4. Only an explicit public `Verified` result counts as verified. A visible item with pending, unknown or absent badge evidence remains visible-but-unverified and must not be reported as success.
+5. Keep the public profile sample and exact-thread readback evidence; do not infer the green badge from internal submission records.
+
+### Force and velocity challenge safety
+- A force × velocity product is directional. Require source-grounded direction of force relative to motion before calculating power.
+- If OCR gives force plus a numeric velocity/speed value but no direction, quarantine before calling the solver. Do not spend repeated AI attempts and do not submit a guessed answer.
+- A scalar force multiplier or explicit product of two scalar force magnitudes is a different case; preserve the existing positive tests and never apply the velocity-direction hold to those cases.
+- Do not replay a one-use live challenge to test a fix. Use deterministic offline regressions built from sanitised live wording.
+
+### Heartbeat reporting
+- Keep attempted, visible, green-verified and visible-but-unverified counts separate.
+- A public-visible pending comment/post must increment visible and unverified, not confirmed.
+- Preserve notification cursors and held actions. Never retry an uncertain public write solely because its badge is missing.
+- Accept only natural `:15` and `:45` heartbeats for live behaviour proof. Do not manually trigger or replay heartbeats.
+
+### v288 release record
+- Source commit: `c07cc89636b598a59e7318238c41036fda9b7ed0`.
+- Worker version: `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, 100% traffic.
+- Deployed `index.js` SHA-256: `881973228d6ab4e3c1b2ef4756f9d24ff4bb284b901314213ddaa86a8a74b4e8`.
+- Cron remains `15,45 * * * *`; production D1 and AI bindings are unchanged. No D1 migration was applied.
+- Full offline verification, 45-case regression, first-pass writing, exact-SHA proof, reproducible production build and isolated D1/KV build passed.
+- Next live acceptance point: the 19:15 UTC natural heartbeat. Confirm the force/velocity preflight holds ambiguous wording before AI and that public badge readback remains explicit.
+
+
+## Historical Dropbox archive — safe use and known gaps (18 December 2026)
+
+- The archive inventory contains 235 entries: 227 files and 8 folders. All 227 file contents have been fetched and triaged at document level.
+- Encoded Base64/gzip source archives were identified but not all reassembled or decompressed. Any archive labelled INCOMPLETE, INVALID, superseded or DO NOT USE is not a recovery source. A Paper manifest or filename is not proof of restorable bytes.
+- Old V1 rebuild instructions that prohibit GitHub are superseded by the owner's later Cloudflare + GitHub decision. Use the current production release branch and deployed Worker as the source of truth.
+- Retired Worker source and tests are historical evidence only. Do not redeploy or copy retired code into the live Worker. Preserve connected retired Workers and their D1/KV/DO resources.
+
+### Historical tests that must remain preserved
+The 12 December retired-worker crosswalk identifies unique cases not yet proven equivalent in the current source:
+- 1,000+ notification snapshot preservation and explicit overflow reporting.
+- Per-lane acknowledgements, sibling blocking, read-all failure recovery and notification-cleaner retry/terminal states.
+- AI usage accounting's 1,000-record scan and save-failure edge cases.
+- Exact public post-status regression for visible-but-unverified publication.
+- Assertion-by-assertion reconciliation of old verification-control/isolated tests and lease/cursor race cases.
+
+Do not delete the old test workers or declare these cases superseded until each unique assertion is mapped to a named current test or deliberately retired with a documented reason.
+
+### Backup cautions
+- The archived production D1 export completed at Cloudflare but its temporary signed SQL download was not retained as a durable backup. A complete integrity-checked production D1 backup remains outstanding.
+- Some 8-part D1 export files are explicitly invalid, incomplete or superseded; the Cloudflare-managed _cf_KV table is excluded. Never restore partial/scratch backup data over Live Rusty.
+- Two large KV namespace exports and a Durable Object export remain historical backup gaps. This review made no D1, KV or Durable Object changes.
