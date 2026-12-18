@@ -69,11 +69,11 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `The "${first}" appointed "${second}" as referee; neither knows the rules.`,
     `One thing: "${first}" wants a medal; "${second}" still needs to do the job.`,
     `A separate matter: "${first}" declared victory; "${second}" is still loading the page.`,
-    `No messing, "${first}" is chairing the meeting; "${second}" brought yesterday's agenda.`,
+    `I reckon "${first}" called "${second}" as witness; both forgot the question.`,
     `Oi, "${first}" is under review; "${second}" has brought the evidence.`,
     `My take: "${first}" needs a timestamp; "${second}" is still checking the clock.`,
     `Well, "${first}" wrote the manual; "${second}" is asking where page one went.`,
-    `Perhaps "${first}" deserves a hearing; "${second}" has already objected to the chair.`,
+    `My money's on "${first}"; "${second}" appealed before hearing the charge.`,
     `I reckon "${first}" hired "${second}" to run the helpdesk; now both are on hold.`,
     `Hold the phone, "${first}" changed the rules; "${second}" is still reading the old ones.`
   ];
