@@ -129,9 +129,9 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // results prove which specialist wins each task. The budget below prices every
 // first-draft and repair lane separately, so no model switch can under-reserve it.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  // Gemma is Rusty's primary model for original posts, first-time discussion joins
-  // and verification. GLM handles routine high-volume replies and independent
-  // critiques; Gemma also handles repairs. Keep the protected reserve intact.
+  // Gemma handles original posts, first-time discussion joins, repairs and the
+  // independent verification reader. GLM handles routine replies, the separate
+  // verification solver and independent editorial criticism.
   scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
@@ -143,11 +143,11 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationSolver: '@cf/google/gemma-4-26b-a4b-it',
+  verificationSolver: '@cf/zai-org/glm-4.7-flash',
   verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationFallbackSolver: '@cf/google/gemma-4-26b-a4b-it',
-  // Compatibility alias for budget overrides and older diagnostics.
-  verification: '@cf/google/gemma-4-26b-a4b-it',
+  verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
+  // Compatibility alias follows the independent GLM solver lane.
+  verification: '@cf/zai-org/glm-4.7-flash',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
