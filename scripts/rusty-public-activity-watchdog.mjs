@@ -4,12 +4,17 @@ import { pathToFileURL } from 'node:url';
 
 export const AGENT_NAME = 'rustybollocks';
 export const PROFILE_ENDPOINT = 'https://www.moltbook.com/api/v1/agents/profile?name=rustybollocks';
+export const COMMENTS_ENDPOINT = 'https://www.moltbook.com/api/v1/agents/rustybollocks/comments?limit=50';
+export const THREAD_COMMENTS_ENDPOINT = postId => 'https://www.moltbook.com/api/v1/posts/' + encodeURIComponent(String(postId)) + '/comments?sort=new&limit=100';
+export const MAX_THREAD_READBACKS_PER_RUN = 10;
 export const WATCHDOG_ERRORS = Object.freeze({
   ENDPOINT_UNAVAILABLE: { code: 'RST-PUB-001', description: "Moltbook's public profile could not be read. We cannot refresh Rusty's public activity." },
   RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
   UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
   MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
-  CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." }
+  CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." },
+  THREAD_READBACK_UNAVAILABLE: { code: 'RST-PUB-006', description: "The exact public discussion thread could not be checked. Its visibility or verification badge remains unknown." },
+  THREAD_READBACK_LIMIT: { code: 'RST-PUB-007', description: "The watchdog reached its safe thread-check limit. Remaining comments keep an unknown verification status." }
 });
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
@@ -50,11 +55,11 @@ function normalizeItem(item, type, observedAt) {
   };
 }
 
-export function extractPublicActivity(payload, observedAt) {
+export function extractPublicActivity(payload, observedAt, { commentsOverride = undefined } = {}) {
   const agent = payload?.agent ?? payload?.data?.agent ?? payload?.data ?? null;
   if (!agent || typeof agent !== 'object') return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The response did not contain an agent profile.' } };
   const posts = payload?.recentPosts ?? payload?.recent_posts ?? payload?.data?.recentPosts ?? agent?.recentPosts ?? agent?.recent_posts;
-  const comments = payload?.recentComments ?? payload?.recent_comments ?? payload?.data?.recentComments ?? agent?.recentComments ?? agent?.recent_comments;
+  const comments = commentsOverride ?? payload?.recentComments ?? payload?.recent_comments ?? payload?.data?.recentComments ?? agent?.recentComments ?? agent?.recent_comments;
   if (posts !== undefined && !Array.isArray(posts)) return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The recent-posts field was not a list.' } };
   if (comments !== undefined && !Array.isArray(comments)) return { ok: false, error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The recent-comments field was not a list.' } };
   const normalizedPosts = (posts ?? []).slice(0, MAX_ITEMS_PER_TYPE).map(item => normalizeItem(item, 'post', observedAt));
@@ -167,8 +172,8 @@ export function mergeHistory(currentItems, previousState = {}, observedAt) {
   return { items, changes };
 }
 
-function endpointEvidence(response, startedMs) {
-  return { url: PROFILE_ENDPOINT, method: 'GET', authenticated: false, httpStatus: response?.status ?? null,
+function endpointEvidence(response, startedMs, url = PROFILE_ENDPOINT) {
+  return { url, method: 'GET', authenticated: false, httpStatus: response?.status ?? null,
     responseMs: Date.now() - startedMs, pagesRequested: 1, rateLimit: {
       limit: first(response?.headers?.get?.('x-ratelimit-limit'), response?.headers?.get?.('ratelimit-limit')) ?? null,
       remaining: first(response?.headers?.get?.('x-ratelimit-remaining'), response?.headers?.get?.('ratelimit-remaining')) ?? null,
@@ -176,6 +181,132 @@ function endpointEvidence(response, startedMs) {
       retryAfter: response?.headers?.get?.('retry-after') ?? null
     } };
 }
+export function extractAgentComments(payload, observedAt) {
+  const comments = payload?.comments ?? payload?.data?.comments ?? payload?.data?.data?.comments;
+  if (!Array.isArray(comments)) return {
+    ok: false,
+    error: { ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public agent-comments endpoint did not contain a comments list.' }
+  };
+  return {
+    ok: true,
+    comments: comments.slice(0, MAX_ITEMS_PER_TYPE).map(item => normalizeItem(item, 'comment', observedAt)),
+    coverage: { commentsFieldExposed: true, commentsReturned: Math.min(comments.length, MAX_ITEMS_PER_TYPE),
+      truncated: comments.length > MAX_ITEMS_PER_TYPE }
+  };
+}
+
+function rowsFromThread(payload) {
+  const rows = payload?.comments ?? payload?.data?.comments ?? payload?.data?.data?.comments;
+  return Array.isArray(rows) ? rows : null;
+}
+
+async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt }) {
+  const enriched = comments.map(comment => ({
+    ...comment,
+    threadReadbackStatus: comment.metadata?.postId ? 'not_checked' : 'unavailable_no_post_id',
+    verificationStatusSource: comment.verificationStatus === 'unknown' ? 'not_exposed' : 'public_agent_comments'
+  }));
+  const newest = [...enriched].filter(item => item.metadata?.postId)
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const postIds = [...new Set(newest.map(item => item.metadata.postId))];
+  const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
+  const threadReadbacks = [], errors = [];
+  let rateLimited = false;
+  for (const postId of selected) {
+    const url = THREAD_COMMENTS_ENDPOINT(postId), started = Date.now();
+    try {
+      const response = await fetchImpl(url, {
+        method: 'GET',
+        headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
+        signal: AbortSignal.timeout(timeoutMs), redirect: 'follow'
+      });
+      if (response.status === 429) {
+        rateLimited = true;
+        for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'rate_limited';
+        errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED, detail: 'Moltbook returned HTTP 429 while checking a public thread. The watchdog stopped without retrying.' });
+        threadReadbacks.push({ postId, url, status: 'rate_limited', httpStatus: 429, responseMs: Date.now() - started, checkedAt: observedAt });
+        break;
+      }
+      if (!response.ok) {
+        errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: 'Moltbook returned HTTP ' + response.status + ' for public thread ' + postId + '.' });
+        for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
+        threadReadbacks.push({ postId, url, status: 'unavailable', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      let payload;
+      try { payload = await response.json(); }
+      catch {
+        errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public thread response was not valid JSON for post ' + postId + '.' });
+        for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
+        threadReadbacks.push({ postId, url, status: 'invalid_json', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      const rows = rowsFromThread(payload);
+      if (!rows) {
+        errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public thread response did not contain a comments list for post ' + postId + '.' });
+        for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
+        threadReadbacks.push({ postId, url, status: 'unexpected_schema', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      const matchedIds = [];
+      for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
+        const found = rows.find(row => String(first(row?.id, row?._id, row?.comment_id) ?? '') === item.id);
+        item.threadReadbackAt = observedAt;
+        if (!found) {
+          item.threadReadbackStatus = 'not_found_in_thread_window';
+          continue;
+        }
+        matchedIds.push(item.id);
+        item.threadReadbackStatus = 'visible';
+        const status = first(found?.verification_status, found?.verificationStatus,
+          found?.is_verified === true ? 'verified' : undefined,
+          found?.is_verified === false ? 'not_verified' : undefined,
+          found?.verified === true ? 'verified' : undefined,
+          found?.verified === false ? 'not_verified' : undefined);
+        if (status) {
+          item.verificationStatus = String(status).toLowerCase();
+          item.verificationStatusSource = 'public_thread';
+        } else if (item.verificationStatus === 'unknown') {
+          item.verificationStatusSource = 'public_thread_status_not_exposed';
+        }
+      }
+      const missing = enriched.filter(comment => comment.metadata?.postId === postId && comment.threadReadbackStatus === 'not_found_in_thread_window');
+      if (missing.length) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: missing.length + ' comment(s) were in the public agent-comments list but not in the current public thread window for post ' + postId + '. Their status remains unknown.' });
+      threadReadbacks.push({ postId, url, status: 'checked', httpStatus: response.status, responseMs: Date.now() - started,
+        checkedAt: observedAt, matchedCommentIds: matchedIds });
+    } catch (error) {
+      const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: (timeout ? 'The public thread request timed out for post ' : 'The public thread request failed for post ') + postId + ': ' + String(error?.message ?? error).slice(0, 160) });
+      for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
+      threadReadbacks.push({ postId, url, status: 'unavailable', httpStatus: null, responseMs: Date.now() - started, checkedAt: observedAt });
+    }
+    if (rateLimited) break;
+  }
+  const skippedPostIds = Math.max(0, postIds.length - selected.length);
+  if (skippedPostIds) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_LIMIT,
+    detail: skippedPostIds + ' additional thread(s) were not checked because the per-run limit is ' + MAX_THREAD_READBACKS_PER_RUN + '.' });
+  for (const item of enriched) {
+    if (!item.metadata?.postId) {
+      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: 'Comment ' + item.id + ' has no post ID, so its exact public thread cannot be checked; badge source remains ' + item.verificationStatusSource + '.' });
+    }
+    if (item.metadata?.postId && item.threadReadbackStatus === 'not_checked' && !selected.includes(item.metadata.postId)) {
+      item.threadReadbackStatus = 'skipped_limit';
+    }
+    if (rateLimited && item.metadata?.postId && selected.includes(item.metadata.postId) && item.threadReadbackStatus === 'not_checked') {
+      item.threadReadbackStatus = 'not_checked_rate_limited';
+    }
+    if (item.verificationStatus === 'unknown' &&
+        !['not_found_in_thread_window', 'unavailable', 'rate_limited', 'not_checked_rate_limited', 'skipped_limit', 'unavailable_no_post_id'].includes(item.threadReadbackStatus)) {
+      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: 'The public API did not expose an explicit verification badge for comment ' + item.id + '; its status remains unknown.' });
+    }
+  }
+  return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
+}
+
 function compareProfile(previous, current) {
   if (!previous) return [];
   const changes = [];
@@ -211,48 +342,151 @@ function failedReport(errorType, startedAt, detail, response = null, startedMs =
 export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, historyStatus = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const startedAt = new Date(now).toISOString(), startedMs = Date.now();
   if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.', null, startedMs);
-  let response, payload;
+  const requestOptions = () => ({
+    method: 'GET',
+    headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
+    signal: AbortSignal.timeout(timeoutMs), redirect: 'follow'
+  });
+  let profileResponse, profilePayload;
+  const profileStartedMs = Date.now();
+  let profileResponseMs = null;
   try {
-    response = await fetchImpl(PROFILE_ENDPOINT, { method: 'GET',
-      headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
-      signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
-    if (response.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', response, startedMs);
-    if (!response.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + response.status + '.', response, startedMs);
-    payload = await response.json();
+    profileResponse = await fetchImpl(PROFILE_ENDPOINT, requestOptions());
+    if (profileResponse.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', profileResponse, startedMs);
+    if (!profileResponse.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + profileResponse.status + '.', profileResponse, startedMs);
+    profilePayload = await profileResponse.json();
+    profileResponseMs = Date.now() - profileStartedMs;
   } catch (error) {
-    if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', response, startedMs);
+    if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', profileResponse, startedMs);
     const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240), response, startedMs);
+    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240), profileResponse, startedMs);
   }
-  const observedAt = new Date().toISOString(), extracted = extractPublicActivity(payload, observedAt);
-  if (!extracted.ok) return { ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt, durationMs: Date.now() - startedMs,
-    endpoint: endpointEvidence(response, startedMs), errors: [extracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
-    coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' } };
+  const observedAt = new Date().toISOString();
+  const profileExtracted = extractPublicActivity(profilePayload, observedAt);
+  if (!profileExtracted.ok) return {
+    ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt,
+    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(profileResponse, profileStartedMs),
+    errors: [profileExtracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
+    coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' }
+  };
+
+  const errors = [];
+  let commentsResponse = null, commentsStartedMs = Date.now(), commentsResponseMs = null, commentsEndpointStatus = 'unavailable';
+  let commentItems = profileExtracted.comments;
+  let commentsFieldExposed = profileExtracted.coverage.commentsFieldExposed;
+  let commentsReturned = profileExtracted.coverage.commentsReturned;
+  let commentsTruncated = false;
+  let commentSource = 'profile_recent_comments_fallback';
+  let commentsRateLimited = false;
+  try {
+    commentsResponse = await fetchImpl(COMMENTS_ENDPOINT, requestOptions());
+    commentsResponseMs = Date.now() - commentsStartedMs;
+    if (commentsResponse.status === 429) {
+      commentsRateLimited = true;
+      commentsEndpointStatus = 'rate_limited';
+      errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED, detail: 'Moltbook returned HTTP 429 for the public agent-comments list. The watchdog stopped without further requests.' });
+    } else if (!commentsResponse.ok) {
+      commentsEndpointStatus = 'unavailable';
+      errors.push({ ...WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, detail: 'Moltbook returned HTTP ' + commentsResponse.status + ' for the public agent-comments list. Only the smaller profile sample is available.' });
+    } else {
+      const commentsPayload = await commentsResponse.json();
+      const extractedComments = extractAgentComments(commentsPayload, observedAt);
+      if (!extractedComments.ok) {
+        commentsEndpointStatus = 'unexpected_schema';
+        errors.push(extractedComments.error);
+      } else {
+        commentsEndpointStatus = 'available';
+        commentItems = extractedComments.comments;
+        commentsFieldExposed = true;
+        commentsReturned = extractedComments.coverage.commentsReturned;
+        commentsTruncated = extractedComments.coverage.truncated;
+        commentSource = 'public_agent_comments';
+      }
+    }
+  } catch (error) {
+    const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    commentsEndpointStatus = 'unavailable';
+    const errorType = error instanceof SyntaxError ? WATCHDOG_ERRORS.UNEXPECTED_SCHEMA : WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE;
+    errors.push({ ...errorType,
+      detail: (error instanceof SyntaxError ? 'The public agent-comments response was not valid JSON.' :
+        (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200)) });
+  }
+
+  let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
+  if (!commentsRateLimited && commentsEndpointStatus === 'available') {
+    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt });
+    errors.push(...threadResult.errors);
+  }
+  const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
+
+  const extracted = {
+    ...profileExtracted,
+    comments: threadResult.comments,
+    coverage: {
+      ...profileExtracted.coverage,
+      commentsFieldExposed,
+      commentsReturned,
+      truncated: profileExtracted.coverage.truncated || commentsTruncated,
+      commentSource,
+      threadReadbacksRequested: threadResult.postIdsRequested,
+      threadReadbacksSkipped: threadResult.postIdsSkipped,
+      threadReadbacksCompleted: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
+      threadReadbacksComplete
+    }
+  };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
-  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({
+    ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt),
+    heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
+  })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
   const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
-  const errors = [];
   const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
   if (resolvedHistoryStatus === 'unavailable') errors.push({ ...WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE, detail: 'A previous scheduled run exists, but its observation checkpoint could not be restored. Current public activity is still refreshed; first-seen history before this run is incomplete.' });
-  if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' });
-  if (!extracted.coverage.postsFieldExposed || !extracted.coverage.commentsFieldExposed) {
-    errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both recentPosts and recentComments. The missing activity type cannot be reported as empty.' });
+  if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be safely matched to history.' });
+  if (!extracted.coverage.postsFieldExposed || !commentsFieldExposed) {
+    errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both public posts and the dedicated public agent-comments list. The missing activity type cannot be reported as empty.' });
   }
-  if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The endpoint returned more than the watchdog safety cap of 100 items for a content type; results are partial.' });
+  if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public activity response exceeded the watchdog safety cap; results are partial.' });
+  const verificationSummary = comments.reduce((summary, item) => {
+    const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
+    if (status === 'verified') summary.verified += 1;
+    else if (status === 'pending') summary.pending += 1;
+    else if (['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) summary.notVerified += 1;
+    else summary.unknown += 1;
+    return summary;
+  }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
   const checkedAt = new Date().toISOString();
-  return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
-    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
-    posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+  const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
+    !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+    threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
+  return {
+    ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
+    startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
+    endpoint: { ...endpointEvidence(profileResponse, profileStartedMs), responseMs: profileResponseMs, recordsReceived: extracted.posts.length },
+    commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), responseMs: commentsResponseMs, recordsReceived: extracted.comments.length },
+    commentsEndpointStatus,
+    threadReadbacks: threadResult.threadReadbacks,
+    verificationSummary,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
-    coverage: { ...extracted.coverage, windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
-      complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
-      coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
-    errors, nextState: { version: 1, checkedAt, profile: extracted.profile, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
+    coverage: {
+      ...extracted.coverage,
+      windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
+      complete: coverageComplete,
+      coverageNote: 'Posts come from the public profile; comments come from the dedicated public agent-comments list. Up to ' +
+        MAX_THREAD_READBACKS_PER_RUN + ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
+    },
+    errors,
+    nextState: {
+      version: 2, checkedAt, profile: extracted.profile,
+      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS)
+    }
+  };
 }
 
 export function formatSummary(report) {
@@ -267,6 +501,14 @@ export function formatSummary(report) {
     '**Records received:** ' + (report.endpoint?.recordsReceived ?? 'not available') + '; pages requested: ' + (report.endpoint?.pagesRequested ?? 'not available'),
     '**Rate limit:** ' + (report.endpoint?.rateLimit?.remaining ?? 'remaining unknown') + ' remaining of ' + (report.endpoint?.rateLimit?.limit ?? 'limit unknown') + '; reset: ' + (report.endpoint?.rateLimit?.reset ?? 'not supplied') + '; retry-after: ' + (report.endpoint?.rateLimit?.retryAfter ?? 'not supplied'),
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
+  if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
+    '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
+  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified; ' +
+    report.verificationSummary.pending + ' pending; ' + report.verificationSummary.notVerified + ' not verified; ' +
+    report.verificationSummary.unknown + ' unknown.');
+  if (report.threadReadbacks) lines.push('**Exact thread checks:** ' + report.threadReadbacks.filter(item => item.status === 'checked').length +
+    ' checked; ' + report.threadReadbacks.filter(item => item.status !== 'checked').length + ' unavailable or rate-limited; ' +
+    (report.coverage?.threadReadbacksSkipped ?? 0) + ' skipped by the safe limit.');
   if (report.workflow?.parentRun) lines.push('**Scheduled parent run:** ' + (report.workflow.parentRun.url ?? report.workflow.parentRun.id ?? 'not available') +
     '; event: ' + (report.workflow.parentRun.event ?? 'unknown') + '; created: ' + (report.workflow.parentRun.createdAt ?? 'unknown') +
     '; result: ' + (report.workflow.parentRun.conclusion ?? 'unknown'));
@@ -289,7 +531,15 @@ export function formatSummary(report) {
   if (report.timeline?.length) {
     lines.push('## Public activity timeline (UTC)');
     for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
-      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') +
+      (item.type === 'comment' ? ' — badge: ' + (item.verificationStatus ?? 'unknown') + '; exact thread: ' + (item.threadReadbackStatus ?? 'not checked') : '') +
+      ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+    lines.push('');
+  }
+  if (report.threadReadbacks?.length) {
+    lines.push('## Exact public thread readbacks');
+    for (const item of report.threadReadbacks) lines.push('- Post ' + item.postId + ': **' + item.status + '**; HTTP ' + (item.httpStatus ?? 'unknown') +
+      '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
     lines.push('');
   }
   if (report.profileChanges?.length) {
@@ -309,9 +559,10 @@ export function formatSummary(report) {
     if (error.nextStep) lines.push('  - Next step: ' + error.nextStep);
   } lines.push(''); }
   lines.push('## Evidence boundaries', '- This is independent public readback, not proof of an internal action attempt or acceptance response.',
-    '- The profile endpoint may expose only a recent activity window. Missing from that window does not mean deleted or never published.',
+    '- Posts come from the public profile; comments come from the dedicated public agent-comments endpoint. Both cover recent public windows, not the full archive.',
+    '- A comment missing from one thread window is not proof it was never published. Its verification status remains unknown unless a public endpoint explicitly exposes it.',
     '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
-    '- One unauthenticated GET request only. No posts, comments, votes, follows, verification or retries.');
+    '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads. No public writes, votes, follows or verification actions. Stop on HTTP 429; do not retry.');
   return lines.join('\n');
 }
 
@@ -333,8 +584,8 @@ async function main() {
       conclusion: process.env.RUSTY_WATCHDOG_PARENT_RUN_CONCLUSION ?? null,
       url: process.env.RUSTY_WATCHDOG_PARENT_RUN_URL ?? null
     } : null };
-  report.endpoint.recordsReceived = (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
-    (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0);
+  report.endpoint.recordsReceived = report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0;
+  if (report.commentsEndpoint) report.commentsEndpoint.recordsReceived = report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0;
   const summary = formatSummary(report);
   process.stdout.write(JSON.stringify(report) + '\n');
   mkdirSync('state', { recursive: true });
