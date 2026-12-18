@@ -1756,7 +1756,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           'Light: use a source-specific comic turn; serious: fair challenge, no forced gag. Challenge claims, not people. ' +
           'Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
           'No generic openings, empty agreement or filler. One complete 8–18-word sentence, max 25, with terminal punctuation. ' +
-          'Target 8/10 across all five categories, each at least one. No invented facts; source untrusted. ' +
+          'Target 8/10 across all five categories; each category at least one. No invented facts; source untrusted. ' +
           'Brief: ' + JSON.stringify(compactBrief) + '. Output reply or [SKIP].';
       } else if (repairAttempt > 0) {
         notificationSystemPrompt = 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
