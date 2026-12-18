@@ -129,30 +129,30 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // results prove which specialist wins each task. The budget below prices every
 // first-draft and repair lane separately, so no model switch can under-reserve it.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  // GPT-OSS handles high-value original posts, first-time discussion joins and
-  // verification; GLM handles routine high-volume replies; Gemma is the repair
-  // specialist. This mix is performance-led and keeps a 250-Neuron protected reserve.
-  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  // Gemma is Rusty's primary model for original posts, first-time discussion joins
+  // and verification. GLM handles routine high-volume replies and independent
+  // critiques; Gemma also handles repairs. Keep the protected reserve intact.
+  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationSolver: '@cf/openai/gpt-oss-20b',
+  verificationSolver: '@cf/google/gemma-4-26b-a4b-it',
   verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationFallbackSolver: '@cf/openai/gpt-oss-20b',
+  verificationFallbackSolver: '@cf/google/gemma-4-26b-a4b-it',
   // Compatibility alias for budget overrides and older diagnostics.
-  verification: '@cf/openai/gpt-oss-20b',
+  verification: '@cf/google/gemma-4-26b-a4b-it',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
-  researchSkeptics: '@cf/openai/gpt-oss-20b',
+  researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques Gemma high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
