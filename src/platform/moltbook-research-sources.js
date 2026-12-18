@@ -353,9 +353,11 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       return client.getPost(postId);
     },
 
-    async getDiscussionThread(postId) {
-      const postResponse = await client.getPost(postId);
-      const post = postResponse?.post ?? postResponse?.data?.post ?? postResponse?.data ?? postResponse;
+    async getDiscussionThread(postId, { post: suppliedPost = null } = {}) {
+      // Discovery already returned a fresh public post snapshot. Reuse it when
+      // the caller supplies it, reserving this request for the live comments.
+      const postResponse = suppliedPost ? { post: suppliedPost } : await client.getPost(postId);
+      const post = suppliedPost ?? postResponse?.post ?? postResponse?.data?.post ?? postResponse?.data ?? postResponse;
       if (!post || typeof client.getPostComments !== 'function') {
         return { available: false, reason: 'thread-readback-shape-unavailable' };
       }
