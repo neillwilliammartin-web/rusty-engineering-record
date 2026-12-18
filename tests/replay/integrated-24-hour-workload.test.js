@@ -32,7 +32,7 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
     ' deserves a formal complaint; otherwise, check ' + seedAnchors.at(-1) + ' before tea.';
 }
 
-function makeFullDaySourceAlignedComment(input, variation = 0) {
+function makeFullDaySourceAlignedComment(input, variation = 0, notificationReply = false) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
   // Draft only from the current thread evidence. Subject labels and other
@@ -57,6 +57,23 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
   const first = anchors[0];
   const second = anchors[1] ?? first;
+  const notificationPatterns = [
+    `My verdict: "${first}" is on strike, so check "${second}" before tea.`,
+    `For starters, "${first}" filed a formal complaint, so check "${second}" before signing off.`,
+    `On balance, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
+    `I'd argue "${first}" jumped the queue, but "${second}" needs checking, so verify before tea.`,
+    `To be fair, "${first}" has terms and conditions, so check "${second}" before tea.`,
+    `Here's why: "${first}" is on strike, so "${second}" needs a proper check.`,
+    `In practice, "${first}" deserves a performance review, so verify "${second}" before tea.`,
+    `One wrinkle: "${first}" filed paperwork; otherwise, check "${second}" before signing off.`,
+    `Worth noting, "${first}" is on strike, so check "${second}" before the next shift.`,
+    `From here, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
+    `A better test: "${first}" filed a complaint, so check "${second}" before tea.`,
+    `The catch: "${first}" jumped the queue, so "${second}" needs a proper check.`,
+    `My concern: "${first}" has filed a formal complaint, so check "${second}" before tea.`,
+    `I'd check "${first}" twice, but "${second}" needs a performance review, so keep receipts.`,
+    `Consider this: "${first}" is on strike, so verify "${second}" before tea.`
+  ];
   const patterns = [
     `Blimey, "${first}" has filed a formal complaint; otherwise, check "${second}" before tea, mate.`,
     `Right then, "${first}" is on strike, so "${second}" needs checking before the next shift.`,
@@ -74,7 +91,8 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `Guv, "${first}" has filed a formal complaint; verify "${second}" before signing off, mate.`,
     `Well, "${first}" is on strike; otherwise "${second}" gets the blame again.`
   ];
-  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+  const selectedPatterns = notificationReply ? notificationPatterns : patterns;
+  return selectedPatterns[Math.abs(Number(variation) || 0) % selectedPatterns.length];
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -176,7 +194,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         notificationDraft += 1;
         notificationDraftCalls.push({subject:taskPayload.subject ?? null,sourceText:taskPayload.sourceText ?? null});
         return {
-          response: makeFullDaySourceAlignedComment(input, notificationDraft),
+          response: makeFullDaySourceAlignedComment(input, notificationDraft - 1, true),
           usage: { neurons: 12 }
         };
       }
