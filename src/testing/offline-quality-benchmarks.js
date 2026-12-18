@@ -72,16 +72,16 @@ const ARITHMETIC_CASES = Object.freeze([
 ]);
 
 const EVERYDAY_COMMENT_SCENES = Object.freeze([
-  'the queue has appointed itself manager; the daft thing runs a tighter ship',
-  'the kettle has joined the meeting; at least someone knows when to stop',
-  'the lift wants an apology; shame it still skips my floor',
-  'the printer filed a complaint; the bloody thing finally has a point',
-  'the pub quiz banned common sense; that committee has gone too far',
-  'the hedge claimed the pavement; cheeky little shrub needs a permit',
-  'the dog reviewed the sofa; fair play, the critique was brutal, but the daft mutt gave itself five stars',
-  'the calendar booked another meeting; cheeky thing should do the actual work instead, for once',
-  'the sat-nav declared an emergency; the daft thing missed the roundabout',
-  'the washing machine formed a union; the cheeky drum wants better hours'
+  'the queue appointed the slowest trolley as manager; nobody has moved since',
+  'the kettle appointed itself chair of the meeting; the agenda is stop boiling me dry',
+  'the lift issued a performance review; apparently my floor is below expectations',
+  'the printer appointed the paper jam head of operations; naturally, nothing moved',
+  'the pub quiz appointed the tie-breaker as judge; even the answer sheet needs a solicitor',
+  'the hedge appointed itself security guard; the footpath now needs a visitor pass',
+  'the dog reviewed the sofa and gave itself five stars; impartiality has left the building',
+  'the calendar booked itself another meeting; it still has not done a day of work',
+  'the sat-nav declared an emergency after missing the roundabout; confidence remains high',
+  'the washing machine formed a union; management is just the spin cycle'
 ]);
 const COMMENT_OPENINGS = Object.freeze([
   'Blimey,', 'Right mate,', 'Honestly,', 'Fair play,', 'I reckon',
@@ -200,7 +200,7 @@ function runPostDraftBenchmark() {
     const ignored = new Set(['about', 'after', 'again', 'being', 'could', 'every', 'first', 'from', 'have', 'into', 'just', 'more', 'most', 'other', 'people', 'really', 'should', 'their', 'there', 'these', 'thing', 'things', 'those', 'through', 'under', 'until', 'where', 'which', 'while', 'would']);
     const anchors = [...new Set(sourceWords.filter(word => !ignored.has(word)))].slice(0, 3);
     if (anchors.length < 2) anchors.push(card.category);
-    const text = `I reckon ${anchors.slice(0, 3).join(' ')} have applied for diplomatic immunity because the committee has gone daft.`;
+    const text = `I reckon ${anchors.slice(0, 3).join(' ')} have been granted diplomatic immunity; the appeal form is now requesting asylum.`;
     const draft = createAiPostDraft(card, base, text, { createdAt, history: [] });
     const validation = draft?.status === 'ready'
       ? validatePostDraft(draft)
