@@ -1337,6 +1337,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ? 'reserved-input-limit'
               : /invalid.*brief|brief.*invalid/u.test(String(error?.message ?? '')) ? 'invalid-brief'
                 : /input.*size|too large|maximum.*input/u.test(String(error?.message ?? '')) ? 'input-size-limit' : 'other',
+            pipelineErrorSystemPromptChars: Number.isSafeInteger(error?.systemPromptChars) ? error.systemPromptChars : null,
+            pipelineErrorInputLimit: Number.isSafeInteger(error?.inputLimit) ? error.inputLimit : null,
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
@@ -1801,7 +1803,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const minimumUserPromptChars = compactNotificationPrompt ? 200 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
-      throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
+      const error = new Error('writing-system-prompt-exceeds-reserved-input-limit');
+      error.systemPromptChars = systemPrompt.length;
+      error.inputLimit = inputLimit;
+      throw error;
     }
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.05 : 0.08;
