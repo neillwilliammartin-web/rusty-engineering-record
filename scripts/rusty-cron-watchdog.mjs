@@ -62,7 +62,7 @@ export function getExpectedSlots(nowValue, {
   const currentHour = Math.floor(now / (60 * MINUTES)) * 60 * MINUTES;
   const slots = [];
 
-  for (let hoursBack = 0; hoursBack < 24 && slots.length < count; hoursBack += 1) {
+  for (let hoursBack = 0; hoursBack < 25 && slots.length < count; hoursBack += 1) {
     const hourStart = currentHour - hoursBack * 60 * MINUTES;
     for (const minute of SCHEDULE_MINUTES) {
       const slot = hourStart + minute * MINUTES;
