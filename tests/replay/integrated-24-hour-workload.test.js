@@ -65,21 +65,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1];
   const patterns = [
-    `I reckon ${first} matters, but who checks ${second} before the wrong person gets blamed?`,
-    `The ${first} needs a second look, mate; otherwise ${second} gets blamed for no reason.`,
-    `I wouldn't trust ${first} alone; who checks ${second} before calling the job finished?`,
-    `I reckon ${first} is the clue, but who checks ${second} before signing off?`,
-    `The ${first} looks tidy, but who checks ${second} when the figures disagree?`,
-    `I reckon ${first} matters, but who checks ${second} before the job gets marked complete?`,
-    `That ${first} deserves a second look, mate; otherwise ${second} gets blamed without evidence.`,
-    `I wouldn't trust ${first} alone, but who checks ${second} before anyone signs it off?`,
-    `The ${first} is one clue, but who checks ${second} when the record says otherwise?`,
-    `I reckon ${first} needs checking, but who checks ${second} before the next shift takes over?`,
-    `That ${first} needs a proper check, mate; otherwise ${second} becomes another excuse.`,
-    `I reckon ${first} matters, but who checks ${second} when the numbers refuse to agree?`,
-    `The ${first} might be right, but who checks ${second} before calling the job sorted?`,
-    `I wouldn't trust ${first} alone, but who checks ${second} before the final sign-off?`,
-    `The ${first} looks fine, but who checks ${second} before the next shift signs off?`
+    `Blimey, I reckon ${first} is the clue, but who's checked ${second} against the actual record?`,
+    `Oi, I wouldn't trust ${first} alone; who checks ${second} before anyone signs off?`,
+    `No messing: I reckon ${first} needs checking; otherwise ${second} gets blamed for someone else's cock-up.`,
+    `Fair play, I'd back ${first} only after ${second} gets a proper check, mate.`,
+    `Cor blimey, I'm not convinced ${first} is right; what does ${second} say?`,
+    `Mind you, I reckon ${first} isn't proof on its own; what backs it up in ${second}?`,
+    `Look, I wouldn't sign off ${first} until ${second} has been checked against the record.`,
+    `Here's the rub: I reckon ${first} may be fine, yet ${second} still needs checking.`,
+    `Right, I'd rather check ${first} against ${second} than blame the wrong person.`,
+    `Well, I don't buy that ${first} settles it; what does ${second} say when checked?`,
+    `Crikey, I reckon ${first} has done its bit, but ${second} still needs a proper once-over.`,
+    `Honestly, I'm not convinced ${first} tells the whole story; check ${second} before blaming anyone.`,
+    `Hang on, I wouldn't call ${first} proof; what evidence have we got from ${second}?`,
+    `I don't buy that ${first} settles the matter; ${second} needs checking too, mate.`,
+    `I'd back ${first} after ${second} has been checked, not before.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
