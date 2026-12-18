@@ -1619,30 +1619,49 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       });
     }
     if (compactScheduledPostPrompt) {
-      // The final scheduled-post prompt uses compactBrief (not the wider
-      // general brief). Reapply the protected lesson and newest-history lanes
-      // after fitting so optional inspiration cannot silently evict them.
+      // Keep the newest creative fingerprint complete, and retain a compact
+      // text/cue record for each earlier item. This prevents the ten-item
+      // cooldown from consuming the source-card reservation.
       const historyLimit = inputLimit <= 2_000 ? 1 : inputLimit <= 5_000 ? 4 : 10;
-      const feedbackLimit = inputLimit <= 2_000 ? 50 : inputLimit <= 5_000 ? 90 : 110;
+      const selectedPostHistory = selectRecentWritingHistory(compactBriefSource.recentHistory, historyLimit);
+      const compactPostHistory = selectedPostHistory.map((item, index) => index === 0
+        ? {
+            text: briefText(item?.text, inputLimit <= 5_000 ? 28 : 42),
+            category: briefText(item?.category ?? item?.topicKey, 14),
+            premise: briefText(item?.premise, 28),
+            angle: briefText(item?.angle, 24),
+            angleKey: briefText(item?.angleKey, 16),
+            jokeMechanism: briefText(item?.jokeMechanism, 16),
+            openingPattern: briefText(item?.openingPattern, 18),
+            structureKey: briefText(item?.structureKey ?? item?.structure, 16),
+            openingKey: briefText(item?.openingKey, 16),
+            topics: briefStrings(item?.topics, 1, 12),
+            vocabularyTags: briefStrings(item?.vocabularyTags, 1, 12)
+          }
+        : {
+            text: briefText(item?.text, inputLimit <= 5_000 ? 24 : 32),
+            category: briefText(item?.category ?? item?.topicKey, 12),
+            jokeMechanism: briefText(item?.jokeMechanism, 12),
+            openingKey: briefText(item?.openingKey, 12)
+          });
+      const postTechnique = inspirationItems.find(item =>
+        ['comedian-technique', 'comedy-technique'].includes(item?.kind));
       compactBrief = {
         ...compactBrief,
+        kind: 'post',
+        instruction: safeSourceContext(compactBriefSource.instruction, inputLimit <= 2_000 ? 160 : 420),
         writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-          .map(item => briefText(item, feedbackLimit)),
+          .map(item => briefText(item, inputLimit <= 2_000 ? 50 : inputLimit <= 5_000 ? 90 : 110)),
         successfulExamples: compactVerifiedWritingExamples(
           compactBriefSource.successfulExamples, 1, inputLimit <= 2_000 ? 48 : 120
         ),
-        recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, historyLimit).map(item => ({
-          text: briefText(item?.text, inputLimit <= 5_000 ? 28 : 42),
-          category: briefText(item?.category ?? item?.topicKey, 14),
-          premise: briefText(item?.premise, 28),
-          angleKey: briefText(item?.angleKey, 16),
-          jokeMechanism: briefText(item?.jokeMechanism, 16),
-          openingPattern: briefText(item?.openingPattern, 18),
-          structureKey: briefText(item?.structureKey ?? item?.structure, 16),
-          openingKey: briefText(item?.openingKey, 16),
-          topics: briefStrings(item?.topics, 1, 12),
-          vocabularyTags: briefStrings(item?.vocabularyTags, 1, 12)
-        }))
+        ...(postTechnique ? {
+          inspiration: [{
+            kind: briefText(postTechnique.kind, 24),
+            guidance: briefText(postTechnique.guidance, 64)
+          }]
+        } : {}),
+        recentHistory: compactPostHistory
       };
     }
     const standardSystemPrompt = kind === 'recommendation'
