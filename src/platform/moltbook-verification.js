@@ -1807,9 +1807,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const operandA = finiteOperand(value.operandA);
   const operandB = finiteOperand(value.operandB);
   if (operandA === null || operandB === null ||
-      !['+', '-', '*', '/'].includes(effectiveOperator) || !Number.isFinite(value.confidence) ||
+      !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
       value.confidence < 0.95 || value.confidence > 1 ||
-      (effectiveOperator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
+      (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
   const source = normalizeEvidence(challengeText);
   const rawEvidence = {
     operandA: cleanEvidenceText(value.aE ?? value.operandAEvidence, 100),
@@ -1843,7 +1843,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Only a unitless speed-change amount may inherit the established speed unit.
   // An explicitly stated distance must never be converted into speed.
   const speedDeltaUnitCompletion = Boolean(
-    ['+', '-'].includes(effectiveOperator) &&
+    ['+', '-'].includes(value.operator) &&
     speedMagnitudeChange &&
     dimensionA === 'speed' &&
     dimensionB === 'distance' &&
