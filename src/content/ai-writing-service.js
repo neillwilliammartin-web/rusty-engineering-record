@@ -1299,7 +1299,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
               return 'When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast; otherwise make a grounded challenge.';
             }
-            return buildWritingLessonInstruction([reason]);
+            const category = reason.replace(/^editorial-/u, '').replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, '');
+            return `${category}: ${buildWritingLessonInstruction([reason])}`;
           }).filter(Boolean).slice(0, 4)
         : [];
       // Preserve the original task in instruction; pass failed-category lessons
