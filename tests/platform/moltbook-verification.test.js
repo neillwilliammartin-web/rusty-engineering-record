@@ -3827,7 +3827,7 @@ test('solves live OCR force-times-velocity wording when the question explicitly 
 
   assert.equal(result.status, 'verified');
   assert.equal(result.verified, true);
-  assert.equal(result.answer, '128.00');
+  // The submitted answer is asserted in fetchImpl; the public result intentionally omits it.
   assert.equal(result.verificationAttemptCount, 1);
   assert.equal(result.answerSubmissionAttempted, true);
   assert.equal(solverCalls, 2, 'both independent parses must agree before submission');
