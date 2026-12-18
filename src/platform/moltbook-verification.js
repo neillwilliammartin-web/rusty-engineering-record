@@ -1456,11 +1456,15 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
     hasVelocityMagnitude;
   const asksForPhysicalPower = /(?:power|dotproduct|rateofwork)/u.test(source);
+  const asksForExplicitArithmeticProduct = /(?:multiplication|multiply|multiplied)product/u.test(source);
+  const asksForAmbiguousProduct = source.includes('productof') || source.includes('product');
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
-  // A physical power/dot-product request needs direction. An explicit
-  // arithmetic "multiplication product" question is only asking for the
-  // numeric product; do not misclassify it as a power calculation.
-  return hasForce && hasVelocity && asksForPhysicalPower && !hasDirection;
+  // A physical power/dot-product request needs direction. A clearly stated
+  // "multiplication product" is an arithmetic magnitude product; a generic
+  // "product of these" remains held when force direction is absent.
+  return hasForce && hasVelocity &&
+    (asksForPhysicalPower || (asksForAmbiguousProduct && !asksForExplicitArithmeticProduct)) &&
+    !hasDirection;
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
@@ -2039,7 +2043,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     detectedOperations.length === 1 && detectedOperations[0] === '*' &&
     containsNoisyTerm(rawEvidence.question, ['multiplication', 'multiply', 'multiplied']) &&
     containsNoisyTerm(rawEvidence.question, ['product']) &&
-    containsNoisyTerm(challengeText, ['velocity', 'speed']) &&
+    (source.includes('velocity') || source.includes('speed')) &&
     !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
