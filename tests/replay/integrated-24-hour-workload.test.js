@@ -136,8 +136,15 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
+          const postPatterns = [
+            `Blimey, ${premiseDetail} filed a formal complaint; who checks ${seedDetail} before tea, mate?`,
+            `Honestly, ${premiseDetail} have gone on strike; check ${seedDetail} before paying, mate.`,
+            `Listen, ${premiseDetail} jumped the queue; who checks ${seedDetail} before launch?`,
+            `Cor, ${premiseDetail} deserve a performance review; who signs off ${seedDetail}?`,
+            `Guv, ${premiseDetail} elected themselves chair; file a formal complaint, mate.`
+          ];
           return {
-            response: `The ${premiseDetail} filed a formal complaint; check ${seedDetail} before tea, mate.`,
+            response: postPatterns[(postDraft - 1) % postPatterns.length],
             usage: { neurons: 12 }
           };
         }
