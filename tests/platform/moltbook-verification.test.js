@@ -3897,3 +3897,31 @@ test('force multiplied by velocity is accepted only as a source-grounded power c
   assert.notEqual(forceResultOutcome.status, 'verified');
   assert.equal(forceResultSubmissions.length, 0, 'force and velocity cannot be treated as a force resultant');
 });
+
+test('shirty is accepted as OCR for thirty only when a measurement unit follows', async () => {
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-shirty-adjective',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 30, operandB: 7, operator: '+', confidence: 1,
+      aE: 'shirty', bE: 'seven metres per second',
+      opE: 'gains', qE: 'What is the new speed?'
+    }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_shirty_adjective',
+      challenge_text: 'A lobster is shirty after missing the train; it swims at twenty metres per second and gains seven metres per second. What is the new speed?',
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'shirty-adjective', kind: 'thread-participation' });
+  assert.notEqual(result.status, 'verified');
+  assert.equal(submissions.length, 0, 'an ordinary adjective must not become an invented thirty');
+});
