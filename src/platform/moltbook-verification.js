@@ -1964,8 +1964,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   let effectiveOperator = value.operator;
   const forceVelocityDimensions = (dimensionA === 'force' && dimensionB === 'speed') ||
     (dimensionA === 'speed' && dimensionB === 'force');
+  const normalizedQuestionCues = normalizeCueTokens(rawEvidence.question).join('');
   const forceVelocityPowerRequest = forceVelocityDimensions &&
-    containsNoisyTerm(rawEvidence.question, ['power', 'dot product', 'rate of work']);
+    /(?:power|dotproduct|rateofwork)/u.test(normalizedQuestionCues);
   const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
   const forceVelocityDirectionText = normalizeEvidence(forceVelocityRawDirectionText);
   const forceVelocityOppositeDirection =
@@ -2041,8 +2042,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceVelocityArithmeticProduct = physicalDimension(challengeText) === 'force' &&
     Number.isFinite(operandA) && Number.isFinite(operandB) &&
     effectiveOperator === '*' && detectedOperations.length === 1 && detectedOperations[0] === '*' &&
-    containsNoisyTerm(rawEvidence.question, ['multiplication', 'multiply', 'multiplied']) &&
-    containsNoisyTerm(rawEvidence.question, ['product']) &&
+    /(?:multiplication|multiply|multiplied)/u.test(normalizedQuestionCues) &&
+    normalizedQuestionCues.includes('product') &&
     normalizeCueTokens(challengeText).join('').includes('velocity') &&
     !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
