@@ -1823,7 +1823,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty.{0,80}natural, dry Cockney London voice/iu);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
-  assert.match(prompts[1], /recognisable Cockney London voice/u);
+  assert.match(prompts[1], /recognisable Cockney London phrasing/u);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
 
@@ -1945,7 +1945,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
+  assert.match(prompt, /One 8–18-word sentence, max 25, with punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
