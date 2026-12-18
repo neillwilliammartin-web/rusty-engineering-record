@@ -3565,7 +3565,7 @@ test('quarantines an undirected force-times-velocity product before spending AI 
 
 
 test('stops after two independent grounded parses identify the same mixed-unit speed challenge', async () => {
-  const challengeText = String.raw\`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?\`;
+  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
   const interpretations = [
     {
       operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
