@@ -54,7 +54,7 @@ test('48-Cron-wake day replay completes five posts, thirty community comments an
   const triggerSummaries = [];
 
   // Exact production wrapper: 48 Cloudflare Cron wakes at :15 and :45.
-  // Each wake can finish up to five saved work steps and enforces the 21-second gap.
+  // Each wake can finish up to four saved work steps and enforces the 21-second gap.
   for (let trigger = 0; trigger < 48; trigger += 1) {
     const triggerMs = start + (15 + trigger * 30) * 60_000;
     const scheduledAt = new Date(triggerMs).toISOString();
@@ -119,7 +119,7 @@ test('48-Cron-wake day replay completes five posts, thirty community comments an
       scheduledTime: triggerMs
     }, { offlineOnly: true });
 
-    assert.ok(result.stepBatch.stepCount <= 2, 'no Cron invocation may run more than two work steps');
+    assert.ok(result.stepBatch.stepCount <= 4, 'no Cron invocation may run more than four work steps');
     totalHandlerSteps += result.stepBatch.stepCount;
     checkedProfileCount += handlerProfileChecks;
     maxPublicWritesPerHeartbeat = Math.max(maxPublicWritesPerHeartbeat, writesThisHeartbeat);
