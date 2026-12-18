@@ -1812,7 +1812,7 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 1. Notification snapshot caps (300/50), explicit overflow reporting and preservation of 1,000+ items. The current notification tests cover bounded paging/backlog continuation but do not prove the complete 1,000-item preservation case.
 2. Per-lane notification acknowledgements, sibling blocking, read-all failure recovery and cleaner retry/terminal states. The current notification-sync path does not expose the old read-all/ack operation; treat this as legacy behavior to reconcile, not permission to reintroduce it blindly.
 3. AI usage accounting's 1,000-record scan and save-failure edges. Current D1 tests cover reservations, interrupted settlement and recovery, but exact assertion-level equivalence remains to be proved.
-4. The old public post-status source regression for preserving a visible-but-unverified status. The v287/v288 public readback/reporting path now distinguishes these states live; retain the old test until a named current regression is mapped.
+4. The old public post-status source regression is now mapped to named current tests: moltbook-heartbeat-platform tests for a pending individual post/comment, rendered profile badge evidence and direct-link/profile-list lag; heartbeat-reporting test for a visible-but-unverified post counted visible but not verified. The live v287 heartbeat also demonstrated the same distinction. This case is covered; keep the old source as historical reference.
 5. The old lease/cursor race cases are strongly covered by current D1 runtime tests, but remain preserved until each unique assertion is mapped.
 
 ### Backup and resource cautions
