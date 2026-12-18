@@ -1608,8 +1608,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // first, then rebuild the source from its original value with the newly
     // freed capacity. Never progressively truncate an already compacted idea
     // card: doing so can turn valid premise JSON into an unparseable fragment.
-    for (let attempt = 0; attempt < 64 && systemPrompt.length + userPrompt.length > inputLimit; attempt += 1) {
-      const overflow = systemPrompt.length + userPrompt.length - inputLimit;
+    for (let attempt = 0; attempt < 64 &&
+      (systemPrompt.length + userPrompt.length > inputLimit || (compactScheduledPostPrompt && !cleanSource)); attempt += 1) {
+      const overflow = Math.max(0, systemPrompt.length + userPrompt.length - inputLimit);
       const trimBy = Math.max(12, overflow + 8);
       if (cleanContext.length) {
         cleanContext = cleanContext.slice(0, Math.max(0, cleanContext.length - trimBy));
@@ -1617,7 +1618,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } else if (cleanSubject.length) {
         cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
         sourceBudget = Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length);
-      } else if (sourceBudget > 0) {
+      } else if (cleanSource.length && sourceBudget > 0) {
         sourceBudget = Math.max(0, sourceBudget - trimBy);
       } else {
         break;
