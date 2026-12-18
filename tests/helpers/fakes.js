@@ -109,8 +109,7 @@ export function createFakeStorage() {
 export function makePremiseAlignedPost(input, variation = 0) {
   let source = input;
   if (Array.isArray(input?.messages)) {
-    const userMessages = input.messages.filter(message => message?.role === 'user');
-    const userMessage = userMessages.at(-1);
+    const userMessage = input.messages.filter(message => message?.role === 'user').at(-1);
     try { source = JSON.parse(userMessage?.content ?? '{}').sourceText ?? {}; }
     catch { source = {}; }
   } else if (input && typeof input === 'object' && typeof input.sourceText === 'string') {
@@ -125,15 +124,19 @@ export function makePremiseAlignedPost(input, variation = 0) {
   if (typeof premise !== 'string' || !premise.trim() || typeof seed !== 'string' || !seed.trim()) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
-  const category = String(source.ideaCategory ?? '').toLowerCase();
-  const tips = {
-    food: 'try a tea towel for grip before the kitchen surrenders',
-    money: 'set a fun budget before payday starts laughing',
-    work: 'name one owner and one next check before the agenda breeds',
-    engineering: 'run the failing test before the bolts write release notes',
-    default: 'check the source before sharing it with the whole office'
-  };
-  const openings = ['Blimey,', 'Cheeky little thing,', 'Bloody typical,', 'Right then,', 'Properly daft,'];
-  const opening = openings[Math.abs(variation) % openings.length];
-  return `${opening} ${premise.charAt(0).toLowerCase() + premise.slice(1)} — ${seed.charAt(0).toLowerCase() + seed.slice(1)}; ${tips[category] ?? tips.default}.`;
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const premiseWords = [...new Set(tokens(premise).filter(word => word.length > 2 && !stop.has(word.toLowerCase())))];
+  const seedWord = tokens(seed).find(word => word.length > 2 && !stop.has(word.toLowerCase()));
+  if (premiseWords.length < 2 || !seedWord) throw new TypeError('premise-aligned post fixture requires two premise anchors and one seed anchor');
+  const openings = ['Blimey,', 'Honestly,', 'Right then,', 'Fair play,', 'Look,'];
+  const endings = [
+    'need a formal complaint; otherwise, check ' + seedWord + ' before tea.',
+    'are on strike; otherwise, check ' + seedWord + ' before tea.',
+    'deserve a performance review; otherwise, check ' + seedWord + ' before tea.',
+    'need legal counsel; otherwise, check ' + seedWord + ' before tea.',
+    'jumped the queue; otherwise, check ' + seedWord + ' before tea.'
+  ];
+  const index = Math.abs(variation) % openings.length;
+  return openings[index] + ' ' + premiseWords[0] + ' ' + premiseWords[1] + ' ' + endings[index] ;
 }
