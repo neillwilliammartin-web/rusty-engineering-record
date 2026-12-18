@@ -1056,7 +1056,7 @@ When a heartbeat report is requested, use the :20/:50 scheduled post-slot readba
 - It reports profile changes, last public activity, daily totals from retained observations, scheduled post-slot visibility at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint timing/rate-limit diagnostics, workflow run links and errors RST-PUB-001 through RST-PUB-005.
 - Scheduled collection is one unauthenticated GET at :00, :15, :20, :30, :45 and :50 UTC (six snapshots per hour), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
 - PR/manual runs are offline-only; only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
-- **Remaining launch check:** anonymous profile endpoint access and its exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
+- **Live launch check pending:** The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
 
 
 ## Report-time freshness
