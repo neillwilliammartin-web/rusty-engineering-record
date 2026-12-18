@@ -1425,3 +1425,10 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - D1 preflight on 18 December: account-wide usage was 345,711/5,000,000 rows read and 6,183/100,000 rows written; the guarded release reserve check passed. Production migration history contains 0001–0008. All eleven 0007/0008 indexes have the exact reviewed definitions; the replaced old index is absent. Migration 0006's `rusty_error_classifications` table exists with 263 rows. No D1 schema changes were made by this Worker release.
 - Specialist AI assignments: Gemma handles scheduled posts, initial discussion comments, repairs and independent verification reading; GLM 4.7 Flash handles routine replies, independent verification solving, research scouting/recommendations and writing criticism. The verifier and solver are separate models; GPT-OSS is not selected. Planned daily AI reservation is 8,292 Neurons with 1,708 protected from the 10,000 Free allowance.
 - **Live behaviour still awaiting natural evidence:** do not replay or manually trigger a heartbeat. The first natural :15/:45 wake after v266 must be checked for discussion discovery, eligible comment attempts, notification progress, exact public readback and verification status. A passing build/deployment is not proof of live Moltbook publication.
+
+
+### Release-workflow consistency follow-up — 18 December 2026
+- A post-release source-CI run identified a mismatch between the release-branch and default-branch manual release workflow text. It did not report a Worker/runtime failure and did not alter the deployed Worker.
+- The wording was corrected to reflect the already-applied and independently read-back-confirmed migration 0006 state, while preserving the rule that Worker releases never run D1 migrations.
+- The complete `.github/workflows/deploy-live-release.yml` file is now byte-for-byte identical on `main` and `rusty-production-release-20261211`.
+- The corrected source-CI run is the final repository consistency check; Worker v266 remains the deployed version unless a later controlled release explicitly changes it.
