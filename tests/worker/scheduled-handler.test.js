@@ -41,6 +41,55 @@ test('one Cron wake can run the bounded saved-step batch with a full 21-second g
   });
 });
 
+test('scheduled batch logs bounded per-step discussion and draft outcomes', async () => {
+  const logs = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true, action: 'continue-logical-heartbeat',
+          status: 'completed-with-holds', heartbeatStatus: 'completed-with-holds',
+          reason: 'draft-rejected:untrusted-post-content',
+          job: { kind: 'thread-participation' }, publicWrites: 0, ordinaryCommentsSent: 0,
+          researchProfileStatus: 'completed',
+          research: {
+            discussionsFound: 5,
+            discussionSourceDiagnostics: {
+              sourcePostCount: 24, eligibleDiscussionCount: 5,
+              sources: [{ status: 'available' }, { status: 'unavailable' }]
+            },
+            initialThreadsChecked: 3, initialCommentsQueued: 0,
+            initialCommentsSkipped: 3, initialCommentsDraftFailures: 2,
+            warnings: ['writing-quality-rejected:private-draft-text-must-not-be-logged']
+          },
+          notificationSync: { available: true, replyJobsCreated: 1, replyJobsResumed: 0 },
+          pendingNotificationWork: [{}]
+        };
+      }
+    }),
+    logger: { info(entry) { logs.push(entry); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+  await handler(tick(), {});
+  const event = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
+  assert.equal(event.stepSummaries.length, 1);
+  assert.deepEqual(event.stepSummaries[0], {
+    step: 1, status: 'completed-with-holds', action: 'continue-logical-heartbeat',
+    reasonCode: 'draft-rejected', jobKind: 'thread-participation',
+    publicWrites: 0, ordinaryCommentsSent: 0, researchProfileStatus: 'completed',
+    research: {
+      discussionsFound: 5, sourcePosts: 24, eligibleDiscussions: 5,
+      unavailableSources: 1, threadsChecked: 3, commentsQueued: 0,
+      commentsSkipped: 3, draftFailures: 2,
+      warningCodes: ['writing-quality-rejected']
+    },
+    notifications: { available: true, replyJobsCreated: 1, replyJobsResumed: 0, pendingWork: 1 }
+  });
+  assert.doesNotMatch(JSON.stringify(event), /private-draft-text-must-not-be-logged/u);
+});
+
+
 test('replayed Cron deliveries at the same scheduled time get distinct worker run IDs', async () => {
   const runIds = [];
   const handler = createScheduledHandler({
@@ -164,7 +213,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
     preflight: async ({ env, controller, maxStepsPerCron }) => {
       assert.equal(env.off, true);
       assert.equal(controller.cron, '15,45 * * * *');
-      assert.equal(maxStepsPerCron, 2);
+      assert.equal(maxStepsPerCron, 4);
       return {
         skip: true,
         result: {
@@ -190,7 +239,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
   assert.equal(result.operationMode, 'off');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
-  assert.equal(result.stepBatch.maxStepsPerCron, 2);
+  assert.equal(result.stepBatch.maxStepsPerCron, 4);
   assert.deepEqual(result.steps, []);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].preflight, true);
