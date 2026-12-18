@@ -1439,3 +1439,9 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Source CI run [50278043531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50278043531): full offline tests, workflow YAML validation, exact-SHA proof generation, reproducible production build, isolated runtime build, dry-run upload and candidate packaging all passed.
 - Fresh source-CI artifact [17218886176](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50278043531/artifacts/17218886176), digest `ac6ae904fdba22a64f26c2240d099184f3d83160a53aff4150124329a4270c5a`. Exact-SHA benchmarks again passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies, with zero Cloudflare resource use.
 - This was a CI rerun only. It did not deploy another Worker version. Cloudflare readback remains Worker v266 at 100% traffic.
+
+
+## 18 December 2026 10:42 UTC — post-release workflow wording sync
+
+- Documentation-only follow-up commits updated this register and corrected the controlled-release workflow's note about migration 0006. The production record now correctly states that 0006 was separately applied and recorded on 16 December; the Worker release itself made no D1 schema changes.
+- The first source-CI run after that wording edit, [50278043531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50278043531), failed its workflow-parity step because the release and default-branch copies differed at the time of that run. The current copies have since been checked byte-for-byte and match. This was a documentation/workflow parity issue after deployment; it did not alter the already successful controlled release [50277552311](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50277552311) or live Worker v266.
