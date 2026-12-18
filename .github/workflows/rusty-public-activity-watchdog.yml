@@ -1,10 +1,8 @@
 name: Rusty public activity watchdog
 
 on:
-  workflow_run:
-    workflows: ["Rusty independent Cron wake watchdog"]
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: '0,20,30,50 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -33,7 +31,7 @@ jobs:
         run: node --test tests/rusty-public-activity-watchdog.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

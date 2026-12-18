@@ -1608,8 +1608,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // first, then rebuild the source from its original value with the newly
     // freed capacity. Never progressively truncate an already compacted idea
     // card: doing so can turn valid premise JSON into an unparseable fragment.
+    const hasApprovedPostSource = compactScheduledPostPrompt && typeof sourceText === 'string' && sourceText.trim().length > 0;
     for (let attempt = 0; attempt < 64 &&
-      (systemPrompt.length + userPrompt.length > inputLimit || (compactScheduledPostPrompt && !cleanSource)); attempt += 1) {
+      (systemPrompt.length + userPrompt.length > inputLimit || (hasApprovedPostSource && !cleanSource)); attempt += 1) {
       const overflow = Math.max(0, systemPrompt.length + userPrompt.length - inputLimit);
       const trimBy = Math.max(12, overflow + 8);
       if (cleanContext.length) {
@@ -1626,7 +1627,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       cleanSource = safeSourceContext(sourceText, sourceBudget);
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
-    if (compactScheduledPostPrompt && !cleanSource) {
+    if (hasApprovedPostSource && !cleanSource) {
       throw new Error('approved-post-source-does-not-fit-reserved-input');
     }
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);

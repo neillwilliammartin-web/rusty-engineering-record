@@ -165,3 +165,11 @@ test('summary includes the scheduled parent run used to trigger the public readb
   assert.ok(summary.includes('**Scheduled parent run:** https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/456'));
   assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
 });
+
+
+test('public activity watchdog runs on scheduled boundary and post-heartbeat readbacks', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /cron:\s*'0,20,30,50 \* \* \* \*'/u);
+  assert.match(workflow, /collect-public-activity:\s*\n\s*if:\s*\$\{\{\s*github\.event_name\s*==\s*'schedule'\s*\}\}/u);
+  assert.doesNotMatch(workflow, /workflow_run:/u);
+});
