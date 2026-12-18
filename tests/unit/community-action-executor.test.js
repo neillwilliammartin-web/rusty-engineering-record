@@ -44,6 +44,9 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   const storage = {
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
+    async getJob(id) {
+      return [...h.ports.storage.jobs].reverse().find(job => job.id === id) ?? null;
+    },
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
