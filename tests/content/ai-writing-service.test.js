@@ -1019,6 +1019,35 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
+test('notification compact briefs preserve full first-pass instructions and editorial lessons', async () => {
+  const repo = repository();
+  const prompts = [];
+  const instruction = 'FULL_REPLY_INSTRUCTION_MARKER: answer the exact comment with one useful consequence, a clear stance and natural Cockney phrasing; finish with a dry, thread-specific turn. END_OF_INSTRUCTION_MARKER';
+  const lesson = 'FULL_EDITORIAL_LESSON_MARKER: add a practical implication or precise question, and make the wit specific to the comment rather than generic banter. END_OF_LESSON_MARKER';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      return {
+        response: 'I reckon check the source still, mate; otherwise the props get a better continuity job than us.',
+        usage: { neurons: 8 }
+      };
+    } },
+    repository: repo, clock
+  });
+  await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A comment about video props changing between frames',
+    sourceText: 'The author says props change between frames and asks how to check the source.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: { instruction, writingFeedbackRules: [lesson] }
+  });
+  assert.ok(prompts.length >= 1);
+  assert.ok(prompts[0].includes('END_OF_INSTRUCTION_MARKER'), 'the complete first-pass instruction must survive compacting');
+  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting');
+});
+
 for (const scenario of [
   { name: 'notification replies', purpose: 'notification-reply', compactPrompt: true },
   { name: 'initial discussion comments', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
