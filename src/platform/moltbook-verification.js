@@ -6,15 +6,18 @@ const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
   const root = obj(response), data = obj(root?.data) ?? root;
+  const nestedData = obj(data?.data) ?? obj(root?.data?.data);
+  const nestedPost = obj(nestedData?.post), nestedComment = obj(nestedData?.comment);
   const values = [
     data?.verification, data?.challenge,
     obj(data?.post)?.verification, obj(data?.post)?.challenge,
     obj(data?.comment)?.verification, obj(data?.comment)?.challenge,
     obj(root?.post)?.verification, obj(root?.comment)?.verification,
-    obj(root?.data?.data)?.verification
+    nestedData?.verification, nestedPost?.verification, nestedPost?.challenge,
+    nestedComment?.verification, nestedComment?.challenge
   ];
   const nested = values.find(v => obj(v));
-  const direct = [data, root, obj(data?.post), obj(data?.comment), obj(root?.post), obj(root?.comment)]
+  const direct = [data, root, obj(data?.post), obj(data?.comment), obj(root?.post), obj(root?.comment), nestedData, nestedPost, nestedComment]
     .find(value => value && (
       typeof (value.verification_code ?? value.verificationCode) === 'string' ||
       typeof (value.challenge_text ?? value.challengeText) === 'string'
@@ -34,7 +37,10 @@ export function isMoltbookVerificationRequired(response) {
   const root = obj(response), data = obj(root?.data) ?? root;
   const post = obj(data?.post) ?? obj(root?.post) ?? {};
   const comment = obj(data?.comment) ?? obj(root?.comment) ?? {};
-  const pending = [data, post, comment].some(item =>
+  const nestedData = obj(data?.data) ?? obj(root?.data?.data);
+  const nestedPost = obj(nestedData?.post) ?? {};
+  const nestedComment = obj(nestedData?.comment) ?? {};
+  const pending = [data, post, comment, nestedData, nestedPost, nestedComment].some(item =>
     ['pending', 'verification_pending', 'challenge_pending'].includes(
       String(item?.verification_status ?? item?.verificationStatus ?? item?.status ?? '').toLowerCase()
     )
@@ -43,6 +49,9 @@ export function isMoltbookVerificationRequired(response) {
     data?.verification_required === true || data?.verificationRequired === true ||
     post?.verification_required === true || post?.verificationRequired === true ||
     comment?.verification_required === true || comment?.verificationRequired === true ||
+    nestedData?.verification_required === true || nestedData?.verificationRequired === true ||
+    nestedPost.verification_required === true || nestedPost.verificationRequired === true ||
+    nestedComment.verification_required === true || nestedComment.verificationRequired === true ||
     pending || Boolean(extractMoltbookVerificationChallenge(response));
 }
 function readPartialJsonString(source, key) {
@@ -2675,6 +2684,15 @@ export function createMoltbookVerificationHandler({
   return async (response, context = {}) => {
     const challenge = extractMoltbookVerificationChallenge(response);
     if (!challenge && !isMoltbookVerificationRequired(response)) {
+      const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(context.kind);
+      if (commentAction) {
+        return {
+          status: 'unverified',
+          verified: false,
+          verificationRequired: false,
+          reason: 'comment-verification-not-confirmed'
+        };
+      }
       return { status: 'not-required', verified: true };
     }
 
