@@ -137,7 +137,7 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const openers = [
-    'My view:', 'Personally:', 'To me:', 'From here:', 'For me:', 'My take:',
+    'My view:', 'Personally,', 'To me,', 'From here,', 'For me,', 'My take:',
     'The snag:', 'The issue:', 'One thought:', 'My concern:', 'The test:',
     'My verdict:', 'My worry:', 'The catch:', 'One thing:', 'My point:',
     'The evidence:', 'A fair check:', 'A better bet:', 'My reading:',
@@ -145,8 +145,14 @@ function sourceAlignedComment(input, variation = 0) {
     'The practical answer:', 'The useful bit:', 'The honest view:',
     'The fair point:', 'The bottom line:', 'A quick thought:'
   ];
-  const opening = openers[Math.abs(Number(variation) || 0) % openers.length];
-  return `${opening} "${first}" matters, but "${second}" needs checking; otherwise, "${second}" files a formal complaint, mate.`;
+  const bodies = [
+    `"${first}" and "${second}" need checking; otherwise the kettle files a formal complaint, mate.`,
+    `"${first}" deserves proof before trusting "${second}"; the clipboard is already on strike, guv.`,
+    `"${first}" beats guesswork; "${second}" deserves a performance review, chief.`,
+    `"${first}" depends on "${second}"; the paperwork files a complaint before tea, mate.`
+  ];
+  const index = Math.abs(Number(variation) || 0);
+  return `${openers[index % openers.length]} ${bodies[Math.floor(index / openers.length) % bodies.length]}`;
 }
 
 function measuredNeurons(input, model) {
