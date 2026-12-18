@@ -1079,6 +1079,58 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
+const COMPARISON_CUES = Object.freeze({
+  max: /(?:stronger|strongest|greater|greatest|larger|largest|higher|highest|maximum|max)/u,
+  min: /(?:weaker|weakest|smaller|smallest|lower|lowest|minimum|min)/u
+});
+
+function comparisonCueFromQuestion(question) {
+  const raw = String(question ?? '');
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
+  const maxMatches = [...normalized.matchAll(COMPARISON_CUES.max)];
+  const minMatches = [...normalized.matchAll(COMPARISON_CUES.min)];
+  if (maxMatches.length + minMatches.length !== 1) return null;
+  const match = maxMatches[0] ?? minMatches[0];
+  const operator = maxMatches.length === 1 ? 'max' : 'min';
+  const start = offsets[match.index];
+  const last = offsets[match.index + match[0].length - 1];
+  if (!Number.isInteger(start) || !Number.isInteger(last)) return null;
+  const evidence = raw.slice(start, last + 1).trim();
+  const normalizedQuestion = normalizeEvidence(raw);
+  if (!/(?:what|which|howmuch)/u.test(normalizedQuestion) ||
+      !containsNoisyTerm(raw, ['force', 'newton', 'claw']) ||
+      normalizedQuestion.includes('totalforce')) return null;
+  return { operator, evidence };
+}
+
+function deriveExplicitForceComparisonSolution(challengeText, item, existing) {
+  const question = deriveQuestionEvidence(challengeText);
+  const cue = comparisonCueFromQuestion(question);
+  if (!cue || physicalDimension(challengeText) !== 'force' || unitSignature(challengeText) !== '*newton') return null;
+  const operandA = finiteOperand(item?.operandA);
+  const operandB = finiteOperand(item?.operandB);
+  const aE = cleanEvidenceText(existing?.aE, 100);
+  const bE = cleanEvidenceText(existing?.bE, 100);
+  if (operandA === null || operandB === null || operandA === operandB ||
+      !aE || !bE || normalizeEvidence(aE) === normalizeEvidence(bE) ||
+      !evidenceOccursInSource(challengeText, aE) || !evidenceOccursInSource(challengeText, bE) ||
+      physicalDimension(aE) !== 'force' || physicalDimension(bE) !== 'force' ||
+      unitSignature(aE) !== '*newton' || unitSignature(bE) !== '*newton' ||
+      parseGroundedOperandEvidence(aE, operandA, normalizeEvidence(challengeText), challengeText) === null ||
+      parseGroundedOperandEvidence(bE, operandB, normalizeEvidence(challengeText), challengeText) === null) return null;
+  return {
+    ...item,
+    operandA,
+    operandB,
+    operator: cue.operator,
+    aE,
+    bE,
+    opE: cue.evidence,
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function normalizeCueTokens(value) {
   const normalizeToken = token => normalizeEvidence(token)
     .replace(/mee+ters?/gu, 'meters')
@@ -1620,6 +1672,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
+  const explicitForceComparison = deriveExplicitForceComparisonSolution(challengeText, item, existing);
+  if (explicitForceComparison) return explicitForceComparison;
   const explicitSingleClawIncrease = deriveExplicitSingleClawForceIncrease(challengeText);
   if (explicitSingleClawIncrease) return { ...item, ...explicitSingleClawIncrease };
   const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
@@ -1804,7 +1858,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const operandA = finiteOperand(value.operandA);
   const operandB = finiteOperand(value.operandB);
   if (operandA === null || operandB === null ||
-      !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
+      !['+', '-', '*', '/', 'max', 'min'].includes(value.operator) || !Number.isFinite(value.confidence) ||
       value.confidence < 0.95 || value.confidence > 1 ||
       (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
   const source = normalizeEvidence(challengeText);
@@ -1823,6 +1877,18 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
+  const comparisonCue = comparisonCueFromQuestion(rawEvidence.question);
+  const explicitForceComparison = ['max', 'min'].includes(value.operator) &&
+    comparisonCue?.operator === value.operator &&
+    normalizeEvidence(comparisonCue.evidence) === evidence.operation &&
+    physicalDimension(challengeText) === 'force' &&
+    unitSignature(rawEvidence.operandA) === '*newton' &&
+    unitSignature(rawEvidence.operandB) === '*newton' &&
+    operationCueMatches(COMPARISON_CUES[value.operator], rawEvidence.operation) &&
+    evidenceOccursInSource(challengeText, rawEvidence.operation); 
+  if (['max', 'min'].includes(value.operator) && !explicitForceComparison) {
+    return fail('comparison-operation-not-explicitly-grounded');
+  }
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
@@ -1962,7 +2028,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
-  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
+  const sourceCueSupportsOperator = explicitForceComparison ||
+    (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
     explicitCompoundProduct || forceVelocityPowerProduct;
   const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
@@ -1970,7 +2037,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
     return fail('operation-evidence-not-grounded');
   }
-  if (!operationCueMatches(OPERATION_CUES[effectiveOperator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  const operationCuePattern = explicitForceComparison ? COMPARISON_CUES[effectiveOperator] : OPERATION_CUES[effectiveOperator];
+  if (!operationCueMatches(operationCuePattern, rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !explicitCompoundProduct && !forceVelocityPowerProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
   const dimension = source;
@@ -2022,7 +2090,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (countedForceScaleEvidence ||
       (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
+  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction &&
+      !explicitForceIncrease && !explicitForceScale && !explicitForceComparison && !torqueProduct) {
+    return fail('force-direction-ambiguous');
+  }
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2060,7 +2131,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   const n = effectiveOperator === '+' ? operandA + operandB :
     effectiveOperator === '-' ? operandA - operandB :
-    effectiveOperator === '*' ? operandA * operandB : operandA / operandB;
+    effectiveOperator === '*' ? operandA * operandB :
+    effectiveOperator === 'max' ? Math.max(operandA, operandB) :
+    effectiveOperator === 'min' ? Math.min(operandA, operandB) : operandA / operandB;
   return Number.isFinite(n) && Math.abs(n) <= 1e9
     ? { a: operandA, b: operandB, op: effectiveOperator, answer: n.toFixed(2), confidence: value.confidence, evidence }
     : fail('answer-out-of-range');
@@ -2081,7 +2154,7 @@ export function classifyVerificationDecision({
   // These booleans are only set after checkedSolution validates grounded operands, operation cue/symbol, units/dimensions, direction, arithmetic and confidence, and after both independent parses agree exactly.
   const hasRecoverableEvidence = Boolean(localChecksPassed && independentParsesAgree && solution &&
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
-    ['+', '-', '*', '/'].includes(solution.op) &&
+    ['+', '-', '*', '/', 'max', 'min'].includes(solution.op) &&
     typeof solution.answer === 'string' &&
     solution.evidence && typeof solution.evidence === 'object' &&
     ['operandA', 'operandB', 'question'].every(key =>
