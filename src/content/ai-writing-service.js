@@ -1744,7 +1744,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (repairAttempt > 0 && purpose === 'notification-reply') {
         notificationSystemPrompt = 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
           '; keep the original point and do not return [SKIP]. Reply in Rusty’s dry Cockney London voice. ' +
-          'Use one exact thread detail, a first-person stance, and a new consequence, counterpoint or pointed question; add a source-specific comic turn when light; ' +
+          'Use one exact thread detail and a new consequence, counterpoint or pointed question; include a first-person stance; add a source-specific comic turn when light; ' +
           'serious or technical topics get a fair contrast, not a gag. Challenge claims, not people. ' +
           'Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
           'One complete 8–18-word sentence, max 25, with terminal punctuation. Target 8/10, each category at least one. ' +
