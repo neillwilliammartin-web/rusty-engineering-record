@@ -1,3 +1,13 @@
+## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
+
+- **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.
+- **Correction to the v280 note above:** a later repair-path regression found that, after an editorial rejection, the repair system prompt could exceed the protected input reservation before Workers AI was called. The first-pass improvement is live; the repair-path fix is not yet deployed.
+- **Follow-up fix:** PR [#755](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/755) gives notification repairs a dedicated 360-character final brief, preserves the original point, two failed-category lessons and the ten-comment style guard, and removes duplicate raw history/optional garnish from repair attempts. Normal first drafts keep the richer brief.
+- **Validation so far:** the exact-commit first-pass writing regression and fast PR feedback passed on the current PR branch. Source CI stopped at the default-branch workflow-parity check; PR [#756](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/756) merged as `4e0e08a9bbab1431b0098041683b8723803bba24` and synchronises the production release gate on `main`; the exact-SHA first-pass regression is now a mandatory pre-deploy gate, after which PR #755 must rerun Source CI and offline acceptance.
+- **Release protection:** the controlled release workflow now waits for both exact-SHA Source CI and the exact-SHA first-pass writing regression before it can deploy. The first-pass gate must succeed; missing or failed checks stop promotion.
+- **Unchanged:** 8/10 editorial target, two-repair cap, safety rules, public-action limits, notification allowance, Cloudflare Free limits, bindings, Cron and D1 schema. No AI allowance increase, D1 migration, heartbeat replay, challenge replay or live Moltbook write was used.
+- **Held 14:45 notification:** remains eligible for one v6 recovery only on a natural heartbeat after its 15:46:21 UTC retry time; next eligible scheduled wake is 16:15 UTC. No replay was performed. Do not mark recovery complete until the public reply is confirmed on Moltbook.
+
 ## 18 December 2026 15:36 UTC — notification reply quality fix deployed as Worker v280
 
 - **Root cause:** notification reply prompt compaction truncated the custom first-pass instruction and category-specific repair lessons at multiple stages. The model was left with generic/partial guidance, so the 14:45 draft passed basic format checks but failed personality, reader value and wit/edge. The repair request could also exceed the protected 1,800-character input reservation.
