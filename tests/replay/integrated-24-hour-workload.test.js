@@ -64,15 +64,15 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `Look, "${first}" jumped the queue, so "${second}" needs a proper check, mate.`,
     `Honestly, "${first}" needs legal counsel; otherwise, "${second}" gets blamed again.`,
     `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
-    `Here's the snag: "${first}" retired before tea, so check "${second}" before signing off.`,
+    `Here's the snag: "${first}" filed a formal complaint; check "${second}" before signing off.`,
     `Could "${first}" face a performance review unless "${second}" gets checked before tea?`,
     `One thing: "${first}" is on strike; otherwise, "${second}" inherits the same mess.`,
-    `A useful check: "${first}" filed paperwork, so "${second}" needs a named owner.`,
+    `A useful check: "${first}" is on strike, so "${second}" needs a named owner.`,
     `No messing, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
-    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`,
-    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
-    `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`
+    `Fair point, "${first}" jumped the queue; check "${second}" before the next shift.`,
+    `Oi, "${first}" has demanded a performance review; who checks "${second}" before the next shift?`,
+    `Guv, "${first}" has filed a formal complaint; verify "${second}" before signing off, mate.`,
+    `Well, "${first}" is on strike; otherwise "${second}" gets the blame again.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
