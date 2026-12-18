@@ -6,37 +6,24 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
-import { createFakeClock, createFakePlatform, makePremiseAlignedPost } from '../helpers/fakes.js';
+import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
 const DAY = '2026-12-17';
 const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
-
-
-function makeFullDaySourceAlignedComment(input) {
+function makeFullDayPremiseAlignedPost(input) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
-  let source = payload.sourceText ?? '';
-  if (typeof source === 'string') {
-    try {
-      const parsed = JSON.parse(source);
-      if (parsed && typeof parsed === 'object') {
-        source = [parsed.ideaPremise, parsed.ideaSeed, parsed.title, parsed.content, parsed.body, parsed.text]
-          .filter(value => typeof value === 'string').join(' ');
-      }
-    } catch { /* ordinary parent comment text is already the source */ }
-  } else if (source && typeof source === 'object') {
-    source = Object.values(source).filter(value => typeof value === 'string').join(' ');
-  }
-  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which'.split(' '));
-  const anchors = [...new Set(tokens(String(source))
-    .map(token => token.toLowerCase())
-    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
-  if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
-  const first = anchors[0];
-  const second = anchors[1] ?? first;
-  return 'I reckon "' + first + '" needs evidence, but "' + second + '" still deserves an independent check.';
+  const source = JSON.parse(payload.sourceText ?? '{}');
+  const premise = String(source.ideaPremise ?? source.premise ?? '');
+  const seed = String(source.ideaSeed ?? source.seed ?? '');
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
+  const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
+  if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -101,8 +88,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
+        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: makeFullDaySourceAlignedComment(input),
+          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
           usage: { neurons: 12 }
         };
       }
@@ -111,7 +99,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
         const draft = String(review?.draft ?? '');
-        const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+        const words = draft.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
         const discussion = String(review?.discussion ?? '').toLowerCase();
         const generic = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'before', 'after', 'check', 'mate', 'formal', 'complaint']);
         const groundedTokens = [...new Set(words
@@ -120,7 +108,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         // Recognise short but distinctive source nouns (for example "jar lid")
         // instead of demanding arbitrary five-character matches.
         const premiseAligned = groundedTokens.length >= 2;
-        const valid = words.length >= 12 && words.length <= 35 && premiseAligned;
+        const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
         return {
           response: JSON.stringify({
             verdict: valid ? 'pass' : 'revise',
@@ -142,8 +130,21 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             /Retry the missed original post slot/i.test(userText)) {
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
+          const approvedSource = JSON.parse(approvedSourceText);
+          const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
+          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+          const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
+          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
+          const postPatterns = [
+            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
+            `Why did "${premiseDetail}" and "${seedDetail}" need legal counsel; who approved the paperwork?`,
+            `I reckon "${premiseDetail}" and "${seedDetail}" filed a formal complaint; otherwise, check the record.`,
+            `What gets me is "${premiseDetail}" and "${seedDetail}" jumping the queue; where's the evidence?`,
+            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" is on strike before tea.`
+          ];
           return {
-            response: makePremiseAlignedPost(input, postDraft),
+            response: postPatterns[(postDraft - 1) % postPatterns.length],
             usage: { neurons: 12 }
           };
         }
@@ -155,7 +156,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
               .filter(value => typeof value === 'string').join(' ');
           }
         } catch { /* ordinary comment source is already plain text */ }
-        const anchors = [...new Set((source.match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [])
+        const anchors = [...new Set((source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [])
           .filter(word => word.length > 4))].slice(0, 2);
         if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
         const first = anchors[0];
@@ -577,7 +578,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
 
+  const postDraftOutcomes = await db.prepare("SELECT payload_json FROM rusty_research_records WHERE kind = 'writing-draft-outcome' ORDER BY created_at DESC LIMIT 20").all();
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
+    postDraftOutcomes: postDraftOutcomes.results.map(row => { try { return JSON.parse(row.payload_json); } catch { return { malformed: true }; } }),
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
     lastApprovedPostPrompt,
     recentAiCalls: aiCalls.slice(-12).map(call => ({
