@@ -6,34 +6,13 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
-import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
+import { createFakeClock, createFakePlatform, makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const DAY = '2026-12-17';
 const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
-function makeFullDayPremiseAlignedPost(input) {
-  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
-  const payload = JSON.parse(userMessage?.content ?? '{}');
-  const source = JSON.parse(payload.sourceText ?? '{}');
-  const premise = String(source.ideaPremise ?? source.premise ?? '');
-  const seed = String(source.ideaSeed ?? source.seed ?? '');
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with every one step'.split(' '));
-  const verbs = new Set('asks asked ask considers considered consider charging charge charged recommends recommended recommend saving saved save teaches taught teach finding found find joined join joins resisted resist resists needs need needed wants want wanted offers offered offer uses used use keeps kept keep says said say works worked work'.split(' '));
-  const sourceWords = value => [...new Set(tokens(value)
-    .map(token => token.toLowerCase())
-    .filter(token => token.length > 3 && !stop.has(token) && !verbs.has(token)))];
-  const premiseAnchors = sourceWords(premise);
-  const seedAnchors = sourceWords(seed);
-  if (premiseAnchors.length < 2 || !seedAnchors.length) {
-    throw new TypeError('integrated post fixture needs two concrete premise anchors and one seed anchor');
-  }
-  const premiseDetail = premiseAnchors.slice(0, 2).join(' ');
-  const seedDetail = seedAnchors.at(-1);
-  return 'The ' + premiseDetail + ' has appointed the kettle as judge; ' +
-    seedDetail + ' deserves a fair hearing.';
-}
+
 
 function makeFullDaySourceAlignedComment(input) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
@@ -164,7 +143,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
           return {
-            response: makeFullDayPremiseAlignedPost(input),
+            response: makePremiseAlignedPost(input, postDraft),
             usage: { neurons: 12 }
           };
         }
