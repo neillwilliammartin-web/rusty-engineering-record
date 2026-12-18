@@ -2675,3 +2675,72 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
 });
 
+test('compact initial-discussion repairs preserve the exact thread when feedback and style guards are full', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
+    { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
+    { response: 'If a handoff drops its state, test the retry boundary before the queue gets a performance review.', usage: { neurons: 10 } }
+  ];
+  const history = Array.from({ length: 10 }, (_, index) => ({
+    text: 'STYLE_HISTORY_' + index + ' distinct previous wording and sentence pattern',
+    category: 'category-' + index,
+    jokeMechanism: 'mechanism-' + index,
+    structureKey: 'structure-' + index,
+    openingKey: 'opening-' + index,
+    inspirationIds: ['inspiration-' + index]
+  }));
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo,
+    clock,
+    enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    maxOutputTokens: 256,
+    subject: 'Agent recovery after tool failures',
+    context: 'The thread discusses agent coordination and recovery after tool failures, with the queue backing up when handoffs lose context.',
+    sourceText: 'THREAD_SOURCE_SENTINEL: agents must recover from failed tool handoffs without losing task state.',
+    writingBrief: {
+      kind: 'comment',
+      instruction: 'Add a specific useful point about agent recovery after tool failures. ' + 'Keep the exact thread premise and answer it directly. '.repeat(8),
+      rules: ['Do not agree generically. ' + 'Use one thread-specific observation and a natural Rusty voice. '.repeat(3)],
+      writingFeedbackRules: [
+        'Make the exact source detail explicit and explain its practical consequence.',
+        'Take a clear position rather than agreeing generically.',
+        'Use a dry, thread-specific edge when the subject supports it.',
+        'Keep the reply concise, complete and useful to the reader.',
+        'Avoid repeating the opening or joke mechanism from recent replies.'
+      ],
+      recentHistory: history
+    }
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(calls.length, 3, 'the repair inference must run after the independent critic asks for a revision');
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/openai/gpt-oss-20b',
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  const repairSystem = calls[2].input.messages[0].content;
+  const repairUser = calls[2].input.messages[1].content;
+  const repairPayload = JSON.parse(repairUser);
+  assert.ok(repairPayload.sourceText.includes('THREAD_SOURCE_SENTINEL'),
+    'the repair must retain the exact thread source rather than exhausting the user-context reserve');
+  assert.ok(repairSystem.length + repairUser.length <= 2_500,
+    'the complete repair request must remain inside the compact input allowance');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
+});
