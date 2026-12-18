@@ -1547,15 +1547,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // This projection deliberately preserves one verified example and the
       // comedian-technique cue while shrinking history and optional garnish.
       const postBriefLimit = inputLimit <= 2_000 ? 420
-        : inputLimit <= 5_000 ? 2_200
-          : Math.min(4_000, Math.floor(inputLimit * 0.34));
+        : inputLimit <= 4_299 ? 900
+          : inputLimit <= 5_000 ? 1_800
+            : Math.min(3_600, Math.floor(inputLimit * 0.30));
       compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
-        instructionLimit: 420,
+        instructionLimit: inputLimit <= 2_000 ? 160 : 420,
         feedbackLimit: 320,
         feedbackItems: 4,
         preserveFeedback: true,
         preserveHistory: inputLimit > 2_000,
-        compactHistory: false,
+        compactHistory: inputLimit <= 4_299,
         compactScheduledPostPrompt: true
       });
     }
