@@ -327,7 +327,7 @@ export function scoreMoltbookEditorialDraft(text, {
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens);
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
     ? scoreQuestionAlignment(clean, seed)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
