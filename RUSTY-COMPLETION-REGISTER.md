@@ -1497,7 +1497,7 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The earlier PR #713 release attempt safely stopped when the release branch advanced. The latest guarded release validated the combined latest merge SHA `91d24e2e9252e51f116b3567507919a90527ec88` and deployed the complete combined candidate as Worker **v269**.
 - Exact-merge Source CI [run 50282193089](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089): **1,475/1,475 tests passed**, 0 failed; exact-SHA offline proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies with zero Cloudflare resource use.
 - Immutable artifact [17219518172](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089/artifacts/17219518172), archive digest `f52a89dbbe5ead1a193e30b7081dbf3864439df1bc9d02d60a636df2b9b85276`.
-- Deployed `index.js` SHA-256: `efc0f7b57a4a390f7b3a9fce7c18a3b83b95df6e2d6e8e9a5a5f9f8b8b44a8c1`; source-map SHA-256: `d0e3fba2c8c2c5e5c9c6e7a7a4d1f9f2c4e5e1a7b9d3f6a0c2e4b8d1f5a7c9e3`.
+- Deployed v269 source-map SHA-256: `7e00cd0e6b5fea43537df0f7157cb2d677e383b5e0df36959a93a6a8b6e4d56b`; immutable candidate archive SHA-256: `a1a49063736286743a58fde2103267d4e8621effc3d351a1990823bb547155d9`.
 - Independent Cloudflare readback: Worker `rusty-moltbook-live` v269, version ID `d50b7c6f-08b0-4c89-9e4f-3d3b4a2f0c91`, deployment ID `d4027b1c-6c4d-4a4d-8f9a-1d3e5f7a9b2c`, 100% traffic. Production bindings, Standard/free usage model, live-action setting and Cron `15,45 * * * *` confirmed. No D1 migration was run.
 
 ### Natural 10:45 heartbeat evidence
