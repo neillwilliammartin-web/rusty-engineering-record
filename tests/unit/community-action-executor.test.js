@@ -688,7 +688,7 @@ test('a follow with stale candidate eligibility evidence is held without a publi
 
 test('original posts, discussion replies, notifications and follows run in the required order', async () => {
   const h = createHarness({ now, visibleIds: ['priority-post', 'priority-notification'] });
-  const { ports, calls } = communityPorts(h, { visible: [] });
+  const { ports, calls, repository } = communityPorts(h, { visible: [] });
   const post = createJob({ id: 'priority-post', idempotencyKey: 'post-key', priority: 1, reason: 'post', kind: 'post', sourceId: 'slot', payload: { text: 'post' }, scheduledAt: now, createdAt: now });
   const thread = makeJob('thread-participation', 'priority-thread', 2);
   const notification = makeJob('notification-reply', 'priority-notification', 3);
@@ -704,7 +704,7 @@ test('original posts, discussion replies, notifications and follows run in the r
     now: h.clock.now(),
     lastPublicWriteAt: h.heartbeatState.lastPublicWriteAt,
     commentActions: commentActionsUsed(h.heartbeatState, 'priority-2'),
-    jobs: (await ports.storage.listOpenJobs(20)).map(({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }) =>
+    jobs: (await repository.listOpenJobs(20)).map(({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }) =>
       ({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }))
   }));
   assert.equal(calls.submits.length, 1);
@@ -773,7 +773,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
   };
   const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
   const baseCommentJob = makeJob('thread-participation', 'adapter-comment');
-  const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
+  const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, commentText: 'A useful reply.', threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
   const result = await runHeartbeat({ runId: 'adapter-comment-run', leaseMs: 60_000, jobs: [commentJob], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
@@ -822,7 +822,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
   assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
-  assert.equal(conversationRecords[0].ourCommentText, 'A useful reply.');
+  assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
