@@ -51,18 +51,18 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `Blimey, "${first}" filed a formal complaint; check "${second}" before tea, mate.`,
     `Right then, "${first}" is on strike; verify "${second}" before the next shift.`,
     `Fair play, "${first}" deserves a performance review; check "${second}" before tea.`,
-    `Look, "${first}" jumped the queue; who checks "${second}" before sign-off?`,
+    `Before the kettle boils, "${first}" jumped the queue; who checks "${second}"?`,
     `Honestly, "${first}" needs legal counsel; verify "${second}" before tea, mate.`,
     `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
     `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
-    `A useful check: "${first}" filed a formal complaint; verify "${second}" before sign-off.`,
+    `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
     `No messing, "${first}" needs legal counsel; otherwise "${second}" gets blamed again.`,
     `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
+    `Oddly enough, "${first}" has claimed expenses; check "${second}" before the next shift.`,
     `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`,
     `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
     `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
-    `Mind you, "${first}" jumped the queue; "${second}" needs a proper check, mate.`
+    `Hold the phone, "${first}" jumped the queue; give "${second}" a proper check, guv.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
