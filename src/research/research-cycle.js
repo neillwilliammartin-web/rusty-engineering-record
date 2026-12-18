@@ -52,6 +52,27 @@ const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
 ]);
 
+function captureDiscussionDraftFailure(error) {
+  if (!error || typeof error !== 'object') return {};
+  const message = typeof error.message === 'string' ? error.message.toLowerCase() : '';
+  const messageClass = [
+    ['timeout', /timeout|timed out/u],
+    ['network', /network|fetch|connection|socket/u],
+    ['budget', /budget|quota|exhausted/u],
+    ['database', /database|d1|sqlite|sql/u],
+    ['input-limit', /reserved-input|context-exceeds|does-not-fit/u],
+    ['type-error', /typeerror/u]
+  ].find(([, pattern]) => pattern.test(message))?.[0] ?? 'unclassified';
+  return {
+    ...(typeof error.name === 'string' ? { name: error.name.slice(0, 48) } : {}),
+    ...(typeof error.code === 'string' && /^[A-Za-z0-9_.:-]{2,80}$/u.test(error.code)
+      ? { code: error.code } : {}),
+    ...(typeof error.rustyDraftStage === 'string' && /^[a-z0-9-]{1,64}$/u.test(error.rustyDraftStage)
+      ? { stage: error.rustyDraftStage } : {}),
+    messageClass
+  };
+}
+
 function captureDiscussionDraftDiagnostics(result) {
   if (!result || typeof result !== 'object') return {};
   const finalSource = result.draftDiagnostics ?? {};
@@ -89,6 +110,8 @@ function captureDiscussionDraftDiagnostics(result) {
     ...(finalReview && Object.keys(finalReview).length ? { editorialReview: finalReview } : {}),
     ...(firstReview && Object.keys(firstReview).length ? { firstAttemptEditorialReview: firstReview } : {}),
     ...(reasons.length ? { reasons } : {}),
+    ...(result.failureDiagnostics && typeof result.failureDiagnostics === 'object'
+      ? { failureDiagnostics: result.failureDiagnostics } : {}),
     ...(typeof failure === 'string' ? { failure: failure.slice(0, 100) } : {})
   };
 }
@@ -929,11 +952,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     : typeof sources.getBudgetSnapshot === 'function'
       ? sources.getBudgetSnapshot() : null;
   if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 7) {
-    summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
+      discussionBudget.remaining < 4) {
+    summary.warnings.push('discussion-discovery-deferred-to-preserve-four-source-scan');
   } else if (discussionsDue) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
+      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt });
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
       if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
         summary.discussionSourceDiagnostics = discoveryDiagnostics;
@@ -1057,14 +1080,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         };
         await repository.saveResearchRecord(candidateRecord);
         if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
-        // A discussion inspection needs a bounded pair of public reads (post
-        // plus comments). Never start it unless both fit in the optional pool;
-        // otherwise leave the candidate saved for the next natural profile wake
-        // and allow the due RSS cursor to be handled below.
-        const threadReadBudget = typeof sources.getBudgetSnapshot === 'function'
-          ? sources.getBudgetSnapshot() : null;
+        // A discussion inspection needs two public reads (post plus comments).
+        // Its dedicated pool protects all three comment opportunities from RSS
+        // and optional research work.
+        const threadReadBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+          ? sources.getDiscussionThreadBudgetSnapshot()
+          : typeof sources.getBudgetSnapshot === 'function'
+            ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < 2) {
-          summary.warnings.push('discussion-thread-read-deferred-to-preserve-due-rss-and-lower-priority-work');
+          summary.warnings.push('discussion-thread-read-deferred-by-dedicated-budget');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
           continue;
         }
@@ -1134,7 +1158,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             writingBrief
           }); } catch (error) {
             if (isD1DailyRowReadLimitError(error)) throw error;
-            drafted = { accepted: false, reason: 'ai-request-failed' };
+            drafted = {
+              accepted: false,
+              reason: 'ai-request-failed',
+              failureDiagnostics: captureDiscussionDraftFailure(error)
+            };
           }
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
@@ -1173,12 +1201,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
               ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
+              ...(draftDiagnostics.failureDiagnostics
+                ? { lastDraftFailureDiagnostics: draftDiagnostics.failureDiagnostics } : {}),
               nextAttemptAt: canRepair
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : budgetDeferred
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-                  : null,
-              skipUntil: retryTransientOnce ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
+                  : retryTransientOnce ? new Date(nowMs + 20 * 60_000).toISOString() : null,
+              skipUntil: retryTransientOnce ? new Date(nowMs + 20 * 60_000).toISOString() : null
             };
             await repository.saveResearchRecord(updated);
             summary.initialCommentsSkipped += 1;
