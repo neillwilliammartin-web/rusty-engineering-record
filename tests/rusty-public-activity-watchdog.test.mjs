@@ -135,16 +135,15 @@ test('items outside the recent profile window are retained historically, not dec
 });
 
 
-test('public readback runs on its own scheduled checkpoints and stays offline on manual or PR runs', () => {
+test('live public readback runs directly at :20 and :50; manual dispatch stays offline', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /schedule:\s*\n\s*- cron: '0,20,30,50 \* \* \* \*'/u);
-  assert.match(workflow, /collect-public-activity:\s*\n\s*if:\s*\$\{\{\s*github\.event_name\s*==\s*'schedule'\s*\}\}/u);
+  assert.match(workflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
+  assert.match(workflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
   assert.doesNotMatch(workflow, /workflow_run:/u);
-  assert.doesNotMatch(workflow, /github\\.event\\.workflow_run/u);
   assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
 });
 
-test('summary includes the scheduled parent run used to trigger the public readback', () => {
+test('summary can include a parent run when one is supplied', () => {
   const summary = formatSummary({
     status: 'passed',
     checkedAt: '2026-12-18T00:25:30.000Z',
@@ -163,9 +162,6 @@ test('summary includes the scheduled parent run used to trigger the public readb
     coverage: { complete: true, postsFieldExposed: true, commentsFieldExposed: true, truncated: false },
     posts: [], comments: [], timeline: [], scheduledPostSlots: [], profileChanges: [], dailyTotals: [], changes: [], errors: []
   });
-  assert.ok(summary.includes('**Scheduled parent run:** https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/456'));
+  assert.match(summary, /\*\*Scheduled parent run:\*\* https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
   assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
 });
-
-
-
