@@ -1310,7 +1310,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
               return 'When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast; otherwise make a grounded challenge.';
             }
-            const lesson = buildWritingLessonInstruction([reason]);
+            const lesson = buildWritingLessonInstruction([reason], 'comment');
             if (!reason.startsWith('editorial-')) return lesson;
             const category = reason.replace(/^editorial-/u, '').replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, '');
             return `${category}: ${lesson}`;
@@ -1327,7 +1327,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? typeof writingBrief?.instruction === 'string'
               ? briefText(writingBrief.instruction, 520)
               : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
-            : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
+            : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons, 'comment') + ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       let repairContext = cleanContext;
       try {
         const parsedContext = JSON.parse(cleanContext);

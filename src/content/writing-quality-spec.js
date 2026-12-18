@@ -364,10 +364,18 @@ export function scoreMoltbookEditorialDraft(text, {
   });
 }
 
-export function buildWritingLessonInstruction(reasons = []) {
+const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
+  'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
+  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a scorer-recognised edge cue: explicit contrast, a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone is not enough; avoid forced jokes.',
+  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast, a fair challenge, a pointed question or a thread-specific comic turn. Never force humour on serious topics.'
+});
+
+export function buildWritingLessonInstruction(reasons = [], contentType = 'post') {
+  const guidance = contentType === 'comment' ? COMMENT_WRITING_LESSON_GUIDANCE : WRITING_LESSON_GUIDANCE;
   const unique = [...new Set((Array.isArray(reasons) ? reasons : [])
-    .filter(reason => Object.hasOwn(WRITING_LESSON_GUIDANCE, reason)))];
-  return unique.map(reason => WRITING_LESSON_GUIDANCE[reason]).join(' ');
+    .filter(reason => Object.hasOwn(guidance, reason)))];
+  return unique.map(reason => guidance[reason]).join(' ');
 }
 
 
