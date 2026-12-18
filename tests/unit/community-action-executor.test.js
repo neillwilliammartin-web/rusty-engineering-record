@@ -44,9 +44,9 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   const storage = {
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
-    saveJob: repository.saveJob.bind(repository),
+    async saveJob(job) { await repository.saveJob(job); return true; },
     getJob: repository.getJob.bind(repository),
-    updateJob: repository.updateJob.bind(repository),
+    async updateJob(job) { await repository.updateJob(job); return true; },
     listOpenJobs: repository.listOpenJobs.bind(repository),
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
