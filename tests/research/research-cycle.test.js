@@ -1705,7 +1705,7 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
             reasons: [
               'editorial-personality-needs-improvement',
               'editorial-wit-and-edge-needs-improvement',
-              'editorial-score-below-threshold'
+              'editorial-reader-value-below-minimum'
             ],
             editorialReview: {
               scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
