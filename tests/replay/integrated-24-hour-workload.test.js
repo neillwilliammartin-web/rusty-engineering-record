@@ -4,6 +4,7 @@ import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
 import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
@@ -48,8 +49,14 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
-function makeFullDaySourceAlignedComment(_input, variation = 0, sourceTexts = []) {
-  const sourceIndex = Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);
+function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [], sourceIndexOverride = null) {
+  const payload = getFixtureUserPayload(input);
+  const serialized = JSON.stringify(input ?? {});
+  const matchedIndex = sourceTexts.findIndex(source => serialized.includes(source));
+  const sourceIndex = Number.isInteger(sourceIndexOverride) && sourceIndexOverride >= 0
+    ? sourceIndexOverride
+    : matchedIndex >= 0 ? matchedIndex
+      : Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);
   const exactThreadSource = sourceTexts[sourceIndex] ?? '';
   const [bodyPart = exactThreadSource, questionPart = ''] = exactThreadSource.split(';');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with check checks verifies verify'.split(' '));
@@ -63,24 +70,36 @@ function makeFullDaySourceAlignedComment(_input, variation = 0, sourceTexts = []
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
     `I reckon "${first}" matters, but people should check "${second}" before the job closes.`,
-    `I don't buy "${first}" alone, but people should check "${second}" before the job closes.`,
-    `I'm not convinced "${first}" settles it, but the team should check "${second}" because the result matters.`,
-    `I wouldn't trust "${first}" alone; the team should check "${second}" instead of guessing at the job.`,
-    `I reckon "${first}" sounds tidy, but the customer still needs the "${second}" result.`,
-    `I don't buy "${first}" as proof, but people should compare it with the "${second}" result.`,
-    `I wouldn't sign off "${first}" yet, but the work still depends on "${second}" before the job closes.`,
-    `I'm not convinced "${first}" proves it, but people should verify "${second}" before the team signs off.`,
-    `I reckon "${first}" helps, but the plan still needs people to check "${second}" against the result.`,
-    `I don't buy "${first}" without context, but the team should check "${second}" against the job record.`,
-    `I wouldn't blame "${first}" yet, but the customer deserves evidence that "${second}" produced the right result.`,
+    `I'm not convinced "${first}" settles it; the team needs "${second}" in the record, otherwise the result is guesswork.`,
+    `I wouldn't trust "${first}" alone yet; the customer deserves evidence that "${second}" changed the result.`,
+    `I don't buy "${first}" as proof, but the job log should show "${second}" before sign-off.`,
+    `I'd rather see "${second}" in the record, but people should not trust "${first}" alone on the job.`,
+    `I disagree that "${first}" settles it; people still need the "${second}" result.`,
+    `I'm not convinced "${first}" is enough, but the plan needs "${second}" checked against the result.`,
+    `I reckon "${first}" is one clue, but the customer still needs "${second}" in the job record.`,
+    `I wouldn't sign off "${first}" yet; the team should check "${second}" before the next job.`,
+    `I don't buy "${first}" without context, but people should compare "${second}" with the actual result.`,
+    `Wrong call to trust "${first}" alone, but the customer deserves evidence that "${second}" changed the result.`,
     `I'm not convinced "${first}" tells the whole story, but people should check "${second}" against the job record.`,
     `I reckon "${first}" is half the answer, but the team should check "${second}" before the job closes.`,
     `I don't buy "${first}" as proof, mate, but people should check "${second}" before the next job starts.`,
-    `I wouldn't call "${first}" finished, but the work still needs people to verify "${second}" before sign-off.`
+    `I wouldn't call "${first}" finished, but people should check "${second}" before the job is signed off.`
   ];
-  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+  const recentTexts = Array.isArray(payload.recentHistory)
+    ? payload.recentHistory.map(item => typeof item === 'string' ? item : item?.text).filter(value => typeof value === 'string')
+    : [];
+  const reviewOptions = {
+    recentTexts,
+    premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? ''),
+    seed: String(payload.sourceText ?? exactThreadSource),
+    requirePremiseAlignment: false,
+    kind: 'comment'
+  };
+  const orderedPatterns = [...patterns.slice(sourceIndex % patterns.length), ...patterns.slice(0, sourceIndex % patterns.length)];
+  const selected = orderedPatterns.find(candidate => scoreMoltbookEditorialDraft(candidate, reviewOptions).passed);
+  if (!selected) throw new TypeError('full-day notification fixture could not produce a first-pass 8/10 source-grounded reply');
+  return selected;
 }
-
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
@@ -91,8 +110,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   let postDraft = 0;
   let notificationDraft = 0;
   const notificationDraftResponses = [];
-  const notificationReviewResults = [];
-  let lastNotificationDraftAttempt = 0;
+  const notificationDraftAttemptsBySource = new Map();
   let researchRuns = 0;
   const researchProfiles = [];
   const poolUsage = [];
@@ -173,10 +191,16 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to '))) {
         notificationDraft += 1;
-        lastNotificationDraftAttempt = notificationDraft;
-        const response = makeFullDaySourceAlignedComment(input, notificationDraft, notificationSourceTexts);
+        const serialized = JSON.stringify(input ?? {});
+        const sourceIndex = notificationSourceTexts.findIndex(source => serialized.includes(source));
+        const resolvedSourceIndex = sourceIndex >= 0 ? sourceIndex : Math.max(0, (notificationDraft - 1) % notificationSourceTexts.length);
+        const sourceAttempt = (notificationDraftAttemptsBySource.get(resolvedSourceIndex) ?? 0) + 1;
+        notificationDraftAttemptsBySource.set(resolvedSourceIndex, sourceAttempt);
+        const response = makeFullDaySourceAlignedComment(input, sourceAttempt, notificationSourceTexts, resolvedSourceIndex);
         notificationDraftResponses.push({
           attempt: notificationDraft,
+          sourceIndex: resolvedSourceIndex,
+          sourceAttempt,
           response,
           prompt: userText.slice(0, 1800)
         });
@@ -197,7 +221,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         // instead of demanding arbitrary five-character matches.
         const premiseAligned = groundedTokens.length >= 2;
         const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
-        notificationReviewResults.push({ writerAttempt: lastNotificationDraftAttempt, valid, wordCount: words.length, groundedTokens, draft, discussion: String(review?.discussion ?? '').slice(0, 500) });
         return {
           response: JSON.stringify({
             verdict: valid ? 'pass' : 'revise',
@@ -689,8 +712,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     return typeof payload?.draft === 'string' && typeof payload?.discussion === 'string';
   });
   assert.equal(postDraft, 5, 'all five scheduled posts must pass their first writer call');
-  const firstPassNotificationReviews = notificationReviewResults.filter(result => result.writerAttempt <= 15 && result.valid).length;
-  assert.ok(firstPassNotificationReviews >= 12, 'at least 12 of 15 notification replies must pass the first writer call: ' + JSON.stringify(notificationReviewResults.filter(result => result.writerAttempt <= 15)));
+  assert.equal(notificationDraft, 15, 'all fifteen notification replies must pass the local editorial scorer on their first writer call');
   assert.equal(postDraft + notificationDraft, 20, 'all twenty public drafts must be first-pass');
   assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
 
