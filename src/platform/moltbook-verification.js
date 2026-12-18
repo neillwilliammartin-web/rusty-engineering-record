@@ -1452,7 +1452,7 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
   const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
-  const symbolPattern = /\\+/gu;
+  const symbolPattern = /\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
     if (hasOneForceUnit(raw.slice(0, match.index)) &&
