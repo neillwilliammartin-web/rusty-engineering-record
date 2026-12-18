@@ -1405,7 +1405,7 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const hasVelocity = /(?:\\*metre|\\*meter|\\*kilometre|\\*kilometer|\\*centimetre|\\*centimeter|\\*mile)\\|\\/second/u.test(units);
+  const hasVelocity = /(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units);
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
   const hasDirection = /(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(source);
