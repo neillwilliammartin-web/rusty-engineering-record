@@ -1790,7 +1790,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb from the comment, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
@@ -2347,7 +2347,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /clear contrast/i);
   assert.match(prompt, /practical (?:reader-value cue|value)/i);
   assert.match(prompt, /distinctive noun and verb/i);
-  assert.match(prompt, /On serious or technical topics, make a fair challenge, not a gag/i);
+  assert.match(prompt, /Light: use a source-specific comic turn; serious: fair challenge, no forced gag/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
