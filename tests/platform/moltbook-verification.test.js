@@ -3806,9 +3806,18 @@ test('solves live OCR force-times-velocity wording when the question explicitly 
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-live-ocr-force-velocity-no-unit',
     clock: () => Date.parse('2026-12-18T18:46:00.000Z'),
-    solveChallenge: async () => { solverCalls += 1; return null; },
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
+      aE: '32 Newtons', bE: '4', opE: 'multiplication product',
+      qE: 'What is the multiplication product?'
+    }; },
     saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (url, init) => {
+      submissions += 1;
+      assert.match(url, /\/api\/v1\/verify$/u);
+      assert.equal(JSON.parse(init.body).answer, '128.00');
+      return response({ success: true, content_type: 'post', content_id: 'live-ocr-force-velocity-arithmetic-product' });
+    }
   });
   const result = await handler({ success: true, data: { verification: {
     verification_code: 'moltbook_verify_live_ocr_force_velocity',
