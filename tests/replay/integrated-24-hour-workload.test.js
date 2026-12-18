@@ -55,12 +55,12 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `Honestly, "${first}" needs legal counsel; verify "${second}" before tea, mate.`,
     `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
     `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
-    `A useful check: "${first}" filed paperwork; verify "${second}" before sign-off.`,
+    `A useful check: "${first}" filed a formal complaint; verify "${second}" before sign-off.`,
     `No messing, "${first}" needs legal counsel; otherwise "${second}" gets blamed again.`,
     `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
     `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
     `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`,
-    `Before tea, "${first}" deserves a fair hearing; check "${second}" first, mate.`,
+    `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
     `The "${first}" filed a complaint; who can verify "${second}" before tea?`,
     `Right, "${first}" jumped the queue; "${second}" needs a proper check, mate.`
   ];
