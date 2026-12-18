@@ -1866,6 +1866,12 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(reserved + headroom, cloudflareFreeLimit);
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 17,
+    'one post plus three bounded comment readbacks have protected capacity');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 4,
+    'notification pagination remains resumable but cannot starve higher-priority public readback');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 1,
+    'optional research cannot consume the public-action reserve');
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -1944,15 +1950,15 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return true;
   });
 
-  for (let index = 0; index < 7; index += 1) {
+  for (let index = 0; index < 17; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 15);
+  assert.equal(sent.length, 25);
   assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
     name: 'readback-recovery', limit: 8, used: 8, remaining: 0
   });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
-    name: 'authoritative-readback', limit: 7, used: 7, remaining: 0
+    name: 'authoritative-readback', limit: 17, used: 17, remaining: 0
   });
 });
 
