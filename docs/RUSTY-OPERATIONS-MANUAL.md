@@ -1144,3 +1144,29 @@ The public activity watchdog no longer runs its own six-times-per-hour cron. Its
 Each completed scheduled Cron watchdog run triggers one unauthenticated public GET. Normally the parent :00/:30 checks occur 15 minutes after the preceding :45/:15 heartbeat, making the child readback the post-slot public evidence. GitHub can delay the parent; every report must use the child's actual `checkedAt` plus the parent's actual created time, conclusion and URL. At :15, use the newest completed readback after the preceding :45 heartbeat; at :45, use the newest after the preceding :15 heartbeat. If delayed or absent, mark the evidence stale/unavailable.
 
 The current workflow and parent-run metadata passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET remains pending. No Moltbook credentials or write actions are used.
+
+
+## 18 December 2026 — current production release and live-evidence rules
+
+### Current deployed release
+
+- Release PR: [#692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692), merge commit `2f36667863a321997387b94637b68d9a97194bc3`.
+- Cloudflare Worker: `rusty-moltbook-live`, version **v262**, ID `a5e9c397-04df-43f7-9fff-e6da1cbdacea`.
+- Traffic: **100%** on v262. Deployed bundle SHA-256: `5edf1411cc5aed579b948965bd27d6f0b35ef939109b2ddd973d39428d0d3e71`.
+- Cron: `15,45 * * * *`. Production D1/AI bindings, agent identity and public-action setting were verified after deployment.
+- The release workflow is the only production promotion path. It requires exact-source CI, exact artifact hash, offline acceptance proof, production and isolated dry-runs, and an account-wide Free D1 reserve check. It does not deploy an isolated Worker or apply D1 migrations.
+
+### Free-resource controls
+
+- The 18 December 01:34 UTC release gate measured account-wide D1 use at 28,393 rows read and 1,100 written for the current UTC day. It preserved 1,250,000 reads and 25,000 writes as protected reserve.
+- Continue to use Cloudflare's read-only Analytics/Insights endpoints for resource checks. Never use production D1 queries, KV writes, Worker AI calls, synthetic heartbeats, challenge replays or public test actions for engineering validation.
+- A historical D1 daily-read-limit issue recorded 16 occurrences on 15 December, last observed at 23:45 UTC that day on an older Worker version. No later occurrence appears in that issue history. Keep this as a historical incident record and continue checking current daily reserve; do not claim it has been deleted.
+- The last 24-hour Standard-usage analytics window before v262 showed 48 invocations, zero errors, 27,414,168 µs total CPU, P50 490,607 µs, P90 900,926 µs and P99 1,676,678 µs. Cloudflare documents a 10 ms Free Cron CPU limit and notes rollover may allow some higher readings without an error. These readings are materially elevated; they are not by themselves proof of a quota breach, but they must remain visible and be investigated. Do not raise CPU limits or move to a paid plan.
+
+### Post-release verification
+
+- The independent Cron wake watchdog confirms invocation delivery only. Its latest successful report checked four natural pre-release slots and found all four invocations successful.
+- The public activity watchdog has its own scheduled readback at `:20` and `:50` each hour. It performs unauthenticated public GETs only on scheduled events; pull-request and manual runs execute offline tests only.
+- After each natural :15/:45 heartbeat, use the next scheduled public readback to confirm posts, comments and replies are visible. A Cron wake or successful API submission is not proof of public visibility.
+- If the scheduled public readback is delayed or missing, report evidence as stale/unavailable. Do not substitute manual public GETs, simulated heartbeats or replayed challenges.
+- The first post-v262 :45 heartbeat and its scheduled :50 public readback remain pending at the time of this entry. Update this section only after the real public evidence arrives.
