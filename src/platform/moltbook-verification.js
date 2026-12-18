@@ -1427,8 +1427,15 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
-    /v[\W_]*e[\W_]*l[\W_]*o+[\W_]*c[\W_]*i[\W_]*t[\W_]*y[\W_]*(?:of|at|is)?[\W_]*(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)/iu.test(challengeText);
+  const velocityTokens = String(challengeText ?? '').trim().split(/\\s+/u)
+    .map(token => normalizeEvidence(token)).filter(Boolean);
+  const hasVelocityMagnitude = velocityTokens.some((token, index) => {
+    if (token !== 'velocity' && token !== 'speed') return false;
+    const nextIndex = ['of', 'is', 'at', 'equals'].includes(velocityTokens[index + 1]) ? index + 2 : index + 1;
+    const magnitude = numberWordMatch(velocityTokens, nextIndex);
+    return Boolean(magnitude && !magnitude.ambiguous && magnitude.distance === 0);
+  });
+  const hasVelocity = /(?:^|\\|)(?:\\*metre|\\*meter|\\*kilometre|\\*kilometer|\\*centimetre|\\*centimeter|\\*mile)\\|\\/second/u.test(units) || hasVelocityMagnitude;
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
