@@ -258,3 +258,33 @@ test('summary can include a parent run when one is supplied', () => {
   assert.match(summary, /\*\*Scheduled parent run:\*\* https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
   assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
 });
+
+test('nested Moltbook post objects provide IDs for exact public thread readback', async () => {
+  const comment = {
+    id: 'nested-comment-1',
+    content: 'A public comment with a nested post reference.',
+    created_at: '2026-12-18T00:12:00.000Z',
+    author: { name: 'rustybollocks' },
+    verification_status: undefined,
+    post: { id: 'nested-post-1', title: 'Nested public thread', submolt: { name: 'general' } }
+  };
+  const extracted = extractAgentComments({ success: true, comments: [comment] }, NOW);
+  assert.equal(extracted.comments[0].metadata.postId, 'nested-post-1');
+  assert.equal(extracted.comments[0].metadata.community, 'general');
+  assert.equal(extracted.comments[0].sourceFields.post_id, 'nested-post-1');
+
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('nested-post-1')) return response({
+      success: true,
+      comments: [{ ...comment, verification_status: 'verified' }]
+    });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.threadReadbacks.length, 1);
+  assert.equal(report.threadReadbacks[0].postId, 'nested-post-1');
+  assert.equal(report.comments[0].threadReadbackStatus, 'visible');
+  assert.equal(report.comments[0].verificationStatus, 'verified');
+  assert.equal(report.verificationSummary.verified, 1);
+});
