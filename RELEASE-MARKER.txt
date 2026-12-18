@@ -17,3 +17,6 @@ Default-branch workflow parity has now been restored for the controlled reusable
 Final reusable release validation candidate: source CI and isolated runtime will be rerun against the exact current release-branch head after workflow parity and isolated-job proof corrections.
 
 Fresh exact-SHA source CI and isolated-runtime validation retry after the 2026-12-16 offline suite passed 1,318 tests.
+
+
+2026-12-18: re-run exact-head source CI for the source-grounded initial-discussion draft candidate. This is an offline validation request only; no production deployment or live Moltbook action is authorised by this branch update.
