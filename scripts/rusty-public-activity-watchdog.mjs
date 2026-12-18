@@ -288,14 +288,20 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
   if (skippedPostIds) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_LIMIT,
     detail: skippedPostIds + ' additional thread(s) were not checked because the per-run limit is ' + MAX_THREAD_READBACKS_PER_RUN + '.' });
   for (const item of enriched) {
-    if (!item.metadata?.postId && item.verificationStatus === 'unknown') {
-      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: 'Comment ' + item.id + ' has no post ID, so its exact public thread and badge cannot be checked.' });
+    if (!item.metadata?.postId) {
+      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: 'Comment ' + item.id + ' has no post ID, so its exact public thread cannot be checked; badge source remains ' + item.verificationStatusSource + '.' });
     }
     if (item.metadata?.postId && item.threadReadbackStatus === 'not_checked' && !selected.includes(item.metadata.postId)) {
       item.threadReadbackStatus = 'skipped_limit';
     }
     if (rateLimited && item.metadata?.postId && selected.includes(item.metadata.postId) && item.threadReadbackStatus === 'not_checked') {
       item.threadReadbackStatus = 'not_checked_rate_limited';
+    }
+    if (item.verificationStatus === 'unknown' &&
+        !['not_found_in_thread_window', 'unavailable', 'rate_limited', 'not_checked_rate_limited', 'skipped_limit', 'unavailable_no_post_id'].includes(item.threadReadbackStatus)) {
+      errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+        detail: 'The public API did not expose an explicit verification badge for comment ' + item.id + '; its status remains unknown.' });
     }
   }
   return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
