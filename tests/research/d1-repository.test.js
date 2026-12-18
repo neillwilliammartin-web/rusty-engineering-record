@@ -84,6 +84,34 @@ test('research cache incorporates local saves without another D1 history read', 
   assert.equal(historyReads(), 1, 'a local save should update the cached bounded view instead of rescanning D1');
 });
 
+test('research cache stays warm across atomic task claims and updates', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  const queued = await repo.saveResearchRecord({
+    id: 'task-one', kind: 'research-task', lane: 'moltbook',
+    createdAt: '2026-12-15T17:00:00.000Z', status: 'queued'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'research-task', limit: 10 })).map(item => item.status), ['queued']);
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.equal(historyReads(), 1);
+
+  const claimed = await repo.claimResearchRecord('task-one', queued.updatedAt, {
+    ...queued, status: 'in_progress', claimedAt: '2026-12-15T18:00:00.000Z',
+    claimToken: 'claim-one', claimExpiresAt: '2026-12-15T18:05:00.000Z'
+  });
+  assert.equal(claimed.status, 'in_progress');
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'research-task', limit: 10 })).map(item => item.status), ['in_progress']);
+  assert.equal(historyReads(), 1, 'claiming a cached task should update the local view, not rescan D1');
+
+  const updated = await repo.updateClaimedResearchRecord('task-one', 'claim-one', {
+    ...claimed, status: 'completed', completedAt: '2026-12-15T18:01:00.000Z'
+  });
+  assert.equal(updated.status, 'completed');
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'research-task', limit: 10 })).map(item => item.status), ['completed']);
+  assert.equal(historyReads(), 1, 'updating a cached task should keep the bounded research view warm');
+});
 test('research cache refills an incomplete top-N view when a saved record leaves its filter', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
