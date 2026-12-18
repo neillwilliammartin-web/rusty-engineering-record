@@ -1126,11 +1126,11 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Vary opening, angle and sentence shape/i);
+      assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
-      : /Write as Rusty in a sharp, funny Cockney London voice/i);
+      : /Write as Rusty in a (?:sharp, funny Cockney London voice|recognisable Cockney London geezer voice: sharp, funny)/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
