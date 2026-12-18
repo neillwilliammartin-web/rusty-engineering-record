@@ -1465,23 +1465,26 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
-  const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const units = [...normalized.matchAll(/newtons?/gu)];
+  const source = normalizeEvidence(raw);
+  const units = [...source.matchAll(/newtons?/gu)];
   if (units.length !== 2) return false;
-  const firstEnd = offsets[units[0].index + units[0][0].length - 1];
-  const secondStart = offsets[units[1].index];
-  if (!Number.isInteger(firstEnd) || !Number.isInteger(secondStart) || firstEnd >= secondStart) return false;
-  const between = raw.slice(firstEnd + 1, secondStart);
-  const symbol = /\+/gu;
+  const between = source.slice(units[0].index + units[0][0].length, units[1].index);
+  if (/plus/u.test(between)) return true;
+  const symbol = /\\+/gu;
   let match;
-  while ((match = symbol.exec(between)) !== null) {
-    const before = between[match.index - 1] ?? '';
-    const after = between[match.index + 1] ?? '';
-    if (!/[a-z]/iu.test(before) && !/[a-z]/iu.test(after)) return true;
+  while ((match = symbol.exec(raw)) !== null) {
+    const left = raw.slice(0, match.index);
+    const right = raw.slice(match.index + 1);
+    const before = raw[match.index - 1] ?? '';
+    const after = raw[match.index + 1] ?? '';
+    const leftUnits = (normalizeEvidence(left).match(/newtons?/gu) ?? []).length;
+    const rightUnits = (normalizeEvidence(right).match(/newtons?/gu) ?? []).length;
+    const plusImmediatelyFollowsUnit = /newtons?$/u.test(normalizeEvidence(left));
+    const standaloneSymbol = !/[a-z]/iu.test(before) && !/[a-z]/iu.test(after);
+    if (leftUnits === 1 && rightUnits === 1 && (standaloneSymbol || plusImmediatelyFollowsUnit)) return true;
   }
-  return /(?:^|[^a-z])plus(?:$|[^a-z])/iu.test(between);
+  return false;
 }
-
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
@@ -1496,7 +1499,7 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
-  if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
+  if (physicalDimension(raw) !== 'force' || !/(?:totalforce|totalclawforce)/u.test(question)) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
@@ -1516,8 +1519,8 @@ function isExplicitTwoClawScalarTotal(challengeText) {
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  const asksTotalForce = /(?:totalforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
-    /(?:totalforce|netforce|resultantforce)/u.test(source);
+  const asksTotalForce = /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
+    /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (isExplicitTwoClawScalarTotal(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
