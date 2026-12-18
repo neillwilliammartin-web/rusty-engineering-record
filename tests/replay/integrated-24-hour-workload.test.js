@@ -50,53 +50,43 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const payload = getFixtureUserPayload(input);
-  const findSourceText = (value, depth = 0) => {
-    if (depth > 6 || value == null) return '';
+  const evidence = [];
+  const visit = (value, key = '') => {
     if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed) return;
       try {
-        const parsed = JSON.parse(value);
-        const nested = findSourceText(parsed, depth + 1);
-        return nested || value;
-      } catch {
-        return value;
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object') {
+          visit(parsed, key);
+          return;
+        }
+      } catch { /* ordinary source text */ }
+      if (/(source|discussion|comment|thread|parent|post|context|title|content|text)/iu.test(key)) {
+        evidence.push(trimmed);
       }
+      return;
     }
     if (Array.isArray(value)) {
-      for (const item of value) {
-        const nested = findSourceText(item, depth + 1);
-        if (nested) return nested;
-      }
-      return '';
+      for (const item of value) visit(item, key);
+      return;
     }
-    if (typeof value === 'object') {
-      if (typeof value.sourceText === 'string') {
-        const nested = findSourceText(value.sourceText, depth + 1);
-        return nested || value.sourceText;
-      }
-      for (const key of ['discussionContext', 'notification', 'thread', 'discussion', 'context']) {
-        if (value[key] !== undefined) {
-          const nested = findSourceText(value[key], depth + 1);
-          if (nested) return nested;
-        }
-      }
-      for (const item of Object.values(value)) {
-        const nested = findSourceText(item, depth + 1);
-        if (nested) return nested;
-      }
+    if (value && typeof value === 'object') {
+      for (const [childKey, child] of Object.entries(value)) visit(child, childKey);
     }
-    return '';
   };
-  const source = findSourceText(payload.discussionContext ?? payload.sourceText ?? payload);
+  visit(payload);
+  const rawUserText = getFixtureUserText(input);
+  const source = [...evidence, rawUserText].join(' ');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
-  const questionPart = source.split(';').at(-1) ?? source;
-  const questionAnchors = anchorsIn(questionPart);
-  const bodyAnchors = anchorsIn(source.split(';')[0] ?? source).sort((a, b) => b.length - a.length);
-  const first = questionAnchors[0] ?? bodyAnchors[0];
-  const second = questionAnchors[1] ?? bodyAnchors.find(anchor => anchor !== first);
-  if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
+  let anchors = anchorsIn(source);
+  if (anchors.length < 2) anchors = anchorsIn(rawUserText);
+  if (anchors.length < 2) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
+  const first = anchors[0];
+  const second = anchors[1];
   const patterns = [
     `I reckon "${first}" matters, but people should check "${second}" because the problem needs evidence.`,
     `I don't buy "${first}" alone, mate; people need a proper reason for "${second}", because the job still depends on it.`,
