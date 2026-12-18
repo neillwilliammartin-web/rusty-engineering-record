@@ -2076,7 +2076,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(personalityReaderValueAndWit, /recognisable Cockney London voice/u);
-  assert.match(personalityReaderValueAndWit, /Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond/u);
+  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
