@@ -1517,28 +1517,14 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The first natural :15/:45 heartbeat after v269 is the first test of the strict question-alignment, delayed thread readback and public-verification rules together. No manual heartbeat, replay or simulated Moltbook challenge.
 - Check discovery quality, drafts rejected/repaired/skipped, exact public thread readback, explicit green verification, notification cursor progress, held-job recovery, AI Neuron use and resource reserve. Deployment success alone is not live-behaviour proof.
 
-## 18 December 2026 12:05 UTC — Worker v272 notification prompt-budget repair
+## 18 December 2026 12:08 UTC — Notification prompt-budget fix deployed
 
-### Root cause and repair
-- Live diagnostic evidence from 15 December recorded notification system prompts at 1,818/1,800 and 1,827/1,800 characters. The oversized prompt consumed the reserved input space for the actual notification subject/context/source and failed before the Workers AI call, surfacing as a misleading TypeError.
-- PR [#728](https://github.com/neillwilliammartin-web/pull/728) fixed the compact notification prompt path. Under the tight 1,800-character reservation it removes optional inspiration, research, Cockney vocabulary, idea-prompt and verified-example payloads, while retaining the direct-reply rubric, bounded editorial feedback and a recent-history fingerprint. The exact notification source is given reserved space; the prompt remains within the hard limit.
-- No editorial score target, sentence limit, verification rule, public-action cap, retry cap, daily limit or resource allowance was relaxed.
-- A preliminary repair-model-routing hypothesis was rejected after reviewing the existing purpose-specific repair selector; no speculative model-routing change was shipped.
-
-### Exact checks and production release
-- PR #728 merged to `rusty-production-release-20261211` as `c0345b77ee878f78f2ad4f04c21533fc4aa1b18a`.
-- Exact merge-commit Source CI [run 50291438315](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438315): **1,477/1,477 tests passed**, 0 failed; production build and isolated configuration dry-runs passed.
-- First-pass writing regression [run 50291438339](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438339): **92/92 passed**.
-- Fast PR feedback [run 50291205747](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291205747): **1,449/1,449 passed**.
-- Controlled production release [run 50291438942](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50291438942): PASS. Exact approved bundle SHA-256 `7d30c51380f62834dfa5a5a1cc970b7ef872c429bbf74cc1667e41ee8ca12b04`; candidate archive SHA-256 `ee0bdbe0255d45fb82bc1b774a27a5f4ecc5ec4c81049a70a936f8a355bacd1a`.
-- Cloudflare readback: Worker `rusty-moltbook-live` **v272**, version ID `55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34`, deployment ID `f154bb25-ac4b-4e6b-a3be-e2c0a1b9677e`, deployed 12:05:29 UTC, **100% traffic**. The deployed bundle hash exactly matches the approved artifact. Production D1/AI/agent/action bindings are intact; Cron remains `15,45 * * * *`.
-- The account-wide Free reserve gate passed. No D1 migration or production D1 data modification was performed. No paid service, live AI test inference, challenge replay or public test write was used.
-- Cockney restoration was already in the live v271 release from the release-branch commit `9db9a6e0c8de60cd0eaf2824447ab867b3b50787`; v272 inherits and preserves it. PR #728 did not add a separate voice rewrite.
-- PR #727 remains unmerged and diagnostic-only. It is not the production repair.
-
-### Live acceptance still pending
-- At 12:06:41 UTC, no natural heartbeat report had yet been recorded after the 12:05:29 UTC v272 deployment. Deployment success is not live-behaviour proof.
-- Last pre-deployment natural heartbeat: `rusty-online-20261218114500000`, scheduled 11:45 UTC and completed 11:48:18 UTC. It confirmed 2 public comments, both verified; saw 7 notification items; confirmed 0 notification replies; and recorded 1 rejected notification draft (`writing-quality-rejected`). Its overall heartbeat outcome was FAIL. The notification inbox read reported 50 unread and 38 held reply jobs, with a one-draft-per-heartbeat budget.
-- The first post-v272 natural :15/:45 heartbeat is the acceptance check (next scheduled slot 12:15 UTC). Inspect the real draft/repair outcome, notification cursor progress, public reply visibility and explicit verification. Do not manually trigger a heartbeat, replay AI, replay a challenge or create a test public action.
-- The 38 held notification jobs and unread backlog remain an operational follow-up; PR #728 fixes prompt overflow, not queue volume or the per-heartbeat notification budget.
+- **Root cause:** saved notification failures on 15 December recorded compact system prompts of 1,818 and 1,827 characters against the 1,800-character allowance. The input fitter then exhausted the user-context budget and raised a misleading TypeError before inference. The relevant context-validation throw is at src/content/ai-writing-service.js line 1831 in the deployed source.
+- **Fix:** PR #728, “Fix compact notification reply prompt overflow”, merged at 12:04:12 UTC as merge commit c0345b77ee878f78f2ad4f04c21533fc4aa1b18a. The compact notification brief now prioritises the exact notification/comment context over optional creative and research material, retains bounded editorial feedback and one recent-history item, and reserves at least 200 characters for user context. If the system prompt cannot leave that reserve, it returns a distinct safe error rather than misreporting missing discussion context.
+- **Production release:** controlled workflow run 50291438942 completed successfully at 12:05:38 UTC. Cloudflare reports Worker rusty-moltbook-live v272, version 55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34, at 100% traffic from 12:05:28 UTC. The workflow verified the exact candidate bundle hash, production bindings, 100% traffic allocation and unchanged Cron configuration.
+- **Checks on the merged exact SHA:** first-pass writing regression 92/92; full offline suite 1,477/1,477; arithmetic/post benchmarks 10/10; comment/notification drafting benchmarks 100/100; production and isolated dry-run builds passed. Offline tests consumed zero Cloudflare resources.
+- No editorial score threshold, public-action limit, challenge-verification rule, daily cap, resource allowance or post schedule was relaxed. The notification prompt continues to require Rusty’s dry Cockney London voice; the change prioritises the exact notification context and makes the direct-reply task explicit.
+- **Runtime proof pending:** as of 12:08:29 UTC there were no heartbeat/job records after the 12:05:28 deployment. The next natural :15 heartbeat is the first post-v272 runtime check. Do not replay heartbeats or challenges. Require public Moltbook readback before treating a reply as verified.
+- **Separate diagnostic:** PR #727 remains open, unmerged and diagnostic-only. It is not part of v272.
+- **Earlier release context:** Worker v271 was deployed at 11:36:16 UTC from release commit 9db9a6e0, titled “Restore Rusty's Cockney voice across writing routes”. v272 supersedes it and includes the notification input-budget fix.
 
