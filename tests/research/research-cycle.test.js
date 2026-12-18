@@ -2313,3 +2313,50 @@ test('legacy ai-request-failed candidates bypass the old 24-hour cooldown for on
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
 });
+
+
+test('fresh discussion reads proceed from their own reserve when optional RSS capacity is exhausted', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const repository = { ...store, async saveJob() { return true; } };
+  let threadReads = 0;
+  let feedReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-18T14:15:00.000Z',
+    workProfile: 'a',
+    settings: {
+      interests: ['AI'],
+      maxInitialCommentsPerCycle: 1,
+      maxInitialDraftAttemptsPerCycle: 1,
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
+    },
+    writing: { async draftComment() { return null; } },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-discussion', limit: 1, used: 0, remaining: 1 }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      async listDiscussions() {
+        return [{
+          id: 'priority-thread', title: 'A useful AI agent discussion',
+          summary: 'A concrete discussion about how agent memory survives a restart and what should be checked.',
+          tags: ['AI'], activityScore: 8, createdAt: '2026-12-18T14:00:00.000Z',
+          commentCount: 2
+        }];
+      },
+      async getFreshDiscussionComments(id) {
+        assert.equal(id, 'priority-thread');
+        threadReads += 1;
+        return { available: true, comments: [], complete: true };
+      },
+      async readFeed() { feedReads += 1; return []; },
+      async listAgents() { return []; },
+      async getFollowingOverview() { return { observedAgentNames: [] }; },
+      async getAgentProfile() { return { available: true, posts: [] }; }
+    },
+    repository
+  });
+
+  assert.equal(threadReads, 1, 'the fresh discussion gets its independent reserved read');
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(feedReads, 0, 'RSS is deferred when its own optional pool is exhausted');
+  assert.equal(result.feedScans[0]?.status, 'deferred');
+});

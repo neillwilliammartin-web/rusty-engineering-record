@@ -2897,3 +2897,40 @@ test('exhausted notification request lane defers comment GET before sending it a
     retry: true
   });
 });
+
+
+test('bounded notification page scan checks four posts and defers /home while the inbox is busy', async () => {
+  const repository = makeRepository();
+  const posts = Array.from({ length: 6 }, (_, index) => ({
+    id: 'notification-' + index,
+    post_id: 'post-' + index,
+    comment_id: 'comment-' + index
+  }));
+  const visited = [];
+  let budgetUsed = 0;
+  let homeReads = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-18T13:15:00.000Z' },
+    maxPosts: 4,
+    maxCommentsPerPost: 50,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 6,
+    readClient: {
+      getBudgetSnapshot() { return { name: 'notifications', limit: 5, used: budgetUsed, remaining: 5 - budgetUsed }; },
+      async getHome() { homeReads += 1; budgetUsed += 1; return { activity_on_your_posts: [] }; },
+      async getNotifications() { budgetUsed += 1; return { notifications: posts }; },
+      async getPostComments(postId) { budgetUsed += 1; visited.push(postId); return { comments: [] }; }
+    },
+    async draftReply() { throw new Error('no reply draft expected for empty comment pages'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationPagesRead, 1);
+  assert.equal(result.postsChecked, 4);
+  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3']);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(homeReads, 0, 'the supplementary /home read must not consume capacity while inbox posts remain');
+  assert.equal(budgetUsed, 5, 'one inbox page and four post-comment pages fit the protected lane');
+});

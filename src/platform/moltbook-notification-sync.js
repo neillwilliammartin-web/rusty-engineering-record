@@ -488,27 +488,8 @@ export function createMoltbookNotificationSynchronizer({
       const checkedAt = iso(now);
       if (!checkedAt) throw new TypeError('valid notification check time is required');
       let homeActivityRows = [];
-      let homeReadStatus = 'not-supported';
-      if (typeof readClient.getHome === 'function') {
-        try {
-          homeActivityRows = publicHomeActivity(await readClient.getHome());
-          homeReadStatus = 'available';
-        } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          homeReadStatus = 'failed';
-        }
-      }
-      // Home activity older than the 72-hour reply window is terminally
-      // expired work. It must not keep a per-post retry marker pinning a newer
-      // notification API page indefinitely.
-      const expiredHomeActivityPostIds = new Set(homeActivityRows
-        .filter(row => isNotificationReplyExpired(row.latestAt, checkedAt))
-        .map(row => row.postId));
-      const homeActivityPostsExpired = expiredHomeActivityPostIds.size;
-      homeActivityRows = homeActivityRows.filter(row =>
-        !expiredHomeActivityPostIds.has(row.postId)
-      );
-
+      let homeReadStatus = typeof readClient.getHome === 'function' ? 'deferred' : 'not-supported';
+      let homeActivityPostsExpired = 0;
       const notifications = [];
       const seenNotificationKeys = new Set();
       let pageCursor = null;
@@ -527,6 +508,7 @@ export function createMoltbookNotificationSynchronizer({
       let notificationInboxReadFailed = false;
       let notificationInboxReadError = null;
       let notificationInboxRecoveryRetries = 0;
+      let notificationInboxItemCount = 0;
       try {
         // Read one bounded API page per wake. A second read is safe because
         // this is an idempotent GET with the exact same saved cursor. Never
@@ -546,6 +528,7 @@ export function createMoltbookNotificationSynchronizer({
           notificationInboxReadFailed = true;
           notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
         } else {
+          notificationInboxItemCount = page.items.length;
           for (const item of page.items) {
             const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
             const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
@@ -585,6 +568,38 @@ export function createMoltbookNotificationSynchronizer({
           responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
         };
       }
+
+      // The notifications endpoint is the primary inbox. When it has work,
+      // reserve every remaining notification request for comment-page progress.
+      // /home is a supplementary recovery source and is checked only after the
+      // inbox page is empty (or when no budgeted client is supplied by a test adapter).
+      const notificationBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      const homeReadDeferredForBudget = notificationBudget &&
+        Number.isFinite(notificationBudget.remaining) &&
+        (notificationInboxReadFailed && notificationBudget.remaining < 1 ||
+          notificationInboxItemCount > 0 || notificationPagesRemaining);
+      if (typeof readClient.getHome === 'function' && !homeReadDeferredForBudget) {
+        try {
+          homeActivityRows = publicHomeActivity(await readClient.getHome());
+          homeReadStatus = 'available';
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          homeReadStatus = 'failed';
+        }
+      } else if (typeof readClient.getHome === 'function') {
+        homeReadStatus = 'deferred';
+      }
+      // Home activity older than the 72-hour reply window is terminally
+      // expired work. It must not keep a per-post retry marker pinning a newer
+      // notification API page indefinitely.
+      const expiredHomeActivityPostIds = new Set(homeActivityRows
+        .filter(row => isNotificationReplyExpired(row.latestAt, checkedAt))
+        .map(row => row.postId));
+      homeActivityPostsExpired = expiredHomeActivityPostIds.size;
+      homeActivityRows = homeActivityRows.filter(row =>
+        !expiredHomeActivityPostIds.has(row.postId)
+      );
 
       // Saved pending notifications remain eligible after the API page advances.
       // Inbox coverage must not be coupled to the AI reply-draft allowance.

@@ -94,17 +94,19 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
-  notifications: 4,
+  notifications: 5,
   researchOptional: 2,
+  researchDiscussion: 2,
   researchDiscovery: 7,
   publicActions: 8,
   authoritativeReadback: 16,
-  readbackRecovery: 7
+  readbackRecovery: 4
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
+    discussionFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, name: 'research-discussion' }),
     discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' })
   });
 }
@@ -112,9 +114,8 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Seven requests allow one full two-endpoint/two-host reservation and
-    // bounded progress on another; anything not fully proven stays held for
-    // the next wake.
+    // Four requests complete one held action's two-endpoint/two-host
+    // reservation; anything else stays held for the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
@@ -270,14 +271,14 @@ export function createRustyWorkerRuntime(env, {
       }
     : fetchImpl;
   // The protected lane plan totals 49, leaving one request of platform headroom.
-  // Recovery keeps eight requests so two held actions can use both public endpoints
-  // and their alternate-host fallback without stealing fresh readback capacity.
+  // Four recovery requests complete one held action's two-endpoint/two-host
+  // readback without stealing fresh public-action or profile capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
   // the two-request optional pool; they cannot consume discovery capacity.
-  const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
+  const { optionalFetch: researchOptionalFetch, discussionFetch: researchDiscussionFetch, discoveryFetch: researchDiscoveryFetch } =
     createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
@@ -304,7 +305,13 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional research is resumable and strictly bounded to two requests.
+    // Optional conversations, RSS and follow research are bounded to two requests.
+    connectionRetries: 0
+  });
+  const researchDiscussionReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchDiscussionFetch,
+    // Fresh discussion context has one reserved read, independent of RSS and
+    // optional research, so a due feed cannot starve the queued thread.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
@@ -368,11 +375,19 @@ export function createRustyWorkerRuntime(env, {
   const researchDiscoverySources = createMoltbookResearchSources({
     client: researchDiscoveryReadClient, interests: researchInterests
   });
+  const researchDiscussionSources = createMoltbookResearchSources({
+    client: researchDiscussionReadClient, interests: researchInterests
+  });
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
-    // Keep the discovery capacity snapshot paired with the same dedicated
-    // client that performs the seven-source scan.
+    // Discovery, fresh thread reads and optional RSS/follow research each have
+    // separate capacity. Optional work cannot consume the queued discussion's
+    // thread-read allowance.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
+    getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
+    // Only fresh first-comment context uses the dedicated discussion reserve.
+    // Joined-conversation follow-ups stay on the bounded optional research lane.
+    getFreshDiscussionComments: researchDiscussionSources.getDiscussionComments,
     listDiscussions: researchDiscoverySources.listDiscussions,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
@@ -1069,16 +1084,24 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // Notifications are always read and saved. AI replies reserve Neurons before
   // inference and settle from usage.neurons; missing usage is charged at the
   // full reservation. Without AI, replies remain safely held.
+  // Keep the inbox and post-comment pagination on their own five-request
+  // lane. The optional home-activity endpoint is deliberately omitted here so
+  // it cannot displace notification comment pages or the two-request research
+  // reserve; the notifications endpoint remains the source of truth.
+  const notificationSyncReadClient = Object.freeze({
+    getNotifications: input => notificationReadClient.getNotifications(input),
+    getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options)
+  });
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({
-    readClient: notificationReadClient,
+    readClient: notificationSyncReadClient,
     repository: runtime.repository,
     agentName,
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Process a small rotating batch. The persistent cursor carries the rest
-    // of a large inbox into later scheduled wakes without repeating replies.
-    maxPosts: 3,
+    // Five calls cover one inbox page and four post-comment pages. The
+    // supplementary /home read waits until the primary inbox page is empty.
+    maxPosts: 4,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block
