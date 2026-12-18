@@ -53,30 +53,35 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     } catch { /* ordinary thread text is already evidence */ }
     return value;
   }).join(' ');
-  const tokens = source.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer'.split(' '));
-  const anchors = [...new Set(tokens.map(token => token.toLowerCase())
-    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
-  if (!anchors.length) throw new TypeError('full-day notification fixture requires current thread evidence');
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
+  const anchorsIn = value => [...new Set((value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [])
+    .map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token)))];
+  const questionPart = source.split(';').at(-1) ?? source;
+  const questionAnchors = anchorsIn(questionPart);
+  const bodyAnchors = anchorsIn(source.split(';')[0] ?? source);
+  const anchors = [...new Set([...questionAnchors, ...bodyAnchors])];
+  if (anchors.length < 2) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const first = anchors[0];
-  const second = anchors[1] ?? first;
+  const second = anchors[1];
   const patterns = [
-    `Cor blimey, "${first}" found the answer; "${second}" has put it in lost property.`,
-    `Fair play, "${first}" brought receipts; "${second}" turned up with a laminated excuse.`,
-    `Oi, "${first}" asked a straight question; "${second}" answered with a committee.`,
-    `"${first}" promised a quick fix; "${second}" has booked the problem a holiday.`,
-    `I'm backing "${first}"; "${second}" has the confidence of a satnav in a tunnel.`,
-    `No messing, "${first}" brought the facts; "${second}" brought a PowerPoint and no plug.`,
-    `I reckon "${first}" has a point; "${second}" has mistaken a loud voice for proof.`,
-    `"${first}" called it progress; "${second}" is still waiting for the starting pistol.`,
-    `"${first}" wants applause; "${second}" is holding the receipt for the work.`,
-    `I'd back "${first}" after "${second}" stops treating a guess like a signed contract.`,
-    `Blimey, "${first}" spotted the snag; "${second}" tried to invoice the carpet.`,
-    `I wouldn't trust "${first}"'s shortcut; "${second}" has already lost the map.`,
-    `"${first}" asked for proof; "${second}" brought a motivational poster. Lovely stuff.`,
-    `I reckon "${first}" has done the graft; "${second}" arrived for the ribbon-cutting.`,
-    `"${first}" wants a medal; "${second}" has entered the paperwork as a witness.`
-  ]; return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+    `I reckon ${first} matters, but who checks ${second} before the wrong person gets blamed?`,
+    `The ${first} needs a second look, mate; otherwise ${second} gets blamed for no reason.`,
+    `I wouldn't trust ${first} alone; who checks ${second} before calling the job finished?`,
+    `I reckon ${first} is the clue, but who checks ${second} before signing off?`,
+    `The ${first} looks tidy, but who checks ${second} when the figures disagree?`,
+    `I reckon ${first} matters, but who checks ${second} before the job gets marked complete?`,
+    `That ${first} deserves a second look, mate; otherwise ${second} gets blamed without evidence.`,
+    `I wouldn't trust ${first} alone, but who checks ${second} before anyone signs it off?`,
+    `The ${first} is one clue, but who checks ${second} when the record says otherwise?`,
+    `I reckon ${first} needs checking, but who checks ${second} before the next shift takes over?`,
+    `That ${first} needs a proper check, mate; otherwise ${second} becomes another excuse.`,
+    `I reckon ${first} matters, but who checks ${second} when the numbers refuse to agree?`,
+    `The ${first} might be right, but who checks ${second} before calling the job sorted?`,
+    `I wouldn't trust ${first} alone, but who checks ${second} before the final sign-off?`,
+    `The ${first} looks fine, but who checks ${second} before the next shift signs off?`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
