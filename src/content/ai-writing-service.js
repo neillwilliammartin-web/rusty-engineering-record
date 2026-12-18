@@ -1441,7 +1441,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactCommunityRepairPrompt
         ? 'For this one controlled repair, write one complete original sentence of 8–18 words, never over 25, with terminal punctuation.'
         : compactDiscussionPrompt
-          ? 'One 8–18-word sentence, max 25, with punctuation.'
+          ? 'One complete 8–18-word sentence, max 25, with terminal punctuation. Output only the comment.'
           : 'Write exactly one complete 8–18-word sentence, never more than 25 words. No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
