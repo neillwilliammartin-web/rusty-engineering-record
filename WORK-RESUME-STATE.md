@@ -1,3 +1,15 @@
+## 18 December 2026 — 13:37 UTC — PR #734 deployed as Worker v275; first natural acceptance pending
+
+- Production `rusty-moltbook-live`: v275, version `85402730-a86f-47e9-9253-9ddcdbcecd66`, deployment `14c051f4-606d-4222-9230-90e409a7bfbd`, 100% traffic. Cron `15,45 * * * *` unchanged.
+- PR [#734](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734) merged as `0a9865f75c668b378f7a1c9780d28462f26098f1`. Full offline suite 1,484/1,484; exact-source CI, repeat build, artifact hash, Free reserve, bindings, traffic and Cron checks passed. Release [50306193477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193477).
+- Changes: mixed-unit challenge conflicts stop after two independent source-grounded parses and remain safely quarantined; notification scan handles four post pages per wake and defers supplementary `/home` while inbox work remains; fresh discussion thread reads have a separate two-request reserve; joined-conversation reads retain two optional requests.
+- Budget remains 49 allocated external requests plus one headroom. No D1 migration/write, paid service, quota increase, KV change or public test action.
+- **Important release policy:** isolated Cloudflare runtime deployment is disabled by `.github/workflows/deploy-isolated-runtime.yml` and CI asserts that it stays disabled. This release used offline tests and production/isolated configuration dry-runs; it did not perform a fresh-isolate restart/persistence test.
+- The 13:15 second discussion thread `472ac98d-07e9-49c1-a9b1-bfe3e61f54f9` is already first-comment-complete with public readback confirmed, verification pending; its follow-up is due 13:47:20 UTC. Last inbox snapshot: 50 unread at 13:15; saved cursors were preserved at deployment.
+- **Next:** inspect only the natural 13:45 heartbeat and public readback. Confirm notification cursor progress and that the new discussion reserve is used. No replay, challenge simulation, cursor reset, blind retry or duplicate public write. Live 99% success remains unproven.
+
+---
+
 ## 17 December 2026 — PR #601 isolated validation passed; production remains v243
 
 - **Current release candidate:** PR [#601](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/601) merged to `rusty-production-release-20261211`, merge commit `40fd824afbddd794e0634a62205b06e8e9ed1194`. Full source CI [50009084769](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50009084769), fast feedback [50008900078](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50008900078), offline verification [50008900070](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50008900070), and isolated runtime [50009084706](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50009084706) all passed.
