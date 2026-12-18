@@ -1797,7 +1797,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         break;
       }
       cleanSource = safeSourceContext(sourceText, sourceBudget);
-      userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
+      userPrompt = JSON.stringify({ purpose, kind, subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
     if (compactScheduledPostPrompt && typeof sourceText === 'string' && sourceText.trim() && !cleanSource) {
       throw new Error('approved-post-source-does-not-fit-reserved-input');
