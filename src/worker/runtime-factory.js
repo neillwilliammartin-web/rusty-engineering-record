@@ -93,13 +93,13 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
-  coreReads: 4,
+  coreReads: 5,
   notifications: 4,
   researchOptional: 2,
   researchDiscovery: 7,
   publicActions: 8,
   authoritativeReadback: 16,
-  readbackRecovery: 8
+  readbackRecovery: 7
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
@@ -112,8 +112,9 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Two reservations may each need thread + profile reads, with a safe
-    // public-host fallback for either read: 2 jobs × 2 endpoints × 2 hosts.
+    // Seven requests allow one full two-endpoint/two-host reservation and
+    // bounded progress on another; anything not fully proven stays held for
+    // the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
@@ -303,7 +304,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional research is resumable and strictly bounded to five requests.
+    // Optional research is resumable and strictly bounded to two requests.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({

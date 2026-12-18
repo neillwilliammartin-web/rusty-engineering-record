@@ -1864,7 +1864,9 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
   assert.equal(reserved, 49);
   assert.equal(reserved + headroom, cloudflareFreeLimit);
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
+    'the public profile check requires status, own profile, public profile, posts and comments reads');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 7,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
     'one post plus three bounded comment readbacks have protected capacity');
@@ -1940,11 +1942,14 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return { ok: true };
   });
 
-  for (let reservation = 0; reservation < 2; reservation += 1) {
+  for (let reservation = 0; reservation < 1; reservation += 1) {
     for (const endpoint of ['thread', 'profile']) {
       await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-' + reservation);
       await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-' + reservation);
     }
+  }
+  for (let index = 0; index < 3; index += 1) {
+    await pools.recoveryFetch('https://example.com/recovery-follow-up-' + index);
   }
   await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
@@ -1956,9 +1961,9 @@ test('held-action recovery cannot consume immediate public readback capacity', a
   for (let index = 0; index < 16; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 24);
+  assert.equal(sent.length, 23);
   assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
-    name: 'readback-recovery', limit: 8, used: 8, remaining: 0
+    name: 'readback-recovery', limit: 7, used: 7, remaining: 0
   });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
     name: 'authoritative-readback', limit: 16, used: 16, remaining: 0
@@ -1994,4 +1999,40 @@ test('runtime outcome telemetry records both bounded repair attempts instead of 
   assert.equal(outcome.repairAttempts, 2);
   assert.equal(outcome.attemptCount, 3);
   assert.equal(outcome.repairAttempted, true);
+});
+
+test('core profile check can complete all five required API reads within its protected lane', async () => {
+  const calls = [];
+  const agent = { id: 'b682038d-a0c4-4db3-bda4-79bb7a103918', name: 'rustybollocks' };
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    calls.push(url.pathname);
+    const payload = url.pathname === '/api/v1/agents/status'
+      ? { status: 'claimed' }
+      : url.pathname === '/api/v1/agents/me' || url.pathname === '/api/v1/agents/profile'
+        ? { agent }
+        : url.pathname === '/api/v1/posts'
+          ? { posts: [] }
+          : url.pathname === '/api/v1/agents/rustybollocks/comments'
+            ? { comments: [] }
+            : null;
+    if (payload) return new Response(JSON.stringify(payload), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+    throw new Error('Unexpected profile-check request: ' + url.pathname);
+  };
+  const runtime = createTestRuntime(env(), {
+    fetchImpl,
+    clock: { now: () => '2026-12-18T12:45:00.000Z' }
+  });
+  const profile = await runtime.ports.platform.checkPublicProfile();
+  assert.equal(profile.available, true);
+  assert.equal(profile.profile.name, 'rustybollocks');
+  assert.deepEqual(calls, [
+    '/api/v1/agents/status',
+    '/api/v1/agents/me',
+    '/api/v1/agents/profile',
+    '/api/v1/posts',
+    '/api/v1/agents/rustybollocks/comments'
+  ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
