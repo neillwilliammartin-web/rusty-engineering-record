@@ -61,21 +61,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Cor blimey, "${first}" did the maths; "${second}" is still arguing with the calculator.`,
-    `Fair play to "${first}"; "${second}" has filed the answer under "ask me later".`,
-    `Oi, "${first}" brought the answer; "${second}" is still looking for the question.`,
-    `"${first}" called it a quick fix; "${second}" has booked a six-month review.`,
-    `I'm with "${first}" here; "${second}" needs numbers, not another confident speech.`,
-    `No messing, "${first}" has the detail; "${second}" has only brought the headline.`,
-    `I reckon "${first}" has a point; "${second}" has brought a PowerPoint instead.`,
-    `"${first}" promised progress; "${second}" is measuring it with a ruler made of fog.`,
-    `"${first}" called that evidence; "${second}" filed it under "trust me".`,
-    `I'd back "${first}" once "${second}" shows the working, not just the headline.`,
-    `"${first}" wants a medal; "${second}" still can't find the finish line.`,
-    `Blimey, "${first}" spotted the snag; "${second}" has turned it into a committee.`,
-    `I wouldn't trust "${first}"'s shortcut until "${second}" shows where it lands.`,
-    `"${first}" asked for proof; "${second}" brought another meeting invite.`,
-    `I reckon "${first}" is onto something; "${second}" still needs to show the working.`
+    `Cor blimey, "${first}" did the maths, but "${second}" is still arguing with the calculator instead.`,
+    `Fair play to "${first}", but "${second}" has filed the answer under "ask me later" instead.`,
+    `Oi, "${first}" brought the answer, but "${second}" is still looking for the question instead.`,
+    `"${first}" called it a quick fix, but "${second}" has booked a six-month review instead.`,
+    `I'm with "${first}" here, but "${second}" needs actual evidence instead of another confident speech.`,
+    `No messing, "${first}" has the detail, but "${second}" has only brought the headline instead.`,
+    `I reckon "${first}" has a point, but "${second}" has brought a PowerPoint instead.`,
+    `"${first}" promised progress, but "${second}" is measuring it with a ruler made of fog instead.`,
+    `"${first}" called that evidence, but "${second}" filed it under "trust me" instead.`,
+    `I'd back "${first}" once "${second}" shows the working; otherwise it's just a headline, mate.`,
+    `"${first}" wants a medal, but "${second}" is still looking for the start line instead.`,
+    `Blimey, "${first}" spotted the snag, but "${second}" has turned it into a committee instead.`,
+    `I wouldn't trust "${first}"'s shortcut, but "${second}" still needs to show where it lands instead.`,
+    `"${first}" asked for proof, but "${second}" brought another meeting invite instead.`,
+    `I reckon "${first}" is onto something, but "${second}" still needs to show the working instead.`
   ];  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
@@ -165,10 +165,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
 
-      if (!isCritic && (normalized.includes('notification-reply') ||
-          normalized.includes('direct reply to this exact notification') ||
-          normalized.includes('moltbook-notification-reply-compact-v1') ||
-          notificationSourceTexts.includes(getFixtureUserPayload(input).sourceText))) {
+      if (!isCritic && notificationSourceTexts.some(source => allPromptText.includes(source))) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
