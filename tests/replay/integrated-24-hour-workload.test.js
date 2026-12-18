@@ -76,7 +76,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
+          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
           usage: { neurons: 12 }
         };
       }
@@ -135,7 +135,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const first = anchors[0];
         const second = anchors[1] ?? first;
         return {
-          response: `Keep ${first} with ${second} in the handover, mate, or the next shift gets a right dog's breakfast.`,
+          response: `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
           usage: { neurons: 12 }
         };
       }
