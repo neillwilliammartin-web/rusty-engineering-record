@@ -1796,7 +1796,7 @@ test('notification repair preserves each failed-category lesson in its compact p
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'That sounds useful. I would try it.', finish_reason: 'stop', usage: { neurons: 9 } },
+    { response: 'That sounds useful', finish_reason: 'length', usage: { neurons: 9 } },
     { response: 'The warning deserves a proper check before anyone trusts it.', finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
