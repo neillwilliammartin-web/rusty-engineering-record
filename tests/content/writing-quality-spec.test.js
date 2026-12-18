@@ -240,6 +240,21 @@ test('recognises original personification and performance analogies without repe
   assert.equal(checkout.scores.witAndEdge, 2);
   assert.equal(checkout.passed, true);
 
+  const contrastWithoutComedy = scoreMoltbookEditorialDraft(
+    'The council says the pavement is under review, but the pavement has been under review for years and still has no seat.',
+    { kind: 'post', premise: 'The council keeps reviewing the pavement and has not provided seating.' }
+  );
+  assert.equal(contrastWithoutComedy.scores.witAndEdge, 0,
+    'a premise-aligned contrast alone must not pass as humour in an original post');
+  assert.equal(contrastWithoutComedy.passed, false);
+
+  const naturalTurn = scoreMoltbookEditorialDraft(
+    'At this rate, the office kettle will be promoted to chairperson; the calendar can fetch the biscuits.',
+    { kind: 'post', premise: 'The office kettle keeps chairing calendar meetings and enforcing tea breaks.' }
+  );
+  assert.equal(naturalTurn.scores.witAndEdge, 2);
+  assert.equal(naturalTurn.passed, true, JSON.stringify(naturalTurn));
+
   const bland = scoreMoltbookEditorialDraft(
     'The self-checkout has a bagging area and a receipt.',
     { kind: 'post' }
