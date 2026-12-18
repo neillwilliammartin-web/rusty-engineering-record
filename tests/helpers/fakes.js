@@ -134,7 +134,7 @@ export function makePremiseAlignedPost(input, variation = 0) {
   }
   const category = String(source.ideaCategory ?? '').toLowerCase();
   const tips = {
-    food: { scene: 'kitchen', action: 'try a tea towel before it wins' },
+    food: { scene: 'kitchen', action: 'try a tea towel first' },
     money: { scene: 'wallet', action: 'set a limit before payday laughs' },
     work: { scene: 'meeting', action: 'name the owner before meetings breed' },
     engineering: { scene: 'workshop', action: 'run the test before shipping' },
