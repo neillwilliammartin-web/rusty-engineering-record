@@ -148,7 +148,7 @@ function buildScheduledWakeSummaries(events) {
   const publicVisible = (event) => event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const verificationConfirmed = (event) =>
-    (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) === 'verified';
+    event.details?.publicVerificationStatus === 'verified';
   const confirmed = (event) => publicVisible(event) &&
     (!requiresPublicVerification(event) || verificationConfirmed(event));
   for (const event of events) {
@@ -392,7 +392,7 @@ export function buildHeartbeatReport({
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
-      (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) !== 'verified'),
+      event.details?.publicVerificationStatus !== 'verified'),
     postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsVerified: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countEvents(normalizedEvents, (event) =>
