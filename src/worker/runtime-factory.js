@@ -95,8 +95,8 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   headroom: 1,
   coreReads: 5,
   notifications: 6,
-  researchOptional: 1,
-  researchDiscussion: 2,
+  researchOptional: 2,
+  researchDiscussion: 1,
   researchDiscovery: 7,
   publicActions: 8,
   authoritativeReadback: 16,
@@ -305,13 +305,13 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional research is resumable and strictly bounded to two requests.
+    // Optional conversations, RSS and follow research are bounded to two requests.
     connectionRetries: 0
   });
   const researchDiscussionReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscussionFetch,
-    // Fresh thread context has its own reserve, independent of RSS and other
-    // optional research, so a due feed cannot starve a queued discussion.
+    // Fresh discussion context has one reserved read, independent of RSS and
+    // optional research, so a due feed cannot starve the queued thread.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
