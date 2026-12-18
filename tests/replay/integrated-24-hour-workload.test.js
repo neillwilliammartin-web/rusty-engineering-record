@@ -287,6 +287,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const result = await notificationSync.call(this, input);
         notificationSyncSummaries.push({
           at: input?.now ?? clock.now(),
+          available: result.available,
+          durableBacklogAvailable: result.durableBacklogAvailable,
+          replyJobsCreated: result.replyJobsCreated,
+          replyJobsResumed: result.replyJobsResumed,
+          pendingNotificationRecordsLoaded: result.pendingNotificationRecordsLoaded,
           notificationPagesRead: result.notificationPagesRead,
           notificationPagesRemaining: result.notificationPagesRemaining,
           unreadNotificationCount: result.unreadNotificationCount,
@@ -632,6 +637,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     batches: batches.map((batch,index) => ({index,steps:batch.stepBatch?.stepCount,status:batch.status,results:batch.stepBatch?.results?.map(item=>({status:item.status,reason:item.reason,jobKind:item.job?.kind,jobState:item.job?.state}))})).filter(item => item.index > 35),
     notificationDraft, aiCalls: aiCalls.length,
     models: aiCalls.reduce((out, call) => { out[call.model] = (out[call.model] ?? 0) + 1; return out; }, {}),
+    notificationSyncSummaries: notificationSyncSummaries.slice(-20),
     recentCalls: aiCalls.slice(-12).map(call => ({model:call.model,user:String(call.input?.messages?.find(message => message?.role === 'user')?.content ?? '').slice(0,500)}))
   }));
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
