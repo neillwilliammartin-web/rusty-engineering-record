@@ -471,7 +471,7 @@ test('thread-participation readback matches the exact public comment using its s
   assert.equal(result.remoteId, 'thread-reply-42');
 });
 
-test('comment readback falls back to the unauthenticated public thread endpoint after an authenticated connection failure', async () => {
+test('comment readback uses the anonymous public thread endpoint without consulting authenticated results', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -500,7 +500,7 @@ test('comment readback falls back to the unauthenticated public thread endpoint 
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
-test('comment readback accepts the recentComments shape from the authenticated thread endpoint', async () => {
+test('comment readback accepts the recentComments shape from the anonymous public thread endpoint', async () => {
   const comment = {
     id: 'comment-recent-auth', post_id: 'post-recent-auth',
     content: 'The exact recent comment.', author: { name: 'Rusty' },
@@ -510,10 +510,10 @@ test('comment readback accepts the recentComments shape from the authenticated t
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
     readClient: readClient({
       async getPostComments() {
-        return { success: true, data: { recentComments: [comment] } };
+        throw new Error('authenticated thread endpoint must not be used');
       },
       async getPublicPostComments() {
-        throw new Error('public fallback must not be needed');
+        return { success: true, data: { recentComments: [comment] } };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -531,7 +531,7 @@ test('comment readback accepts the recentComments shape from the authenticated t
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
-test('comment readback accepts nested agent.recentComments from the unauthenticated public fallback', async () => {
+test('comment readback accepts nested agent.recentComments from the anonymous public thread endpoint', async () => {
   const comment = {
     id: 'comment-recent-public', post_id: 'post-recent-public',
     content: 'The exact public recent comment.', author: { name: 'Rusty' },
@@ -564,6 +564,101 @@ test('comment readback accepts nested agent.recentComments from the unauthentica
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
+test('an authenticated green comment cannot override a pending anonymous public comment', async () => {
+  let authenticatedReads = 0;
+  let publicReads = 0;
+  const verifiedPrivateCopy = {
+    id: 'comment-public-first', post_id: 'post-public-first', parent_id: 'parent-public-first',
+    content: 'The exact public-first reply.', author: { id: 'rusty-1', name: 'Rusty' },
+    verification_status: 'verified', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const pendingPublicCopy = { ...verifiedPrivateCopy, verification_status: 'pending' };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() { authenticatedReads += 1; return { success: true, data: { comments: [verifiedPrivateCopy] } }; },
+      async getPublicPostComments() { publicReads += 1; return { success: true, data: { comments: [pendingPublicCopy] } }; }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-public-first', {
+    text: 'The exact public-first reply.', postId: 'post-public-first', parentCommentId: 'parent-public-first'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-public-first', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(publicReads, 1);
+  assert.equal(authenticatedReads, 0, 'authenticated evidence must not be consulted for public success');
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+});
+
+test('anonymous public comment readback follows cursors to find a newly published reply', async () => {
+  const calls = [];
+  const target = {
+    id: 'comment-page-two', post_id: 'post-paginated',
+    content: 'The exact reply on page two.', author: { id: 'rusty-1', name: 'Rusty' },
+    verification_status: 'verified', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() { throw new Error('authenticated thread endpoint must not be used'); },
+      async getPublicPostComments(postId, options = {}) {
+        calls.push({ postId, cursor: options.cursor ?? null });
+        if (!options.cursor) return { success: true, data: { comments: [], next_cursor: 'page-two', has_more: true } };
+        return { success: true, data: { comments: [target], has_more: false } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-paginated', {
+    text: 'The exact reply on page two.', postId: 'post-paginated'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-page-two', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].cursor, null);
+  assert.equal(calls[1].cursor, 'page-two');
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.pagesRead, 2);
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+});
+
+test('anonymous public profile snapshot does not borrow authenticated verification state', async () => {
+  let authenticatedReads = 0;
+  let publicReads = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() { authenticatedReads += 1; return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' }, recentPosts: [], recentComments: [] } }; },
+      async getPosts() { authenticatedReads += 1; return { success: true, data: { posts: [] } }; },
+      async getAgentComments() { authenticatedReads += 1; return { success: true, data: { comments: [] } }; },
+      async getPublicAgentProfile() { publicReads += 1; return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } }; },
+      async getPublicPosts() { publicReads += 1; return { success: true, data: { posts: [{
+        id: 'public-pending-post', title: 'Pending', content: 'The pending public post.',
+        author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'pending',
+        created_at: '2026-12-08T21:05:00.000Z'
+      }] } }; },
+      async getPublicAgentComments() { publicReads += 1; return { success: true, data: { comments: [{
+        id: 'public-pending-comment', content: 'The pending public comment.', post_id: 'parent-1',
+        author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'pending',
+        created_at: '2026-12-08T21:10:00.000Z'
+      }] } }; },
+      async getPublicAgentProfilePage() { return { html: '<html><body><div id="__next">Loading...</div></body></html>' }; }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(publicReads, 3);
+  assert.equal(authenticatedReads, 0, 'public profile tabs must use anonymous endpoints');
+  assert.equal(result.publicFeed.posts[0].profileListedAndVerified, false);
+  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, false);
+});
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
