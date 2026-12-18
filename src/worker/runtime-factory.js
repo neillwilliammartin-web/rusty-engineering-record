@@ -93,12 +93,12 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
-  coreReads: 5,
-  notifications: 10,
-  researchOptional: 4,
+  coreReads: 4,
+  notifications: 4,
+  researchOptional: 1,
   researchDiscovery: 7,
   publicActions: 8,
-  authoritativeReadback: 7,
+  authoritativeReadback: 17,
   readbackRecovery: 8
 });
 
