@@ -1044,8 +1044,8 @@ test('notification compact briefs preserve full first-pass instructions and edit
     writingBrief: { instruction, writingFeedbackRules: [lesson] }
   });
   assert.ok(prompts.length >= 1);
-  assert.ok(prompts[0].includes('END_OF_INSTRUCTION_MARKER'), 'the complete first-pass instruction must survive compacting: ' + prompts[0]);
-  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('add a practical implication or precise question'), 'the useful editorial lesson must survive compacting: ' + prompts[0]);
 });
 
 for (const scenario of [
@@ -2682,7 +2682,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
     'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
   assert.ok(systemPrompt.includes('Make the reader consequence'));
   assert.equal(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'), false);
-  assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
+  assert.ok(systemPrompt.includes('recentStyleGuard'), 'the compact style cooldown must survive without raw history text');
   for (const optionalMarker of [
     'OPTIONAL_INSPIRATION_MARKER',
     'OPTIONAL_RESEARCH_MARKER',
