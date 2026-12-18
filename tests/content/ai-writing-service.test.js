@@ -1800,10 +1800,10 @@ test('notification repair retains all four failed-category lessons inside its re
     { response: 'The warning deserves a proper check before anyone trusts it.', finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const lessons = [
-    'PERSONALITY_RULE: add a natural first-person stance after the exact detail.',
-    'READER_VALUE_RULE: give one concrete consequence, trade-off or useful check.',
-    'WIT_EDGE_RULE: use a scorer-visible but/however/instead contrast or pointed question.',
-    'ORIGINALITY_RULE: change the angle and opening; do not repeat the prior frame.'
+    'PERSONALITY_RULE: first-person stance after exact detail.',
+    'READER_VALUE_RULE: concrete consequence or useful check.',
+    'WIT_EDGE_RULE: visible but/however contrast or pointed question.',
+    'ORIGINALITY_RULE: new angle and opening; avoid prior frame.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
