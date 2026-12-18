@@ -1955,7 +1955,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     ((forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit) &&
       !forceProductHasOtherDimensionBetweenOperands());
   const forceProductOperation = operationCueMatches(
-    /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
+    /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|factorof|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
     rawEvidence.operation + ' ' + challengeText
   );
   const explicitForceScale = value.operator === '*' &&
