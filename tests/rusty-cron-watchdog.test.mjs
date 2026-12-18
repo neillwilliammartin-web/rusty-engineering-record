@@ -21,7 +21,7 @@ const ENV = {
 
 function makeEvents(slots = getExpectedSlots(NOW)) {
   return slots.map(slot => ({
-    cpuTimeUs: 437664,
+    cpuTimeUs: 8_000,
     cron: RUSTY_CRON,
     datetime: new Date(slot + 47_000).toISOString(),
     environmentName: RUSTY_ENVIRONMENT,
@@ -63,6 +63,13 @@ test('expected slots follow the live UTC :15 and :45 schedule with a 15-minute g
   ]);
 });
 
+test('the default watchdog window covers all 48 natural heartbeats in the last day', () => {
+  const slots = getExpectedSlots(NOW);
+  assert.equal(slots.length, 48);
+  assert.equal(new Date(slots[0]).toISOString(), '2026-12-16T23:45:00.000Z');
+  assert.equal(new Date(slots.at(-1)).toISOString(), '2026-12-17T23:15:00.000Z');
+});
+
 test('query uses the dedicated exact scheduled-invocation dataset and narrow filters', () => {
   const query = buildScheduledInvocationsQuery(ACCOUNT_ID, '2026-12-17T21:43:00Z', '2026-12-17T23:30:00Z').query;
   assert.match(query, /workersInvocationsScheduled/u);
@@ -70,6 +77,7 @@ test('query uses the dedicated exact scheduled-invocation dataset and narrow fil
   assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
   assert.match(query, /scheduledDatetime_geq/u);
+  assert.match(query, /limit: 100/u);
   assert.doesNotMatch(query, /telemetry\/query|workersInvocationsAdaptive/u);
 });
 
@@ -83,11 +91,27 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
 
   assert.equal(report.ok, true);
   assert.equal(report.status, 'passed');
-  assert.equal(report.checks.length, 4);
+  assert.equal(report.checks.length, 48);
   assert.ok(report.checks.every(check => check.status === 'success'));
   assert.equal(report.queryCost, 1066666);
   assert.equal(report.remainingQueryBudget, 947200008);
 });
+
+test('successful wakes above the Free CPU allowance remain successful but raise a rollover warning', () => {
+  const slots = getExpectedSlots(NOW, { count: 2 });
+  const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
+  const report = classifyScheduledEvents(events, slots);
+
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'passed-with-warnings');
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.checks[0].cpuTimeMs, 437.664);
+  assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
+  assert.equal(report.warnings.length, 2);
+  assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code);
+  assert.equal(report.warnings[0].freePlanLimitUs, 10_000);
+});
+
 
 test('a late-arriving invocation is matched by scheduled time, not mistaken for a missed wake', () => {
   const slots = getExpectedSlots(NOW, { count: 1 });
@@ -197,6 +221,35 @@ test('HTTP and network failures are reported separately from missing wake eviden
   });
   assert.equal(networkReport.errors[0].code, WATCHDOG_ERRORS.QUERY_UNAVAILABLE.code);
   assert.match(networkReport.errors[0].detail, /network down/u);
+});
+
+test('summary makes CPU rollover visible without turning a successful wake into a failure', () => {
+  const summary = formatSummary({
+    ok: true,
+    status: 'passed-with-warnings',
+    checkedAt: new Date(NOW).toISOString(),
+    message: 'All expected wakes were found, but CPU exceeded the Free-plan allowance.',
+    checks: [{
+      slot: '2026-12-17T23:15:00.000Z',
+      status: 'success',
+      actualDatetime: '2026-12-17T23:15:46.000Z',
+      invocationStatus: 'success',
+      cpuTimeMs: 437.664,
+      freePlanCpuLimitMs: 10
+    }],
+    warnings: [{
+      ...WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING,
+      slot: '2026-12-17T23:15:00.000Z',
+      cpuTimeMs: 437.664,
+      freePlanLimitUs: 10_000
+    }],
+    errors: []
+  });
+
+  assert.match(summary, /PASS WITH CPU WARNING/u);
+  assert.match(summary, /437\.664 ms/u);
+  assert.match(summary, /Free-plan Cron allowance: 10 ms/u);
+  assert.match(summary, /RST-WDG-005/u);
 });
 
 test('summary explains that a successful Cron wake does not prove internal heartbeat completion', () => {
