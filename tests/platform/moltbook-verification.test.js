@@ -590,6 +590,82 @@ test('matches digit evidence to one exact spelled-out source number without repa
   assert.equal(submissions, 0);
 });
 
+test('adds two separately measured claw forces only for an explicit scalar total-force question', async () => {
+  const challengeText = String.raw`A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons + what's the total force?`;
+  const interpretation = {
+    operandA: 25, operandB: 35, operator: '+', confidence: 1,
+    aE: '25 newtons', bE: '35 newtons', opE: '+',
+    qE: "what's the total force"
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-scalar-total',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '60.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-scalar-total' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_scalar_total',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-scalar-total', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(solverCalls, 2, 'two independent source parses are still required');
+  assert.equal(submissions, 1);
+});
+
+test('keeps the same two-claw wording held when no explicit addition cue is present', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons. What is the total force?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-without-plus-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('missing addition cue must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_without_plus',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-without-plus-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
+test('keeps directionless net-force questions held even when two claw magnitudes and plus are explicit', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons plus. What is the net force?';
+  const interpretation = {
+    operandA: 25, operandB: 35, operator: '+', confidence: 1,
+    aE: '25 newtons', bE: '35 newtons', opE: 'plus',
+    qE: 'What is the net force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-net-force-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('directionless net force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_net_force_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-net-force-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+});
+
 test('quarantines a force-times-velocity product without direction before spending solver calls', async () => {
   const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
   const interpretation = {
