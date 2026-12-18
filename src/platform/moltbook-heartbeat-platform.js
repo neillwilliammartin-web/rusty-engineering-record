@@ -798,23 +798,23 @@ export function createMoltbookHeartbeatPlatform({
     return { available: true, post, readbackSource: 'anonymous-public-individual-post-api' };
   }
   async function readProfileRecentPosts() {
-    if (typeof readbackClient.getAgentProfile !== 'function' ||
-        typeof readbackClient.getPosts !== 'function') {
-      return { available: false, posts: null, evidence: 'public-profile-read-capabilities-incomplete' };
+    if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
+        typeof readbackClient.getPublicPosts !== 'function') {
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-read-capabilities-incomplete' };
     }
     const [response, listResponse] = await Promise.all([
-      readbackClient.getAgentProfile(expectedAgent),
-      readbackClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 })
+      readbackClient.getPublicAgentProfile(expectedAgent),
+      readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 })
     ]);
     const root = rootData(response);
     const profileAgent = object(root?.agent) ?? object(root?.profile) ?? root;
     if (!profileAgent || String(profileAgent.name ?? '') !== expectedAgent ||
         (expectedAgentId && String(profileAgent.id ?? profileAgent.agent_id ?? '') !== expectedAgentId)) {
-      return { available: false, posts: null, evidence: 'public-profile-identity-mismatch' };
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-identity-mismatch' };
     }
     const listRoot = rootData(listResponse);
     if (!Array.isArray(listRoot?.posts)) {
-      return { available: false, posts: null, evidence: 'public-profile-post-list-unavailable' };
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-post-list-unavailable' };
     }
 
     let renderedProfile = null;
@@ -824,7 +824,7 @@ export function createMoltbookHeartbeatPlatform({
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
         if (candidate.available) renderedProfile = candidate;
       } catch {
-        // See checkPublicProfile: public API lists work even when SSR HTML is only an app shell.
+        // The anonymous API remains authoritative when the client-rendered page is only an app shell.
       }
     }
     return {
@@ -832,12 +832,11 @@ export function createMoltbookHeartbeatPlatform({
       posts: listRoot.posts,
       rendered: Boolean(renderedProfile),
       renderedPosts: renderedProfile?.posts ?? null,
-      source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-only-fallback',
+      source: renderedProfile ? 'anonymous-rendered-public-profile-posts-tab-and-api' : 'anonymous-public-profile-api-only',
       profileUrl: API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent),
       apiPosts: listRoot.posts
     };
   }
-
   async function verifyProfilePost(postId, intent, submission = null) {
     // The individual post endpoint is the authoritative readback when a
     // submission response supplied its remote ID. Profile tabs are bounded
