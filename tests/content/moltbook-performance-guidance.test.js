@@ -72,7 +72,8 @@ test('scheduled posts favour flexible, natural comic writing rather than a force
   assert.match(posts, /20–60 words across 1–3 sentences/u);
   assert.match(posts, /sharper 8–19-word one-liner is welcome/u);
   assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
-  assert.match(posts, /do not bolt on a practical lesson, forced consequence or generic engagement question/u);
+  assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
+  assert.match(posts, /specific participation hook only when it genuinely extends the joke/u);
 });
 
 test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
