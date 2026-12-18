@@ -1333,6 +1333,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             failureStage,
             pipelineErrorName,
             pipelineErrorCode,
+            pipelineErrorMessageClass: /writing-system-prompt-exceeds-reserved-input-limit/u.test(String(error?.message ?? ''))
+              ? 'reserved-input-limit'
+              : /invalid.*brief|brief.*invalid/u.test(String(error?.message ?? '')) ? 'invalid-brief'
+                : /input.*size|too large|maximum.*input/u.test(String(error?.message ?? '')) ? 'input-size-limit' : 'other',
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
