@@ -135,12 +135,14 @@ test('items outside the recent profile window are retained historically, not dec
 });
 
 
-test('live public readback runs directly at :20 and :50; manual dispatch stays offline', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
-  assert.match(workflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
-  assert.doesNotMatch(workflow, /workflow_run:/u);
-  assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
+test('public readback runs at :20 and :50 through the proven Cron workflow; manual dispatch stays offline', () => {
+  const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
+  const cronWorkflow = readFileSync(new URL('../.github/workflows/rusty-cron-watchdog.yml', import.meta.url), 'utf8');
+  assert.match(cronWorkflow, /schedule:\s*\n\s*- cron: '0,30 \* \* \* \*'\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
+  assert.match(cronWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule' && github\.event\.schedule == '20,50 \* \* \* \*'/u);
+  assert.match(cronWorkflow, /carry-forward-public-state:/u);
+  assert.doesNotMatch(publicWorkflow, /schedule:/u);
+  assert.match(publicWorkflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
 });
 
 test('summary can include a parent run when one is supplied', () => {
