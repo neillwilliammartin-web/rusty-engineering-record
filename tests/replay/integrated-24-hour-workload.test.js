@@ -79,7 +79,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const rawUserText = getFixtureUserText(input);
   const source = [...evidence, rawUserText].join(' ');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
-  const anchorsIn = value => [...new Set((value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [])
+  const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
   let anchors = anchorsIn(source);
