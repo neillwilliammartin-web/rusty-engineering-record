@@ -673,6 +673,10 @@ test('discussion discovery rotates a dedicated agent self-improvement search eve
 test('new discussion context reads comments in one request without a second post-detail fetch', async () => {
   const calls = [];
   const client = {
+    async getPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; },
     async getPost() {
       calls.push('post-detail');
       throw new Error('discovery already supplied the post body');
