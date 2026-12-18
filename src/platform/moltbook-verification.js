@@ -813,7 +813,9 @@ function canonicalUnitWord(token) {
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const normalizedValue = value.toLocaleLowerCase('en-US')
+    .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty');
+  const tokens = normalizedValue.replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = false;
