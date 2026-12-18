@@ -52,11 +52,11 @@ jobs:
           echo "run_id=" >> "$GITHUB_OUTPUT"
           echo "run_status=lookup_failed" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=lookup_failed" >> "$GITHUB_OUTPUT"
-          if ! runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --event schedule --json databaseId,status,conclusion)"; then
+          if ! runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
             echo "::warning::Could not read previous scheduled watchdog runs; current public read will continue with incomplete history."
             exit 0
           fi
-          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
+          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "workflow_run" or .event == "schedule") and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
             echo "::warning::Could not parse previous scheduled watchdog run data; current public read will continue with incomplete history."
             exit 0
           fi
@@ -94,7 +94,14 @@ jobs:
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
           RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
-        run: node scripts/rusty-public-activity-watchdog.mjs
+          RUSTY_WATCHDOG_PARENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          RUSTY_WATCHDOG_PARENT_RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUSTY_WATCHDOG_PARENT_RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          RUSTY_WATCHDOG_PARENT_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUSTY_WATCHDOG_PARENT_RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          echo "Triggered by scheduled Cron watchdog run: ${{ github.event.workflow_run.html_url }}"
+          node scripts/rusty-public-activity-watchdog.mjs
       - name: Save compact observation history
         if: ${{ always() && hashFiles('state/next-state.json') != '' }}
         uses: actions/upload-artifact@v4
