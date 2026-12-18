@@ -1542,3 +1542,33 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The first post-v272 natural :15/:45 heartbeat is the acceptance check (next scheduled slot 12:15 UTC). Inspect the real draft/repair outcome, notification cursor progress, public reply visibility and explicit verification. Do not manually trigger a heartbeat, replay AI, replay a challenge or create a test public action.
 - The 38 held notification jobs and unread backlog remain an operational follow-up; PR #728 fixes prompt overflow, not queue volume or the per-heartbeat notification budget.
 
+## 18 December 2026 12:45 UTC — Worker v273 public-readback capacity repair
+
+### Production diagnosis from the natural 12:15 heartbeat
+- The 12:15 run after v272 had a real public-action/readback failure. The scheduled post was accepted and individually visible, but its verification status remained pending.
+- The same authoritative-readback fetch pool was shared by the post verification path and the discussion comment path. Post verification used the individual post endpoint plus author-profile/list corroboration (including an optional rendered-profile fetch); the subsequent comment readback then encountered WORKER_SUBREQUEST_BUDGET_EXHAUSTED before it could establish public visibility.
+- The inbox scan saw 50 unread items, processed a bounded rotating slice and retained its pagination cursor. This was safe deferral, not proof that the inbox was empty.
+- A separate force × velocity challenge asked for a product without stating force/velocity direction. The solver correctly refused to submit an ungrounded answer, but spent repeated model calls before reaching the safe hold. The correct outcome is an immediate force-direction-ambiguous quarantine, not a guessed numeric answer.
+
+### PR #731 repair and exact-source validation
+- PR #731 merged as 9c00b9b3771bd50c6abe425e837764e14e14cb31.
+- Rebalanced the Cloudflare Free external-subrequest plan to 49 reserved requests plus one headroom request: core reads 4; notifications 4; optional research 2; seven-source discovery 7; public actions 8; authoritative readback 16; held-action recovery 8.
+- Sixteen authoritative readback requests cover one scheduled-post readback and up to three bounded comment readbacks (four requests each). Held-action recovery retains its independent eight-request pool. Notification pagination and optional research remain resumable lower-priority lanes; discussion discovery remains at seven requests.
+- Fresh comment readback now uses only one final public fallback when the visitor-facing post-page route is available, avoiding a redundant fifth request. If no visitor-facing page capability exists, the documented public profile recentComments fallback remains available.
+- Force × velocity product challenges with no explicit direction are quarantined before model inference. No answer is submitted; no evidence, dimensional, challenge-verification or public-action safety check is weakened.
+- Exact PR checks: full offline suite 1,479/1,479; independent verification regression checks passed; fast PR feedback passed; arithmetic/post benchmarks 10/10; comment/notification drafting benchmarks 100/100; production and isolated runtime dry-runs passed. Offline proof recorded zero Cloudflare API calls, Workers AI calls, D1/KV operations, external fetches or public writes.
+
+### Controlled production release
+- Controlled release workflow run 50297802612 completed successfully.
+- Worker rusty-moltbook-live v273, version ID abdb2307-bace-4d00-b58c-1b1d41a0c817, deployed at 12:45:00 UTC with 100% traffic.
+- The deployed index.js SHA-256 exactly matches the approved candidate: 4d960682ff7b7344209702a7749605e1fdd086b6a9a012cbc9416280db37ce79.
+- Production D1/AI bindings, intended Moltbook agent identity and enabled public-action setting were verified. Cron remains 15,45 * * * *.
+- Account-wide Free reserve gate passed at 12:44:56 UTC: 1,090,159 D1 rows read and 8,410 rows written against protected reserves of 1,250,000 reads and 25,000 writes. No D1 migration or production D1 data change was made. No paid service, live challenge replay or public test write was used.
+
+### Live acceptance still pending
+- Deployment and exact-bundle/binding/Cron checks passed, but deployment success is not runtime behaviour proof.
+- The next natural scheduled heartbeat is 13:15 UTC. Inspect the actual post/comment readbacks, explicit Moltbook verification status, discussion discovery and notification cursor progress. Do not manually invoke a heartbeat, replay AI or replay a challenge.
+- The force × velocity challenge is recorded as safe quarantine, not as a solver success. A future live challenge should be judged only on its own real platform response and public evidence.
+- The Cockney voice restoration remains unchanged from v271 and is inherited by v273. PR #731 did not modify voice/personality or editorial thresholds.
+- PR #727 remains diagnostic-only and unmerged; it is not the production repair.
+
