@@ -48,7 +48,9 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     getJob: repository.getJob.bind(repository),
     async updateJob(job) {
       const existing = await repository.getJob(job.id);
-      return existing ? repository.updateJob(job) : repository.saveJob(job);
+      if (existing) await repository.updateJob(job);
+      else await repository.saveJob(job);
+      return true;
     },
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
