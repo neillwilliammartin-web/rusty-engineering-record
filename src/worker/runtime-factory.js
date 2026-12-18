@@ -802,10 +802,6 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ? result.responseDiagnostics.providerMessageFingerprint.toLowerCase() : null,
         providerModel: typeof result.responseDiagnostics.providerModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(result.responseDiagnostics.providerModel)
           ? result.responseDiagnostics.providerModel : null,
-        pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string'
-          ? result.responseDiagnostics.pipelineErrorName.slice(0, 32) : null,
-        pipelineErrorCode: typeof result.responseDiagnostics.pipelineErrorCode === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(result.responseDiagnostics.pipelineErrorCode)
-          ? result.responseDiagnostics.pipelineErrorCode.toLowerCase() : null,
         completionState: result.responseDiagnostics.completionState ?? null,
         finishReason: result.responseDiagnostics.finishReason ?? null,
         textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
