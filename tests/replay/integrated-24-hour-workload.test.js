@@ -99,7 +99,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
         const draft = String(review?.draft ?? '');
-        const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+        const words = draft.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
         const discussion = String(review?.discussion ?? '').toLowerCase();
         const generic = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'before', 'after', 'check', 'mate', 'formal', 'complaint']);
         const groundedTokens = [...new Set(words
@@ -132,8 +132,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           postDraft += 1;
           const approvedSource = JSON.parse(approvedSourceText);
           const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
-          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
-          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
+          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           return {
@@ -149,7 +149,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
               .filter(value => typeof value === 'string').join(' ');
           }
         } catch { /* ordinary comment source is already plain text */ }
-        const anchors = [...new Set((source.match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [])
+        const anchors = [...new Set((source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [])
           .filter(word => word.length > 4))].slice(0, 2);
         if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
         const first = anchors[0];
