@@ -1569,7 +1569,8 @@ test('runtime automatically records each step in one logical heartbeat report ac
   });
   assert.equal(second.status, 'processed');
   assert.equal(second.heartbeatReport.status, 'completed');
-  assert.match(second.heartbeatReport.text, /public actions confirmed: 2/i);
+  assert.match(second.heartbeatReport.text, /public actions visible: 2/i);
+  assert.match(second.heartbeatReport.text, /public actions confirmed: 0/i);
   assert.match(second.heartbeatReport.text, /worker-run-one/);
   assert.match(second.heartbeatReport.text, /worker-run-two/);
 

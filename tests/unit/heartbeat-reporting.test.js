@@ -33,8 +33,10 @@ test('report gives a plain-English result with counts, pending work, allowance a
     problems: [], resourceUsage: { aiNeurons: { used: 120, remaining: 880, pending: 0, uncertain: 0 } }
   });
   assert.equal(report.counts.workerRuns, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
@@ -766,7 +768,8 @@ test('a visible comment with an unresolved challenge is visible but not verified
     })]
   });
   assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsVisible, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 1);
@@ -775,7 +778,7 @@ test('a visible comment with an unresolved challenge is visible but not verified
 });
 
 
-test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
+test('a failed challenge fails the heartbeat even when another comment is publicly visible', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-challenge-and-comment',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -803,7 +806,9 @@ test('a failed challenge does not fail the heartbeat when another comment is vis
       })
     ]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.commentsVisible, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
 });
 
 
@@ -952,4 +957,45 @@ test('stable D1 row-write error codes keep their simple description in reports',
   assert.equal(event.details.errorCode, 'RST-RES-004');
   assert.equal(event.details.errorDescription, description);
   assert.equal(event.details.errorCategory, 'resource');
+});
+
+
+test('green public Verified badge is required and counted as the successful outcome', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-green-verified-badge',
+    startedAt: '2026-12-18T15:45:00.000Z',
+    updatedAt: '2026-12-18T15:47:00.000Z',
+    finishedAt: '2026-12-18T15:47:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'verified-comment', heartbeatId: 'hb-green-verified-badge',
+        at: '2026-12-18T15:46:00.000Z', type: 'public-action-confirmed',
+        description: 'The public comment is visible with Moltbook Verified badge.',
+        details: {
+          actionKind: 'ordinary-comment', attempted: true, confirmed: true,
+          resolution: 'visible', verificationRequired: true,
+          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'verified-post', heartbeatId: 'hb-green-verified-badge',
+        at: '2026-12-18T15:47:00.000Z', type: 'public-action-confirmed',
+        description: 'The public post is visible with Moltbook Verified badge.',
+        details: {
+          actionKind: 'post', attempted: true, confirmed: true,
+          resolution: 'visible', verificationRequired: true,
+          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+        }
+      })
+    ]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
+  assert.equal(report.counts.commentsVisible, 1);
+  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsVerified, 1);
+  assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.postsConfirmed, 1);
 });
