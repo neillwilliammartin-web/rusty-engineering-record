@@ -2,6 +2,7 @@ import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -100,6 +101,11 @@ const SAFE_PROVIDER_CAUSE_CODES = new Set([
 function safeErrorName(value) {
   const name = typeof value === 'string' ? value.toLowerCase() : '';
   return SAFE_ERROR_NAMES.has(name) ? name : null;
+}
+
+function safePipelineErrorCode(value) {
+  const code = typeof value === 'string' ? value.toUpperCase() : '';
+  return /^[A-Z0-9_]{2,48}$/u.test(code) ? code : null;
 }
 
 function safeProviderCauseCode(value) {
@@ -1306,19 +1312,55 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const parsedContext = JSON.parse(cleanContext);
         if (typeof parsedContext?.taskContext === 'string') repairContext = parsedContext.taskContext;
       } catch { /* Plain-text context is already suitable for the repair. */ }
-      const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
-        writingBrief: {
-          ...brief,
-          ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
-          instruction: repairInstruction,
-          ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
-            ? { writingFeedbackRules: repairLessonsForRetry } : {})
-        },
-        maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
-        maxInputChars: communityRepair ? 1_800 : inputLimit,
-        compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
-        repairAttempt: repairAttempt + 1 });
-      return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason, firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics), firstAttemptRejectedText: safeRejectedDraftText(rejectedDraftText) ?? undefined };
+      let repaired;
+      try {
+        repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
+          writingBrief: {
+            ...brief,
+            ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
+            instruction: repairInstruction,
+            ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
+              ? { writingFeedbackRules: repairLessonsForRetry } : {})
+          },
+          maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
+          maxInputChars: communityRepair ? 1_800 : inputLimit,
+          compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
+          repairAttempt: repairAttempt + 1 });
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
+        const pipelineErrorCode = safePipelineErrorCode(error?.code);
+        const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
+          ? error.stage : 'repair-pipeline';
+        return {
+          accepted: false,
+          reason: 'draft-repair-pipeline-failed',
+          neurons: settled + (Number(diagnostics?.criticReview?.neurons) || 0),
+          wordCount,
+          draftDiagnostics: diagnostics,
+          rejectedText: safeRejectedDraftText(rejectedDraftText) ?? undefined,
+          responseDiagnostics: markContentRejected(responseDiagnostics),
+          repairDiagnostics: {
+            failureClass: 'pipeline-error',
+            failureStage,
+            pipelineErrorName,
+            pipelineErrorCode,
+            providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
+          },
+          repairAttempted: true,
+          repairAttempts: 0,
+          firstAttemptFailure: failureReason,
+          firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
+          ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
+        };
+      }
+      return { ...repaired,
+        repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)),
+        repairAttempted: true,
+        firstAttemptFailure: failureReason,
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
+        firstAttemptRejectedText: safeRejectedDraftText(rejectedDraftText) ?? undefined,
+        ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {}) };
     };
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= EDITORIAL_SCORE_RULES.rewriteLimit || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
