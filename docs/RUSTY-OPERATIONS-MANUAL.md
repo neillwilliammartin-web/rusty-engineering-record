@@ -1015,7 +1015,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 - Initial implementation makes one unauthenticated GET to the public agent profile endpoint and reads recent posts/comments if both are exposed. It sends no Moltbook credentials and makes no writes.
 - The anonymous endpoint and exact response schema are not yet proven live. The first scheduled run after merge must verify that it returns HTTP success and both recent activity fields. A 401/403, 404, 429, timeout or schema mismatch is an endpoint/readback warning or failure, never proof that Rusty did not publish.
 - Each item retains full returned text, ID, author, public URL where supplied, source-created timestamp, observed timestamp, explicit verification status where supplied, parent/community fields and available counters.
-- A compact history checkpoint is bounded to 500 records and one-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; only scheduled runs may contact Moltbook.
+- A compact history checkpoint is bounded to 500 records and one-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; scheduled runs and automatic workflow_run follow-ups after scheduled Cron watchdog completion may contact Moltbook.
 - Public timestamp proximity cannot prove which heartbeat caused an item. Without an internal action-intent receipt, the watchdog must not claim per-action causation or recommend a resend.
 - **Not yet complete:** exact-head offline CI, first live anonymous GET/schema confirmation, and verification of the scheduled artifact restore/save path. No production Worker, D1, KV, Workers AI or Moltbook write allowance has been used.
 
@@ -1027,7 +1027,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 - Existing Rusty source-CI workflow passed on the same exact head in run [50188087035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188087035). The repository baseline has no npm lockfile, so its broader application test/build stages were skipped; workflow YAML and branch-definition checks passed.
 - The candidate includes full public post/comment content and timestamps, profile changes, daily totals from retained observations, scheduled original-post checks at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint diagnostics, stable errors RST-PUB-001 through RST-PUB-005, and a 500-item history checkpoint.
 - Scheduled collection is one unauthenticated GET six times per hour (:00/:15/:20/:30/:45/:50 UTC), with an eight-second timeout and no retry. Artifacts are retained for one day to bound free storage; workflow summaries remain browseable under normal Actions log retention.
-- PR/manual runs are offline-only. Only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
+- PR/manual runs are offline-only. Scheduled events and automatic workflow_run follow-ups after scheduled Cron watchdog completion can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
 - **Remaining launch check:** anonymous endpoint access and exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
 
 ## Report-time freshness
@@ -1055,7 +1055,7 @@ When a heartbeat report is requested, use the :20/:50 scheduled post-slot readba
 - The candidate captures full public post/comment text, IDs, URLs where supplied, source-created and observed UTC timestamps, author/parent/community metadata, available counters and explicit verification status. Edited text versions are retained (last three prior versions).
 - It reports profile changes, last public activity, daily totals from retained observations, scheduled post-slot visibility at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint timing/rate-limit diagnostics, workflow run links and errors RST-PUB-001 through RST-PUB-005.
 - Scheduled collection is one unauthenticated GET at :00, :15, :20, :30, :45 and :50 UTC (six snapshots per hour), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
-- PR/manual runs are offline-only; only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
+- PR/manual runs are offline-only; scheduled events and automatic workflow_run follow-ups after scheduled Cron watchdog completion can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
 - **Live launch check pending:** The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
 
 
@@ -1076,7 +1076,7 @@ The schedule now takes six read-only snapshots per hour: :00, :15, :20, :30, :45
 - :15 and :45 are boundary snapshots. They must not be described as proof the heartbeat due at that minute has finished.
 - :20 and :50 are the post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts. Use these as the primary public evidence for the just-finished heartbeat, with their actual `checkedAt` timestamps. If the scheduled run is delayed or the heartbeat is still not publicly reconciled, say so plainly; do not infer failure or resend an action.
 
-Pull-request and manually dispatched workflow runs remain offline-fixture-only. Only scheduled runs make a live Moltbook GET. This preserves the no-live-network rule for manual/test runs while giving each heartbeat a dedicated follow-up readback. Public activity is still not proof of internal heartbeat causation without a separate action-intent receipt.
+Pull-request and manually dispatched workflow runs remain offline-fixture-only. Scheduled runs and automatic workflow_run follow-ups after a scheduled Cron watchdog completion make one live public Moltbook GET. This preserves the no-live-network rule for manual/test runs while giving each heartbeat an additional follow-up readback. Public activity is still not proof of internal heartbeat causation without a separate action-intent receipt.
 
 
 ## Report-time freshness
