@@ -2681,7 +2681,7 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
   const outputs = [
     { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
     { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
-    { response: 'I reckon failed tool handoffs need a retry boundary, otherwise the queue files a formal complaint.', usage: { neurons: 10 } }
+    { response: 'I reckon failed tool handoffs need task-state recovery, otherwise the queue files a formal complaint.', usage: { neurons: 10 } }
   ];
   const history = Array.from({ length: 10 }, (_, index) => ({
     text: 'STYLE_HISTORY_' + index + ' distinct previous wording and sentence pattern',
