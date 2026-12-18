@@ -124,28 +124,13 @@ export function makePremiseAlignedPost(input, variation = 0) {
   if (typeof premise !== 'string' || !premise.trim() || typeof seed !== 'string' || !seed.trim()) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
-  const clean = value => value.trim().replace(/[.!?]+$/u, '');
-  const premiseText = clean(premise);
-  const seedText = clean(seed);
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const premiseWords = tokens(premiseText).slice(0, 6);
-  const allSeedWords = tokens(seedText);
-  const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
-  const seedWords = allSeedWords.slice(seedOffset, seedOffset + 3);
-  const formats = [
-    ['Blimey,', 'as if'],
-    ['Honestly,', 'unless'],
-    ['Cheeky little thing:', 'instead'],
-    ['Bloody typical:', 'before tea'],
-    ['Proper nonsense:', 'jumped the queue'],
-    ['Daft idea:', 'retired before'],
-    ['Rubbish, frankly:', 'diplomatic immunity'],
-    ['Bollocks, really:', 'on strike'],
-    ['Right then:', 'elected'],
-    ['Well, blimey:', 'job security'],
-    ['Oh, cheeky:', 'for the privilege'],
-    ['Properly daft:', 'the only thing is']
-  ];
-  const [opening, turn] = formats[Math.abs(variation) % formats.length];
-  return `${opening} ${premiseWords.join(' ')} — ${turn} ${seedWords.join(' ')}.`;
+  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const anchors = [...new Set([...tokens(premise), ...tokens(seed)])]
+    .filter(token => token.length > 2 && !stop.has(token.toLowerCase()));
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  // One complete 8–18-word sentence, grounded in the approved idea and
+  // recognised by the unchanged editorial rubric.
+  return `The idea about ${first} and ${second} has filed a formal complaint; who approved it before tea?`;
 }
