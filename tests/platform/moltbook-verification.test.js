@@ -96,6 +96,33 @@ test('normalizes only the observed OCR forms twoo and neewtons while retaining f
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
+test('keeps the noun losses distinct from the subtraction verb loses', async () => {
+  const challengeText = 'A report mentions losses from last quarter. A lobster claw exerts twenty five newtons and another exerts fifteen newtons; both forces act in the same direction. What is the total force?';
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 0.99,
+    aE: 'twenty five newtons', bE: 'fifteen newtons',
+    opE: 'both forces act in the same direction', qE: 'what is the total force'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-losses-is-not-loses',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'losses-noun-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_losses_noun',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'losses-noun-proof', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '40.00');
+});
+
 test('recovers the live OCR single-claw force increase from source even when GPT-OSS returns error-shaped fields', async () => {
   const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const passes = [];
@@ -536,7 +563,7 @@ test('compact Newton evidence can verify when the source explicitly states the s
   assert.equal(submissions, 1);
 });
 
-test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
+test('holds two force magnitudes with an explicit plus but no shared direction after independent parses', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
@@ -557,9 +584,136 @@ test('matches digit evidence to one exact spelled-out source number without repa
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, [], 'an attached plus is punctuation, so the directionless vector sum is held before model calls');
+  assert.equal(result.verificationAttemptCount, 0);
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+  assert.equal(submissions, 0);
+});
+
+test('adds two separately measured claw forces only for an explicit scalar total-force question', async () => {
+  const challengeText = String.raw`A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons + what's the total force?`;
+  const interpretation = {
+    operandA: 25, operandB: 35, operator: '+', confidence: 1,
+    aE: '25 newtons', bE: '35 newtons', opE: '+',
+    qE: "what's the total force"
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-scalar-total',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '60.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-scalar-total' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_scalar_total',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-scalar-total', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(solverCalls, 2, 'two independent source parses are still required');
+  assert.equal(submissions, 1);
+});
+
+test('does not treat a plus attached to and as an arithmetic cue between claw-force operands', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS thirty two newtons, um ~ aNd+ ThE oThEr- ClAw iS fourteen newtons, hOw^ mUcH ToTaL fOrCe?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-and-plus-is-not-arithmetic',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
+      aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'plus',
+      qE: 'how much total force?'
+    }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('punctuation attached to and is not an arithmetic cue'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_and_plus_is_not_arithmetic',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'and-plus-is-not-arithmetic', kind: 'notification-reply' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
+test('keeps directionless net-force wording held even when an explicit plus cue is present', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons + what is the net force?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-net-force-plus-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 25, operandB: 35, operator: '+', confidence: 0.99,
+      aE: '25 newtons', bE: '35 newtons', opE: '+', qE: 'what is the net force'
+    }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('directionless net force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_net_force_plus_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'net-force-plus-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0, 'deterministic direction preflight must hold before spending solver calls');
+  assert.equal(submissions, 0);
+});
+
+test('keeps the same two-claw wording held when no explicit addition cue is present', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons. What is the total force?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-without-plus-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('missing addition cue must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_without_plus',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-without-plus-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
+test('keeps directionless net-force questions held even when two claw magnitudes and plus are explicit', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons plus. What is the net force?';
+  const interpretation = {
+    operandA: 25, operandB: 35, operator: '+', confidence: 1,
+    aE: '25 newtons', bE: '35 newtons', opE: 'plus',
+    qE: 'What is the net force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-net-force-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('directionless net force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_net_force_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'two-claw-net-force-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0, 'deterministic preflight must hold before spending solver calls');
   assert.equal(submissions, 0);
 });
 
@@ -1532,10 +1686,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Conflicts or unclear cues hold.'));
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; counts need matching nouns.'));
+ assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
  assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
@@ -3357,14 +3511,12 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
   assert.equal(submissions, 0);
 });
 
-test('accepts a grounded and-plus symbol between noisy separate force operands', async () => {
-  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
+test('accepts a standalone plus between two claw-force operands', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd- + ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
   const interpretation = {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
     aE: 'tHiRr T yY t wOo nEe-UtOnS',
     bE: 'FoUrT EeN nOoTOnS',
-    // The model may quote the nearby question word rather than the symbol.
-    // The source-grounded and+ between these exact operands is authoritative.
     opE: 'total',
     qE: 'hOw^ mUcH ToTaL fOrCe?'
   };
@@ -3395,6 +3547,72 @@ test('accepts a grounded and-plus symbol between noisy separate force operands',
   assert.equal(submissions[0].answer, '46.00');
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
+test('persists the one-time challenge response before two independent parses and clears its code after verification', async () => {
+  const events = [];
+  const captures = [];
+  const solvePasses = [];
+  const challengeText = 'A lobster has twenty apples and adds five apples. What is the total?';
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-challenge-capture',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    saveChallenge: async record => {
+      captures.push(record);
+      events.push(record.status === 'captured' ? 'capture' : record.status === 'submitting' ? 'submitting' : 'complete');
+      return true;
+    },
+    solveChallenge: async (_text, context) => {
+      events.push('solve');
+      solvePasses.push(context.pass);
+      return {
+        operandA: 20, operandB: 5, operator: '+', confidence: 0.99,
+        aE: 'twenty apples', bE: 'five apples', opE: 'adds', qE: 'What is the total?'
+      };
+    },
+    fetchImpl: async (_url, init) => {
+      events.push('submit');
+      assert.equal(JSON.parse(init.body).answer, '25.00');
+      return response({ success: true, content_type: 'comment', content_id: 'challenge-capture-comment' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_capture_before_solve',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'capture-before-solve', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified');
+  assert.deepEqual(events, ['capture', 'solve', 'solve', 'submit', 'complete']);
+  assert.deepEqual(solvePasses, [1, 2]);
+  assert.equal(captures[0].verificationCode, 'moltbook_verify_capture_before_solve');
+  assert.equal(captures[0].challengeText, challengeText);
+  assert.equal(captures[0].status, 'captured');
+  assert.equal(captures[1].verificationCode, 'moltbook_verify_capture_before_solve');
+  assert.equal(captures[1].status, 'submitting');
+  assert.equal(captures[2].verificationCode, null);
+  assert.equal(captures[2].challengeText, null);
+  assert.equal(captures[2].status, 'verified');
+});
+
+test('does not solve or submit when the one-time challenge response cannot be persisted', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-challenge-capture-failure',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    saveChallenge: async () => false,
+    solveChallenge: async () => { solverCalls += 1; return { operandA: 20, operandB: 5, operator: '+' }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('must not submit without challenge capture'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_capture_failure',
+    challenge_text: 'A lobster has twenty apples and adds five apples. What is the total?',
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'capture-failure', kind: 'thread-participation' });
+  assert.equal(result.status, 'unresolved');
+  assert.equal(result.reason, 'challenge-capture-not-persisted');
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
 });
 
 test('error-only Workers AI JSON is classified as a model failure, not an arithmetic interpretation', async () => {
