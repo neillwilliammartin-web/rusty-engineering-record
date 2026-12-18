@@ -141,6 +141,16 @@ function sumNotificationDiagnosticDetail(events, key) {
 
 function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
+  const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
+    .includes(event.details?.actionKind ?? event.details?.jobKind);
+  const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
+    event.details?.jobKind === 'post' || isCommentAction(event);
+  const publicVisible = (event) => event.details?.confirmed === true ||
+    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
+  const verificationConfirmed = (event) =>
+    (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) === 'verified';
+  const confirmed = (event) => publicVisible(event) &&
+    (!requiresPublicVerification(event) || verificationConfirmed(event));
   for (const event of events) {
     const slot = event.details?.wakeSlot;
     if (typeof slot !== 'string' || !Number.isFinite(Date.parse(slot))) continue;
@@ -185,8 +195,11 @@ function buildScheduledWakeSummaries(events) {
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
     if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
       if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
-      if (event.type === 'public-action-confirmed' || event.details?.confirmed === true) wake.publicActionsConfirmed += 1;
-      if (event.type === 'public-action-held') wake.publicActionsHeld += 1;
+      if (confirmed(event)) wake.publicActionsConfirmed += 1;
+      if (event.type === 'public-action-held' ||
+          (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event))) {
+        wake.publicActionsHeld += 1;
+      }
     }
     if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
   }
@@ -359,7 +372,7 @@ export function buildHeartbeatReport({
   // For posts and comments, internal submission success is not enough:
   // only a public readback carrying the platform's Verified badge counts.
   const verificationConfirmed = (event) =>
-    event.details?.publicVerificationStatus === 'verified';
+    (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) === 'verified';
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
   const confirmed = (event) => publicVisible(event) &&
