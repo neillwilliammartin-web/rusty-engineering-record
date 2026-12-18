@@ -82,22 +82,24 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const budget = calculateAiDailyBudget(specialistMix);
   assert.equal(budget.workingLimit, 8_152);
   assert.equal(budget.safetyReserve, 1_848);
-  assert.equal(calculateAiDailyBudget().workingLimit, 8_292,
-    'the selected specialist mix reserves two independent parses and two bounded fallbacks');
+  assert.equal(calculateAiDailyBudget().workingLimit, 9_075,
+    'the GPT-OSS high-value lanes reserve two independent parses and bounded fallbacks');
+  assert.equal(calculateAiDailyBudget().safetyReserve, 925,
+    'the measured GPT-OSS workload remains below the Cloudflare Free daily ceiling');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
-test('production model assignments preserve specialist roles and independent verification without GPT-OSS', () => {
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
+test('production model assignments use GPT-OSS for high-value drafts and primary verification with an independent reader', () => {
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/openai/gpt-oss-20b');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/openai/gpt-oss-20b');
   assert.notEqual(AI_MODEL_ASSIGNMENTS.verificationReader, AI_MODEL_ASSIGNMENTS.verificationSolver);
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/zai-org/glm-4.7-flash');
-  assert.ok(Object.values(AI_MODEL_ASSIGNMENTS).every(model => !/gpt-oss/iu.test(model)));
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.writingCritic, '@cf/zai-org/glm-4.7-flash');
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
