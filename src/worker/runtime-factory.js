@@ -1084,8 +1084,16 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // Notifications are always read and saved. AI replies reserve Neurons before
   // inference and settle from usage.neurons; missing usage is charged at the
   // full reservation. Without AI, replies remain safely held.
+  // Keep the inbox and post-comment pagination on their own five-request
+  // lane. The optional home-activity endpoint is deliberately omitted here so
+  // it cannot displace notification comment pages or the two-request research
+  // reserve; the notifications endpoint remains the source of truth.
+  const notificationSyncReadClient = Object.freeze({
+    getNotifications: input => notificationReadClient.getNotifications(input),
+    getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options)
+  });
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({
-    readClient: notificationReadClient,
+    readClient: notificationSyncReadClient,
     repository: runtime.repository,
     agentName,
     agentId,
