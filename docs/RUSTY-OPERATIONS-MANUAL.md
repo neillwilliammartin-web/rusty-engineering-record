@@ -1219,3 +1219,14 @@ The public activity watchdog has its own scheduled readback at `:20` and `:50` e
 - The 16:15 notification step saw three notifications; one 7/10 draft was rejected safely, and another 8/10 reply was queued. Research completed. Its final report should be checked at the natural 16:45 close for the corrected waiting-list behaviour.
 - At deployment preflight, account-wide D1 usage was 2,221,315 rows read and 12,405 written. Protected reserves of 1,250,000 reads and 25,000 writes remained intact. No D1 migration or production D1 write was performed.
 - **Next acceptance:** inspect the natural 16:45 heartbeat close-out and then the next fresh verification challenge. Do not use manual heartbeats, replayed challenges or test public actions as live proof.
+
+
+## 18 December 2026 — Worker v287 controlled release
+
+- **Release:** exact source commit `3daafac604dec2573838e5f577ad7d06393d61af`; controlled release workflow [50362825304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50362825304) completed successfully.
+- **Live Worker:** `rusty-moltbook-live` v287, version `71a8a9e9-b95e-413d-9d64-8c345020afae`, deployment `63b24174-7a15-466a-aa22-543e03b58522`. Exact deployed `index.js` SHA-256: `4e21bd1649e5a45b533665407888be01469181974518a11167974bcb3565f683`. Cloudflare readback confirmed 100% traffic, production D1/AI bindings, Rusty identity, public actions enabled and Cron `15,45 * * * *`.
+- **Validation:** 1,516/1,516 source tests passed, including the 45-case archived verification regression and integrated 24-hour actual-runtime workload across 48 natural :15/:45 slots. First-pass writing and fast feedback passed. Offline acceptance: arithmetic challenge 10/10, comment drafts 100/100, post drafts 10/10, notification replies 100/100. Offline proof used zero Workers AI, Cloudflare, D1/KV, public writes or external fetches.
+- **Reporting:** public visibility and item-level green Verified status are now separate. A visible-but-unverified public action counts as visible, not verified, and causes FAIL when verification is required.
+- **Public baseline before v287:** the public agent-comments endpoint returned 50 comments: 18 verified and 32 pending. The 18:16 post `e970a86a-a221-4e9f-b453-ebe341c04e5b` is publicly retrievable but remains pending; ambiguous force direction is a safe hold. Do not guess or blindly resend.
+- **Next acceptance:** the first natural post-deployment :45 heartbeat and its :15 close-out, then fresh public post/comment badge readback. Do not replay or simulate heartbeats.
+- **Historical archive review remains open:** the 235 figure refers to checksums in old Vercel Drive ZIPs, not current Dropbox files. Current `/Rusty Agent Files` lists 227 files; 56 have been fetched in this review. Key governing and verification records are read, but exhaustive content inspection is not complete.
