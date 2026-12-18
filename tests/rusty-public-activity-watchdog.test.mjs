@@ -135,15 +135,15 @@ test('items outside the recent profile window are retained historically, not dec
 });
 
 
-test('live public readback is triggered only by a scheduled Cron watchdog completion', () => {
+test('live public readback runs directly at :20 and :50; manual dispatch stays offline', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /workflow_run:\s*\n\s*workflows:\s*\["Rusty independent Cron wake watchdog"\]/u);
-  assert.match(workflow, /github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'/u);
-  assert.doesNotMatch(workflow, /schedule:\s*\n\s*- cron:/u);
+  assert.match(workflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
+  assert.match(workflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
+  assert.doesNotMatch(workflow, /workflow_run:/u);
   assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
 });
 
-test('summary includes the scheduled parent run used to trigger the public readback', () => {
+test('summary can include a parent run when one is supplied', () => {
   const summary = formatSummary({
     status: 'passed',
     checkedAt: '2026-12-18T00:25:30.000Z',
