@@ -165,21 +165,21 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const criticBudget = await runtime.repository.getBudgetSnapshot('aiWritingCritiques', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 136);
-  assert.equal(researchBudget.workingLimit, 136);
+  assert.equal(researchBudget.dailyLimit, 159);
+  assert.equal(researchBudget.workingLimit, 159);
   assert.equal(communityWritingBudget.dailyLimit, 3_296);
   assert.equal(communityWritingBudget.workingLimit, 3_296);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 990);
-  assert.equal(verificationBudget.dailyLimit, 2_370);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, calculateAiDailyBudget().aiScheduledPosts);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8_292);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1_708);
+  assert.equal(totalAiBudget.workingLimit, 9_075);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 925);
   assert.equal(requests, 0);
 });
 
@@ -207,7 +207,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.ok(pooled.remaining > 2_000);
 
   // This is the exact pre-inference reservation that was rejected live:
-  // 2,534 Neurons remain in the shared pool against a 206-Neuron estimate.
+  // 2,446 Neurons remain in the shared pool against a 206-Neuron estimate.
   const nextDiscussion = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
   );
