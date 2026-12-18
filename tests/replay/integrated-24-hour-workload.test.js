@@ -47,6 +47,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const feedScanSummaries = [];
   let agentScans = 0;
   let followingOverviewReads = 0;
+  const writingPipelineErrors = [];
 
   const baseSubmit = platform.submit.bind(platform);
   const submittedIds = new Set();
@@ -90,7 +91,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
+          response: `Number ${sourceNumber} needs checking; otherwise the claim will file a formal complaint before tea, mate.`,
           usage: { neurons: 12 }
         };
       }
@@ -245,6 +246,21 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_DEFAULT_SUBMOLT: 'general'
     }, { clock, fetchImpl });
     runtime.ports.platform = platform;
+    const originalDraftPost = runtime.ports.writing.draftPost.bind(runtime.ports.writing);
+    runtime.ports.writing = {
+      ...runtime.ports.writing,
+      async draftPost(input) {
+        try { return await originalDraftPost(input); }
+        catch (error) {
+          writingPipelineErrors.push({
+            name: error?.name ?? null,
+            code: error?.code ?? null,
+            message: String(error?.message ?? error).slice(0, 240)
+          });
+          throw error;
+        }
+      }
+    };
     const notificationSync = runtime.ports.notifications.sync;
     runtime.ports.notifications = {
       ...runtime.ports.notifications,
@@ -583,6 +599,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     postDraftOutcomes: postDraftOutcomes.results.map(row => { try { return JSON.parse(row.payload_json); } catch { return { malformed: true }; } }),
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
     lastApprovedPostPrompt,
+    writingPipelineErrors,
     recentAiCalls: aiCalls.slice(-12).map(call => ({
       model: call.model,
       user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
