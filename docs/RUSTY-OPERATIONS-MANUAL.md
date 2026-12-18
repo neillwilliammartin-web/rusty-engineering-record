@@ -865,3 +865,10 @@ The first genuine post-deployment heartbeat is the live behaviour proof; do not 
 - GitHub Community reports [#215675](https://github.com/orgs/community/discussions/215675) and [#215300](https://github.com/orgs/community/discussions/215300) describe 13–19-hour schedule delays and dropped events. They are consistent with this symptom but do not establish the cause for this repository. GitHub Status shows no matching active scheduling incident.
 - Keep all watchdog reports explicitly stale/unavailable until an actual scheduled run completes. Do not change the read-only/unauthenticated boundaries or introduce an external scheduler, new Worker, PAT hand-off or live manual dispatch without a separate resource/security review.
 - Next expected Cron wake watchdog check: :30 UTC. Next public activity snapshots: :30 and :45 UTC, followed by :50.
+
+
+## Heartbeat report closure and final outcome
+
+When a logical :15/:45 heartbeat reaches its 30-minute slot boundary, the final report must be rebuilt from the saved heartbeat events, not copied from an earlier interim summary. The report must recalculate attempted and publicly confirmed actions, rejected initial discussion drafts, and the final PASS/FAIL result. Keep the closure reason, pending work, resource usage and existing evidence. If the event-history reader is unavailable, retain the safe legacy closure path and do not invent missing counters.
+
+A report rebuild is complete only after exact-source CI and the controlled release both pass for the same release-branch commit, followed by Cloudflare deployment readback. A passing test or merged PR alone is not proof of production deployment. Never simulate a heartbeat or perform a test Moltbook write to verify this behaviour.
