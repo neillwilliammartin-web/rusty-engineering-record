@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -9,7 +9,7 @@ const FIXTURE = {
   recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
     created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2 }],
   recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
-    created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: 'post-1', verification_status: 'verified' }]
+    created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: null, post_id: 'post-1', verification_status: 'verified' }]
 };
 function response(payload, status = 200) {
   return { ok: status >= 200 && status < 300, status,
@@ -58,14 +58,22 @@ test('history preserves first-seen time and detects edits', () => {
   const next = mergeHistory([edited], { items: firstSeen.items }, later), post = next.items.find(item => item.id === 'post-1');
   assert.equal(post.firstSeenAt, NOW); assert.equal(post.lastSeenAt, later); assert.equal(post.contentChanged, true); assert.ok(post.previousContentHash); assert.equal(post.contentHistory[0].content, extracted.posts[0].content);
 });
-test('public read is one unauthenticated GET without credentials', async () => {
-  let calls = 0;
+test('public read checks the profile, dedicated agent comments and exact thread without credentials', async () => {
+  const urls = [];
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async (url, options) => {
-    calls += 1; assert.equal(url, PROFILE_ENDPOINT); assert.equal(options.method, 'GET');
-    assert.equal(options.headers.authorization, undefined); return response(FIXTURE);
+    urls.push(url); assert.equal(options.method, 'GET'); assert.equal(options.headers.authorization, undefined);
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: FIXTURE.recentComments });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({ success: true, comments: FIXTURE.recentComments });
+    throw new Error('Unexpected watchdog URL: ' + url);
   }});
-  assert.equal(calls, 1); assert.equal(report.status, 'passed');
-  assert.equal(report.posts[0].content, 'First line\nSecond line'); assert.equal(report.comments[0].id, 'comment-1');
+  assert.deepEqual(urls, [PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT('post-1')]);
+  assert.equal(report.status, 'passed');
+  assert.equal(report.posts[0].content, 'First line\nSecond line');
+  assert.equal(report.comments[0].id, 'comment-1');
+  assert.equal(report.comments[0].threadReadbackStatus, 'visible');
+  assert.equal(report.comments[0].verificationStatus, 'verified');
+  assert.equal(report.verificationSummary.verified, 1);
 });
 test('HTTP 429 stops immediately with a dedicated rate-limit error', async () => {
   let calls = 0;
