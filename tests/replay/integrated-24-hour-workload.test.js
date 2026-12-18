@@ -186,15 +186,20 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       let criticPayload = {};
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
-      const notificationPostMatch = `${allPromptText}\n${JSON.stringify(input ?? {})}`.match(/notice-post-(\d+)/iu);
-      const sourceIndex = notificationPostMatch ? Number(notificationPostMatch[1]) - 1 : -1;
+      const fixturePayload = getFixtureUserPayload(input);
+      const isNotificationDraft = typeof fixturePayload.subject === 'string' &&
+        /^Reply to /iu.test(fixturePayload.subject);
+      const serializedPrompt = `${allPromptText}\\n${JSON.stringify(input ?? {})}`;
+      const matchedSourceIndex = notificationSourceTexts.findIndex(source => serializedPrompt.includes(source));
 
-      // The notification context carries its stable post ID in the compact
-      // provider prompt. Use that ID rather than generic "reply to" wording,
-      // which also appears in ordinary discussion prompts.
-      if (!isCritic && sourceIndex >= 0 && sourceIndex < notificationSourceTexts.length) {
+      // Notification prompts carry a distinct "Reply to" subject. Match the
+      // actual untrusted comment text where available; fall back to the next
+      // inbox item only when the provider prompt intentionally omits source IDs.
+      if (!isCritic && isNotificationDraft) {
         notificationDraft += 1;
-        const resolvedSourceIndex = sourceIndex;
+        const resolvedSourceIndex = matchedSourceIndex >= 0
+          ? matchedSourceIndex
+          : (notificationDraft - 1) % notificationSourceTexts.length;
         const sourceAttempt = (notificationDraftAttemptsBySource.get(resolvedSourceIndex) ?? 0) + 1;
         notificationDraftAttemptsBySource.set(resolvedSourceIndex, sourceAttempt);
         const response = makeFullDaySourceAlignedComment(input, sourceAttempt, notificationSourceTexts, resolvedSourceIndex);
