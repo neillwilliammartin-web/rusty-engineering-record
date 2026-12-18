@@ -690,13 +690,12 @@ test('original posts, discussion replies, notifications and follows run in the r
   const notification = makeJob('notification-reply', 'priority-notification', 3);
   const follow = makeJob('follow-agent', 'priority-follow', 6, { payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: now } });
   const jobs = [follow, notification, thread, post];
-  for (const job of jobs) await ports.storage.saveJob(job);
   let result = await runHeartbeat({ runId: 'priority-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.id, 'priority-post');
   assert.equal(calls.submits.length, 0);
   h.clock.advanceBy(21_000);
   result = await runHeartbeat({ runId: 'priority-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
-  assert.equal(result.job.id, 'priority-thread');
+  assert.equal(result.job.id, 'priority-thread', JSON.stringify({ jobs: jobs.map(job => ({id:job.id,kind:job.kind,priority:job.priority,state:job.state,nextAttemptAt:job.nextAttemptAt})), lastWrite: h.heartbeatState.lastPublicWriteAt }));
   assert.equal(calls.submits.length, 1);
   h.clock.advanceBy(60_000);
   result = await runHeartbeat({ runId: 'priority-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
