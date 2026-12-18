@@ -143,7 +143,6 @@ test('public readback runs at :20 and :50 through the proven Cron workflow; manu
   assert.match(cronWorkflow, /carry-forward-public-state:/u);
   assert.doesNotMatch(publicWorkflow, /schedule:/u);
   assert.match(publicWorkflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
-};
 });
 
 test('summary can include a parent run when one is supplied', () => {
