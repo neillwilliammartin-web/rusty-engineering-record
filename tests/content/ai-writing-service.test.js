@@ -2592,3 +2592,36 @@ test('independent critic reviews a weak first discussion draft before local reje
     'the critic receives the failed deterministic score rather than being skipped');
   assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
 });
+
+test('repair pipeline diagnostic extracts an allow-listed source location from a multiline stack', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      if (calls === 1) {
+        return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } };
+      }
+      const error = new TypeError('synthetic repair failure');
+      error.stack = 'TypeError: synthetic repair failure\n' +
+        '    at draft (src/content/ai-writing-service.js:1363:12)\n' +
+        '    at async retryCommentOnce (src/content/ai-writing-service.js:1363:12)';
+      throw error;
+    } },
+    repository: repo,
+    clock,
+    maxOutputTokens: 512
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    subject: 'A real discussion',
+    context: 'A specific point to answer'
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.deepEqual(result.repairDiagnostics.pipelineErrorLocation, {
+    file: 'src/content/ai-writing-service.js',
+    line: 1363
+  });
+  assert.equal(JSON.stringify(result.repairDiagnostics).includes('synthetic repair failure'), false);
+});
