@@ -1892,7 +1892,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     containsNoisyTerm(rawEvidence.question, ['power']);
   const forceVelocityDirectionText = normalizeEvidence(challengeText + ' ' + rawEvidence.question);
   const forceVelocityOppositeDirection =
-    /oppositedirection|against(?:the)?motion|opposes?(?:the)?motion/u.test(forceVelocityDirectionText);
+    /oppositedirection|opposite(?:to)?(?:the)?directionof(?:the)?motion|oppositetothe(?:motion|velocity)|against(?:the)?motion|opposes?(?:the)?motion/u
+      .test(forceVelocityDirectionText);
   const forceVelocitySameDirection = !forceVelocityOppositeDirection &&
     /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)/u
       .test(forceVelocityDirectionText);
@@ -1912,6 +1913,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     forceVelocityUnitsGrounded && !forceVelocityHasExplicitNonProductCue &&
     (effectiveOperator === '*' || (effectiveOperator === '+' && detectedOperations.length === 1 &&
       ['+', '*'].includes(detectedOperations[0])));
+  if (forceVelocityPowerRequest && forceVelocityOppositeDirection) {
+    return fail('force-velocity-direction-opposed');
+  }
   if (forceVelocityPowerRequest && !forceVelocitySameDirection) {
     return fail('force-velocity-direction-unknown');
   }
