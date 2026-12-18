@@ -144,8 +144,10 @@ const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryab
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
 const NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON = 'notification-draft-resource-exhausted';
-const CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v5';
-const POLICY_UPGRADE_FROM_VERSIONS = new Set(['notification-reply-draft-v4', 'notification-reply-draft-v3']);
+const CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION = 'notification-reply-draft-v6';
+const POLICY_UPGRADE_FROM_VERSIONS = new Set([
+  'notification-reply-draft-v5', 'notification-reply-draft-v4', 'notification-reply-draft-v3'
+]);
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -250,7 +252,8 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   // including the explicitly retryable state; never migrate arbitrary transient
   // failures, resource exhaustion, expired notifications or uncertain writes.
   const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
-    Number(job.payload?.draftPolicyRecoveryCount ?? 0) < 1 && policyUpgradeFailure;
+    job.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION &&
+    policyUpgradeFailure;
   if (policyUpgradeRecovery) {
     return {
       allowed: true,
@@ -359,6 +362,18 @@ function sanitizeDraftDiagnostics(value) {
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
       : [],
+    ...(value.editorialReview && typeof value.editorialReview === 'object' ? {
+      editorialReview: {
+        scores: Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+          .filter(key => Number.isFinite(value.editorialReview.scores?.[key]))
+          .map(key => [key, value.editorialReview.scores[key]])),
+        total: Number.isFinite(value.editorialReview.total) ? value.editorialReview.total : null,
+        passed: value.editorialReview.passed === true,
+        failedCategories: Array.isArray(value.editorialReview.failedCategories)
+          ? value.editorialReview.failedCategories.filter(item => typeof item === 'string').slice(0, 8).map(item => item.slice(0, 48)) : [],
+        tier: ['gold', 'silver', 'rejected'].includes(value.editorialReview.tier) ? value.editorialReview.tier : null
+      }
+    } : {}),
     ...(Object.keys(provider).length ? { provider } : {})
   };
 }
@@ -409,7 +424,11 @@ async function saveRejectedDraftMarker({
       draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
       draftPolicyRecoveryCount: Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) +
         (POLICY_UPGRADE_FROM_VERSIONS.has(previousJob?.payload?.draftPolicyVersion) &&
-          Number(previousJob?.payload?.draftPolicyRecoveryCount ?? 0) < 1 ? 1 : 0),
+          previousJob?.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION ? 1 : 0),
+      draftPolicyRecoveryVersion: POLICY_UPGRADE_FROM_VERSIONS.has(previousJob?.payload?.draftPolicyVersion) &&
+        previousJob?.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+          ? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+          : previousJob?.payload?.draftPolicyRecoveryVersion ?? null,
       draftPolicyVersion: CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
     },
     createdAt: previousJob?.createdAt ?? checkedAt,
