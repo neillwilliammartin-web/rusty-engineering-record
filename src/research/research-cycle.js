@@ -1079,8 +1079,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
-        const commentsOnlyReader = typeof sources.getDiscussionComments === 'function';
-        const discussionReader = commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread;
+        const commentsOnlyReader = typeof sources.getFreshDiscussionComments === 'function' ||
+          typeof sources.getDiscussionComments === 'function';
+        const discussionReader = sources.getFreshDiscussionComments ??
+          (commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread);
         if (typeof discussionReader !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
         // Discovery already supplied the post body and author. One fresh
         // comments-list read builds context; the queued action still performs
@@ -1090,7 +1092,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? sources.getDiscussionThreadBudgetSnapshot()
           : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < threadReadRequestCost) {
-          summary.warnings.push('discussion-thread-read-deferred-to-preserve-due-rss-and-lower-priority-work');
+          summary.warnings.push('discussion-thread-read-deferred-to-preserve-its-independent-request-reserve');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
           continue;
         }
