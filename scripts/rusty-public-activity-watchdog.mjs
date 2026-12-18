@@ -335,48 +335,144 @@ function failedReport(errorType, startedAt, detail, response = null, startedMs =
 export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = new Date(), previousState = {}, historyStatus = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const startedAt = new Date(now).toISOString(), startedMs = Date.now();
   if (typeof fetchImpl !== 'function') return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'This runner has no HTTP request function.', null, startedMs);
-  let response, payload;
+  const requestOptions = () => ({
+    method: 'GET',
+    headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
+    signal: AbortSignal.timeout(timeoutMs), redirect: 'follow'
+  });
+  let profileResponse, profilePayload;
+  const profileStartedMs = Date.now();
   try {
-    response = await fetchImpl(PROFILE_ENDPOINT, { method: 'GET',
-      headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
-      signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
-    if (response.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', response, startedMs);
-    if (!response.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + response.status + '.', response, startedMs);
-    payload = await response.json();
+    profileResponse = await fetchImpl(PROFILE_ENDPOINT, requestOptions());
+    if (profileResponse.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', profileResponse, startedMs);
+    if (!profileResponse.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + profileResponse.status + '.', profileResponse, startedMs);
+    profilePayload = await profileResponse.json();
   } catch (error) {
-    if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', response, startedMs);
+    if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', profileResponse, startedMs);
     const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240), response, startedMs);
+    return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, (timeout ? 'The request timed out: ' : 'The request failed: ') + String(error?.message ?? error).slice(0, 240), profileResponse, startedMs);
   }
-  const observedAt = new Date().toISOString(), extracted = extractPublicActivity(payload, observedAt);
-  if (!extracted.ok) return { ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt, durationMs: Date.now() - startedMs,
-    endpoint: endpointEvidence(response, startedMs), errors: [extracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
-    coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' } };
+  const observedAt = new Date().toISOString();
+  const profileExtracted = extractPublicActivity(profilePayload, observedAt);
+  if (!profileExtracted.ok) return {
+    ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt,
+    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(profileResponse, profileStartedMs),
+    errors: [profileExtracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
+    coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' }
+  };
+
+  const errors = [];
+  let commentsResponse = null, commentsStartedMs = Date.now(), commentsEndpointStatus = 'unavailable';
+  let commentItems = profileExtracted.comments;
+  let commentsFieldExposed = profileExtracted.coverage.commentsFieldExposed;
+  let commentsReturned = profileExtracted.coverage.commentsReturned;
+  let commentsTruncated = false;
+  let commentSource = 'profile_recent_comments_fallback';
+  let commentsRateLimited = false;
+  try {
+    commentsResponse = await fetchImpl(COMMENTS_ENDPOINT, requestOptions());
+    if (commentsResponse.status === 429) {
+      commentsRateLimited = true;
+      commentsEndpointStatus = 'rate_limited';
+      errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED, detail: 'Moltbook returned HTTP 429 for the public agent-comments list. The watchdog stopped without further requests.' });
+    } else if (!commentsResponse.ok) {
+      commentsEndpointStatus = 'unavailable';
+      errors.push({ ...WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, detail: 'Moltbook returned HTTP ' + commentsResponse.status + ' for the public agent-comments list. Only the smaller profile sample is available.' });
+    } else {
+      const commentsPayload = await commentsResponse.json();
+      const extractedComments = extractAgentComments(commentsPayload, observedAt);
+      if (!extractedComments.ok) {
+        commentsEndpointStatus = 'unexpected_schema';
+        errors.push(extractedComments.error);
+      } else {
+        commentsEndpointStatus = 'available';
+        commentItems = extractedComments.comments;
+        commentsFieldExposed = true;
+        commentsReturned = extractedComments.coverage.commentsReturned;
+        commentsTruncated = extractedComments.coverage.truncated;
+        commentSource = 'public_agent_comments';
+      }
+    }
+  } catch (error) {
+    const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    commentsEndpointStatus = 'unavailable';
+    errors.push({ ...WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE,
+      detail: (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200) });
+  }
+
+  let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
+  if (!commentsRateLimited && commentsEndpointStatus === 'available') {
+    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt });
+    errors.push(...threadResult.errors);
+  }
+
+  const extracted = {
+    ...profileExtracted,
+    comments: threadResult.comments,
+    coverage: {
+      ...profileExtracted.coverage,
+      commentsFieldExposed,
+      commentsReturned,
+      truncated: profileExtracted.coverage.truncated || commentsTruncated,
+      commentSource,
+      threadReadbacksRequested: threadResult.postIdsRequested,
+      threadReadbacksSkipped: threadResult.postIdsSkipped,
+      threadReadbacksCompleted: threadResult.threadReadbacks.filter(item => item.status === 'checked').length
+    }
+  };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
-  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({ ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt), heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action' })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({
+    ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt),
+    heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
+  })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
   const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
-  const errors = [];
   const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
   if (resolvedHistoryStatus === 'unavailable') errors.push({ ...WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE, detail: 'A previous scheduled run exists, but its observation checkpoint could not be restored. Current public activity is still refreshed; first-seen history before this run is incomplete.' });
-  if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be deduplicated.' });
-  if (!extracted.coverage.postsFieldExposed || !extracted.coverage.commentsFieldExposed) {
-    errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both recentPosts and recentComments. The missing activity type cannot be reported as empty.' });
+  if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be safely matched to history.' });
+  if (!extracted.coverage.postsFieldExposed || !commentsFieldExposed) {
+    errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'Moltbook did not expose both public posts and the dedicated public agent-comments list. The missing activity type cannot be reported as empty.' });
   }
-  if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The endpoint returned more than the watchdog safety cap of 100 items for a content type; results are partial.' });
+  if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public activity response exceeded the watchdog safety cap; results are partial.' });
+  const verificationSummary = comments.reduce((summary, item) => {
+    const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
+    if (status === 'verified') summary.verified += 1;
+    else if (status === 'pending') summary.pending += 1;
+    else if (['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) summary.notVerified += 1;
+    else summary.unknown += 1;
+    return summary;
+  }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
   const checkedAt = new Date().toISOString();
-  return { ok: errors.length === 0, status: errors.length ? 'partial' : 'passed', startedAt, checkedAt, finishedAt: checkedAt,
-    durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs), profile: extracted.profile,
-    posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+  const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
+    !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+    threadResult.postIdsSkipped === 0 && errors.length === 0;
+  return {
+    ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
+    startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
+    endpoint: endpointEvidence(profileResponse, profileStartedMs),
+    commentsEndpoint: endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT),
+    commentsEndpointStatus,
+    threadReadbacks: threadResult.threadReadbacks,
+    verificationSummary,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
-    coverage: { ...extracted.coverage, windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
-      complete: extracted.coverage.postsFieldExposed && extracted.coverage.commentsFieldExposed && !extracted.coverage.truncated && errors.length === 0,
-      coverageNote: 'Only the recent activity returned by this profile endpoint is covered. Absence from that window does not prove deletion or non-publication.' },
-    errors, nextState: { version: 1, checkedAt, profile: extracted.profile, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
+    coverage: {
+      ...extracted.coverage,
+      windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
+      complete: coverageComplete,
+      coverageNote: 'Posts come from the public profile; comments come from the dedicated public agent-comments list. Up to ' +
+        MAX_THREAD_READBACKS_PER_RUN + ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
+    },
+    errors,
+    nextState: {
+      version: 2, checkedAt, profile: extracted.profile,
+      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS)
+    }
+  };
 }
 
 export function formatSummary(report) {
