@@ -906,6 +906,50 @@ function safeSourceContext(value, maxChars) {
   const clean = value.trim();
   if (containsMoltbookSecret(clean)) return '';
   if (clean.length <= maxChars) return clean;
+  // Approved post idea cards are JSON evidence, not prose. Truncating their
+  // middle corrupts the JSON and can silently detach the premise from its seed.
+  // Keep the structured source valid and preserve both essential fields first.
+  if (maxChars >= 40) {
+    try {
+      const parsed = JSON.parse(clean);
+      const premise = parsed?.ideaPremise ?? parsed?.premise;
+      const seed = parsed?.ideaSeed ?? parsed?.seed;
+      if (parsed && typeof parsed === 'object' &&
+          typeof premise === 'string' && premise.trim() &&
+          typeof seed === 'string' && seed.trim()) {
+        const compact = {
+          ideaPremise: premise.trim(),
+          ideaSeed: seed.trim(),
+          ...(typeof parsed.ideaCategory === 'string' ? { ideaCategory: parsed.ideaCategory } : {}),
+          ...(typeof parsed.jokeMechanism === 'string' ? { jokeMechanism: parsed.jokeMechanism } : {}),
+          ...(typeof parsed.openingPattern === 'string' ? { openingPattern: parsed.openingPattern } : {}),
+          ...(typeof parsed.structure === 'string' ? { structure: parsed.structure } : {}),
+          ...(typeof parsed.scheduledTheme === 'string' ? { scheduledTheme: parsed.scheduledTheme } : {})
+        };
+        const optionalKeys = ['scheduledTheme', 'structure', 'openingPattern', 'jokeMechanism', 'ideaCategory'];
+        let encoded = JSON.stringify(compact);
+        for (const key of optionalKeys) {
+          if (encoded.length <= maxChars) break;
+          delete compact[key];
+          encoded = JSON.stringify(compact);
+        }
+        if (encoded.length <= maxChars) return encoded;
+        // If the reservation is exceptionally small, shorten both values
+        // without ever turning the evidence back into malformed JSON.
+        let premiseLimit = premise.length;
+        let seedLimit = seed.length;
+        while (encoded.length > maxChars && (premiseLimit > 1 || seedLimit > 1)) {
+          if (premiseLimit >= seedLimit && premiseLimit > 1) premiseLimit -= 4;
+          else if (seedLimit > 1) seedLimit -= 4;
+          compact.ideaPremise = premise.trim().slice(0, Math.max(1, premiseLimit));
+          compact.ideaSeed = seed.trim().slice(0, Math.max(1, seedLimit));
+          encoded = JSON.stringify(compact);
+        }
+        if (encoded.length <= maxChars) return encoded;
+        return '';
+      }
+    } catch { /* Non-JSON source remains ordinary prose below. */ }
+  }
   if (maxChars <= 24) return clean.slice(-maxChars);
   const marker = ' … ';
   const available = Math.max(0, maxChars - marker.length);
