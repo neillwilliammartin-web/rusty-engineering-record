@@ -3827,7 +3827,7 @@ test('factor-of multipliers are recognised for force while unsupported word frag
 });
 
 test('force multiplied by velocity is accepted only as a source-grounded power calculation and preserves decimal operands', async () => {
-  const challengeText = 'A lobster claw exerts twenty three newtons and swims at two point five meters per second. What is the power?';
+  const challengeText = 'A lobster claw exerts twenty three newtons in the same direction as its motion and swims at two point five meters per second. What is the power?';
   const interpretation = {
     operandA: 23, operandB: 2.5, operator: '*', confidence: 1,
     aE: 'twenty three newtons', bE: 'two point five meters per second',
@@ -3906,6 +3906,33 @@ test('force multiplied by velocity is accepted only as a source-grounded power c
   }, { actionId: 'not-force-total', kind: 'thread-participation' });
   assert.notEqual(forceResultOutcome.status, 'verified');
   assert.equal(forceResultSubmissions.length, 0, 'force and velocity cannot be treated as a force resultant');
+
+  for (const [actionId, text] of [
+    ['force-velocity-direction-missing', 'A lobster claw exerts twenty three newtons and swims at two point five meters per second. What is the power?'],
+    ['force-velocity-direction-opposed', 'A lobster claw exerts twenty three newtons opposite to the direction of motion at two point five meters per second. What is the power?']
+  ]) {
+    const rejectedSubmissions = [];
+    const guarded = createMoltbookVerificationHandler({
+      apiKey: 'offline-' + actionId,
+      clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+      solveChallenge: async () => interpretation,
+      saveAttempt: async () => true,
+      fetchImpl: async (_url, options) => {
+        rejectedSubmissions.push(JSON.parse(options.body));
+        return response({ success: true });
+      }
+    });
+    const rejected = await guarded({
+      success: true,
+      data: { verification: {
+        verification_code: 'moltbook_verify_' + actionId,
+        challenge_text: text,
+        expires_at: '2026-12-18T17:10:00.000Z'
+      } }
+    }, { actionId, kind: 'thread-participation' });
+    assert.notEqual(rejected.status, 'verified', actionId);
+    assert.equal(rejectedSubmissions.length, 0, actionId + ' must not guess the force direction');
+  }
 });
 
 test('shirty is accepted as OCR for thirty only when a measurement unit follows', async () => {
