@@ -309,7 +309,7 @@ export function formatSummary(report) {
     lines.push('| Expected UTC slot | Result | Event time | Invocation | CPU time | Free CPU allowance |');
     lines.push('|---|---|---|---|---:|---:|');
     for (const check of report.checks) {
-      lines.push(`| ${check.slot} | ${check.status} | ${check.actualDatetime ?? '—'} | ${check.invocationStatus ?? '—'} | ${check.cpuTimeMs === null ? 'unknown' : `${check.cpuTimeMs} ms`} | 10 ms |`);
+      lines.push(`| ${check.slot} | ${check.status} | ${check.actualDatetime ?? '—'} | ${check.invocationStatus ?? '—'} | ${Number.isFinite(check.cpuTimeMs) ? `${check.cpuTimeMs} ms` : 'unknown'} | 10 ms |`);
     }
     lines.push('');
   }
