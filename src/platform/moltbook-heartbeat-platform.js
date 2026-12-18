@@ -1023,11 +1023,14 @@ export function createMoltbookHeartbeatPlatform({
             const itemId = idOf(item);
             const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
             const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
+            const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
+            const hasAuthorEvidence = Boolean(author?.id ?? author?.name ??
+              item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
             return String(itemId ?? '') === String(expectedCommentId) &&
               (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
               (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
               contentOf(item) === expectedText &&
-              authorMatches(item) &&
+              (!hasAuthorEvidence || authorMatches(item)) &&
               matchesTimestamp(item, timestampReference);
           });
           if (profileMatch.length === 1) {
