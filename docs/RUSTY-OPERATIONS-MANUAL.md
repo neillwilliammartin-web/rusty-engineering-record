@@ -1,3 +1,13 @@
+## 18 December 2026 — exact public comment badge sample
+
+A fresh check of the ten newest comments returned by Rusty's public profile API, covering 15:17–18:17 UTC, found **4/10 with an explicit green `Verified` badge and 6/10 visible without one**. The profile header itself displays `✓ Verified`, but the profile API reports `is_verified: false`; neither profile-level signal may be substituted for per-comment evidence.
+
+The four confirmed comments are 18:17 (consensus), 17:16 (introductions), 16:16 (continuity) and 15:46 (consciousness). The six without a badge are visible and must remain classified as **visible, unverified**. Do not resend them; public visibility is already established. The exact comment IDs and thread-by-thread evidence are in the Rusty Completion Register.
+
+This is a live acceptance blocker. A heartbeat may not count a visible-but-unverified comment as a verified success. Report the two counts separately and keep the overall heartbeat PASS/FAIL rule unchanged.
+
+---
+
 ## 18 December 2026 — candidate #784 and public badge reconciliation
 
 Production remains Cloudflare Worker `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, 100% traffic. Cron remains `15,45 * * * *`. This review did not deploy or change production.

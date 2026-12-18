@@ -7,7 +7,9 @@ const API_BASE = API_ORIGIN + '/api/v1';
 const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
 const MATCH_WINDOW_MS = 5 * 60_000;
-const MAX_PROFILE_FEED_ITEMS = 10;
+const MAX_PROFILE_FEED_ITEMS = 50;
+const MAX_PUBLIC_COMMENT_READBACK_PAGES = 5;
+const PUBLIC_COMMENT_READBACK_PAGE_SIZE = 100;
 const MAX_RENDERED_PROFILE_POSTS = 20;
 const MAX_PROFILE_ITEM_TEXT_LENGTH = 4_000;
 
@@ -286,6 +288,12 @@ function postRow(response) {
   return object(root?.post) ?? object(root?.data?.post) ?? root;
 }
 
+function canSpendOptionalRead(client) {
+  if (typeof client?.getBudgetSnapshot !== 'function') return true;
+  const snapshot = client.getBudgetSnapshot();
+  return !snapshot || !Number.isFinite(snapshot.remaining) || snapshot.remaining > 0;
+}
+
 function rowsOf(response, key) {
   const root = rootData(response);
   // Moltbook has returned both comments and recentComments for comment feeds,
@@ -299,6 +307,22 @@ function rowsOf(response, key) {
     ...keys.map(name => response?.[name])
   ];
   return candidates.find(Array.isArray) ?? null;
+}
+
+function paginationOf(response) {
+  const responseRoot = object(response);
+  const data = responseRoot?.data;
+  const root = object(data) ?? responseRoot;
+  const pagination = object(root?.pagination) ?? object(responseRoot?.pagination) ?? {};
+  const nextCursor = root?.next_cursor ?? root?.nextCursor ??
+    pagination.next_cursor ?? pagination.nextCursor ??
+    root?.meta?.next_cursor ?? root?.meta?.nextCursor ?? null;
+  const hasMore = root?.has_more === true || root?.hasMore === true ||
+    pagination.has_more === true || pagination.hasMore === true || Boolean(nextCursor);
+  return {
+    nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null,
+    hasMore
+  };
 }
 
 function flattenComments(rows) {
@@ -611,10 +635,10 @@ export function createMoltbookHeartbeatPlatform({
           reason: ownId ? 'profile-id-does-not-match-configured-rusty-account' : 'own-profile-response-had-no-agent-id',
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
-      if (typeof readClient.getAgentProfile !== 'function' ||
-          typeof readClient.getPosts !== 'function' ||
-          typeof readClient.getAgentComments !== 'function') {
-        return { available: false, reason: 'public-profile-read-capabilities-incomplete' };
+      if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
+          typeof readbackClient.getPublicPosts !== 'function' ||
+          typeof readbackClient.getPublicAgentComments !== 'function') {
+        return { available: false, reason: 'anonymous-public-profile-read-capabilities-incomplete' };
       }
 
       // Moltbook's public profile is a client-rendered page. A server-side
@@ -623,9 +647,9 @@ export function createMoltbookHeartbeatPlatform({
       // tabs. Use those author-filtered public endpoints as the source of truth;
       // rendered cards remain an optional extra cross-check when available.
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
-        readClient.getAgentProfile(expectedAgent),
-        readClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
-        readClient.getAgentComments(expectedAgent, { limit: 50 })
+        readbackClient.getPublicAgentProfile(expectedAgent),
+        readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
+        readbackClient.getPublicAgentComments(expectedAgent, { limit: 50 })
       ]);
       const publicRoot = rootData(publicResponse);
       const publicAgent = object(publicRoot?.agent) ?? object(publicRoot?.profile) ?? publicRoot;
@@ -641,7 +665,17 @@ export function createMoltbookHeartbeatPlatform({
       }
 
       let renderedProfile = null;
-      if (typeof readClient.getPublicAgentProfilePage === 'function') {
+      // The five required profile reads span the core and anonymous readback
+      // pools. Do not spend a sixth request on optional HTML when those five
+      // reads have already consumed the profile-health allowance.
+      const coreBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      const publicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
+        ? readbackClient.getBudgetSnapshot() : null;
+      const profileReadsUsed = coreBudget && publicBudget
+        ? coreBudget.used + publicBudget.used : null;
+      const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
+      if (optionalPageAllowed && typeof readClient.getPublicAgentProfilePage === 'function') {
         try {
           const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
           const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
@@ -713,7 +747,7 @@ export function createMoltbookHeartbeatPlatform({
         available: true,
         profile: { name: publicName, id: publicId === null ? null : String(publicId), publicUrl: publicProfileUrl },
         publicFeed: {
-          source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-posts-and-comments',
+          source: renderedProfile ? 'anonymous-rendered-public-profile-posts-tab-and-api' : 'anonymous-public-profile-api-posts-and-comments',
           checkedAt: new Date().toISOString(),
           publicProfileUrl,
           recentPosts: posts.filter(item => item.publiclyListed).length,
@@ -727,7 +761,7 @@ export function createMoltbookHeartbeatPlatform({
           postsWithoutVisibleVerifiedMark: posts.filter(item => item.publiclyListed && !item.verificationPassed).map(item => item.id),
           postsSnapshotLimited: postsRoot.posts.length >= MAX_RENDERED_PROFILE_POSTS ||
             Boolean(renderedProfile && renderedProfile.posts.length >= MAX_RENDERED_PROFILE_POSTS),
-          commentsSnapshotLimited: commentsRoot.comments.length > comments.length,
+          commentsSnapshotLimited: commentsRoot.comments.length >= MAX_PROFILE_FEED_ITEMS,
           posts,
           comments,
           postsWithVerifiedStatus: posts.filter(item => item.publiclyListed && item.verificationPassed).length,
@@ -759,63 +793,54 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readPostById(postId) {
+    if (typeof readbackClient.getPublicPost !== 'function') {
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-not-supported', readbackSource: 'anonymous-public-individual-post-api' };
+    }
     let response;
-    let readbackSource = 'authenticated-individual-post-api';
     try {
-      response = await readbackClient.getPost(postId);
-    } catch (primaryError) {
-      if (typeof readbackClient.getPublicPost !== 'function') {
-        return { available: false, visible: false, evidence: 'individual-post-read-failed',
-          primaryReadbackError: platformErrorDiagnostics(primaryError) };
-      }
-      try {
-        response = await readbackClient.getPublicPost(postId);
-        readbackSource = 'public-individual-post-api-fallback';
-      } catch (fallbackError) {
-        return { available: false, visible: false, evidence: 'individual-post-read-failed',
-          primaryReadbackError: platformErrorDiagnostics(primaryError),
-          fallbackReadbackError: platformErrorDiagnostics(fallbackError) };
-      }
+      response = await readbackClient.getPublicPost(postId);
+    } catch (error) {
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-failed',
+        readbackSource: 'anonymous-public-individual-post-api', readbackError: platformErrorDiagnostics(error) };
     }
     const post = postRow(response);
     const returnedId = idOf(post) ?? post?.post_id;
     if (!post || !returnedId) {
-      return { available: false, visible: false, evidence: 'individual-post-record-missing', readbackSource };
+      return { available: false, visible: false, evidence: 'anonymous-public-individual-post-record-missing', readbackSource: 'anonymous-public-individual-post-api' };
     }
     if (String(returnedId) !== String(postId)) {
-      return { available: true, visible: false, evidence: 'individual-post-id-mismatch', post, readbackSource };
+      return { available: true, visible: false, evidence: 'anonymous-public-individual-post-id-mismatch', post, readbackSource: 'anonymous-public-individual-post-api' };
     }
-    return { available: true, post, readbackSource };
+    return { available: true, post, readbackSource: 'anonymous-public-individual-post-api' };
   }
-
   async function readProfileRecentPosts() {
-    if (typeof readbackClient.getAgentProfile !== 'function' ||
-        typeof readbackClient.getPosts !== 'function') {
-      return { available: false, posts: null, evidence: 'public-profile-read-capabilities-incomplete' };
+    if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
+        typeof readbackClient.getPublicPosts !== 'function') {
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-read-capabilities-incomplete' };
     }
     const [response, listResponse] = await Promise.all([
-      readbackClient.getAgentProfile(expectedAgent),
-      readbackClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 })
+      readbackClient.getPublicAgentProfile(expectedAgent),
+      readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 })
     ]);
     const root = rootData(response);
     const profileAgent = object(root?.agent) ?? object(root?.profile) ?? root;
     if (!profileAgent || String(profileAgent.name ?? '') !== expectedAgent ||
         (expectedAgentId && String(profileAgent.id ?? profileAgent.agent_id ?? '') !== expectedAgentId)) {
-      return { available: false, posts: null, evidence: 'public-profile-identity-mismatch' };
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-identity-mismatch' };
     }
     const listRoot = rootData(listResponse);
     if (!Array.isArray(listRoot?.posts)) {
-      return { available: false, posts: null, evidence: 'public-profile-post-list-unavailable' };
+      return { available: false, posts: null, evidence: 'anonymous-public-profile-post-list-unavailable' };
     }
 
     let renderedProfile = null;
-    if (typeof readbackClient.getPublicAgentProfilePage === 'function') {
+    if (typeof readbackClient.getPublicAgentProfilePage === 'function' && canSpendOptionalRead(readbackClient)) {
       try {
         const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
         if (candidate.available) renderedProfile = candidate;
       } catch {
-        // See checkPublicProfile: public API lists work even when SSR HTML is only an app shell.
+        // The anonymous API remains authoritative when the client-rendered page is only an app shell.
       }
     }
     return {
@@ -823,12 +848,11 @@ export function createMoltbookHeartbeatPlatform({
       posts: listRoot.posts,
       rendered: Boolean(renderedProfile),
       renderedPosts: renderedProfile?.posts ?? null,
-      source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-only-fallback',
+      source: renderedProfile ? 'anonymous-rendered-public-profile-posts-tab-and-api' : 'anonymous-public-profile-api-only',
       profileUrl: API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent),
       apiPosts: listRoot.posts
     };
   }
-
   async function verifyProfilePost(postId, intent, submission = null) {
     // The individual post endpoint is the authoritative readback when a
     // submission response supplied its remote ID. Profile tabs are bounded
@@ -929,122 +953,49 @@ export function createMoltbookHeartbeatPlatform({
   async function readPostByContent(intent) {
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedTitle = intent.payload?.title ?? intent.payload?.postTitle ?? null;
-
-    if (typeof readClient.getAgentProfile === 'function') {
-      const profile = await readProfileRecentPosts();
-      if (!profile.available) {
-        return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
-      }
-      const apiPosts = Array.isArray(profile.apiPosts) ? profile.apiPosts : [];
-      const matches = apiPosts.filter((item) => {
-        const preview = item.content_preview ?? item.contentPreview ?? '';
-        const previewMatches = typeof preview === 'string' && preview.length >= 24 &&
-          expectedText.startsWith(preview.replace(/[.…]+$/u, ''));
-        const titleMatches = !expectedTitle || item.title === expectedTitle;
-        return previewMatches && titleMatches && authorMatches(item) &&
-          matchesTimestamp(item, intent.createdAt);
-      });
-      if (matches.length !== 1) {
-        return {
-          available: true,
-          visible: false,
-          verificationStatus: 'unknown',
-          evidence: matches.length > 1 ? 'more-than-one-matching-public-profile-post' : 'post-not-listed-on-public-agent-profile'
-        };
-      }
-      const remoteId = idOf(matches[0]);
-      if (!remoteId) {
-        return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'public-profile-post-has-no-id' };
-      }
-      return verifyProfilePost(String(remoteId), intent);
+    const profile = await readProfileRecentPosts();
+    if (!profile.available) {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
     }
-
-    const response = await readClient.getPosts({ sort: 'new', limit: 50 });
-    const posts = rowsOf(response, 'posts');
-    if (!posts) return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'post-list-shape-unavailable' };
-    const matches = posts.filter((item) =>
-      contentOf(item) === expectedText &&
-      (!expectedTitle || item.title === expectedTitle) &&
-      authorName(item) === expectedAgent &&
-      matchesTimestamp(item, intent.createdAt)
-    );
+    const apiPosts = Array.isArray(profile.apiPosts) ? profile.apiPosts : [];
+    const matches = apiPosts.filter((item) => {
+      const preview = item.content_preview ?? item.contentPreview ?? '';
+      const previewMatches = typeof preview === 'string' && preview.length >= 24 &&
+        expectedText.startsWith(preview.replace(/[.…]+$/u, ''));
+      const titleMatches = !expectedTitle || item.title === expectedTitle;
+      return previewMatches && titleMatches && authorMatches(item) &&
+        matchesTimestamp(item, intent.createdAt);
+    });
     if (matches.length !== 1) {
       return {
-        available: false,
+        available: true,
         visible: false,
         verificationStatus: 'unknown',
-        evidence: matches.length > 1 ? 'more-than-one-matching-post' : 'post-not-found-in-bounded-recent-list'
+        evidence: matches.length > 1
+          ? 'more-than-one-matching-anonymous-public-profile-post'
+          : 'post-not-listed-on-anonymous-public-agent-profile'
       };
     }
     const remoteId = idOf(matches[0]);
-    if (!remoteId) return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'public-post-has-no-id' };
-    const result = await readPostById(String(remoteId));
-    if (!result.available) return { ...result, verificationStatus: 'unknown' };
-    const post = result.post;
-    const contentMatches = contentOf(post) === expectedText;
-    const titleMatches = !expectedTitle || post.title === expectedTitle;
-    const authorIsCorrect = authorMatches(post);
-    const timeMatches = matchesTimestamp(post, intent.createdAt);
-    const verificationStatus = verificationStatusOf(post);
-    const visible = contentMatches && titleMatches && authorIsCorrect && timeMatches;
-    const verified = visible && verificationStatus === 'verified';
-    return {
-      available: true,
-      visible,
-      verified,
-      remoteId: String(remoteId),
-      verificationStatus,
-      evidence: !visible ? 'post-content-author-or-time-mismatch'
-        : (verified ? 'public-post-id-content-author-time-and-verification-confirmed'
-          : 'public-post-visible-but-verification-not-confirmed')
-    };
+    if (!remoteId) {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-profile-post-has-no-id' };
+    }
+    return verifyProfilePost(String(remoteId), intent);
   }
-
   async function readComment(intent, submission = null) {
     const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.payload?.threadId ?? intent.sourceId;
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
-    if (typeof readbackClient.getPostComments !== 'function') {
-      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'individual-public-comment-read-not-supported' };
-    }
-
-    let response = null;
-    let readbackSource = 'authenticated-thread-comments';
-    let primaryReadbackError = null;
-    let publicReadbackError = null;
-    try {
-      response = await readbackClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
-    } catch (error) {
-      primaryReadbackError = error;
-    }
-    let rows = rowsOf(response, 'comments');
-    if ((!rows || rows.length === 0) && typeof readbackClient.getPublicPostComments === 'function') {
-      try {
-        response = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
-        rows = rowsOf(response, 'comments');
-        readbackSource = 'public-thread-comments-fallback';
-      } catch (error) {
-        publicReadbackError = error;
-      }
-    }
-    if (!rows) {
-      return {
-        available: false, visible: false, verificationStatus: 'unknown',
-        evidence: 'comment-list-shape-unavailable', readbackSource,
-        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
-      };
+    if (typeof readbackClient.getPublicPostComments !== 'function') {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-thread-comment-read-not-supported' };
     }
 
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
-    const timestampReference = [
-      submission?.submittedAt,
-      submission?.recordedAt,
-      submission?.acceptedAt
-    ].find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
+    const timestampReference = [submission?.submittedAt, submission?.recordedAt, submission?.acceptedAt]
+      .find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
     const matchesFor = sourceRows => flattenComments(sourceRows).filter((item) => {
       const itemId = idOf(item);
       const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
@@ -1057,57 +1008,78 @@ export function createMoltbookHeartbeatPlatform({
         authorMatches(item) &&
         matchesTimestamp(item, timestampReference);
     });
-    let matches = matchesFor(rows);
-    if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
-        typeof readbackClient.getPublicPostComments === 'function') {
-      try {
-        const publicResponse = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
-        const publicRows = rowsOf(publicResponse, 'comments');
-        if (publicRows) {
-          rows = publicRows;
-          matches = matchesFor(rows);
-          readbackSource = 'public-thread-comments-fallback';
+
+    const allRows = [];
+    const seenCursors = new Set();
+    let cursor = null;
+    let paginationComplete = false;
+    let matches = [];
+    try {
+      for (let pageIndex = 0; pageIndex < MAX_PUBLIC_COMMENT_READBACK_PAGES; pageIndex += 1) {
+        const page = await readbackClient.getPublicPostComments(expectedPostId, {
+          sort: 'new',
+          limit: PUBLIC_COMMENT_READBACK_PAGE_SIZE,
+          ...(cursor ? { cursor } : {})
+        });
+        const pageRows = rowsOf(page, 'comments');
+        if (!pageRows) {
+          return { available: false, visible: false, verificationStatus: 'unknown',
+            evidence: 'anonymous-public-comment-list-shape-unavailable',
+            readbackSource: 'anonymous-public-thread-comments' };
         }
-      } catch (error) {
-        publicReadbackError = error;
+        allRows.push(...pageRows);
+        matches = matchesFor(allRows);
+        if ((expectedCommentId && matches.length === 1) || matches.length > 1) {
+          paginationComplete = true;
+          break;
+        }
+        const pagination = paginationOf(page);
+        if (!pagination.hasMore && !pagination.nextCursor) {
+          paginationComplete = true;
+          break;
+        }
+        if (!pagination.nextCursor || seenCursors.has(pagination.nextCursor)) {
+          paginationComplete = false;
+          break;
+        }
+        seenCursors.add(pagination.nextCursor);
+        cursor = pagination.nextCursor;
       }
+    } catch (error) {
+      return { available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'anonymous-public-comment-read-failed',
+        readbackSource: 'anonymous-public-thread-comments',
+        readbackError: platformErrorDiagnostics(error) };
     }
 
+    const pagesRead = Math.min(MAX_PUBLIC_COMMENT_READBACK_PAGES, seenCursors.size + 1);
     if (matches.length !== 1) {
       return {
-        available: true,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: matches.length > 1 ? 'more-than-one-matching-comment' :
-          (rows.length >= 100 ? 'comment-page-may-be-incomplete' : 'comment-not-found-in-correct-public-thread'),
-        readbackSource,
-        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+        available: true, visible: false, verificationStatus: 'unknown',
+        evidence: matches.length > 1 ? 'more-than-one-matching-public-comment'
+          : (paginationComplete ? 'comment-not-found-in-anonymous-public-thread' : 'anonymous-public-comment-pagination-incomplete'),
+        readbackSource: 'anonymous-public-thread-comments', pagesRead
       };
+    }
+    if (!expectedCommentId && !paginationComplete) {
+      return { available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'anonymous-public-comment-pagination-incomplete',
+        readbackSource: 'anonymous-public-thread-comments', pagesRead };
     }
 
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    // A submission-side "not-required" hint must never override the public
-    // comment record. Only the thread API's explicit green status verifies it.
     const verified = apiVerificationStatus === 'verified';
-    const verificationStatus = apiVerificationStatus;
     return {
-      available: true,
-      visible: true,
-      verified,
-      remoteId: String(remoteId),
-      verificationStatus,
-      threadListed: true,
-      readbackSource,
-      evidence: verified ? 'public-post-comment-and-verification-confirmed'
-        : 'public-comment-visible-but-verification-not-confirmed',
-      ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-      ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+      available: true, visible: true, verified, remoteId: String(remoteId),
+      verificationStatus: apiVerificationStatus, threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments',
+      evidence: verified ? 'anonymous-public-post-comment-and-green-verification-confirmed'
+        : 'anonymous-public-comment-visible-but-green-verification-not-confirmed',
+      pagesRead
     };
   }
-
   async function readPublic(actionId, intent, submission = null) {
     if (typeof actionId !== 'string' || !actionId.trim() || !object(intent)) {
       return { available: false, visible: false, evidence: 'saved-action-intent-is-required-for-public-readback' };
@@ -1118,26 +1090,8 @@ export function createMoltbookHeartbeatPlatform({
     try {
       if (intent.kind === 'post') {
         const remoteId = submission?.remoteId;
-        if (remoteId && typeof readClient.getAgentProfile === 'function') return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         if (remoteId) {
-          if (typeof readClient.getAgentProfile === 'function') {
-            return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
-          }
-          const result = await readPostById(safeSegment(remoteId, 'remotePostId'));
-          if (!result.available) return { ...result, verificationStatus: 'unknown' };
-          const post = result.post;
-          const contentMatches = contentOf(post) === (intent.payload?.text ?? intent.payload?.content);
-          const titleMatches = !intent.payload?.title || post?.title === intent.payload.title;
-          const authorIsCorrect = authorMatches(post);
-          const timeMatches = matchesTimestamp(post, intent.createdAt);
-          const verificationStatus = verificationStatusOf(post);
-          const visible = contentMatches && titleMatches && authorIsCorrect && timeMatches;
-          return {
-            available: true, visible, verified: visible && verificationStatus === 'verified',
-            remoteId: String(remoteId), verificationStatus,
-            evidence: !visible ? 'post-id-returned-but-content-author-or-time-did-not-match'
-              : (verificationStatus === 'verified' ? 'post-id-content-author-time-and-verification-confirmed' : 'public-post-visible-but-verification-not-confirmed')
-          };
+          return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         }
         return await readPostByContent(intent);
       }
