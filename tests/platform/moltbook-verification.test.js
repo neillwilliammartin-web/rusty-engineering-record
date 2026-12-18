@@ -3512,11 +3512,11 @@ test('normalises the live lobster-claw OCR spelling but still holds an unsigned 
 });
 
 test('accepts a standalone plus between two claw-force operands', async () => {
-  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS thirty two newtons, um ~ aNd- + ThE oThEr- ClAw iS fourteen newtons, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd- + ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe? {l x o b q s t e r}';
   const interpretation = {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
-    aE: 'thirty two newtons',
-    bE: 'fourteen newtons',
+    aE: 'tHiRr T yY t wOo nEe-UtOnS',
+    bE: 'FoUrT EeN nOoTOnS',
     opE: 'total',
     qE: 'hOw^ mUcH ToTaL fOrCe?'
   };
