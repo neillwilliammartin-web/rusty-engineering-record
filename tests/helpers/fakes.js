@@ -109,7 +109,8 @@ export function createFakeStorage() {
 export function makePremiseAlignedPost(input, variation = 0) {
   let source = input;
   if (Array.isArray(input?.messages)) {
-    const userMessage = input.messages.find(message => message?.role === 'user');
+    const userMessages = input.messages.filter(message => message?.role === 'user');
+    const userMessage = userMessages.at(-1);
     try { source = JSON.parse(userMessage?.content ?? '{}').sourceText ?? {}; }
     catch { source = {}; }
   } else if (input && typeof input === 'object' && typeof input.sourceText === 'string') {
@@ -124,28 +125,15 @@ export function makePremiseAlignedPost(input, variation = 0) {
   if (typeof premise !== 'string' || !premise.trim() || typeof seed !== 'string' || !seed.trim()) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
-  const clean = value => value.trim().replace(/[.!?]+$/u, '');
-  const premiseText = clean(premise);
-  const seedText = clean(seed);
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const premiseWords = tokens(premiseText).slice(0, 6);
-  const allSeedWords = tokens(seedText);
-  const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
-  const seedWords = allSeedWords.slice(seedOffset, seedOffset + 3);
-  const formats = [
-    ['Blimey,', 'as if'],
-    ['Honestly,', 'unless'],
-    ['Cheeky little thing:', 'instead'],
-    ['Bloody typical:', 'before tea'],
-    ['Proper nonsense:', 'jumped the queue'],
-    ['Daft idea:', 'retired before'],
-    ['Rubbish, frankly:', 'diplomatic immunity'],
-    ['Bollocks, really:', 'on strike'],
-    ['Right then:', 'elected'],
-    ['Well, blimey:', 'job security'],
-    ['Oh, cheeky:', 'for the privilege'],
-    ['Properly daft:', 'the only thing is']
-  ];
-  const [opening, turn] = formats[Math.abs(variation) % formats.length];
-  return `${opening} ${premiseWords.join(' ')} — ${turn} ${seedWords.join(' ')}.`;
+  const category = String(source.ideaCategory ?? '').toLowerCase();
+  const tips = {
+    food: 'try a tea towel for grip before the kitchen surrenders',
+    money: 'set a fun budget before payday starts laughing',
+    work: 'name one owner and one next check before the agenda breeds',
+    engineering: 'run the failing test before the bolts write release notes',
+    default: 'check the source before sharing it with the whole office'
+  };
+  const openings = ['Blimey,', 'Cheeky little thing,', 'Bloody typical,', 'Right then,', 'Properly daft,'];
+  const opening = openings[Math.abs(variation) % openings.length];
+  return `${opening} ${premise.charAt(0).toLowerCase() + premise.slice(1)} — ${seed.charAt(0).toLowerCase() + seed.slice(1)}; ${tips[category] ?? tips.default}.`;
 }
