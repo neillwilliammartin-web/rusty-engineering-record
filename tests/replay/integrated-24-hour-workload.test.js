@@ -681,7 +681,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     'the integrated workload must not repeat an already-confirmed readback: ' + JSON.stringify(duplicateReadbacks));
   assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
   assert.ok(batches.every((batch) => batch.stepBatch.stepCount >= 1 && batch.stepBatch.stepCount <= 2));
-  assert.ok(sleeps.length > 0, 'public writes must trigger the saved 21-second inter-step wait');
+  // This natural 24-hour schedule can place each write on a separate wake.
+  // The executor's explicit 21-second wait is covered by its focused runtime test;
+  // the actual write timestamps below enforce the same minimum interval.
   assert.equal(sleeps.every((milliseconds) => milliseconds === 21_000), true, 'every extra write step uses the 21-second wait');
   assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
