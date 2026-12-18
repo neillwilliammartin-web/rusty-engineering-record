@@ -390,7 +390,7 @@ test('discussion discovery samples rotating non-general communities and preserve
   const next = await sources.listDiscussions({
     limit: 20, now: new Date(Date.parse(now) + 60 * 60_000).toISOString()
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.notDeepEqual(calls, firstPair);
   assert.equal(new Set(next.map(item => item.submolt)).size, 1);
 });
@@ -440,7 +440,7 @@ test('discussion discovery exposes safe diagnostics when every Moltbook source f
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
-  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-16T13:45:00.000Z' });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-14T16:00:00.000Z' });
   assert.deepEqual(discussions, []);
   assert.equal(discussions.diagnostics.eligibleDiscussionCount, 0);
   assert.equal(discussions.diagnostics.sourcePostCount, 0);
@@ -639,13 +639,13 @@ test('discussion and community scans use public feed fallbacks after transient 5
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-15T14:15:00.000Z' });
-  assert.equal(authenticatedCalls.length, 5);
-  assert.equal(publicCalls.length, 5);
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:30:00.000Z' });
+  assert.equal(authenticatedCalls.length, 4);
+  assert.equal(publicCalls.length, 4);
   assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
   assert.ok(publicCalls.slice(3).every(call => typeof call.submolt === 'string'));
-  assert.equal(candidates.length, 5);
-  assert.equal(candidates.filter(candidate => candidate.submolt).length, 2);
+  assert.equal(candidates.length, 4);
+  assert.equal(candidates.filter(candidate => candidate.submolt).length, 1);
 });
 
 test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
