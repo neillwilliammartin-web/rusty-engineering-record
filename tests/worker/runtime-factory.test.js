@@ -579,6 +579,51 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
+test('runtime outcome records preserve both bounded comment repair attempts', async () => {
+  const aiCalls = [];
+  const outputs = [
+    'I reckon the parser is a proper mess until somebody checks the source.',
+    'I reckon the parser is still a proper mess until somebody checks the source.',
+    "Blimey, that parser's been promoted to chief inspector before anyone checks its evidence."
+  ];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: outputs.shift(), usage: { neurons: 8 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T20:00:00.000Z' },
+    enforceEditorialScore: true
+  });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'prior-parser-comment-opening',
+    kind: 'writing-draft-outcome', lane: 'writing-quality',
+    contentType: 'comment', purpose: 'community-comment', status: 'accepted',
+    outcomeClass: 'passed',
+    text: 'I reckon the parser is already on strike until someone checks the evidence.',
+    openingText: 'I reckon the parser is',
+    createdAt: '2026-12-14T19:45:00.000Z',
+    editorialTotal: 9,
+    editorialScores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 }
+  });
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A parser that guesses at evidence',
+    context: 'The discussion says the parser guesses instead of quoting the exact source words.'
+  });
+  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, diagnostics: result.draftDiagnostics }));
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(aiCalls.length, 3);
+  const outcomes = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = outcomes.find(item => item.subject === 'A parser that guesses at evidence' && item.status === 'accepted');
+  assert.equal(outcome?.repairAttempts, 2);
+  assert.equal(outcome?.attemptCount, 3);
+});
+
+
 test('live community writer keeps first drafts at 256 tokens and uses one reserved 512-token repair', async () => {
   const aiCalls = [];
   let attempt = 0;
