@@ -705,7 +705,19 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.ok(notificationDraft >= 15 && notificationDraft <= 45, 'each of the fifteen notifications gets one first-pass draft and no more than two bounded repairs: ' + JSON.stringify(notificationDraftResponses));
+  assert.ok(notificationDraft >= 15 && notificationDraft <= 45,
+    'each of the fifteen notifications gets one first-pass draft and no more than two bounded repairs: ' +
+    JSON.stringify({
+      notificationDraft,
+      notificationDraftResponses,
+      notificationPageSamples,
+      notificationCursors,
+      notificationSyncSummaries: notificationSyncSummaries.slice(-8),
+      notificationJobs: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,payload:job?.payload?.draftFailureReason})),
+      notificationsSaved: notificationsSaved.map(item => ({acknowledged:Boolean(item?.acknowledgedAt),replyJobId:item?.replyJobId})),
+      notificationComments: commentPageCursors.slice(-20),
+      fetchPaths: fetchPaths.filter(path => path.includes('/notifications') || path.includes('/comments')).slice(-40)
+    }));
   const parseCallPayload = (call) => {
     const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
     try { return JSON.parse(userContent); } catch { return {}; }
