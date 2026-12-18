@@ -472,7 +472,7 @@ test('community work cannot consume the protected notification reserve and each 
     try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
     const subject = String(promptPayload.subject ?? '');
     const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
-    const isNotification = /^Notification \d+$/u.test(subject) || /A direct notification reply/i.test(systemText);
+    const isNotification = /^Notification \d+$/u.test(subject) || /direct reply to the exact notification comment/i.test(systemText);
     // A deliberately high but bounded community-draft charge proves the
     // community lane stops before touching the separately protected inbox reserve.
     const neurons = isNotification ? 18.25 : 600;
@@ -531,12 +531,10 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notificationBudget.remaining, 1_230);
 
   const beforeNotificationCalls = calls.length;
-  const notification = await runtime.writing.draftComment({
-    purpose: 'notification-reply', subject: 'A direct notification reply',
-    sourceText: 'A person replied to Rusty and deserves a proper answer.',
+  const notification = await runtime.writing.draftNotificationReply({
     context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
   });
-  assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
+  assert.equal(notification.accepted, true, `notification reserve must remain available after community budget is used: ${JSON.stringify(notification)}`);
   assert.equal(writerCalls, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
   const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
