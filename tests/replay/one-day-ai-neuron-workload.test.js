@@ -137,18 +137,18 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const templates = [
-    `Blimey, "${first}" needs checking; otherwise "${second}" will file a formal complaint before tea, mate.`,
-    `I'd test "${first}" against "${second}", or the clipboard will file a formal complaint, guv.`,
-    `Who checked "${first}" before "${second}" went missing; the kettle's already on strike, boss?`,
-    `Keep "${first}" beside "${second}", otherwise the handover files a formal complaint, mate.`,
-    `I'd verify "${first}" before "${second}" shifts again; the clipboard's filing paperwork, chief.`,
-    `Check "${first}" against "${second}", or the warranty will demand a performance review, sunshine.`,
-    `Cor, "${first}" needs proof; otherwise "${second}" gets diplomatic immunity, mate.`,
-    `Log "${first}" with "${second}", or the next shift will file a complaint, guv.`,
-    `No point trusting "${first}" until "${second}" survives a check; the kettle's on strike, mate.`,
-    `Put "${first}" on the checklist; "${second}" can file its own formal complaint, boss.`,
-    `Oi, show the receipt for "${first}" and "${second}", or the clipboard files paperwork, chief.`,
-    `A readback of "${first}" beats guessing about "${second}"; the paperwork's on strike, mate.`
+    `I reckon "${first}" matters, but "${second}" needs checking; otherwise the kettle files a formal complaint, mate.`,
+    `I think "${first}" needs proof, while "${second}" is on strike; verify the record, guv.`,
+    `I reckon "${first}" deserves a test, but "${second}" filed a complaint; check the source, chief.`,
+    `I think "${first}" looks sound, yet "${second}" jumped the queue; verify the handover, boss.`,
+    `I'd trust "${first}" after "${second}" passes review; otherwise the clipboard files paperwork, mate.`,
+    `I reckon "${first}" needs a timestamp, or "${second}" gets a performance review, sunshine.`,
+    `I think "${first}" is useful, but "${second}" remains on strike; check the readback, mate.`,
+    `I'd check "${first}" before "${second}" goes walkabout; the kettle files a formal complaint, guv.`,
+    `I reckon "${first}" beats guesswork, but "${second}" needs proof; otherwise file the complaint, boss.`,
+    `I think "${first}" deserves receipts, while "${second}" files a complaint; verify before tea, mate.`,
+    `I'd test "${first}" against "${second}", or the clipboard demands a performance review, chief.`,
+    `I reckon "${first}" is promising, but "${second}" jumped the queue; check the evidence, guv.`
   ];
   return templates[Math.abs(Number(variation) || 0) % templates.length];
 }
