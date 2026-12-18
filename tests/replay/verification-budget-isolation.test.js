@@ -79,10 +79,10 @@ test('exhausting verification-check AI allowance does not stop notification writ
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
   ).first();
   const mode = JSON.parse(modeRow.payload_json);
-  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
+  const verificationBudgetAfterRun = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
   const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
 
-  assert.equal(verificationBudget.status, 'exhausted', JSON.stringify(verificationBudget));
+  assert.equal(verificationBudgetAfterRun.status, 'exhausted', JSON.stringify(verificationBudgetAfterRun));
   assert.equal(notificationBudget.status, 'available');
   assert.equal(savedJob.state, 'completed', 'ordinary comments must remain eligible');
   assert.equal(platformWrites.length, 1);
