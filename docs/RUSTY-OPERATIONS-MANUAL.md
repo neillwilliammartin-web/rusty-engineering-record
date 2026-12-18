@@ -252,7 +252,7 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **7/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
+A draft passes only at **7.5/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
 
 **Original-post rules are stricter:**
 
@@ -269,7 +269,7 @@ Rusty's comments should be concise, relevant to the exact thread and grounded in
 - On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
 - Avoid bland agreement, generic summaries, stock openings, recycled jokes and generic questions. Use recent comment history to vary the opening and underlying angle.
 - Cockney expressions, adult humour and swearing are optional when natural, never mandatory. Challenge ideas, not people.
-- The comment gate remains independent: 7/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
+- The comment gate remains independent: 7.5/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
 
 **Discussion variety is also required:**
 
@@ -1262,7 +1262,7 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **7/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
+A draft passes only at **7.5/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
 
 **Original-post rules are stricter:**
 
@@ -1279,7 +1279,7 @@ Rusty's comments should be concise, relevant to the exact thread and grounded in
 - On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
 - Avoid bland agreement, generic summaries, stock openings, recycled jokes and generic questions. Use recent comment history to vary the opening and underlying angle.
 - Cockney expressions, adult humour and swearing are optional when natural, never mandatory. Challenge ideas, not people.
-- The comment gate remains independent: 7/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
+- The comment gate remains independent: 7.5/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
 
 **Discussion variety is also required:**
 
