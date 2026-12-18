@@ -1159,7 +1159,7 @@ for (const scenario of [
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /useful reader consequence/i);
       assert.match(firstPrompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
-      assert.match(firstPrompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
+      assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
