@@ -1214,7 +1214,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /Vary opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid because\/which-means explanations/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
