@@ -1570,7 +1570,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   assert.equal(result.accepted, true);
   assert.match(prompt, /A short Gold example/u);
   assert.match(prompt, /A useful Silver example/u);
-  assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/i);
+  assert.match(prompt, /Study craft only; never copy wording or jokes/i);
   assert.match(prompt, /Third bounded example/u);
   assert.doesNotMatch(prompt, /Fourth must be excluded/u);
 });
@@ -1632,10 +1632,10 @@ for (const scenario of [
     });
     if (scenario.purpose === 'notification-reply') {
       assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+      assert.match(prompt, /Study craft only; never copy wording or jokes/u);
     } else {
       assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.doesNotMatch(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
+      assert.doesNotMatch(prompt, /Study craft only; never copy wording or jokes/u);
     }
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
