@@ -1676,9 +1676,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 360 : 760, {
-        instructionLimit: inputLimit <= 1_500 ? 120 : 300,
-        feedbackLimit: inputLimit <= 1_500 ? 80 : 110,
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 220 : 760, {
+        instructionLimit: inputLimit <= 1_500 ? 72 : 300,
+        feedbackLimit: inputLimit <= 1_500 ? 56 : 110,
         feedbackItems: inputLimit <= 1_500 ? 2 : 3,
         preserveFeedback: true, preserveHistory: true,
         compactHistory: true,
