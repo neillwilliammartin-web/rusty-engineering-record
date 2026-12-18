@@ -2899,7 +2899,7 @@ test('exhausted notification request lane defers comment GET before sending it a
 });
 
 
-test('bounded notification page scan checks five posts before carrying the cursor forward', async () => {
+test('bounded notification page scan checks four posts before carrying the cursor forward', async () => {
   const repository = makeRepository();
   const posts = Array.from({ length: 6 }, (_, index) => ({
     id: 'notification-' + index,
@@ -2911,7 +2911,7 @@ test('bounded notification page scan checks five posts before carrying the curso
     repository,
     agentName: 'Rusty',
     clock: { now: () => '2026-12-18T13:15:00.000Z' },
-    maxPosts: 5,
+    maxPosts: 4,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     maxPendingReplyJobs: 6,
@@ -2924,7 +2924,7 @@ test('bounded notification page scan checks five posts before carrying the curso
 
   const result = await sync.sync();
   assert.equal(result.notificationPagesRead, 1);
-  assert.equal(result.postsChecked, 5);
-  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3', 'post-4']);
+  assert.equal(result.postsChecked, 4);
+  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3']);
   assert.equal(result.postsRemainingInPage, true);
 });
