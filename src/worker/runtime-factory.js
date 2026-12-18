@@ -268,13 +268,13 @@ export function createRustyWorkerRuntime(env, {
       }
     : fetchImpl;
   // The protected lane plan totals 49, leaving one request of platform headroom.
-  // Four recovery requests complete one held action's two-endpoint/two-host
+  // Eight recovery requests reserve two held actions' two-endpoint/two-host
   // readback without stealing fresh public-action or profile capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-source discovery batch in a physically separate
+  // Keep four rotating Profile B discovery sources in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
-  // the two-request optional pool; they cannot consume discovery capacity.
+  // the four-request optional pool; they cannot consume discovery capacity.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
