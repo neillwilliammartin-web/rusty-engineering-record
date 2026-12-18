@@ -74,7 +74,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `My take: "${first}" needs a timestamp; "${second}" is still checking the clock.`,
     `Well, "${first}" wrote the manual; "${second}" is asking where page one went.`,
     `Perhaps "${first}" deserves a hearing; "${second}" has already objected to the chair.`,
-    `Before tea, "${first}" joined the queue; "${second}" is still finding the entrance.`,
+    `I reckon "${first}" hired "${second}" to run the helpdesk; now both are on hold.`,
     `Hold the phone, "${first}" changed the rules; "${second}" is still reading the old ones.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
