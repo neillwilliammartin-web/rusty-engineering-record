@@ -42,17 +42,18 @@ function makeFullDayPremiseAlignedPost(input) {
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const payload = getFixtureUserPayload(input);
-  const sourceValues = [payload.sourceText, payload.discussionContext]
-    .filter(value => typeof value === 'string' && value.trim());
-  const source = sourceValues.map(value => {
+  let source = typeof payload.sourceText === 'string' ? payload.sourceText.trim() : '';
+  if (!source && typeof payload.discussionContext === 'string') {
     try {
-      const parsed = JSON.parse(value);
-      if (parsed && typeof parsed === 'object') {
-        return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
-      }
-    } catch { /* ordinary thread text is already evidence */ }
-    return value;
-  }).join(' ');
+      const parsed = JSON.parse(payload.discussionContext);
+      const notification = parsed?.notification ?? {};
+      source = [notification.sourceText, notification.postTitle, notification.commentText,
+        parsed?.sourceText, parsed?.question]
+        .filter(value => typeof value === 'string' && value.trim()).join(' ');
+    } catch {
+      source = payload.discussionContext;
+    }
+  }
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
