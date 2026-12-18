@@ -101,7 +101,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const draft = String(review?.draft ?? '');
         const words = draft.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
         const discussion = String(review?.discussion ?? '').toLowerCase();
-        const premiseAligned = words.some(word => word.length > 4 && discussion.includes(word.toLowerCase()));
+        const generic = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'before', 'after', 'check', 'mate', 'formal', 'complaint']);
+        const groundedTokens = [...new Set(words
+          .map(word => word.toLowerCase())
+          .filter(word => word.length >= 3 && !generic.has(word) && discussion.includes(word)))];
+        // Recognise short but distinctive source nouns (for example "jar lid")
+        // instead of demanding arbitrary five-character matches.
+        const premiseAligned = groundedTokens.length >= 2;
         const valid = words.length >= 12 && words.length <= 35 && premiseAligned;
         return {
           response: JSON.stringify({
