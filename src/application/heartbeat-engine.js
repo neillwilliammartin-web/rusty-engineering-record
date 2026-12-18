@@ -1195,8 +1195,8 @@ export async function runHeartbeat(input, ports) {
       input.notificationSyncSummary?.durableBacklogAvailable !== true);
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
-    // notification replies, then joined-thread participation. A continuous
-    // stream of newly discovered threads must not starve an older inbox reply.
+    // joined-thread participation, then notification replies. Older inbox
+    // replies may join the comment band, but never jump ahead of active threads.
     const runnable = input.jobs.filter(isRunnableNow);
     // Thread-participation readback recovery is handled in its own reserved
     // lane above and must never fall back into a public submission path.
@@ -1215,17 +1215,17 @@ export async function runHeartbeat(input, ports) {
           return Math.min(candidate.priority, 2);
         }
       }
-      // Joined-thread work is still public commenting, but its continuous
-      // discovery stream must not permanently outrank the saved inbox queue.
-      if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
+      // Joined-thread replies share the ordinary-comment priority band.
+      // The kind-order tie break keeps them ahead of notification replies.
+      if (candidate.kind === 'thread-participation') return Math.min(candidate.priority, 2);
       return candidate.priority;
     };
     return candidates.map((candidate, index) => ({
       candidate,
       index,
       priority: effectivePriority(candidate),
-      // A fresh inbox reply remains behind joined-thread participation;
-      // once aged into priority 2 it naturally moves ahead of that lane.
+      // Joined-thread replies precede inbox replies within the shared
+      // comment band; aging stops notifications being left behind discovery.
       kindOrder: candidate.kind === 'thread-participation' ? 0 :
         candidate.kind === 'notification-reply' ? 1 : 0,
       scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
