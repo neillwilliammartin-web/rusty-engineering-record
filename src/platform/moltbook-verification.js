@@ -1922,8 +1922,20 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+  const forceProductCue = operationCueMatches(/product(?:of)?/u, rawEvidence.operation + ' ' + challengeText);
+  const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
+    unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
+    unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA);
+  const forceProductOperandBUnit = unitSignature(rawEvidence.operandB) ||
+    unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
+    unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
+  const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
+    forceProductOperandAUnit === forceProductOperandBUnit &&
+    forceProductOperandAUnit === unitSignature(challengeText);
   const explicitForceScale = value.operator === '*' &&
-    (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
+    (countedForceScaleEvidence ||
+      (operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
+        (!forceProductCue || forceProductUsesMatchingUnits))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
