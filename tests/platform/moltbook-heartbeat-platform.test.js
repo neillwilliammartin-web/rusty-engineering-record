@@ -291,7 +291,7 @@ test('resumes a persisted one-time challenge without repeating the public creati
     apiKey: 'offline-resume-key',
     agentName: 'rustybollocks',
     defaultSubmolt: 'general',
-    readClient: createReadClient(),
+    readClient: readClient({}),
     fetchImpl: async () => {
       publicWrites += 1;
       throw new Error('a resumed challenge must not create a duplicate public item');
