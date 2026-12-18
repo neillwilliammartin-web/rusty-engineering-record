@@ -141,5 +141,5 @@ export function makePremiseAlignedPost(input, variation = 0) {
     'jumped the queue; otherwise, check ' + seedWords.at(-1) + ' before tea.'
   ];
   const index = Math.abs(Number.isFinite(Number(variation)) ? Math.floor(Number(variation)) : 0) % openings.length;
-  return openings[index] + ' ' + premiseWords[0] + ' ' + premiseWords[1] + ' ' + endings[index];
+  return openings[index] + ' the ' + premiseWords[0] + ' ' + premiseWords[1] + ' deserves a formal complaint; otherwise, check ' + seedWords.at(-1) + ' before tea.';
 }
