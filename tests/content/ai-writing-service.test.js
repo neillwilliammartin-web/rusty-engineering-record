@@ -2680,7 +2680,7 @@ test('compact initial-discussion repair preserves source inside the 2,500-charac
   const calls = [];
   const outputs = [
     { response: 'Blimey, malloc hands arraylist memory!', usage: { neurons: 4 } },
-    { response: 'Check malloc’s lifetime contract first; otherwise the arraylist may file a formal complaint about its memory.', usage: { neurons: 6 } }
+    { response: 'I check who owns and frees the malloc block first; otherwise the arraylist's header is left filing a missing-memory report.', usage: { neurons: 6 } }
   ];
   const history = Array.from({ length: 10 }, (_, index) => ({
     text: 'STYLE_HISTORY_' + index + ' distinct previous wording and sentence pattern',
