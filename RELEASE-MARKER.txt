@@ -22,3 +22,6 @@ Fresh exact-SHA source CI and isolated-runtime validation retry after the 2026-1
 
 
 2026-12-18 release-gate repair: corrected account-wide D1 Insights handling for a valid zero-usage window and removed a false-positive migration scan. Default and release workflow definitions are synchronised; next exact-source CI run must pass before promotion.
+
+
+2026-12-18 exact release candidate: uses the offline-tested account-wide D1 reserve verifier, confirms both Rusty database IDs against the full account inventory, validates the exact UTC usage window and rejects incomplete/truncated data. No production D1 or Rusty allowance is consumed by this check.
