@@ -1061,19 +1061,19 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
+  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection|(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides))/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
-  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increasesby|increasingby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
+  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increasesby|increasingby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection|(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides))/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product|productof|factorof|forcedistance|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
-  '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
+  '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', 'other claw has', 'other claw exerts', 'second claw has', 'second claw exerts', 'another claw has', 'another claw exerts', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', 'grab away', 'grabs away', 'grabbed away', '-'],
   '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', 'factor of', 'force*distance', '*'],
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
@@ -1754,7 +1754,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) ||
+    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more|(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides))/u, forceChangeEvidence) ||
       (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '+')) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   // "grabs away" is a bounded, source-grounded reduction cue from a live
@@ -1981,8 +1981,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
+  const separateClawTotalAddition = dimensionA === 'force' && dimensionB === 'force' &&
+    !hasForceDirection &&
+    /(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides)/u.test(source) &&
+    /totalforce/u.test(questionAndSource) &&
+    !/(?:netforce|oppositedirection|opposingdirections|againsteachother)/u.test(source);
   const explicitForceIncrease = effectiveOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
+    (separateClawTotalAddition || operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides))/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
@@ -2288,7 +2293,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
+  'force-direction-ambiguous': 'Net force requires explicit same/opposite direction. A scalar total may add two distinct, explicitly measured claw forces only when the question says total force and no net/opposite-direction cue appears; otherwise hold. A same-source count is a scalar multiplier only when both source nouns match.',
   'force-velocity-direction-unknown': 'Force multiplied by velocity is directional power: require explicit direction of force relative to motion; if the source does not establish it, hold and do not submit.',
   'force-velocity-direction-opposed': 'The source says force opposes motion. Do not submit a positive power product or guess a sign; hold unless the challenge explicitly defines the signed convention.',
   'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
@@ -2409,7 +2414,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
+    'force-direction-ambiguous': 'Net force still requires explicit direction. Only a total-force question with two distinct measured claw forces and no net/opposite-direction cue may sum the magnitudes; otherwise hold.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
