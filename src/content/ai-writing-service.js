@@ -516,7 +516,7 @@ function fitCompactWritingBrief(value, maxChars, {
       ? compact.recentHistory.slice(0, 10).map(item => ({
           createdAt: briefText(item.createdAt, 24),
           text: briefText(item.text, 54),
-          category: briefText(item.category, 14),
+          category: briefText(item.category, 24),
           premise: briefText(item.premise, 30),
           angleKey: briefText(item.angleKey, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
@@ -1440,7 +1440,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
-            instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
+            instruction: compactScheduledPostPrompt ? briefText(brief.instruction, inputLimit <= 2_000 ? 120 : 400) : typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
             voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, briefLimit <= 1500 ? 1 : 2).map(value => String(value).slice(0, briefLimit <= 1500 ? 60 : 90)) : [],
             rules: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.rules) ? compactBriefSource.rules.slice(0, 3).map(value => String(value).slice(0, 100)) : [],
             inspiration: inspirationItems.slice(0, 1).map(compactItem),
@@ -1485,6 +1485,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     // The compact discussion writer builds its own brief from the caller's
     // source, so attach the derived rolling cooldown after that projection.
+    if (compactScheduledPostPrompt && inputLimit <= 2_000) {
+      // The 1,800-character lane has room for the task, three protected lessons
+      // and one short no-copy fingerprint; optional research and examples yield.
+      compactBrief = {
+        kind: 'post',
+        instruction: briefText(brief.instruction, 120),
+        writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
+          .map(item => briefText(item, 50)),
+        recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 1).map(item => ({
+          text: briefText(item?.text, 32),
+          openingKey: briefText(item?.openingKey, 12)
+        }))
+      };
+    }
     if (compactScheduledPostPrompt) {
       // Keep the compact post prompt self-contained: verified craft examples,
       // comedian techniques and carried-forward QA lessons must survive the
@@ -1564,7 +1578,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } else if (compactScheduledPostPrompt) {
       // The post brief gains route-specific history and QA lessons after its
       // first projection. Refit the final payload before it enters the prompt.
-      const scheduledPostBriefLimit = Math.max(250, Math.floor((inputLimit - 760) * 0.42));
+      const scheduledPostBriefLimit = inputLimit <= 2_000 ? 320 : Math.max(250, Math.floor((inputLimit - 760) * 0.42));
       compactBrief = fitCompactWritingBrief(compactBrief, scheduledPostBriefLimit, {
         instructionLimit: inputLimit <= 2_000 ? 160 : 400,
         repairInstructionLimit: inputLimit <= 2_000 ? 150 : 180,
