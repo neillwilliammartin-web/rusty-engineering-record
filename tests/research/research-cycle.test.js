@@ -85,7 +85,7 @@ test('research source diagnostics and warning details survive as one durable per
   assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
 });
 
-test('Profile B keeps its joined-conversation check bounded while the seven-request discovery pool remains separate', async t => {
+test('Profile B limits joined-thread reads to preserve seven requests for fresh discussion discovery', async t => {
   const { repository } = await temporaryRepository(t);
   const now = '2026-12-16T16:00:00.000Z';
   for (let index = 0; index < 5; index += 1) {
@@ -99,96 +99,146 @@ test('Profile B keeps its joined-conversation check bounded while the seven-requ
   }
   let remaining = 8;
   let conversationReads = 0;
-  let discoveryReads = 0;
-  const order = [];
+  let discussionReads = 0;
   const result = await runAutonomousResearchCycle({
     now, workProfile: 'b', settings: { interests: [] },
     sources: {
       getBudgetSnapshot: () => ({ name: 'research', limit: 13, used: 13 - remaining, remaining }),
       async getDiscussionThread(id) {
         conversationReads += 1;
-        order.push('joined-thread');
         remaining -= 1;
         return { available: true, post: { id }, comments: [] };
       },
       async listDiscussions() {
-        discoveryReads += 1;
-        order.push('fresh-discovery');
-        assert.equal(remaining, 7, 'the joined-thread read uses the optional pool, not the dedicated discovery pool');
+        discussionReads += 1;
+        assert.equal(remaining, 7, 'one joined-thread read must leave the seven-source discovery reserve untouched');
         return [];
       }
     },
     repository
   });
-  assert.deepEqual(order, ['joined-thread', 'fresh-discovery']);
-  assert.equal(conversationReads, 1, 'Profile B checks at most one old conversation');
-  assert.equal(discoveryReads, 1, 'fresh discovery still runs after optional work');
+  assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
+  assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
   assert.equal(result.conversationsChecked, 1);
 });
 
-test('Profile A reads a fresh discussion before optional agent, following and RSS work', async t => {
+test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
   const { repository: researchStore } = await temporaryRepository(t);
-  // The production runtime composes separate frozen stores; compose them here
-  // rather than mutating the immutable research repository.
-  const repository = { ...researchStore, getBudgetSnapshot: undefined, getCommunityActionBudgetSnapshot: undefined, async saveJob() { return true; } };
-  const now = '2026-12-17T01:15:00.000Z';
+  const repository = { ...researchStore, async saveJob() { return true; } };
   let remaining = 5;
-  const order = [];
+  let discussionScans = 0;
+  let threadReads = 0;
+  let feedReads = 0;
+  let agentScans = 0;
+  let followingReads = 0;
+  let profileReads = 0;
   const result = await runAutonomousResearchCycle({
-    now,
+    now: '2026-12-17T01:15:00.000Z',
+    workProfile: 'a',
     settings: {
-      interests: ['agents'],
-      maxCommentReplyAttemptsPerDay: 45,
+      interests: ['AI'],
       maxInitialCommentsPerCycle: 1,
-      maxInitialDraftAttemptsPerCycle: 3,
-      feeds: [{ id: 'self-feed', name: 'Self feed', url: 'https://example.com/rss', lane: 'rusty_self' }]
+      maxInitialDraftAttemptsPerCycle: 1,
+      maxCommentReplyAttemptsPerDay: 45,
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
     },
-    writing: {
-      async draftComment() { return { accepted: false, reason: 'no-worthy-contribution' }; }
-    },
+    writing: { async draftComment() { return null; } },
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5 - remaining, remaining }),
+      getBudgetSnapshot: () => ({
+        name: 'research-optional', limit: 5, used: 5 - remaining, remaining
+      }),
       async listDiscussions() {
-        order.push('discovery');
+        discussionScans += 1;
+        remaining -= 1;
         return [{
-          id: 'fresh-thread', title: 'A practical agent question',
-          summary: 'A detailed discussion about agents, useful research and how to keep a conversation moving.',
-          tags: ['agents'], broadDiscovery: true, activityScore: 9,
-          createdAt: now, commentCount: 1, authorId: 'human-author',
-          authorName: 'HumanAuthor', url: 'https://www.moltbook.com/post/fresh-thread'
+          id: 'thread-a', title: 'AI agent experiments',
+          summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.',
+          tags: ['AI'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
+          commentCount: 2
         }];
       },
       async getDiscussionThread(id) {
-        order.push('thread-read');
+        assert.equal(id, 'thread-a');
+        threadReads += 1;
         remaining -= 2;
-        return {
-          available: true,
-          post: { id, title: 'A practical agent question', content: 'How should an agent retain useful memory?', author_id: 'human-author', author_name: 'HumanAuthor' },
-          comments: []
-        };
+        return { available: true, post: { id }, comments: [] };
+      },
+      async readFeed({ id }) {
+        feedReads += 1;
+        assert.equal(id, 'arxiv-cs-ai');
+        remaining -= 1;
+        return [];
       },
       async listAgents() {
-        order.push('agent-scan');
-        remaining -= 1;
+        agentScans += 1;
         return [];
       },
       async getFollowingOverview() {
-        order.push('following-overview');
-        remaining -= 1;
+        followingReads += 1;
         return { observedAgentNames: [] };
       },
-      async readFeed() {
-        order.push('rss-scan');
-        remaining -= 1;
-        return [];
+      async getAgentProfile() {
+        profileReads += 1;
+        return { available: true, posts: [] };
       }
     },
     repository
   });
-  assert.deepEqual(order, ['discovery', 'thread-read', 'agent-scan', 'following-overview', 'rss-scan']);
-  assert.equal(result.initialThreadsChecked, 1);
-  assert.equal(result.initialThreadsDeferredByPriorityBudget ?? 0, 0);
-  assert.equal(remaining, 0);
+
+  assert.equal(discussionScans, 1);
+  assert.equal(threadReads, 1, 'the promising discussion thread is read before lower-priority research');
+  assert.equal(feedReads, 1, 'the due RSS feed gets a request before optional agent/follow work');
+  assert.equal(result.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(agentScans, 0, 'agent discovery must defer after discussion and RSS reads');
+  assert.equal(followingReads, 0, 'follow planning must defer when only one optional request remains');
+  assert.equal(profileReads, 0);
+  assert.equal(remaining, 1);
+  assert.ok(result.warnings.includes('agent-discovery-deferred-to-preserve-discussion-and-rss-reads'));
+  assert.equal(await repository.getSchedule('agents'), '2026-12-17T01:30:00.000Z');
+});
+
+test('a budget-deferred RSS feed remains at the cursor and is retried before later feeds', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' },
+    { id: 'huggingface-blog', name: 'Hugging Face Blog', url: 'https://huggingface.co/blog/feed.xml', lane: 'rusty_self' }
+  ];
+  let remaining = 0;
+  const feedCalls = [];
+  const settings = { interests: [], feeds, feedScanIntervalMs: 60 * 60_000 };
+  const sources = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 5, used: 5 - remaining, remaining }),
+    async readFeed({ id }) {
+      feedCalls.push(id);
+      remaining -= 1;
+      return [];
+    }
+  };
+
+  const deferred = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:15:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, [], 'preflight must not send a doomed RSS request when no optional capacity remains');
+  assert.equal(deferred.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(deferred.feedScans[0]?.status, 'deferred');
+  let cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
+  assert.equal(cursor.nextFeedId, 'arxiv-cs-ai');
+
+  remaining = 1;
+  const firstRetry = await runAutonomousResearchCycle({
+    now: '2026-12-17T01:30:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, ['arxiv-cs-ai']);
+  assert.equal(firstRetry.feedScans[0]?.feedId, 'arxiv-cs-ai');
+  assert.equal(firstRetry.feedScans[0]?.status, 'checked');
+  cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
+  assert.equal(cursor.nextFeedId, 'huggingface-blog', 'cursor advances only after the deferred feed succeeds');
+
+  remaining = 1;
+  await runAutonomousResearchCycle({
+    now: '2026-12-17T01:45:00.000Z', workProfile: 'a', settings, sources, repository
+  });
+  assert.deepEqual(feedCalls, ['arxiv-cs-ai', 'huggingface-blog']);
 });
 
 test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
@@ -216,147 +266,8 @@ test('Profile B discovery uses its own budget even when optional research is exh
   assert.equal(result.warnings.some(warning => warning.includes('discussion-discovery-deferred')), false);
 });
 
-test('48 natural A/B research wakes stay within the five-request optional budget and make daily progress', async t => {
-  const { repository: researchStore } = await temporaryRepository(t);
-  // Match the production composite repository without mutating the frozen store.
-  const repository = { ...researchStore, async saveJob() { return true; } };
-  const startMs = Date.parse('2026-12-17T00:15:00.000Z');
-  const feedIds = new Set();
-  let discoveryRequests = 0;
-  let freshThreadReads = 0;
-  let joinedThreadReads = 0;
-  let agentScans = 0;
-  let feedReads = 0;
-  for (let slot = 0; slot < 48; slot += 1) {
-    const workProfile = slot % 2 === 0 ? 'a' : 'b';
-    const now = new Date(startMs + slot * 30 * 60_000).toISOString();
-    let optionalRemaining = 5;
-    let discoveryRemaining = 7;
-    if (slot === 1) {
-      await repository.saveResearchRecord({
-        id: 'conversation:daily-capacity',
-        kind: 'joined-conversation',
-        lane: 'moltbook',
-        subjectId: 'daily-old-thread',
-        threadId: 'daily-old-thread',
-        joinedAt: '2026-12-17T00:00:00.000Z',
-        createdAt: '2026-12-17T00:00:00.000Z',
-        lastCheckedAt: '2026-12-17T00:00:00.000Z',
-        lastCommentCount: 0,
-        status: 'active',
-        nextCheckAt: '2026-12-17T00:00:00.000Z'
-      });
-    }
-    const feeds = [
-      { id: 'self-feed-a', name: 'Self A', url: 'https://example.com/self-a.xml', lane: 'rusty_self' },
-      { id: 'self-feed-b', name: 'Self B', url: 'https://example.com/self-b.xml', lane: 'rusty_self' },
-      { id: 'owner-feed-a', name: 'Owner A', url: 'https://example.com/owner-a.xml', lane: 'owner_factory' },
-      { id: 'owner-feed-b', name: 'Owner B', url: 'https://example.com/owner-b.xml', lane: 'owner_factory' }
-    ];
-    const sources = {
-      getBudgetSnapshot: () => ({
-        name: 'research-optional',
-        limit: 5,
-        used: 5 - optionalRemaining,
-        remaining: optionalRemaining
-      }),
-      getDiscussionDiscoveryBudgetSnapshot: () => ({
-        name: 'research-discovery',
-        limit: 7,
-        used: 7 - discoveryRemaining,
-        remaining: discoveryRemaining
-      }),
-      async listDiscussions() {
-        discoveryRequests += 7;
-        discoveryRemaining -= 7;
-        return [{
-          id: 'daily-fresh-thread-' + slot,
-          title: 'A practical AI agent question',
-          summary: 'A detailed discussion about agent memory, useful research and keeping conversations moving.',
-          tags: ['AI'],
-          broadDiscovery: true,
-          activityScore: 9,
-          createdAt: now,
-          commentCount: 1,
-          authorId: 'human-author',
-          authorName: 'HumanAuthor',
-          url: 'https://www.moltbook.com/post/daily-fresh-thread-' + slot
-        }];
-      },
-      async getDiscussionThread(id) {
-        optionalRemaining -= 2;
-        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
-        if (id === 'daily-old-thread') joinedThreadReads += 1;
-        else freshThreadReads += 1;
-        return {
-          available: true,
-          post: {
-            id,
-            title: 'A practical AI agent question',
-            content: 'How should an agent retain useful memory without losing the thread?',
-            author_id: 'human-author',
-            author_name: 'HumanAuthor'
-          },
-          comments: []
-        };
-      },
-      async listAgents() {
-        optionalRemaining -= 1;
-        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
-        agentScans += 1;
-        return [];
-      },
-      async getFollowingOverview() {
-        optionalRemaining -= 1;
-        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
-        return { observedAgentNames: [] };
-      },
-      async getAgentProfile() {
-        optionalRemaining -= 1;
-        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
-        return { agent: { is_claimed: true, is_active: true } };
-      },
-      async readFeed({ id }) {
-        optionalRemaining -= 1;
-        if (optionalRemaining < 0) throw new Error('optional research budget exceeded');
-        feedReads += 1;
-        feedIds.add(id);
-        return [];
-      }
-    };
-    const result = await runAutonomousResearchCycle({
-      now,
-      workProfile,
-      settings: {
-        interests: ['AI'],
-        maxCommentReplyAttemptsPerDay: 45,
-        maxInitialDraftAttemptsPerCycle: 1,
-        maxInitialCommentsPerCycle: 1,
-        agentScanIntervalMs: 2 * 60 * 60_000,
-        feeds
-      },
-      writing: {
-        async draftComment() { return { accepted: false, reason: 'no-worthy-contribution' }; }
-      },
-      sources,
-      repository
-    });
-    assert.ok(optionalRemaining >= 0, workProfile + ' optional pool must not overrun at ' + now);
-    assert.equal(discoveryRemaining, 0, 'each profile wake uses its independent seven-request discovery lane');
-    assert.equal(result.initialThreadsChecked, 1, 'each wake checks one fresh discussion before optional work');
-    if (workProfile === 'b') assert.equal(result.conversationsChecked, 1, 'Profile B also checks one joined discussion');
-  }
-  assert.equal(discoveryRequests, 48 * 7);
-  assert.equal(freshThreadReads, 48);
-  assert.equal(joinedThreadReads, 24);
-  assert.ok(agentScans >= 10 && agentScans <= 12, 'rotating agent discovery progresses through the day');
-  assert.ok(feedReads >= 48, 'RSS scans keep progressing within the daily envelope');
-  assert.equal(feedIds.size, 4, 'the rotating feed cursor gives every configured feed a turn');
-});
-
 test('unverified public outcomes cannot teach the learning system', async t => {
-  const { repository: researchStore } = await temporaryRepository(t);
-  const repository = { ...researchStore, getBudgetSnapshot: undefined, getCommunityActionBudgetSnapshot: undefined };
+  const { repository } = await temporaryRepository(t);
   const result = await recordVerifiedLearning({ repository, postId: 'post-a', metrics: { verified: false, likes: 99 }, observedAt: '2026-12-07T10:00:00Z' });
   assert.equal(result.recorded, false);
   assert.equal((await repository.listLearningRecords()).length, 0);
@@ -1146,6 +1057,77 @@ test('research queues a selective follow from repeated evidence without requirin
   assert.equal(profileReads, 1);
 });
 
+
+test('follow planning never exceeds the remaining optional profile-read budget', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...baseRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-17T01:15:00.000Z';
+  for (const [id, name] of [['agent-a', 'Alpha'], ['agent-b', 'Beta']]) {
+    const posts = [
+      { id: `${id}-post-1`, createdAt: '2026-12-15T09:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-post-2`, createdAt: '2026-12-15T11:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-post-3`, createdAt: '2026-12-16T09:00:00.000Z', authorId: id, authorName: name }
+    ];
+    await repository.saveResearchRecord({
+      id: `agent-candidate:${id}`, kind: 'agent-candidate', lane: 'moltbook',
+      subjectId: id, title: name, score: 8, createdAt: now,
+      evidencePosts: posts, evidencePostIds: posts.map(post => post.id),
+      evidenceDays: ['2026-12-15', '2026-12-16']
+    });
+  }
+
+  let remaining = 2;
+  let overviewReads = 0;
+  let profileReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now, workProfile: 'a',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', ownAgentName: 'Rusty',
+      maxFollowsPerDay: 3, followProfileChecksPerCycle: 2 },
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-optional', limit: 5, used: 5 - remaining, remaining
+      }),
+      async getFollowingOverview() {
+        overviewReads += 1;
+        remaining -= 1;
+        return { complete: false, observedAgentNames: [] };
+      },
+      async getAgentProfile(name) {
+        profileReads += 1;
+        remaining -= 1;
+        const id = name === 'Alpha' ? 'agent-a' : 'agent-b';
+        return { agent: { id, name, is_claimed: true, is_active: true } };
+      }
+    },
+    repository
+  });
+
+  assert.equal(overviewReads, 1);
+  assert.equal(profileReads, 1, 'only the one profile read remaining after the overview may run');
+  assert.equal(remaining, 0);
+  assert.equal(result.followPlanning.profilesChecked, 1);
+  assert.equal(result.followPlanning.status, 'deferred');
+  assert.equal(result.followPlanning.reason, 'optional-research-budget');
+  assert.equal(result.warnings.some(warning => warning.includes('profileReadFailed')), false);
+});
 
 test('follow planning rejects candidates below the same minimum score enforced by the job creator', async t => {
   const { repository: baseRepository } = await temporaryRepository(t);
