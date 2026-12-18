@@ -2,6 +2,8 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { getLondonDate } from '../domain/time.js';
 
+const POST_SLOT_RECOVERY_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+
 export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at } = {}) {
   if (!repository || typeof repository.upsertPostSlot !== 'function' ||
       typeof repository.listPostSlots !== 'function' ||
@@ -31,10 +33,14 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       typeof repository.getPublicActionIntent === 'function') {
     const heldJobs = await repository.listRecoverableHeldJobs(50);
     const slotsByDate = new Map();
+    let recoveredHeldPost = false;
     for (const held of heldJobs) {
+      const heldScheduledAt = Date.parse(held?.scheduledAt ?? '');
       if (held?.kind !== 'post' || held.state !== 'held' ||
           held.reason !== 'ai-post-writing-quality-rejected' ||
-          held.payload?.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION) continue;
+          held.payload?.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION ||
+          !Number.isFinite(heldScheduledAt) || heldScheduledAt > instant ||
+          instant - heldScheduledAt > POST_SLOT_RECOVERY_MAX_AGE_MS) continue;
       const intent = await repository.getPublicActionIntent(held.id);
       if (intent) continue;
       const slotKey = typeof held.payload?.postSlotKey === 'string'
@@ -74,6 +80,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         throw new Error('version-upgraded held post slot could not be safely reopened');
       }
       slotsByDate.get(date).set(slotKey, recoveredSlot);
+      recoveredHeldPost = true;
+      break;
     }
   }
 
