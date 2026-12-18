@@ -482,6 +482,13 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     },
     transportOutcome: previousOutcome.transportOutcome,
     publicReadback,
+    verificationRequired: previousOutcome.submissionEvidence?.verificationRequired === true,
+    verificationStatus: typeof previousOutcome.submissionEvidence?.verificationStatus === 'string'
+      ? previousOutcome.submissionEvidence.verificationStatus : 'unknown',
+    publicVerificationStatus: typeof readback?.verificationStatus === 'string'
+      ? readback.verificationStatus : 'unknown',
+    verificationReason: typeof previousOutcome.submissionEvidence?.verificationReason === 'string'
+      ? previousOutcome.submissionEvidence.verificationReason : null,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
@@ -2362,6 +2369,7 @@ export async function runHeartbeat(input, ports) {
     verificationRequired: submissionResult?.verificationRequired === true,
     ...(typeof submissionResult?.verificationStatus === 'string'
       ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
