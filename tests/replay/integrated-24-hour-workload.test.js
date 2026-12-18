@@ -136,17 +136,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
       let taskPayload = {};
       try { taskPayload = JSON.parse(userText); } catch { /* non-JSON prompt remains available for legacy fixtures */ }
-      if (taskPayload.purpose === 'notification-reply' ||
-          normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
-        notificationDraft += 1;
-        return {
-          response: makeFullDaySourceAlignedComment(input, notificationDraft),
-          usage: { neurons: 12 }
-        };
-      }
-
       if (String(model).includes('glm-4.7-flash')) {
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
@@ -166,6 +155,18 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             verdict: valid ? 'pass' : 'revise',
             categories: valid ? [] : ['specificity']
           }),
+          usage: { neurons: 12 }
+        };
+      }
+
+
+      if (taskPayload.purpose === 'notification-reply' ||
+          normalized.includes('notification-reply') ||
+          normalized.includes('notification reply') ||
+          normalized.includes('reply to ')) {
+        notificationDraft += 1;
+        return {
+          response: makeFullDaySourceAlignedComment(input, notificationDraft),
           usage: { neurons: 12 }
         };
       }
