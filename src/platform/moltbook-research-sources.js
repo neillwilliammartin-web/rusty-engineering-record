@@ -140,7 +140,12 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
   const firstRoot = firstPageResponse?.data ?? firstPageResponse;
   const returnedPostId = firstRoot?.post_id ?? firstRoot?.postId ?? firstRoot?.post?.id ?? null;
   if (returnedPostId !== null && String(returnedPostId) !== String(postId)) {
-    return { available: false, reason: 'thread-post-id-mismatch' };
+    return {
+      available: false,
+      reason: 'thread-post-id-mismatch',
+      requestedPostId: String(postId),
+      returnedPostId: String(returnedPostId)
+    };
   }
   const firstPageComments = firstRoot?.comments ?? firstRoot?.data?.comments;
   if (!Array.isArray(firstPageComments)) {
@@ -437,7 +442,12 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       }
       const returnedPostId = post.id ?? post.post_id ?? post.postId ?? null;
       if (returnedPostId === null || String(returnedPostId) !== String(postId)) {
-        return { available: false, reason: 'thread-post-id-mismatch' };
+        return {
+          available: false,
+          reason: 'thread-post-id-mismatch',
+          requestedPostId: String(postId),
+          returnedPostId: returnedPostId === null ? null : String(returnedPostId)
+        };
       }
       const comments = await readDiscussionComments(client, postId, post.comments);
       return { ...comments, post };
