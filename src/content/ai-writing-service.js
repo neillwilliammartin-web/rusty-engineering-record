@@ -608,7 +608,7 @@ function fitCompactWritingBrief(value, maxChars, {
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
   }
-  if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
+  if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1 && !compactScheduledPostPrompt) {
     compact.recentHistory = preserveHistory
       ? compact.recentHistory.slice(0, 4).map(item => ({
           text: briefText(item.text, 48),
@@ -679,58 +679,63 @@ function fitCompactWritingBrief(value, maxChars, {
       };
     }
   }
-  // Scheduled post source JSON is a protected input. Keep the optional history
-  // and examples inside the brief's own reservation so they can never consume
-  // the remaining characters needed for the approved premise and seed.
+  // Scheduled posts must retain anti-repetition fingerprints, verified craft
+  // examples, comedy technique and all carried-forward QA lessons. Optional
+  // research and vocabulary yield first; the approved source stays in user input.
   if (compactScheduledPostPrompt && JSON.stringify(compact).length > maxChars) {
+    const historyLimit = maxChars <= 600 ? 0 : maxChars <= 1_500 ? 4 : 10;
     compact.recentHistory = Array.isArray(compact.recentHistory)
-      ? compact.recentHistory.slice(0, 2).map(item => ({
-          text: briefText(item.text, 28),
-          category: briefText(item.category, 12),
-          jokeMechanism: briefText(item.jokeMechanism, 14),
-          openingKey: briefText(item.openingKey, 12)
+      ? compact.recentHistory.slice(0, historyLimit).map(item => ({
+          text: briefText(item.text, maxChars <= 1_500 ? 24 : 36),
+          category: briefText(item.category, 20),
+          premise: briefText(item.premise, 22),
+          angle: briefText(item.angle, 20),
+          angleKey: briefText(item.angleKey, 20),
+          jokeMechanism: briefText(item.jokeMechanism, 20),
+          openingPattern: briefText(item.openingPattern, 20),
+          structureKey: briefText(item.structureKey, 20),
+          openingKey: briefText(item.openingKey, 20),
+          topics: briefStrings(item.topics, 1, 14),
+          vocabularyTags: briefStrings(item.vocabularyTags, 1, 14)
         }))
       : [];
-    if (JSON.stringify(compact).length > maxChars) compact.recentHistory = compact.recentHistory.slice(0, 1);
-    if (JSON.stringify(compact).length > maxChars) compact.recentHistory = [];
-    if (JSON.stringify(compact).length > maxChars) {
-      compact.successfulExamples = compact.successfulExamples?.slice(0, 1).map(item => ({
+    compact.rules = [];
+    compact.research = [];
+    compact.cockneyVocabulary = [];
+    compact.ideaPromptPool = [];
+    compact.voice = [];
+    if (compact.successfulExamples?.length) {
+      compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
+        contentType: item.contentType,
         tier: item.tier,
-        text: briefText(item.text, 32),
-        instruction: 'Craft only; never copy.'
-      })) ?? [];
+        publicationConfirmed: true,
+        verificationStatus: item.verificationStatus,
+        profileListed: item.profileListed,
+        renderedListed: item.renderedListed,
+        profileReadbackSource: item.profileReadbackSource,
+        text: briefText(item.text, maxChars <= 1_500 ? 48 : 100),
+        instruction: 'Verified public example; study craft only. Never copy.'
+      }));
     }
-    if (JSON.stringify(compact).length > maxChars) compact.successfulExamples = [];
-    if (JSON.stringify(compact).length > maxChars) {
-      compact.research = [];
-      compact.inspiration = [];
-      compact.cockneyVocabulary = [];
-      compact.ideaPromptPool = [];
+    if (keepPostComedyTechnique && compact.inspiration?.length) {
+      const technique = compact.inspiration.find(item => ['comedian-technique', 'comedy-technique'].includes(item.kind));
+      compact.inspiration = technique ? [{
+        kind: technique.kind,
+        guidance: briefText(technique.guidance, maxChars <= 1_500 ? 48 : 100)
+      }] : [];
     }
-    if (JSON.stringify(compact).length > maxChars && compact.recentStyleGuard) {
+    if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 16),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 2, 20),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 2, 20),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 32),
-        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 16),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 16)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 4, 20),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 4, 28),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 4, 28),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 4, 48),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 4, 28),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 4, 28)
       };
     }
-    if (JSON.stringify(compact).length > maxChars) {
-      compact.voice = [];
-      compact.rules = briefStrings(source.rules, 1, 36);
-      compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 4, 320);
-      compact.instruction = briefText(source.instruction, 80);
-    }
   }
-  // Optional craft references never displace the task's required source text.
-  // For the other compact routes, remove the example only as a last resort.
-  if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt && !compactDiscussionPrompt) {
-    delete compact.successfulExamples;
-  }
-  if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique) delete compact.inspiration;
   return compact;
 }
 
