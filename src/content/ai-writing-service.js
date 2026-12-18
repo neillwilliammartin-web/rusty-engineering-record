@@ -1620,49 +1620,72 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     if (compactScheduledPostPrompt) {
       // Keep the newest creative fingerprint complete, and retain a compact
-      // text/cue record for each earlier item. This prevents the ten-item
-      // cooldown from consuming the source-card reservation.
+      // text/cue record for each earlier item. This prevents the cooldown from
+      // consuming the source-card reservation.
       const historyLimit = inputLimit <= 2_000 ? 1 : inputLimit <= 5_000 ? 4 : 10;
       const selectedPostHistory = selectRecentWritingHistory(compactBriefSource.recentHistory, historyLimit);
       const compactPostHistory = selectedPostHistory.map((item, index) => index === 0
         ? {
             text: briefText(item?.text, inputLimit <= 5_000 ? 28 : 42),
-            category: briefText(item?.category ?? item?.topicKey, 14),
-            premise: briefText(item?.premise, 28),
-            angle: briefText(item?.angle, 24),
-            angleKey: briefText(item?.angleKey, 16),
-            jokeMechanism: briefText(item?.jokeMechanism, 16),
-            openingPattern: briefText(item?.openingPattern, 18),
-            structureKey: briefText(item?.structureKey ?? item?.structure, 16),
-            openingKey: briefText(item?.openingKey, 16),
-            topics: briefStrings(item?.topics, 1, 12),
-            vocabularyTags: briefStrings(item?.vocabularyTags, 1, 12)
+            category: briefText(item?.category ?? item?.topicKey, 40),
+            premise: briefText(item?.premise, 40),
+            angle: briefText(item?.angle, 40),
+            angleKey: briefText(item?.angleKey, 40),
+            jokeMechanism: briefText(item?.jokeMechanism, 40),
+            openingPattern: briefText(item?.openingPattern, 48),
+            structureKey: briefText(item?.structureKey ?? item?.structure, 40),
+            openingKey: briefText(item?.openingKey, 40),
+            topics: briefStrings(item?.topics, 1, 32),
+            vocabularyTags: briefStrings(item?.vocabularyTags, 1, 32)
           }
         : {
             text: briefText(item?.text, inputLimit <= 5_000 ? 24 : 32),
-            category: briefText(item?.category ?? item?.topicKey, 12),
-            jokeMechanism: briefText(item?.jokeMechanism, 12),
-            openingKey: briefText(item?.openingKey, 12)
+            category: briefText(item?.category ?? item?.topicKey, 20),
+            jokeMechanism: briefText(item?.jokeMechanism, 20),
+            openingKey: briefText(item?.openingKey, 20)
           });
       const postTechnique = inspirationItems.find(item =>
         ['comedian-technique', 'comedy-technique'].includes(item?.kind));
-      compactBrief = {
-        ...compactBrief,
-        kind: 'post',
-        instruction: safeSourceContext(compactBriefSource.instruction, inputLimit <= 2_000 ? 160 : 420),
-        writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
-          .map(item => briefText(item, inputLimit <= 2_000 ? 50 : inputLimit <= 5_000 ? 90 : 110)),
-        successfulExamples: compactVerifiedWritingExamples(
-          compactBriefSource.successfulExamples, 1, inputLimit <= 2_000 ? 48 : 120
-        ),
-        ...(postTechnique ? {
-          inspiration: [{
-            kind: briefText(postTechnique.kind, 24),
-            guidance: briefText(postTechnique.guidance, 64)
-          }]
-        } : {}),
-        recentHistory: compactPostHistory
-      };
+      const postFeedback = retainedWritingFeedbackRules.slice(0, 4)
+        .map(item => briefText(item, inputLimit <= 2_000 ? 50 : 220));
+      if (inputLimit <= 2_000) {
+        // The 1,800-character lane keeps the task, three learned lessons and
+        // one tiny cooldown record; the source card and subject stay in the
+        // user message with their own protected space.
+        compactBrief = {
+          kind: 'post',
+          instruction: safeSourceContext(compactBriefSource.instruction, 120),
+          writingFeedbackRules: postFeedback.slice(0, 3),
+          recentHistory: compactPostHistory.map(item => ({
+            text: briefText(item.text, 24),
+            openingKey: briefText(item.openingKey, 12)
+          }))
+        };
+      } else {
+        compactBrief = {
+          ...compactBrief,
+          kind: 'post',
+          instruction: safeSourceContext(compactBriefSource.instruction, 420),
+          writingFeedbackRules: postFeedback,
+          successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 120),
+          ...(postTechnique ? {
+            inspiration: [{
+              kind: briefText(postTechnique.kind, 24),
+              guidance: briefText(postTechnique.guidance, 64)
+            }]
+          } : {}),
+          recentHistory: compactPostHistory
+        };
+        const postBriefLimit = inputLimit <= 5_000 ? 1_800 : 3_600;
+        if (JSON.stringify(compactBrief).length > postBriefLimit) {
+          delete compactBrief.research;
+          delete compactBrief.cockneyVocabulary;
+          delete compactBrief.ideaPromptPool;
+          delete compactBrief.voice;
+          compactBrief.rules = briefStrings(compactBrief.rules, 1, 36);
+          compactBrief.recentStyleGuard = undefined;
+        }
+      }
     }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
