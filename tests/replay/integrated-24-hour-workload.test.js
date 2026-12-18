@@ -58,7 +58,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
     `No messing, "${first}" is on strike; check "${second}" before tea, mate.`, 
     `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `Oddly enough, "${first}" jumped the queue; check "${second}" before tea.`, 
+    `My take: "${first}" needs a timestamp; otherwise "${second}" is on strike until tea, mate.`, 
     `Well, "${first}" filed a formal complaint; give "${second}" a named owner, mate.`, 
     `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
     `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
@@ -149,9 +149,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         String(input?.system ?? '');
       const normalized = allPromptText.toLowerCase();
 
-      if (normalized.includes('notification-reply') ||
+      if (!String(model).includes('glm-4.7-flash') && (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
+          normalized.includes('reply to '))) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
