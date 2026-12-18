@@ -1893,12 +1893,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
   const forceVelocityDirectionText = normalizeEvidence(forceVelocityRawDirectionText);
   const forceVelocityOppositeDirection =
-    /\\bopposite(?:\\s+to)?\\s+(?:the\\s+)?direction\\s+of\\s+(?:the\\s+)?motion\\b|\\bopposite\\s+direction\\b|\\bagainst\\s+(?:the\\s+)?motion\\b|\\bopposes?\\s+(?:the\\s+)?motion\\b/iu
+    /\bopposite(?:\s+to)?\s+(?:the\s+)?direction\s+of\s+(?:the\s+)?motion\b|\bopposite\s+direction\b|\bagainst\s+(?:the\s+)?motion\b|\bopposes?\s+(?:the\s+)?motion\b/iu
       .test(forceVelocityRawDirectionText) ||
     /oppositedirection|oppositetothedirectionofmotion|oppositetothe(?:motion|velocity)|against(?:the)?motion|opposes?(?:the)?motion/u
       .test(forceVelocityDirectionText);
   const forceVelocitySameDirection = !forceVelocityOppositeDirection && (
-    /\\bsame\\s+direction\\b|\\b(?:in|along)\\s+the\\s+direction\\s+of\\s+motion\\b|\\bparallel\\s+to\\s+(?:the\\s+)?(?:motion|velocity)\\b/iu
+    /\bsame\s+direction\b|\b(?:in|along)\s+the\s+direction\s+of\s+motion\b|\bparallel\s+to\s+(?:the\s+)?(?:motion|velocity)\b/iu
       .test(forceVelocityRawDirectionText) ||
     /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)/u
       .test(forceVelocityDirectionText)
