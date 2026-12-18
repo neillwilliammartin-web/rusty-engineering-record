@@ -498,7 +498,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle files a formal complaint, so the calendar schedules tea breaks before meetings.', usage: { neurons: 11 } }
+    { response: 'The kettle has appointed itself treasurer, so tea bags now need expense approval before the next brew.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -509,7 +509,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle files a formal complaint/u);
+  assert.match(result.text, /kettle has appointed itself treasurer/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -733,7 +733,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle has filed a formal complaint because the calendar keeps stealing tea breaks.",
+        response: "The office kettle has appointed itself treasurer; tea bags now need expense approval for unpaid break duty.",
         usage: { neurons: 14 }
       };
     } },
@@ -770,7 +770,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The kettle filed a formal complaint, so the newest hire gets tea breaks back.', usage: { neurons: 10 } }
+    { response: 'The kettle has appointed itself treasurer, so the newest hire can claim tea-break expenses.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -784,8 +784,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
       rules: ['Use the approved premise and do not invent evidence.']
     },
     subject: 'The office keeps leaving kettle duty to the newest employee.',
-    context: 'The kettle has filed a formal complaint about unpaid tea breaks.',
-    sourceText: 'The kettle has filed a formal complaint about unpaid tea breaks.'
+    context: 'The office kettle has appointed itself treasurer over unpaid tea breaks.',
+    sourceText: 'The office kettle has appointed itself treasurer over unpaid tea breaks.'
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
@@ -1221,8 +1221,9 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /scorer-recognised edge cue/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
+  assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Do not use 'I do not buy' as a stock catchphrase/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
@@ -1955,8 +1956,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
+  assert.match(prompt, /thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
+  assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
@@ -2021,7 +2023,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
+  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
