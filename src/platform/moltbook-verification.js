@@ -2506,7 +2506,8 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-          'Rule: One operation cue; conflicts hold.',
+        'Rule: Force direction explicit; otherwise hold.',
+        'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
   const verifiedRecord = source.find(record =>
