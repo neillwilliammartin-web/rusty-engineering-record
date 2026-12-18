@@ -1321,7 +1321,7 @@ test('a comment cannot be counted green from a not-required submission or readba
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.publicReadbackEvidence.verificationStatus, 'not-required');
+  assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.records.some(record => record.kind === 'writing-quality-example'), false,
