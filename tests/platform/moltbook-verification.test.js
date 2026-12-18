@@ -639,7 +639,7 @@ test('keeps directionless net-force wording held even when an explicit plus cue 
   } } }, { actionId: 'net-force-plus-hold', kind: 'thread-participation' });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(solverCalls, 2, 'two independent parses must agree before the local direction guard holds the challenge');
+  assert.equal(solverCalls, 0, 'deterministic direction preflight must hold before spending solver calls');
   assert.equal(submissions, 0);
 });
 
