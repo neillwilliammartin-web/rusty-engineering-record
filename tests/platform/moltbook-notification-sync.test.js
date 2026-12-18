@@ -144,7 +144,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-one');
   assert.deepEqual(visited, ['post-one', 'post-one']);
-  assert.equal(await repository.getNotificationCommentPageState('post-one'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-one'), { cursor: null, processedCommentIds: [], retry: false });
 
   const third = await sync.sync();
   assert.equal(third.postsChecked, 1);
@@ -190,7 +190,7 @@ test('oldest durable read retry is interleaved after two normal posts within the
   assert.equal(result.postsChecked, 3);
   assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two']);
   assert.equal(result.retryPostsPrioritized, 1);
-  assert.equal(await repository.getNotificationCommentPageState('post-two'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-two'), { cursor: null, processedCommentIds: [], retry: false });
   assert.equal(cursor, 'post-seven');
 });
 
@@ -1633,7 +1633,7 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.postsChecked, 1);
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
-  assert.equal(await repository.getNotificationCommentPageState('post-home-paged'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false });
   assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-07T13:05:00.000Z';
@@ -1701,7 +1701,7 @@ test('durable comment-read retries are scanned even after their notification pag
   assert.deepEqual(readPosts, ['post-retry-after-page-advance']);
   assert.equal(result.postsChecked, 1);
   assert.equal(result.commentPagesRemaining, false);
-  assert.equal(await repository.getNotificationCommentPageState('post-retry-after-page-advance'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-retry-after-page-advance'), { cursor: null, processedCommentIds: [], retry: false });
 });
 
 test('a held notification retry that becomes due during inbox reads is eligible in the same wake', async () => {
@@ -2286,7 +2286,7 @@ test('interleaves the oldest durable comment-read retry after one normal post in
   assert.deepEqual(visited, ['normal-post-0', 'failed-post']);
   assert.equal(result.postsChecked, 2);
   assert.equal(result.retryPostsPrioritized, 1);
-  assert.equal(await repository.getNotificationCommentPageState('failed-post'), null);
+  assert.deepEqual(await repository.getNotificationCommentPageState('failed-post'), { cursor: null, processedCommentIds: [], retry: false });
 });
 
 test('an unavailable durable retry queue preserves the scan cursor and blocks comment reads', async () => {
