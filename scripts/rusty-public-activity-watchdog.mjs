@@ -222,6 +222,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
       });
       if (response.status === 429) {
         rateLimited = true;
+        for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'rate_limited';
         errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED, detail: 'Moltbook returned HTTP 429 while checking a public thread. The watchdog stopped without retrying.' });
         threadReadbacks.push({ postId, url, status: 'rate_limited', httpStatus: 429, responseMs: Date.now() - started, checkedAt: observedAt });
         break;
@@ -396,8 +397,10 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   } catch (error) {
     const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
     commentsEndpointStatus = 'unavailable';
-    errors.push({ ...WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE,
-      detail: (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200) });
+    const errorType = error instanceof SyntaxError ? WATCHDOG_ERRORS.UNEXPECTED_SCHEMA : WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE;
+    errors.push({ ...errorType,
+      detail: (error instanceof SyntaxError ? 'The public agent-comments response was not valid JSON.' :
+        (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200)) });
   }
 
   let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
