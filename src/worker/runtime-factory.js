@@ -1099,9 +1099,8 @@ function actionableWritingLessonReasons(reasons, contentType) {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Read up to four posts from the saved inbox page per wake. The six-call
-    // lane leaves room for one comment-page continuation; anything remaining
-    // stays on the durable cursor for the next heartbeat.
+    // Five calls cover one inbox page and four post-comment pages. The
+    // supplementary /home read waits until the primary inbox page is empty.
     maxPosts: 4,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
