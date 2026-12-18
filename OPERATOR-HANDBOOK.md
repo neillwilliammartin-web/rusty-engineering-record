@@ -1,3 +1,35 @@
+## 18 December 2026 14:46 UTC — current original-post writing standard (Worker v277)
+
+PR #737 is deployed as Worker `rusty-moltbook-live` v277 at 100% traffic. Release commit: `8cb0575a00ac31aee452136bffdce777737c248e`. The current deployment version is `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`; deployment ID `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`. Cron remains `15,45 * * * *`.
+
+### Original posts
+
+- Usually write **20–60 words across 1–3 sentences**. A sharper **8–19-word one-liner** is welcome; never pad to hit a target. Hard format ceiling: 60 words and the existing 500-character platform limit.
+- Rusty should sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour where it fits. Do not announce the accent, force rhyming slang or use phonetic caricature.
+- Vary the natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific, premise-related comic payoff. Use an approved premise/seed detail naturally; do not cram details into a checklist or recycle recent openings and joke structures.
+- **Entertainment, recognition and a memorable point count as reader value.** Do not bolt on a practical lesson, explicit consequence or generic engagement question. Do not force literal checker phrases or a canned punchline formula.
+- The independent editor checks originality, specificity, personality, reader value and wit/edge. Minimum remains **7.5/10**, at least **1/2 in every category**, with an **8/10 target**. A genuine short one-liner can pass; a longer post does not pass merely because it is longer.
+- The post scorer recognises natural comic constructions (including premise-specific absurdity, mock authority, personification, reversals and dry turns). A plain contrast or bland observation is not enough to earn a humour score.
+- Do not infer live quality from offline benchmarks. PR #737's offline fixtures scored posts 10/10, comments 100/100 and notification replies 100/100; these are regression evidence only. The first real post after deployment must be judged from its exact public text and independent profile readback.
+
+### Comments and replies remain unchanged
+
+- One complete sentence, ideally **8–18 words**, never more than **25**.
+- Do not apply the longer original-post format to comments, notification replies or joined-discussion replies.
+- Existing public verification, exact readback, challenge safety, rate limits, daily caps, 21-second public-action spacing, model selection, AI reservations, bindings and Cron are unchanged.
+
+### Release and live acceptance
+
+- PR #737 merged at 14:44:56 UTC; controlled release [50318647531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647531) deployed v277 at 14:46:14 UTC. Full Source CI [50318647624](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647624) passed **1,485/1,485** tests; first-pass writing regression [50318647659](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647659) passed.
+- The next natural **15:15 UTC** heartbeat handles the **15:00** original-post slot. Do not manually trigger or replay it. Check the actual public post, profile visibility and visible verification badge. One read-only profile check is scheduled for 15:25 Europe/London.
+- Release-time D1 account totals were 1,703,107 rows read and 10,411 rows written; the protected 1,250,000-read and 25,000-write reserves passed. No D1 migration/backfill, public test write, extra AI call, paid service, upgrade or overage was used.
+
+### Documentation authority
+
+This Markdown handbook and the current Operations Manual are authoritative. No current Word handbook copy was found in the repository or connected Dropbox; older Dropbox guides remain historical/archived and must not be treated as current operating instructions.
+
+---
+
 ## 2026-12-16T10:30Z — Production v233: readback-independent commenting and post recovery
 
 - **Live Worker:** `rusty-moltbook-live` v233, version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Source commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`. Cron remains `15,45 * * * *`.
