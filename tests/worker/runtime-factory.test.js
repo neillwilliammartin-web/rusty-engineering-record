@@ -1984,6 +1984,43 @@ test('held-action recovery cannot consume immediate public readback capacity', a
 });
 
 
+test('notification adapter exposes the shared five-request lane across heartbeat steps', async () => {
+  const calls = [];
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    calls.push(url.pathname);
+    const payload = url.pathname === '/api/v1/notifications'
+      ? { success: true, notifications: Array.from({ length: 4 }, (_, index) => ({
+          id: 'notification-budget-' + index,
+          post_id: 'post-budget-' + index,
+          comment_id: 'comment-budget-' + index
+        })), has_more: false }
+      : url.pathname.endsWith('/comments')
+        ? { success: true, comments: [] }
+        : null;
+    if (!payload) throw new Error('Unexpected notification request: ' + url.pathname);
+    return new Response(JSON.stringify(payload), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const runtime = createTestRuntime(env(), {
+    fetchImpl,
+    clock: { now: () => '2026-12-18T14:45:00.000Z' }
+  });
+
+  const first = await runtime.ports.notifications.sync({ now: '2026-12-18T14:45:00.000Z' });
+  assert.equal(first.notificationPagesRead, 1);
+  assert.equal(first.postsChecked, 4);
+  assert.equal(calls.length, 5, 'one inbox page and four comment pages consume the protected lane');
+
+  const second = await runtime.ports.notifications.sync({ now: '2026-12-18T14:48:00.000Z' });
+  assert.equal(second.notificationInboxReadFailed, false);
+  assert.equal(second.notificationInboxReadDeferredForBudget, true);
+  assert.equal(second.postsChecked, 0);
+  assert.equal(second.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
+  assert.equal(calls.length, 5, 'the next heartbeat step must defer before another fetch is attempted');
+});
+
 test('runtime outcome telemetry records both bounded repair attempts instead of clamping to one', async () => {
   const aiCalls = [];
   const runtime = createTestRuntime(env({
