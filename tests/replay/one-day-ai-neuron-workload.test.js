@@ -530,7 +530,7 @@ test('community work cannot consume the protected notification reserve and each 
   const beforeNextDayCalls = calls.length;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
-    sourceText: 'The missed post slot is still waiting for a fresh original draft.',
+    sourceText: JSON.stringify({ ideaPremise: 'The missed post slot is still waiting for a fresh original draft', ideaSeed: 'a fresh original draft with a clear practical point' }),
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true);
