@@ -3549,9 +3549,10 @@ test('accepts a standalone plus between two claw-force operands', async () => {
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
-test('persists the one-time challenge response before solving and clears its code after verification', async () => {
+test('persists the one-time challenge response before two independent parses and clears its code after verification', async () => {
   const events = [];
   const captures = [];
+  const solvePasses = [];
   const challengeText = 'A lobster has twenty apples and adds five apples. What is the total?';
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-challenge-capture',
@@ -3561,8 +3562,9 @@ test('persists the one-time challenge response before solving and clears its cod
       events.push(record.status === 'captured' ? 'capture' : 'complete');
       return true;
     },
-    solveChallenge: async () => {
+    solveChallenge: async (_text, context) => {
       events.push('solve');
+      solvePasses.push(context.pass);
       return {
         operandA: 20, operandB: 5, operator: '+', confidence: 0.99,
         aE: 'twenty apples', bE: 'five apples', opE: 'adds', qE: 'What is the total?'
@@ -3580,7 +3582,8 @@ test('persists the one-time challenge response before solving and clears its cod
     expires_at: '2026-12-18T20:05:00.000Z'
   } } }, { actionId: 'capture-before-solve', kind: 'thread-participation' });
   assert.equal(result.status, 'verified');
-  assert.deepEqual(events, ['capture', 'solve', 'submit', 'complete']);
+  assert.deepEqual(events, ['capture', 'solve', 'solve', 'submit', 'complete']);
+  assert.deepEqual(solvePasses, [1, 2]);
   assert.equal(captures[0].verificationCode, 'moltbook_verify_capture_before_solve');
   assert.equal(captures[0].challengeText, challengeText);
   assert.equal(captures[0].status, 'captured');
