@@ -541,6 +541,41 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const { _history, ...latest } = value;
       return clone(latest);
     },
+    async listPublicActionStatesForJobs(jobIds) {
+      if (!Array.isArray(jobIds)) throw new TypeError('jobIds must be an array');
+      const ids = [...new Set(jobIds.map(id => text(id, 'jobId')))];
+      if (ids.length > 500) throw new RangeError('public action state lookup is limited to 500 jobs');
+      const states = [];
+      for (let offset = 0; offset < ids.length; offset += 90) {
+        const chunk = ids.slice(offset, offset + 90);
+        const placeholders = chunk.map(() => '?').join(',');
+        const rows = await all(`SELECT intent.parent_id AS job_id,
+            intent.payload_json AS intent_payload_json,
+            outcome.payload_json AS outcome_payload_json
+          FROM rusty_runtime_records AS intent
+          LEFT JOIN rusty_runtime_records AS outcome
+            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+          WHERE intent.record_type='action_intent'
+            AND intent.parent_id IN (${placeholders})
+          ORDER BY intent.created_at DESC,intent.record_id DESC`, ...chunk);
+        const seen = new Set();
+        for (const row of rows) {
+          if (seen.has(row.job_id)) continue;
+          seen.add(row.job_id);
+          const record = parse({ payload_json: row.intent_payload_json });
+          if (!record?.intent) throw new Error('public-action-state-intent-missing');
+          const outcomeRecord = row.outcome_payload_json
+            ? parse({ payload_json: row.outcome_payload_json }) : null;
+          const { _history, ...latestOutcome } = outcomeRecord ?? {};
+          states.push({
+            jobId: row.job_id,
+            intent: clone(record.intent),
+            outcome: outcomeRecord ? clone(latestOutcome) : null
+          });
+        }
+      }
+      return states;
+    },
     getPublicOutcomeHistory,
     async listPublicActionHistory(limit = 50) {
       const bounded = positive(limit, 'limit', 200);
