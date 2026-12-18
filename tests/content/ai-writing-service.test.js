@@ -1778,7 +1778,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /Use one exact detail from the notification comment, then add a useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
@@ -1788,6 +1788,42 @@ test('notification replies repair one output-limited response with a larger boun
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+
+test('notification repair retains all four failed-category lessons inside its reserved prompt', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That sounds useful. I would try it.', finish_reason: 'stop', usage: { neurons: 9 } },
+    { response: 'The warning deserves a proper check before anyone trusts it.', finish_reason: 'stop', usage: { neurons: 9 } }
+  ];
+  const lessons = [
+    'PERSONALITY_RULE: add a natural first-person stance after the exact detail.',
+    'READER_VALUE_RULE: give one concrete consequence, trade-off or useful check.',
+    'WIT_EDGE_RULE: use a scorer-visible but/however/instead contrast or pointed question.',
+    'ORIGINALITY_RULE: change the angle and opening; do not repeat the prior frame.'
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A notification asks whether a service warning is trustworthy',
+    context: 'The author asks whether the warning after a repair means the service is safe to use.',
+    sourceText: 'The warning appeared after the repair and the author asks whether the service is safe to use.',
+    compactPrompt: true, maxInputChars: 1_800,
+    writingBrief: { writingFeedbackRules: lessons }
+  });
+  assert.equal(inputs.length, 3);
+  assert.equal(result.repairAttempts, 2);
+  const secondRepairPrompt = inputs[2].messages.map(message => message.content).join('\\n');
+  for (const lesson of lessons) assert.ok(secondRepairPrompt.includes(lesson), lesson);
+  assert.match(secondRepairPrompt, /scorer-visible cue/i);
+  assert.match(secondRepairPrompt, /Target 8\/10/i);
+  assert.ok(inputs[2].messages[0].content.length + inputs[2].messages[1].content.length <= 1_800);
 });
 
 
