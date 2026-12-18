@@ -1427,7 +1427,16 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units);
+  const velocityTokens = String(challengeText ?? '').trim().split(/\s+/u)
+    .map(token => normalizeEvidence(token)).filter(Boolean);
+  const hasVelocityMagnitude = velocityTokens.some((token, index) => {
+    if (token !== 'velocity' && token !== 'speed') return false;
+    const nextIndex = ['of', 'is', 'at', 'equals'].includes(velocityTokens[index + 1]) ? index + 2 : index + 1;
+    const magnitude = numberWordMatch(velocityTokens, nextIndex);
+    return Boolean(magnitude && !magnitude.ambiguous && magnitude.distance === 0);
+  });
+  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
+    hasVelocityMagnitude;
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
@@ -1436,7 +1445,6 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   // spending model calls rather than trying repeated repairs.
   return hasForce && hasVelocity && asksForProduct && !hasDirection;
 }
-
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);

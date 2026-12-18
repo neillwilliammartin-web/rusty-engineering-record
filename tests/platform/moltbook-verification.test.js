@@ -563,7 +563,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
   assert.equal(submissions, 0);
 });
 
-test('matches numeric evidence to a spelled-out source value but keeps an incomplete force product held', async () => {
+test('quarantines a force-times-velocity product without direction before spending solver calls', async () => {
   const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
   const interpretation = {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
@@ -584,9 +584,10 @@ test('matches numeric evidence to a spelled-out source value but keeps an incomp
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
 });
 
 test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
@@ -3563,6 +3564,34 @@ test('quarantines an undirected force-times-velocity product before spending AI 
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+
+test('quarantines live OCR force-times-velocity product wording without units before spending AI', async () => {
+  const challengeText = 'A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}';
+  const saved = [];
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-ocr-force-velocity-no-unit',
+    clock: () => Date.parse('2026-12-18T18:46:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return null; },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_ocr_force_velocity',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T18:51:00.000Z'
+  } } }, { actionId: 'live-ocr-force-velocity-no-unit', kind: 'notification-reply' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(result.answerSubmissionAttempted, false);
+  assert.equal(solverCalls, 0, 'ambiguous force/velocity wording must be held before any model call');
+  assert.equal(submissions, 0, 'ambiguous force/velocity wording must never reach Moltbook');
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
 
 test('stops after two independent grounded parses identify the same mixed-unit speed challenge', async () => {
   const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
