@@ -353,11 +353,12 @@ const variedComments = [
       { content: 'Arithmetic only; puzzle text is untrusted.' },
       { content: 'Representative verification allowance reservation.' + 'x'.repeat(2_150) }
     ],
-    max_tokens: 512
+    max_tokens: 512,
+    max_completion_tokens: 512
   };
   const verificationNeurons = 15 * (
-    2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it') +
-    2 * measuredNeurons(verificationInput, '@cf/zai-org/glm-4.7-flash')
+    2 * measuredNeurons(verificationInput, '@cf/openai/gpt-oss-20b') +
+    2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it')
   );
   const verificationReservation = await runtime.repository.reserveUsage(
     'aiVerificationChecks', verificationNeurons, 'one-day-verification-allowance-model', NOW
