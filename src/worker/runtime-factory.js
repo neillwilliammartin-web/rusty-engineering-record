@@ -114,9 +114,8 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Seven requests allow one full two-endpoint/two-host reservation and
-    // bounded progress on another; anything not fully proven stays held for
-    // the next wake.
+    // Four requests complete one held action's two-endpoint/two-host
+    // reservation; anything else stays held for the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
