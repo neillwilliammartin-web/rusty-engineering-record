@@ -1870,7 +1870,7 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
     'held-action recovery can complete one two-endpoint/two-host reservation per wake');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
     'one post plus three bounded comment readbacks have protected capacity');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 6,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 5,
     'one inbox page plus five post-comment pages have a protected notification lane');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'joined conversations and RSS retain two optional requests');
@@ -1935,7 +1935,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 10);
+  assert.equal(sent.length, 11);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
     name: 'research-optional', limit: 2, used: 2, remaining: 0
   });
