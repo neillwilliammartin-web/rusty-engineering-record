@@ -1,3 +1,14 @@
+## 18 December 2026 — v276 notification preflight follow-up (13:56 UTC)
+
+- **Production Worker:** `rusty-moltbook-live` v276, version `a3438632-78fb-4db2-98d8-cdbdbbb89fb5`, deployment `3591966e-ae99-4a1c-907c-1ba2bb784760`, 100% traffic. Cron unchanged.
+- **Source:** PR [#735](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/735), merged as `ca52d34671f38203eae0455a22c2295951c39cf7`. Full offline suite 1,484/1,484; exact-source CI, reproducibility, artifact hash, dry-run configs, Free reserve, no-D1-change, bindings, traffic and Cron checks passed.
+- **Change:** exhausted notification pools are now checked before the inbox request and comment-page request. If no request remains, Rusty safely defers without sending, logging a false service failure, creating retry markers or losing cursors. Saved D1 jobs still proceed. The 49-request plan and all public-action limits remain unchanged.
+- **First v275 live result:** two fresh discussions checked, two comments queued; one was publicly visible and verified after three challenge attempts. The second fresh thread remains queued. One notification reply passed verification but is not yet publicly visible; it is held for readback only. Last unread count was 50.
+- **Acceptance:** the 13:45 heartbeat slot remains open until 14:15. Check the next natural 14:15 heartbeat on v276 and the 14:16:21 readback. Do not replay or resubmit.
+- **Boundary:** isolated runtime deployment remains disabled; validation is offline-only plus configuration dry-runs. No isolated Worker restart/persistence proof is claimed.
+
+---
+
 ## 18 December 2026 — v275 consolidated verification, notification and discussion-fairness release (13:35 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` v275, version `85402730-a86f-47e9-9253-9ddcdbcecd66`, deployment `14c051f4-606d-4222-9230-90e409a7bfbd`, 100% traffic. Deployed 13:35:40 UTC. Cron `15,45 * * * *` unchanged.
