@@ -1632,7 +1632,7 @@ for (const scenario of [
     });
     if (scenario.purpose === 'notification-reply') {
       assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.match(prompt, /Study craft only; never copy wording or jokes/u);
+      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
     } else {
       assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
       assert.doesNotMatch(prompt, /Study craft only; never copy wording or jokes/u);
