@@ -1121,7 +1121,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard; avoid blocked terms/i
-      : /obey recentStyleGuard for style patterns only/i);
+      : /use recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
@@ -1839,7 +1839,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Rusty speaks in a recognisable Cockney London voice/iu);
-  assert.match(prompts[1], /thread-specific dry turn or cheeky challenge/iu);
+  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
   assert.match(prompts[1], /natural East End idiom and rhythm/u);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
@@ -1952,7 +1952,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /Vary the opening/i);
+  assert.match(prompt, /Vary opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
@@ -2019,11 +2019,11 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /Start fresh from the exact current discussion sourceText/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
+  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
