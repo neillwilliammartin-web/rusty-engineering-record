@@ -388,6 +388,7 @@ export function createMoltbookHeartbeatPlatform({
   readClient,
   readbackClient = readClient,
   verificationHandler = null,
+  loadPendingChallenge = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
@@ -491,6 +492,51 @@ export function createMoltbookHeartbeatPlatform({
     const actionId = text(id, 'action id', 128);
     text(idempotencyKey, 'idempotencyKey', 256);
     if (!object(payload)) throw new TypeError('action payload must be an object');
+
+    // The creation response is the only reliable source of the one-time
+    // challenge code. If a worker restarted after capturing it, resume that
+    // exact challenge rather than creating a duplicate public action.
+    if (typeof loadPendingChallenge === 'function') {
+      const pending = await loadPendingChallenge(actionId);
+      if (pending && typeof pending.verificationCode === 'string' &&
+          typeof pending.challengeText === 'string') {
+        const responseData = {
+          success: true,
+          data: {
+            verification: {
+              verification_code: pending.verificationCode,
+              challenge_text: pending.challengeText,
+              expires_at: pending.expiresAt
+            },
+            ...(pending.contentId ? { post: { id: pending.contentId }, comment: { id: pending.contentId } } : {})
+          }
+        };
+        const verification = typeof verificationHandler === 'function'
+          ? await verificationHandler(responseData, {
+              actionId, kind, createdAt: pending.capturedAt ?? pending.createdAt
+            })
+          : { status: 'unresolved', verified: false, verificationRequired: true,
+              reason: 'challenge-solver-unavailable' };
+        return {
+          accepted: true,
+          actionId,
+          submittedAt: pending.capturedAt ?? pending.createdAt ?? new Date().toISOString(),
+          remoteId: pending.contentId === null || pending.contentId === undefined
+            ? null : String(pending.contentId),
+          remoteKind: kind === 'post' ? 'post' : 'comment',
+          verificationRequired: true,
+          verificationStatus: verification.status,
+          verified: verification.verified === true,
+          published: verification.verified === true,
+          resumedChallenge: true,
+          ...(verification.reason ? { verificationReason: verification.reason } : {}),
+          ...(Number.isInteger(verification.verificationAttemptCount)
+            ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+          ...(typeof verification.verificationAnswerSubmitted === 'string'
+            ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
+        };
+      }
+    }
 
     let path;
     let body;
