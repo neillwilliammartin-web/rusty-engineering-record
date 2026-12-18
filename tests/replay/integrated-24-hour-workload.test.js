@@ -35,20 +35,18 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
-  let source = [payload.sourceText, payload.context, payload.parentComment, payload.notificationText, payload.subject]
+  const sourceParts = Object.values(payload)
     .filter(value => typeof value === 'string' && value.trim())
-    .join(' ');
-  if (typeof source === 'string') {
-    try {
-      const parsed = JSON.parse(source);
-      if (parsed && typeof parsed === 'object') {
-        source = [parsed.ideaPremise, parsed.ideaSeed, parsed.title, parsed.content, parsed.body, parsed.text]
-          .filter(value => typeof value === 'string').join(' ');
-      }
-    } catch { /* ordinary parent comment text is already the source */ }
-  } else if (source && typeof source === 'object') {
-    source = Object.values(source).filter(value => typeof value === 'string').join(' ');
-  }
+    .map(value => {
+      try {
+        const parsed = JSON.parse(value);
+        if (parsed && typeof parsed === 'object') {
+          return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
+        }
+      } catch { /* ordinary text is already source evidence */ }
+      return value;
+    });
+  const source = sourceParts.join(' ');
   const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer'.split(' '));
   const anchors = [...new Set(tokens(String(source)).map(token => token.toLowerCase())
