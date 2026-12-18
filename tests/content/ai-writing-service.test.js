@@ -1008,7 +1008,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
+  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -1044,8 +1044,8 @@ test('notification compact briefs preserve full first-pass instructions and edit
     writingBrief: { instruction, writingFeedbackRules: [lesson] }
   });
   assert.ok(prompts.length >= 1);
-  assert.ok(prompts[0].includes('END_OF_INSTRUCTION_MARKER'), 'the complete first-pass instruction must survive compacting');
-  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting');
+  assert.ok(prompts[0].includes('END_OF_INSTRUCTION_MARKER'), 'the complete first-pass instruction must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
 });
 
 for (const scenario of [
