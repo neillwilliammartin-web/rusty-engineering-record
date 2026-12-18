@@ -79,6 +79,12 @@ Each error includes observed evidence and a safe next step. An unavailable endpo
 
 At every user-requested :15 or :45 report, identify the previous heartbeat and use its latest post-slot public readback. Keep the newly due heartbeat separate and pending/in progress until execution and later public visibility are independently confirmed. If the latest scheduled readback is delayed or unavailable, report the evidence gap rather than guessing.
 
+## Validation
+
+- Dedicated offline suite passed 15/15 tests on code/workflow head `84cc84d9667449dc8b29ba732f80bbaf1555cd8e`, run [50188794478](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188794478). The scheduled live-collection job was skipped on the pull request, as required.
+- Existing Rusty source-CI passed on the same head, run [50188794460](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188794460). Broader application build/test stages remain skipped because the repository baseline has no npm lockfile.
+- The six-point schedule and offline-only manual guard are included in the merged workflow.
+
 ## Current implementation status
 
 The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
