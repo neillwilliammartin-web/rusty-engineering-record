@@ -145,7 +145,7 @@ function buildScheduledWakeSummaries(events) {
     .includes(event.details?.actionKind ?? event.details?.jobKind);
   const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
     event.details?.jobKind === 'post' || isCommentAction(event);
-  const publicVisible = (event) => event.details?.visible === true || event.details?.confirmed === true ||
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const verificationConfirmed = (event) =>
     event.details?.publicVerificationStatus === 'verified';
@@ -356,7 +356,7 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const publicVisible = (event) => event.details?.visible === true || event.details?.confirmed === true ||
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const attempted = (event) => event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
