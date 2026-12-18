@@ -1485,7 +1485,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
                   .filter(item => item.category) : [],
               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
-              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) } : {}),
+              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, repairAttempt > 0 ? 48 : 32)) } : {}),
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 24),
