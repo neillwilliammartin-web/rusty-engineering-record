@@ -1011,7 +1011,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 
 - A separate read-only public activity watchdog has been added on feature branch `feat/rusty-public-activity-watchdog-20261218`; it is not merged or active yet.
 - It is separate from the existing Cron wake watchdog, which remains unchanged.
-- The candidate runs six times per hour (:00, :15, :20, :30, :45, :50 UTC). :00/:30 are pre-heartbeat snapshots, :15/:45 are boundary snapshots, and :20/:50 are the post-slot public readbacks. GitHub Actions can delay scheduled runs, so every report must show its actual evidence-current timestamp.
+- The public activity watchdog has no separate cron schedule. It is triggered by a workflow_run after the independent Cron wake watchdog completes a scheduled :00/:30 run on main. Each completed scheduled parent triggers one public GET; actual timestamps are recorded because GitHub may delay the parent.
 - Initial implementation makes one unauthenticated GET to the public agent profile endpoint and reads recent posts/comments if both are exposed. It sends no Moltbook credentials and makes no writes.
 - The anonymous endpoint and exact response schema are not yet proven live. The first scheduled run after merge must verify that it returns HTTP success and both recent activity fields. A 401/403, 404, 429, timeout or schema mismatch is an endpoint/readback warning or failure, never proof that Rusty did not publish.
 - Each item retains full returned text, ID, author, public URL where supplied, source-created timestamp, observed timestamp, explicit verification status where supplied, parent/community fields and available counters.
@@ -1034,7 +1034,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 
 Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs at :00, :15, :20, :30, :45 and :50 UTC make one unauthenticated public GET.
 
-When a heartbeat report is requested, use the :20/:50 scheduled post-slot readback for the :15/:45 heartbeat, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks are boundary snapshots; the :20/:50 checks provide the post-slot readback. The :00/:30 checks are pre-heartbeat snapshots. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
+When a heartbeat report is requested at :15, use the newest completed public readback after the preceding :45 heartbeat (normally triggered by the :00 Cron check). At :45, use the newest completed readback after the preceding :15 heartbeat (normally triggered by the :30 Cron check). Include the actual `checkedAt` and parent Cron run timestamp. Never infer the observation time from the scheduled minute. If the child readback is delayed or unavailable, state that plainly and do not present old data as fresh.
 
 
 ### Validation update — 18 December 2026
@@ -1054,23 +1054,23 @@ When a heartbeat report is requested, use the :20/:50 scheduled post-slot readba
 - Existing Rusty source-CI workflow passed on the same exact head in run [50188218870](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188218870). The repository baseline has no npm lockfile, so its broader application test/build stages were skipped; workflow YAML and branch-definition checks passed.
 - The candidate captures full public post/comment text, IDs, URLs where supplied, source-created and observed UTC timestamps, author/parent/community metadata, available counters and explicit verification status. Edited text versions are retained (last three prior versions).
 - It reports profile changes, last public activity, daily totals from retained observations, scheduled post-slot visibility at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint timing/rate-limit diagnostics, workflow run links and errors RST-PUB-001 through RST-PUB-005.
-- Scheduled collection is one unauthenticated GET at :00, :15, :20, :30, :45 and :50 UTC (six snapshots per hour), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
+- Scheduled collection is one unauthenticated GET after each completed scheduled Cron watchdog run (normally two per hour), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
 - PR/manual runs are offline-only; only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
 - **Live launch check pending:** The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
 
 
 ## Report-time freshness
 
-PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. Live public reads happen only on scheduled runs at :00, :15, :20, :30, :45 and :50 UTC.
+PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. Live public reads happen only after a workflow_run whose parent event is schedule from the independent Cron watchdog on main.
 
-For a report requested at :15 or :45, use the matching :20 or :50 scheduled check as the post-slot public readback. The :15/:45 check is only a boundary snapshot, not proof that the heartbeat has finished. If the :20/:50 check is delayed or does not expose the activity, report that evidence gap rather than claiming failure.
+For a report requested at :15 or :45, use the latest completed child public readback triggered by the preceding scheduled Cron watchdog run. Normally this is the :00 or :30 parent check; GitHub may delay it, so use the actual `checkedAt` and parent-run timestamp. The heartbeat due at the current boundary remains pending until its own later readback and execution evidence exist.
 
 Always use the actual report `checkedAt`, HTTP status, history status and coverage window. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the latest relevant post-slot readback is stale, delayed or unavailable, say so plainly and do not present old data as fresh. Do not start a live manual workflow dispatch; manual runs are offline-only.
 
 
 ## Report timing for :15 and :45 heartbeats
 
-The schedule now takes six read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC.
+The public activity watchdog no longer has its own cron. It is triggered after each scheduled Cron watchdog completion, normally twice per hour.
 
 - :00 and :30 are pre-heartbeat snapshots before the next :15/:45 slot.
 - :15 and :45 are boundary snapshots. They must not be described as proof the heartbeat due at that minute has finished.
@@ -1081,13 +1081,13 @@ Pull-request and manually dispatched workflow runs remain offline-fixture-only. 
 
 ## Report-time freshness
 
-The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC. Each run makes one unauthenticated public GET.
+The watchdog performs one unauthenticated public GET after each scheduled Cron watchdog completion (normally :00/:30 parent checks).
 
 - :00 and :30 are pre-checks for the next heartbeat and later follow-up readbacks for the preceding heartbeat.
 - :15 and :45 are boundary checks for the heartbeat just becoming due; they do not prove that it has finished.
 - :20 and :50 are the primary post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts.
-- At a :15 report, use the :50 readback for the preceding :45 heartbeat (falling back to the :00 snapshot only if the :50 run is delayed or unavailable). At a :45 report, use the :20 readback for the preceding :15 heartbeat (falling back to the :30 snapshot only if the :20 run is delayed or unavailable). Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
-- For a report requested later, use the newest available :20/:50 or later readback for that heartbeat.
+- At a :15 report, use the newest child readback after the preceding :45 heartbeat; at :45, use the newest child readback after the preceding :15 heartbeat. Label the heartbeat due at the current boundary as pending/in progress until its own later readback and execution evidence are available.
+- For a report requested later, use the newest completed child readback after the heartbeat and show its actual observation timestamp.
 - Always use the actual checkedAt timestamp, HTTP status, history checkpoint status and coverage window. GitHub Actions may delay scheduled runs, so never treat the cron minute as the observation timestamp. If the relevant readback is delayed, stale or unavailable, say so plainly.
 - PR and manual workflow_dispatch runs remain offline-fixture-only. Live Moltbook reads happen only on scheduled runs. Never trigger a manual live GET or Rusty's Worker/heartbeat to produce a report.
 
@@ -1100,7 +1100,7 @@ The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, 
 - **Production configuration:** D1 and Workers AI bindings, intended Moltbook agent identity and public-action setting were verified. Cron remains `15,45 * * * *`. No D1 migration, synthetic heartbeat, challenge replay or public Moltbook write was performed.
 - **Free-resource reserve:** account-wide D1 Insights covered 00:00–00:13 UTC, found 10 account databases and recorded 0 rows read / 0 rows written. The release gate retained the protected reserve of 1,250,000 reads and 25,000 writes. The D1 database inventory independently confirmed both Rusty databases.
 - **Independent Cron wake watchdog:** PR [#678](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/678) is merged. It checks scheduled invocation evidence without waking Rusty or using his production allowances. First scheduled live evidence is still pending.
-- **Public activity watchdog:** PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) is merged to `main`. Offline watchdog tests passed **15/15** in [run 50188825887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188825887). It schedules public read-only snapshots at :00, :15, :20, :30, :45 and :50 UTC; :20/:50 are the post-slot readbacks for :15/:45 heartbeats. First live public endpoint read is pending the next scheduled run. Until it succeeds, public activity coverage must be labelled unconfirmed.
+- **Public activity watchdog:** PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the monitor. The current main implementation is event-driven: it performs one live public read only after the independent Cron watchdog completes a scheduled run on main. Source CI passed in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET is still pending; until it completes, public activity coverage must be labelled unconfirmed.
 - **Remaining verification:** observe the first scheduled live public activity read and first Cron wake watchdog check. A failed or unavailable public endpoint is a watchdog error, not proof Rusty failed to publish. Public evidence does not prove internal heartbeat causation.
 
 
@@ -1135,3 +1135,12 @@ The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, 
 - PR [#683](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/683) merged into the production release branch. It adds regression coverage for repositories without heartbeat event history, confirming the safe legacy report fallback.
 - Exact release-branch source CI [run 50192205564](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192205564) passed **1,423/1,423 tests**.
 - The production-release trigger no longer runs for test-only changes. Source CI still runs for test changes; a test-only merge therefore does not create a needless Worker deployment. No new production deployment was made for PR #683 because it changes tests only.
+
+
+## 18 December 2026 — current public readback trigger (supersedes earlier six-snapshot design)
+
+The public activity watchdog no longer runs its own six-times-per-hour cron. Its live collection job is triggered by completion of the independent **Rusty independent Cron wake watchdog** on `main`, and only when that parent run's original event was `schedule`. This keeps PR/manual runs offline-only and avoids depending on a second GitHub schedule that was not firing.
+
+Each completed scheduled Cron watchdog run triggers one unauthenticated public GET. Normally the parent :00/:30 checks occur 15 minutes after the preceding :45/:15 heartbeat, making the child readback the post-slot public evidence. GitHub can delay the parent; every report must use the child's actual `checkedAt` plus the parent's actual created time, conclusion and URL. At :15, use the newest completed readback after the preceding :45 heartbeat; at :45, use the newest after the preceding :15 heartbeat. If delayed or absent, mark the evidence stale/unavailable.
+
+The current workflow and parent-run metadata passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET remains pending. No Moltbook credentials or write actions are used.
