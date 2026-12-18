@@ -1449,6 +1449,23 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   // spending model calls rather than trying repeated repairs.
   return hasForce && hasVelocity && asksForProduct && !hasDirection;
 }
+function hasExplicitPlusCue(value) {
+  const raw = String(value ?? '');
+  const symbolPattern = /\\+/gu;
+  let match;
+  while ((match = symbolPattern.exec(raw)) !== null) {
+    const left = verifyReadNumbers(verifyTokens(normalizeVerificationChallenge(raw.slice(0, match.index))));
+    const right = verifyReadNumberAt(verifyTokens(normalizeVerificationChallenge(raw.slice(match.index + 1))), 0);
+    if (left.length > 0 && right) return true;
+  }
+  const tokens = normalizeCueTokens(raw);
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (tokens[index] !== 'plus') continue;
+    if (verifyReadNumberAt(tokens, index + 1)) return true;
+  }
+  return false;
+}
+
 function isExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
@@ -1478,7 +1495,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = String(challengeText ?? '').includes('+') || operationCueMatches(
+  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
     /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
