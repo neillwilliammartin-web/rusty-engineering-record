@@ -281,7 +281,7 @@ jobs:
       - name: Confirm production D1 is not modified by this Worker release
         run: |
           set -euo pipefail
-          if grep -Fq "wrangler d1 migrations apply" .github/workflows/deploy-live-release.yml; then
+          if grep -Eq '^[[:space:]]*(npx[[:space:]]+)?wrangler[[:space:]]+d1[[:space:]]+migrations[[:space:]]+apply([[:space:]]|$)' .github/workflows/deploy-live-release.yml; then
             echo "::error::Worker release must not apply D1 migrations."
             exit 1
           fi
