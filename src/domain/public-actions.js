@@ -52,9 +52,9 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
     }
     if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind)) {
       return {
-        state: 'uncertain',
+        state: 'visible',
         retryable: false,
-        reason: 'comment-visible-verification-pending'
+        reason: 'public-readback-confirmed-verification-pending'
       };
     }
     return {
