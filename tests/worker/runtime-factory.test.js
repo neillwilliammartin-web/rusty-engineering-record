@@ -203,12 +203,12 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_296);
+  assert.equal(pooled.dailyLimit, calculateAiDailyBudget().aiCommunityWriting);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
-  assert.ok(pooled.remaining > 2_000);
+  assert.ok(pooled.remaining > 206);
 
   // This is the exact pre-inference reservation that was rejected live:
-  // 2,446 Neurons remain in the shared pool against a 206-Neuron estimate.
+  // The remaining shared pool must cover the next 206-Neuron discussion reservation.
   const nextDiscussion = await runtime.repository.reserveUsage(
     'aiInitialDiscussionComments', 206, 'next-initial-discussion', now
   );
@@ -224,8 +224,8 @@ test('community writing lanes share one capped pool without borrowing notificati
   );
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_370);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, calculateAiDailyBudget().aiNotificationReplies);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, calculateAiDailyBudget().aiVerificationChecks);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -591,7 +591,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts at 256 tokens and uses one reserved 512-token repair', async () => {
+test('live community writer keeps first drafts and its single repair within the 128-token comment cap', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 256);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 128);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 128);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -1275,7 +1275,7 @@ test('notification writer preserves the real reason when a generated draft is in
 });
 
 
-test('notification output-limit repair gets a larger token budget and can save a complete reply', async () => {
+test('notification output-limit repair stays within the same concise token cap and can save a complete reply', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({
@@ -1323,7 +1323,7 @@ test('notification output-limit repair gets a larger token budget and can save a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 320], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [128, 128], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
