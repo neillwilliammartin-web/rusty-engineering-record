@@ -1287,9 +1287,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ].filter(Boolean).slice(0, 2)
         : compactDiscussionPrompt || communityRepair
           ? reasons.map(reason => {
+              if (compactDiscussionPrompt && reason.startsWith('editorial-personality')) {
+                return 'Say “I reckon” or “I think” in Rusty’s voice.';
+              }
+              if (compactDiscussionPrompt && reason.startsWith('editorial-reader-value')) {
+                return 'Add one useful consequence or distinction.';
+              }
               if (compactDiscussionPrompt &&
                   ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
-                return 'When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast; otherwise make a grounded challenge.';
+                return 'Use “but”, “yet” or one pointed question.';
               }
               const lesson = buildWritingLessonInstruction([reason], 'comment');
               if (!reason.startsWith('editorial-')) return lesson;
