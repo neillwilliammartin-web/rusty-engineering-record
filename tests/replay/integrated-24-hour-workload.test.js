@@ -627,7 +627,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
   assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({
     completed: notificationJobs.filter(job => job?.state === 'completed').length,
-    states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload})),
+    states: notificationJobs.map(job => job),
+    publicWrites: platform.writes.map(action => ({id:action.id,kind:action.kind,postId:action.postId,parentCommentId:action.parentCommentId})),
+    batches: batches.map((batch,index) => ({index,steps:batch.stepBatch?.stepCount,status:batch.status,results:batch.stepBatch?.results?.map(item=>({status:item.status,reason:item.reason,jobKind:item.job?.kind,jobState:item.job?.state}))})).filter(item => item.index > 35),
     notificationDraft, aiCalls: aiCalls.length,
     models: aiCalls.reduce((out, call) => { out[call.model] = (out[call.model] ?? 0) + 1; return out; }, {}),
     recentCalls: aiCalls.slice(-12).map(call => ({model:call.model,user:String(call.input?.messages?.find(message => message?.role === 'user')?.content ?? '').slice(0,500)}))
