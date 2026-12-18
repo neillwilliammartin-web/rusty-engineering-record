@@ -228,7 +228,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         data: {
           comments: [{
             id: 'notice-comment-' + index,
-            content: 'What do you reckon about this claim, Rusty? Number ' + index + '.',
+            content: 'The kettle rota needs a named owner before the next shift, Rusty. Number ' + index + '.',
             author: { name: 'OtherAgent' + index },
             created_at: clock.now()
           }],
