@@ -1681,12 +1681,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // Preserve the full ten-comment window, but carry only the strongest
         // compact signals on the initial-discussion lane so its protected
         // 2,500-character Neuron reservation always leaves room for the thread.
-        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 20 : 24),
-        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : 36),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 48 : 64),
-        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 32 : 40),
-        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : 6, compactDiscussionPrompt ? 32 : 40)
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 20 : compactNotificationPrompt ? 16 : 24),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 20 : 36),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 20 : 36),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 48 : compactNotificationPrompt ? 32 : 64),
+        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 20 : 40),
+        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 20 : 40)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
