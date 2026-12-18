@@ -188,8 +188,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
 
       if (!isCritic && (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to '))) {
+          normalized.includes('notification reply'))) {
         notificationDraft += 1;
         const serialized = JSON.stringify(input ?? {});
         const sourceIndex = notificationSourceTexts.findIndex(source => serialized.includes(source));
