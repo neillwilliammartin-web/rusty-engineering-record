@@ -273,7 +273,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         // On each profile's first wake, higher-priority work has exhausted the
         // optional pool. The due RSS feed must remain at its persistent cursor;
         // a later natural profile wake must retry that feed without over-budget reads.
-        const optional = { limit: 5, used: profileWakeIndex === 0 ? 5 : 0, remaining: profileWakeIndex === 0 ? 0 : 5 };
+        const optional = { limit: 4, used: profileWakeIndex === 0 ? 4 : 0, remaining: profileWakeIndex === 0 ? 0 : 4 };
         const discovery = { limit: 7, used: 0, remaining: 7 };
         let budgetErrors = 0;
         const budgetErrorDetails = [];
@@ -511,7 +511,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(researchProfiles.filter(profile => profile === 'a').length, 24);
   assert.equal(researchProfiles.filter(profile => profile === 'b').length, 24);
   assert.equal(poolUsage.length, 48);
-  assert.ok(poolUsage.every(item => item.optionalUsed <= 5 && item.discoveryUsed <= 7 && item.budgetErrors === 0),
+  assert.ok(poolUsage.every(item => item.optionalUsed <= 4 && item.discoveryUsed <= 7 && item.budgetErrors === 0),
     'each wake must stay within its five optional and seven discovery requests without a doomed over-budget call: ' +
       JSON.stringify(poolUsage.filter(item => item.budgetErrors > 0).slice(0, 8)));
   assert.ok(poolUsage.filter(item => item.profile === 'b').every(item => item.discoveryUsed === 7),
@@ -523,7 +523,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const profileAScans = feedScanSummaries.filter(item => item.profile === 'a').flatMap(item => item.scans);
   const profileBScans = feedScanSummaries.filter(item => item.profile === 'b').flatMap(item => item.scans);
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'deferred'),
-    'Profile A must persist the arXiv cursor when the five-request optional pool is exhausted: ' +
+    'Profile A must persist the arXiv cursor when the four-request optional pool is exhausted: ' +
     JSON.stringify({ profileAScans, profileBScans, feedReads, poolUsage, researchProfiles }));
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked'),
     'a later natural Profile A wake must retry and complete the deferred arXiv feed after a runtime restart');
