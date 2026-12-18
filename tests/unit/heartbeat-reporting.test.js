@@ -486,7 +486,7 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
   });
   assert.equal(inboxFailure.details.errorCode, 'RST-NET-001');
   assert.equal(inboxFailure.details.errorCategory, 'network');
-  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook to read the notification inbox.');
+  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook.');
 
   const providerFailure = createHeartbeatEvent({
     id: 'provider-error-coded', heartbeatId: 'hb-error-catalogue',
@@ -528,7 +528,7 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
     details: { error: true }
   });
   assert.equal(unknown.details.errorCode, 'RST-UNK-001');
-  assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
+  assert.match(unknown.details.errorDescription, /do not know why yet/);
 });
 
 
@@ -540,7 +540,7 @@ test('historical fault events are classified by evidence and normal holds stay o
     details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
   });
   assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
-  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+  assert.match(blocked.details.errorDescription, /did not try to get around it/);
 
   const identity = createHeartbeatEvent({
     id: 'historic-identity', heartbeatId: 'hb-history',
@@ -823,4 +823,133 @@ test('draft failures are reported as heartbeat failures while preserving their c
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
   assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
+});
+
+
+test('every genuine error receives a stable code, child-simple explanation and next step', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'db-fault', heartbeatId: 'hb-error-catalogue',
+      at: '2026-12-17T22:15:10.000Z', type: 'error-detected',
+      description: 'A database operation failed.',
+      details: { error: true, errorCode: 'D1_ERROR', task: 'saved heartbeat data' }
+    }),
+    createHeartbeatEvent({
+      id: 'research-fault', heartbeatId: 'hb-error-catalogue',
+      at: '2026-12-17T22:15:20.000Z', type: 'research-profile-failed',
+      description: 'Profile B research failed.',
+      details: { profile: 'b', status: 'failed' }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-error-catalogue',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.errorDetails.length, 2);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-DB-001');
+  assert.equal(report.errorDetails[0].errorDescription, 'Rusty could not read or save his saved work.');
+  assert.equal(report.errorDetails[0].affectedTask, 'saved heartbeat data');
+  assert.equal(report.errorDetails[0].resolutionStatus, 'open');
+  assert.match(report.errorDetails[0].nextStep, /saved work can be read or saved/);
+  assert.equal(report.errorDetails[1].errorCode, 'RST-RUN-004');
+  assert.equal(report.errorDetails[1].errorDescription, 'Rusty could not finish this research task.');
+  assert.match(formatHeartbeatReport(report), /RST-DB-001: Rusty could not read or save his saved work/);
+  assert.match(formatHeartbeatReport(report), /Affects: saved heartbeat data/);
+  assert.match(formatHeartbeatReport(report), /Next:/);
+});
+
+test('unknown genuine errors are labelled unknown instead of being given a guessed cause', () => {
+  const event = createHeartbeatEvent({
+    id: 'unknown-fault', heartbeatId: 'hb-unknown-error',
+    at: '2026-12-17T22:15:10.000Z', type: 'error-detected',
+    description: 'A fault was detected.',
+    details: { error: true, sourceErrorCode: 'UNRECOGNISED_PROVIDER_CODE' }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-unknown-error',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'failed',
+    events: [event]
+  });
+  assert.equal(report.errorDetails[0].errorCode, 'RST-UNK-001');
+  assert.equal(report.errorDetails[0].errorCategory, 'unknown');
+  assert.match(report.errorDetails[0].errorDescription, /do not know why yet/);
+  assert.match(report.errorDetails[0].nextStep, /cause needs checking/);
+});
+
+
+test('a rejected Moltbook verification answer has its own clear error code', () => {
+  const event = createHeartbeatEvent({
+    id: 'verification-rejected', heartbeatId: 'hb-verification-rejected',
+    at: '2026-12-17T22:15:30.000Z', type: 'error-detected',
+    description: 'Moltbook rejected a verification answer.',
+    details: { reason: 'verification-answer-rejected', task: 'verification challenge' }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-verification-rejected',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'failed',
+    events: [event]
+  });
+  assert.equal(report.errorDetails.length, 1);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-VER-001');
+  assert.equal(report.errorDetails[0].errorDescription, "Moltbook said Rusty's verification answer was wrong.");
+  assert.equal(report.errorDetails[0].affectedTask, 'verification challenge');
+  assert.match(report.errorDetails[0].nextStep, /safely held/);
+});
+
+
+test('Workers AI daily allowance is reported as a resource warning without failing safe work', () => {
+  const event = createHeartbeatEvent({
+    id: 'ai-daily-limit', heartbeatId: 'hb-ai-lane-limit',
+    at: '2026-12-17T22:15:30.000Z', type: 'worker-step-finished',
+    description: 'A writing job was safely deferred until the daily reset.',
+    details: {
+      reason: 'ai-post-daily-neuron-quota-exhausted',
+      jobKind: 'original-post',
+      status: 'deferred'
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-ai-lane-limit',
+    startedAt: '2026-12-17T22:15:00.000Z',
+    updatedAt: '2026-12-17T22:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  assert.equal(report.counts.errors, 0);
+  assert.equal(report.counts.resourceWarnings, 1);
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.resourceWarnings[0].errorCode, 'RST-RES-005');
+  assert.match(report.resourceWarnings[0].errorDescription, /free writing allowance/);
+  assert.match(report.resourceWarnings[0].nextStep, /keep doing other safe work/);
+  assert.match(formatHeartbeatReport(report), /RESOURCE WARNINGS/);
+  assert.match(formatHeartbeatReport(report), /RST-RES-005/);
+});
+
+
+test('stable D1 row-write error codes keep their simple description in reports', () => {
+  const description = "Rusty has used all of today's free database saves. He will come back after midnight.";
+  const event = createHeartbeatEvent({
+    id: 'd1-row-write-limit',
+    heartbeatId: 'hb-d1-row-write-limit',
+    at: '2026-12-17T23:00:00.000Z',
+    type: 'error-detected',
+    description: 'A D1 daily row-write limit was confirmed.',
+    details: {
+      error: true,
+      errorCode: 'RST-RES-004',
+      errorDescription: description,
+      errorCategory: 'resource',
+      nextStep: 'Rusty will wait until the daily allowance resets.'
+    }
+  });
+  assert.equal(event.details.errorCode, 'RST-RES-004');
+  assert.equal(event.details.errorDescription, description);
+  assert.equal(event.details.errorCategory, 'resource');
 });

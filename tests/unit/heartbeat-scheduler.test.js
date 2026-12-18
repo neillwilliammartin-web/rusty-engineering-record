@@ -870,3 +870,37 @@ test('both official research slots run without a mandatory-comment gate', async 
     assert.equal(seen.commentConfirmedThisWake, undefined);
   }
 });
+
+test('confirmed D1 daily row-write exhaustion takes Rusty offline with a distinct code', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => {
+      throw new Error("Your account has exceeded D1's free tier daily row write limit.");
+    }
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.errorCode, 'RST-RES-004');
+  assert.match(result.errorDescription, /free database saves/);
+  assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
+});
+
+test('generic D1 error 7500 is recorded as a database fault and does not take Rusty offline', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => {
+      throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
+    }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-DB-001');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.events.at(-1).type, 'worker-step-failed');
+  assert.equal(store.events.at(-1).details.errorCode, 'RST-DB-001');
+});

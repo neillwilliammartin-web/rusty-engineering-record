@@ -1,6 +1,6 @@
 import { createScheduledHandler } from './scheduled-handler.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-import { D1_DAILY_ROW_READ_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
+import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
+import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ResourceLock } from '../application/operation-mode.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
   const factory = runtimeFactory ??
@@ -16,7 +16,7 @@ function nextUtcMidnight(nowMs) {
 }
 
 function activeDailyAllowanceLock(state, nowMs) {
-  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(state.resource)) return null;
+  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ResourceLock(state.resource)) return null;
   const resetMs = Date.parse(state.offUntil ?? '');
   const stoppedAtMs = [state.stoppedAt, state.pausedAt]
     .map(value => Date.parse(value ?? ''))
@@ -30,14 +30,25 @@ function activeDailyAllowanceLock(state, nowMs) {
   // explicit exhaustion marker has lost both timestamps.
   if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
+  const resource = state.resource.trim();
+  const rowWrite = resource === D1_DAILY_ROW_WRITE_RESOURCE;
+  const resetTime = resetAt.slice(11, 16);
   return {
-    resource: state.resource.trim(),
-    resetAt
+    resource,
+    resetAt,
+    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+    errorDescription: rowWrite
+      ? `Rusty has used all of today's free database saves. He will be back at ${resetTime} UTC.`
+      : `Rusty has used all of today's free database reads. He will be back at ${resetTime} UTC.`,
+    errorCategory: 'resource',
+    severity: 'warning',
+    retryable: false
   };
 }
 
-function d1ReadLimitPreflight(nowMs) {
+function d1DailyLimitPreflight(nowMs, resource) {
   const resetAt = nextUtcMidnight(nowMs);
+  const rowWrite = resource === D1_DAILY_ROW_WRITE_RESOURCE;
   return {
     skip: true,
     result: {
@@ -46,12 +57,18 @@ function d1ReadLimitPreflight(nowMs) {
       operationMode: 'offline',
       heartbeatStatus: 'allowance-exhausted',
       publicWrites: 0,
-      reason: 'Cloudflare D1 daily row-read allowance exhausted',
+      reason: rowWrite
+        ? 'Cloudflare D1 daily row-write allowance exhausted'
+        : 'Cloudflare D1 daily row-read allowance exhausted',
+      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+      errorDescription: rowWrite
+        ? "Rusty has used all of today's free database saves. He will come back after midnight."
+        : "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
       offUntil: resetAt,
-      resourceLock: {
-        resource: D1_DAILY_ROW_READ_RESOURCE,
-        resetAt
-      }
+      resourceLock: { resource, resetAt }
     }
   };
 }
@@ -61,7 +78,7 @@ function d1ReadLimitPreflight(nowMs) {
  * run. A stale pause, malformed row, or transient D1 read failure must not
  * manufacture an OFFLINE state.
  */
-function unavailablePreflight(reason) {
+function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription = 'Rusty could not load the saved details he needs to carry on.') {
   return {
     skip: true,
     result: {
@@ -70,7 +87,12 @@ function unavailablePreflight(reason) {
       operationMode: 'online',
       heartbeatStatus: 'preflight-unavailable',
       publicWrites: 0,
-      reason
+      reason,
+      errorCode,
+      errorDescription,
+      errorCategory: errorCode === 'RST-CFG-001' ? 'configuration' : 'storage',
+      severity: 'error',
+      retryable: true
     }
   };
 }
@@ -79,7 +101,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
+  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
@@ -98,14 +120,23 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         publicWrites: 0,
         reason: `${resourceLock.resource} exhausted`,
         offUntil: resourceLock.resetAt,
+        errorCode: resourceLock.errorCode,
+        errorDescription: resourceLock.errorDescription,
+        errorCategory: resourceLock.errorCategory,
+        severity: resourceLock.severity,
+        retryable: resourceLock.retryable,
         resourceLock
       }
     };
   } catch (error) {
-    // Cloudflare D1 error 7500 is positive evidence that the free daily row-read
-    // allowance is exhausted. Treat only that explicit limit as OFFLINE; all
-    // other read failures remain a safe preflight hold, not an inferred lock.
-    if (isD1DailyRowReadLimitError(error)) return d1ReadLimitPreflight(nowMs);
+    // Only Cloudflare's exact daily row-read or row-write message proves
+    // allowance exhaustion. Numeric D1 error 7500 alone is a generic D1 error.
+    const resourceType = getD1DailyResource(error);
+    if (resourceType) {
+      const resource = resourceType === 'write'
+        ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
+      return d1DailyLimitPreflight(nowMs, resource);
+    }
     return unavailablePreflight('operation-mode-preflight-read-failed');
   }
 }

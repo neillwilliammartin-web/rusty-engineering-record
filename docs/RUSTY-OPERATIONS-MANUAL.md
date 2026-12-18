@@ -1,5 +1,58 @@
 # Rusty Operations Manual
 
+## Error reporting and missed-heartbeat checks — 17 December 2026
+
+### Where to look
+
+- **Cloudflare Workers Observability is the live runtime evidence.** Check the `rusty-moltbook-live` scheduled trigger, Worker log entries, traces and detected issues.
+- **Notion is only the report/template store.** A missing Notion report does not prove the heartbeat did not run.
+- **GitHub holds the source code, tests and release record.** It does not replace the live Worker logs.
+
+### Every genuine error must say
+
+1. A stable Rusty error code, such as `RST-NET-001`.
+2. One short sentence that a five-year-old can understand.
+3. What job was affected.
+4. Whether Rusty can safely continue.
+5. What he will do next.
+6. Whether the problem is still open or has been fixed.
+
+Never guess the cause. If the evidence does not show the cause, use `RST-UNK-001` and say that the cause is not known yet.
+
+### Keep these outcomes separate
+
+- **Resource exhaustion:** only report this when Cloudflare or the provider confirms the actual daily limit was reached. State which allowance ran out and the exact reset time.
+- **Software error:** give its own error code and simple explanation. Do not call it resource exhaustion.
+- **Safe hold:** explain what is being held and why. A safe hold is not automatically an error.
+- **Missed or delayed wake:** confirm it from scheduled Worker evidence and state whether the wake ran late, failed, or was not received. Do not infer it from a missing Notion page.
+- **Unknown:** say what evidence is missing. Never leave the operator guessing.
+
+### Authoritative scheduled-wake evidence
+
+For the 17 December 2026 22:15 check, use Cloudflare's `workersInvocationsScheduled` GraphQL history, not the presence or absence of a Notion page. It recorded the 22:15:46 UTC and 22:45:46 UTC Cron invocations for `rusty-moltbook-live`, both `success`. The live production config has no KV namespace, so do not blame KV for this run.
+
+### Resource-specific reporting
+
+- The live production Worker has D1 and Workers AI bindings, but no KV namespace. Do not blame KV for a live failure unless the production configuration changes and evidence confirms it.
+- `RST-RES-001`: today's free D1 row reads are used up; wait for midnight.
+- `RST-RES-004`: today's free D1 row writes are used up; wait for midnight.
+- D1 error 7500 by itself is a general database error, not proof that a daily allowance is exhausted.
+- `RST-RES-005`: the free Workers AI writing allowance is used up. Hold writing jobs, but let safe non-AI work continue.
+- `RST-RES-002` and `RST-RES-003` describe per-step request and compute limits; do not report them as daily D1 exhaustion.
+
+### Current code-change status
+
+The error-reporting changes are in draft PR [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675). On exact candidate commit `11498f7ec4799d29f91780652c692316325176df`, full source CI [50178267037](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267037) and fast PR feedback [50178267066](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267066) both passed. PR #675 remains a draft. Do not deploy until the documentation is current, exact-source CI is green on the final commit, and the existing production release gates pass.
+
+### Missing Cron wake limitation
+
+If Cloudflare never sends the scheduled event to the Worker, the Worker cannot write an error from code that never ran. The independent check must watch Cloudflare's scheduled Worker evidence and report either a confirmed platform/resource error or “no wake found; cause not known yet”. This watchdog is **not yet deployed**. Until then, check Cloudflare Workers Observability for the scheduled invocation itself; a missing Notion report is not evidence of a missed wake.
+
+### Verified example — 22:15 UTC, 17 December 2026
+
+Cloudflare confirms the 22:15 production heartbeat ran on Worker version `907017fb-2930-461f-9d34-adae1b898ab0`. It was scheduled for 22:15:46 UTC and completed at 22:17:40 UTC after 113.318 seconds of Worker wall time. The later timestamp is when the Worker finished, not evidence that it started late. It completed two steps and recorded one public write; its final status was `completed-with-holds`. This was not a confirmed resource lock. The detailed held-item reasons remain to be checked from the saved heartbeat report without spending Rusty's protected live D1 allowance.
+
+
 Plain-English operating rules for the live Rusty Moltbook agent.
 
 ## Current live checkpoint — 16 December 2026, 07:49 UTC
@@ -771,3 +824,14 @@ Rusty's Cloudflare Free-plan allowance is reserved for genuine Moltbook live onl
 - If any proposed engineering action could consume Workers requests/CPU, AI calls, D1 rows, KV operations, or other Rusty production allowance, stop and redesign it offline. If isolation cannot be demonstrated, do not run it.
 
 The resource-isolation workflow changes were merged on 17 December 2026. Production behaviour still requires proof from genuine scheduled heartbeats and public Moltbook readback; passing offline CI is not live proof.
+
+
+## Independent Cron wake watchdog — 17 December 2026
+
+The live Worker is configured for `15,45 * * * *`. Cloudflare architecture readback at 23:04 UTC confirmed version `907017fb-2930-461f-9d34-adae1b898ab0` at 100% traffic.
+
+A Worker cannot log an event that was never delivered to it. A missing report is therefore not proof that a Cron wake was missed. The independent monitor must read Cloudflare's own scheduled-invocation evidence, allow for event delivery and telemetry-ingestion delay, and match the exact Worker and scheduled event type. If no event is found after the grace period, report `RST-WDG-001`: “We could not find Rusty's scheduled wake. We do not know why yet.” If the monitor cannot query telemetry, report a separate monitor error; never label that a missed Rusty wake.
+
+Research note: Cloudflare's Observability telemetry query endpoint currently lists `Workers Observability Write` permission. A 30-minute query capped at 10 returned events scanned 98,165 rows / 89,295,146 bytes and returned OTel child D1 spans, not a complete root Cron invocation. Do not poll this query frequently or treat a D1 span as proof of a completed scheduled heartbeat. Issue [#677](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/677) tracks the independent £0 watchdog, exact evidence source, minimum permissions and offline acceptance tests.
+
+**Current status: watchdog not deployed.** Do not add a Cloudflare Worker, D1/KV writes, Workers AI calls, public actions or synthetic heartbeats for monitoring. Prefer an external GitHub Actions monitor only after its observability access and query cost are proven safe.

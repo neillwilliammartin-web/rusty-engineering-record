@@ -1,4 +1,4 @@
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -6,23 +6,158 @@ const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
 
-function d1DailyRowReadLimitResult(scheduledTime) {
+function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const current = new Date(scheduledTime);
   const resetAt = new Date(Date.UTC(
     current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
   )).toISOString();
+  const rowWrite = resourceType === 'write';
+  const resource = rowWrite
+    ? 'Cloudflare D1 daily row-write allowance'
+    : 'Cloudflare D1 daily row-read allowance';
   return {
     ran: false,
     action: 'stay-off',
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     publicWrites: 0,
-    reason: 'Cloudflare D1 daily row-read allowance exhausted',
+    reason: rowWrite
+      ? 'Cloudflare D1 daily row-write allowance exhausted'
+      : 'Cloudflare D1 daily row-read allowance exhausted',
+    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+    errorDescription: rowWrite
+      ? "Rusty has used all of today's free database saves. He will come back after midnight."
+      : "Rusty has used all of today's free database reads. He will come back after midnight.",
+    errorCategory: 'resource',
+    severity: 'warning',
+    retryable: false,
     offUntil: resetAt,
-    resourceLock: {
-      resource: 'Cloudflare D1 daily row-read allowance',
-      resetAt
-    }
+    resourceLock: { resource, resetAt }
+  };
+}
+
+function classifyScheduledError(error, stage) {
+  const name = String(error?.name ?? 'Error').slice(0, 80);
+  const sourceCode = typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code).slice(0, 100) : null;
+  const message = String(error?.message ?? error ?? '').slice(0, 300);
+  const d1ResourceType = getD1DailyResource(error);
+  if (d1ResourceType) {
+    const rowWrite = d1ResourceType === 'write';
+    return {
+      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
+      errorDescription: rowWrite
+        ? "Rusty has used all of today's free database saves. He will come back after midnight."
+        : "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false
+    };
+  }
+  if (['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'CONNECTION_FAILED'].includes(sourceCode) ||
+      /fetch failed|network error|connection timed out/iu.test(message)) {
+    return {
+      errorCode: 'RST-NET-003',
+      errorDescription: 'Rusty could not connect to a website he needed.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === '1102' || /CPU time limit exceeded/iu.test(message)) {
+    return {
+      errorCode: 'RST-RES-003',
+      errorDescription: 'Rusty used all the computer time allowed for this work step.',
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false
+    };
+  }
+  if (sourceCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
+    return {
+      errorCode: 'RST-RES-002',
+      errorDescription: 'Rusty used all the website requests allowed for this work step.',
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false
+    };
+  }
+  if (/invalid job state transition/iu.test(message)) {
+    return {
+      errorCode: 'RST-RUN-003',
+      errorDescription: 'Rusty tried to move a job into a step that was not allowed.',
+      errorCategory: 'runtime',
+      severity: 'error',
+      retryable: false
+    };
+  }
+  if (/D1|database|SQL|storage|record-save/iu.test(`${name} ${message}`)) {
+    return {
+      errorCode: 'RST-DB-001',
+      errorDescription: 'Rusty could not read or save his saved work.',
+      errorCategory: 'storage',
+      severity: 'error',
+      retryable: false
+    };
+  }
+  if (stage === 'preflight') {
+    return {
+      errorCode: 'RST-RUN-005',
+      errorDescription: 'Rusty could not check whether it was safe to start this work.',
+      errorCategory: 'runtime',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  return {
+    errorCode: 'RST-RUN-001',
+    errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.",
+    errorCategory: 'runtime',
+    severity: 'error',
+    retryable: false
+  };
+}
+
+function recordScheduledError(logger, error, stage, context = {}) {
+  const classified = classifyScheduledError(error, stage);
+  const nextStep = ['RST-RES-001', 'RST-RES-004'].includes(classified.errorCode)
+    ? 'Rusty will wait until the daily allowance resets.'
+    : classified.errorCategory === 'resource'
+      ? 'Rusty will try again at his next heartbeat.'
+    : classified.errorCategory === 'storage'
+      ? 'Rusty will try again when his saved work can be read or saved.'
+      : stage === 'preflight'
+        ? 'Rusty will continue only through the normal safety checks.'
+        : 'Rusty will stop this step and try again at the next safe heartbeat.';
+  const details = {
+    ...classified,
+    affectedTask: context.task ?? stage,
+    nextStep,
+    resolutionStatus: 'open'
+  };
+  const write = typeof logger?.error === 'function' ? logger.error : logger?.info;
+  if (typeof write === 'function') {
+    write.call(logger, {
+      event: 'rusty-error-detected',
+      ...details,
+      stage,
+      sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
+      ...(typeof error?.code === 'string' || typeof error?.code === 'number' ? { sourceErrorCode: String(error.code).slice(0, 100) } : {}),
+      ...context
+    });
+  }
+  return details;
+}
+
+function failedWakeResult(details, reason) {
+  return {
+    ran: false,
+    action: 'stop-current-wake',
+    operationMode: 'online',
+    heartbeatStatus: 'failed',
+    status: 'failed',
+    reason,
+    publicWrites: 0,
+    ...details
   };
 }
 
@@ -84,9 +219,23 @@ export function createScheduledHandler({
   if (typeof sleep !== 'function') throw new TypeError('sleep must be a function');
 
   return async function scheduled(controller, env) {
-    const scheduledTime = validateController(controller);
+    let scheduledTime;
+    try {
+      scheduledTime = validateController(controller);
+    } catch (error) {
+      recordScheduledError(logger, error, 'scheduled-controller', {
+        cron: controller?.cron ?? null,
+        scheduledTime: controller?.scheduledTime ?? null,
+        heartbeatId: null
+      });
+      throw error;
+    }
     if (!env || typeof env !== 'object' || Array.isArray(env)) {
-      throw new TypeError('Worker environment bindings are required');
+      const error = new TypeError('Worker environment bindings are required');
+      recordScheduledError(logger, error, 'worker-environment', {
+        cron: controller.cron, scheduledTime, heartbeatId: null
+      });
+      throw error;
     }
 
     if (preflight) {
@@ -96,9 +245,18 @@ export function createScheduledHandler({
       } catch (error) {
         // A D1 daily row-read limit is a real resource lock, not a failed
         // optimisation. Do not construct the runtime after error 7500.
-        early = isD1DailyRowReadLimitError(error)
-          ? { skip: true, result: d1DailyRowReadLimitResult(scheduledTime) }
-          : null;
+        if (getD1DailyResource(error)) {
+          const result = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
+          recordScheduledError(logger, error, 'preflight', {
+            cron: controller.cron, scheduledTime, heartbeatId: null
+          });
+          early = { skip: true, result };
+        } else {
+          recordScheduledError(logger, error, 'preflight', {
+            cron: controller.cron, scheduledTime, heartbeatId: null
+          });
+          early = null;
+        }
       }
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
@@ -125,6 +283,8 @@ export function createScheduledHandler({
             status: last.heartbeatStatus ?? last.status ?? 'waiting',
             reason: last.reason ?? last.pauseReason ?? null,
             heartbeatId: null,
+            errorCode: last.errorCode ?? null,
+            errorDescription: last.errorDescription ?? null,
             preflight: true
           });
         }
@@ -136,8 +296,44 @@ export function createScheduledHandler({
     try {
       runtime = await createRuntime(env);
     } catch (error) {
-      if (!isD1DailyRowReadLimitError(error)) throw error;
-      const last = d1DailyRowReadLimitResult(scheduledTime);
+      if (getD1DailyResource(error)) {
+        recordScheduledError(logger, error, 'runtime-start', {
+          cron: controller.cron, scheduledTime, heartbeatId: null
+        });
+      } else {
+        const details = recordScheduledError(logger, error, 'runtime-start', {
+          cron: controller.cron, scheduledTime, heartbeatId: null
+        });
+        const last = failedWakeResult(details, 'worker-runtime-start-failed');
+        const batch = {
+          stepCount: 0,
+          publicWrites: 0,
+          maxStepsPerCron,
+          publicWriteGapMs,
+          finished: false
+        };
+        if (typeof logger?.info === 'function') {
+          logger.info({
+            event: 'rusty-worker-step-batch-finished',
+            cron: controller.cron,
+            scheduledTime,
+            stepCount: 0,
+            publicWrites: 0,
+            maxStepsPerCron,
+            action: last.action,
+            ran: false,
+            operationMode: last.operationMode,
+            status: last.heartbeatStatus,
+            reason: last.reason,
+            errorCode: last.errorCode,
+            errorDescription: last.errorDescription,
+            heartbeatId: null,
+            preflight: false
+          });
+        }
+        return { ...last, stepBatch: batch, steps: [] };
+      }
+      const last = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
       const batch = {
         stepCount: 0,
         publicWrites: 0,
@@ -158,6 +354,8 @@ export function createScheduledHandler({
           operationMode: last.operationMode,
           status: last.heartbeatStatus,
           reason: last.reason,
+          errorCode: last.errorCode ?? null,
+          errorDescription: last.errorDescription ?? null,
           heartbeatId: null,
           preflight: false
         });
@@ -165,7 +363,29 @@ export function createScheduledHandler({
       return { ...last, stepBatch: batch, steps: [] };
     }
     if (!runtime || typeof runtime.runScheduledStep !== 'function') {
-      throw new TypeError('runtime must expose runScheduledStep');
+      const error = new TypeError('runtime must expose runScheduledStep');
+      const details = recordScheduledError(logger, error, 'runtime-validation', {
+        cron: controller.cron, scheduledTime, heartbeatId: null
+      });
+      const last = failedWakeResult(details, 'worker-runtime-invalid');
+      const batch = {
+        stepCount: 0,
+        publicWrites: 0,
+        maxStepsPerCron,
+        publicWriteGapMs,
+        finished: false
+      };
+      if (typeof logger?.info === 'function') {
+        logger.info({
+          event: 'rusty-worker-step-batch-finished',
+          cron: controller.cron, scheduledTime, stepCount: 0, publicWrites: 0,
+          maxStepsPerCron, action: last.action, ran: false,
+          operationMode: last.operationMode, status: last.heartbeatStatus,
+          reason: last.reason, errorCode: last.errorCode,
+          errorDescription: last.errorDescription, heartbeatId: null
+        });
+      }
+      return { ...last, stepBatch: batch, steps: [] };
     }
 
     const steps = [];
@@ -185,8 +405,19 @@ export function createScheduledHandler({
         // a later runtime read may then be the one that receives error 7500.
         // Catch it here too, stop this Cron batch and expose a clean OFFLINE
         // resource lock rather than letting the scheduled invocation crash.
-        if (!isD1DailyRowReadLimitError(error)) throw error;
-        result = d1DailyRowReadLimitResult(scheduledTime);
+        if (getD1DailyResource(error)) {
+          recordScheduledError(logger, error, 'heartbeat-step', {
+            cron: controller.cron, scheduledTime, stepIndex,
+            heartbeatId: null
+          });
+          result = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
+        } else {
+          const details = recordScheduledError(logger, error, 'heartbeat-step', {
+            cron: controller.cron, scheduledTime, stepIndex,
+            heartbeatId: null
+          });
+          result = failedWakeResult(details, 'worker-step-failed');
+        }
       }
       steps.push(result);
       if (isTerminalStep(result)) break;
@@ -217,6 +448,8 @@ export function createScheduledHandler({
         status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
         reason: last?.reason ?? null,
         errorName: last?.errorName ?? null,
+        errorCode: last?.errorCode ?? null,
+        errorDescription: last?.errorDescription ?? null,
         heartbeatId: last?.logicalHeartbeatId ?? null
       });
     }

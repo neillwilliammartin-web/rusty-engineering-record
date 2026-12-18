@@ -2675,3 +2675,33 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.limit, 45);
 });
+
+
+test('scheduled runtime reports D1 daily row-write exhaustion with its own code', async () => {
+  const exhausted = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { throw exhausted; },
+        async all() { throw exhausted; },
+        async run() { throw exhausted; }
+      };
+    }
+  };
+  const clock = createFakeClock('2026-12-15T16:15:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.runScheduledStep({
+    runId: 'd1-daily-write-exhausted',
+    scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
+  });
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.ran, false);
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.errorCode, 'RST-RES-004');
+  assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
+  assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
+});

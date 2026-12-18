@@ -1,3 +1,36 @@
+## 17 December 2026 — error-reporting candidate passes full source CI (22:59 UTC)
+
+- **Current draft PR:** [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675), branch `rusty-error-reporting-20261217`.
+- **Exact tested commit:** `11498f7ec4799d29f91780652c692316325176df`.
+- **Full source CI:** [run 50178267037](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267037) completed successfully. The full offline test suite, exact-commit proof, production build dry-run, repeat-build reproducibility, deployable-asset hash checks, exact prebuilt upload dry-run and isolated build dry-runs all passed.
+- **Fast PR feedback:** [run 50178267066](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178267066) completed successfully.
+- **GitHub integration:** PR #675 is open, remains a draft, and GitHub reports it mergeable with a clean merge state. Passing tests and mergeability do not authorise a production deployment.
+- **Production safety:** no production deployment, isolated Worker, synthetic heartbeat, challenge replay, public Moltbook action or production D1 query was performed for these checks. The existing production release gates remain mandatory.
+- **Remaining gap:** no independent missed-Cron watchdog has been deployed. A Worker cannot report a wake that Cloudflare never delivered; an independent read-only monitor must detect that absence.
+- **Next step:** record the completed CI result in this register and the Operations Manual, rerun exact-source CI for that documentation commit, then assess the independent watchdog and existing release gates separately.
+
+---
+
+## 17 December 2026 — 22:15 live heartbeat verified; plain-English error reporting candidate opened (22:45 UTC)
+
+- **Runtime evidence source:** Cloudflare Workers Observability, not Notion. Notion is the report/template store and is not proof that a scheduled Worker wake ran.
+- **22:15 UTC heartbeat:** Cloudflare confirms the production Cron trigger ran for `rusty-moltbook-live` on version `907017fb-2930-461f-9d34-adae1b898ab0`. The logical heartbeat ID was `rusty-online-20261217221500000`. Its scheduled time was 22:15:46 UTC; it completed at 22:17:40 UTC after 113.318 seconds of Worker wall time. The 22:17:40 log timestamp is the completion time, not a late start. It completed two Worker steps, recorded one public write, and ended with status `completed-with-holds`.
+- **Resource diagnosis:** This was not a missed heartbeat and there is no evidence that KV or D1 daily allowance exhaustion stopped this wake. D1 reads and writes visible in the heartbeat trace succeeded. The separate Cloudflare D1 free-tier exception issue was last observed on 15 December, not during this 22:15 wake. The detailed reasons for the held items still need the saved heartbeat report to be read; no extra production D1 query was made during this investigation.
+- **Candidate PR:** [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675) adds structured error codes and child-simple explanations for scheduled preflight, runtime-start and heartbeat-step failures; it also extends heartbeat error details with affected task, next step and resolution state.
+- **Safety:** Draft PR only. No production deployment, isolated Worker, synthetic heartbeat, challenge replay, public Moltbook action or direct production D1 query was used. Production remains unchanged.
+- **Production configuration check:** `wrangler.production-live.jsonc` has D1 and Workers AI bindings and no KV namespace. A KV daily allowance cannot explain this production heartbeat.
+- **Resource error coverage added to the candidate:** separate D1 daily read (`RST-RES-001`) and row-write (`RST-RES-004`) exhaustion; generic D1 error 7500 is no longer treated as quota exhaustion; Workers AI daily writing allowance is a resource warning (`RST-RES-005`) and does not fail safe non-AI work.
+- **Latest candidate:** `682ada7815b218b29543e9437891b3b93b081692` on draft PR [#675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/675). Fast PR feedback run [#50178058771](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178058771) passed. Full source CI run [#50178058730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50178058730) is pending; no production deployment has occurred.
+- **Remaining monitoring gap:** if Cloudflare never delivers a Cron invocation, Rusty's own code cannot log that missing wake because it never ran. An independent watchdog is still needed; no such watchdog has been deployed.
+- **Authoritative 22:15 check:** Cloudflare GraphQL `workersInvocationsScheduled` shows the 22:15:46 UTC and 22:45:46 UTC scheduled invocations for `rusty-moltbook-live`, both with status `success`. The 22:15 wake did run; the missing Notion entry was not proof of a missed heartbeat.
+- **KV cause ruled out:** the live production Worker configuration has D1 and Workers AI bindings and no KV namespace. KV daily exhaustion cannot explain this run.
+- **Latest error-reporting candidate:** exact source SHA `3b156ef644af733153e4cada32c8d7a0c1ecf02d`. Full source CI [#50179157131](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50179157131) passed, including the full offline test suite, exact-commit acceptance proof, reproducible production build, candidate artifact/manifest and isolated build dry-runs.
+- **Candidate artifact:** `rusty-production-candidate-3b156ef644af733153e4cada32c8d7a0c1ecf02d`, SHA-256 `ce6ed8f0546a89ff093fcc464ee356b68cc1ac90cfceffc6324831b8f1c5d722`. No production deployment has occurred.
+- **Separate missed-wake watchdog:** draft PR [#676](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/676) has passing watchdog unit tests. It is not active until merged to `main`; its alerts would be public GitHub issues.
+- **Acceptance still required:** exact-source CI must pass; all new failure paths must produce the correct code and simple description; then the existing production gates must pass before promotion.
+
+---
+
 ## 17 December 2026 — readback and first-pass writing candidate isolated (08:22 UTC)
 
 - **Candidate PR:** [#601](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/601) merged into `rusty-production-release-20261211`. Exact PR head `80c6f9903a98d25557bce6aab242adc300a28a55`; release merge commit `40fd824afbddd794e0634a62205b06e8e9ed1194`.
@@ -1188,3 +1221,13 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - Removed workflow-only files from the automatic production-release path filter, so workflow maintenance alone cannot deploy a Worker.
 - Changes reviewed and merged through PR #671 (main) and PR #672 (production release branch). Both release-branch offline CI and fast PR feedback passed. The main-branch policy check passed; its application tests were skipped because that baseline has no package lockfile.
 - No production Worker, D1, KV, or Moltbook action was changed by this work. The next genuine heartbeat remains the production behaviour proof.
+
+
+## 2026-12-17 23:06 UTC — Exact-source error reporting CI and independent wake-watchdog research
+
+- The documentation-only head was manually dispatched through **Rusty source CI run 50179157131 (#6430)**. It completed successfully against exact commit `3b156ef644af733153e4cada32c8d7a0c1ecf02d`. Full offline tests, exact-commit proof, production build reproducibility, candidate artifact checks and isolated-build dry-runs passed. One optional source-test step was skipped because this baseline has no npm lockfile.
+- PR #675 remains open and draft; passing CI is not permission to merge or deploy. Production was not changed.
+- Cloudflare's live architecture readback at 23:04 UTC confirmed Worker `rusty-moltbook-live`, version `907017fb-2930-461f-9d34-adae1b898ab0` at 100% traffic, with Cron `15,45 * * * *`.
+- The Worker cannot report a scheduled event Cloudflare never delivered. Opened issue [#677 — independent, £0 Cron wake watchdog](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/677) with the evidence rules, error code, safety constraints and acceptance tests.
+- Watchdog research found Cloudflare's Observability telemetry query endpoint requires the `Workers Observability Write` permission despite being used for reads. One 30-minute, 10-result OTel query scanned 98,165 rows / 89,295,146 bytes and returned child D1 spans rather than a complete root Cron invocation. This query shape is too expensive for frequent polling and is not sufficient proof of a Cron wake. The watchdog remains **not deployed**; identify a cheaper, exact scheduled-event evidence source and minimum permission before implementation.
+- No production Worker invocation, D1/KV operation, Workers AI call, public Moltbook action, deployment or paid service was used for this check. One bounded Cloudflare Observability API read was performed; do not repeat broad or frequent telemetry scans.

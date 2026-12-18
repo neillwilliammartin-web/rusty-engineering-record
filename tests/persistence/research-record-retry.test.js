@@ -26,7 +26,7 @@ test('research learning save does not retry a confirmed D1 daily row-read exhaus
   const repository = {
     async saveResearchRecord() {
       calls += 1;
-      throw Object.assign(new Error("D1_ERROR: exceeded D1's free tier daily row read limit"), { code: 7500 });
+      throw Object.assign(new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit"), { code: 7500 });
     }
   };
   await assert.rejects(
