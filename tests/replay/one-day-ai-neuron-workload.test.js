@@ -387,8 +387,8 @@ const variedComments = [
   const writingModels = new Set(writingCalls.map(call => call.model));
   assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma handles bounded repairs and the independent verification reader');
   assert.ok(writingModels.has('@cf/zai-org/glm-4.7-flash'), 'GLM handles the separate high-volume community reply lane');
-  assert.ok(!writingCalls.some(call => call.model.startsWith('@cf/openai/gpt-oss-')),
-    'the live writing workload preserves the approved Gemma/GLM assignments');
+  assert.ok(writingModels.has('@cf/openai/gpt-oss-20b'),
+    'GPT-OSS handles high-value scheduled posts and first discussion joins');
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);
@@ -396,8 +396,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 8_292, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 1_708, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 9_075, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 925, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -550,9 +550,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 8292);
+  assert.equal(report.workingLimit, 9075);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 1708);
+  assert.equal(report.protectedReserve, 925);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
