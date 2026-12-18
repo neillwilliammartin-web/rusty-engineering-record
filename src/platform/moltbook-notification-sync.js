@@ -1646,6 +1646,7 @@ export function createMoltbookNotificationSynchronizer({
                 draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
                 draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
                 draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
+                draftPolicyRecoveryVersion: rejectedDraftRetry.payload.draftPolicyRecoveryVersion ?? null,
                 draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
               } : {})
             },
