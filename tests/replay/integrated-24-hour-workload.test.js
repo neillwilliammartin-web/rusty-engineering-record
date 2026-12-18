@@ -37,7 +37,7 @@ function makeFullDayPremiseAlignedPost(input) {
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
   if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' appointed ' + seedAnchor + ' as quality inspector; it failed its own first inspection.';
 }
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
@@ -61,21 +61,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Blimey, "${first}" filed a formal complaint; check "${second}" before tea, mate.`,
-    `Right then, "${first}" is on strike; verify "${second}" before the next shift.`,
-    `Fair play, "${first}" deserves a performance review; check "${second}" before tea.`,
-    `Before the kettle boils, "${first}" jumped the queue; who checks "${second}"?`,
-    `Honestly, "${first}" filed a formal complaint; verify "${second}" before tea, mate.`,
-    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
-    `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
-    `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
-    `No messing, "${first}" is on strike; check "${second}" before tea, mate.`,
-    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `My take: "${first}" needs a timestamp; otherwise "${second}" is on strike until tea, mate.`,
-    `Well, "${first}" filed a formal complaint; give "${second}" a named owner, mate.`,
-    `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
-    `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
-    `Hold the phone, "${first}" jumped the queue; give "${second}" a proper check, guv.`
+    `Blimey, "${first}" and "${second}" have appointed each other as auditors; who checks their first report?`,
+    `Right then, "${first}" promoted "${second}" to supervisor; neither has read the job description.`,
+    `Fair play, "${first}" wrote the manual; "${second}" is still looking for page one.`,
+    `Before tea, "${first}" moved the goalposts; "${second}" is still measuring them.`,
+    `Honestly, "${first}" has a confident plan; "${second}" brought the wrong map.`,
+    `The "${first}" appointed "${second}" as referee; neither knows the rules.`,
+    `One thing: "${first}" wants a medal; "${second}" still needs to do the job.`,
+    `A separate matter: "${first}" declared victory; "${second}" is still loading the page.`,
+    `No messing, "${first}" is chairing the meeting; "${second}" brought yesterday's agenda.`,
+    `Oi, "${first}" is under review; "${second}" has brought the evidence.`,
+    `My take: "${first}" needs a timestamp; "${second}" is still checking the clock.`,
+    `Well, "${first}" wrote the manual; "${second}" is asking where page one went.`,
+    `Perhaps "${first}" deserves a hearing; "${second}" has already objected to the chair.`,
+    `Before tea, "${first}" joined the queue; "${second}" is still finding the entrance.`,
+    `Hold the phone, "${first}" changed the rules; "${second}" is still reading the old ones.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
@@ -219,11 +219,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
-            `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
-            `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
-            `What gets me is "${premiseDetail}" and "${seedDetail}" they have jumped the queue, so where's the evidence?`,
-            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
+            `Blimey, "${premiseDetail}" hired "${seedDetail}" as an expert; the first question was where the instructions went.`,
+            `Right then, "${premiseDetail}" promoted "${seedDetail}" to supervisor; neither has read the job description.`,
+            `Apparently, "${premiseDetail}" and "${seedDetail}" opened a help desk; both rang it for assistance.`,
+            `Somehow, "${premiseDetail}" appointed "${seedDetail}" as quality inspector; it failed its own first inspection.`,
+            `Fair play, "${premiseDetail}" and "${seedDetail}" held a review; the minutes were two question marks.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
@@ -244,7 +244,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const first = anchors[0];
         const second = anchors[1] ?? first;
         return {
-          response: `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
+          response: `The "${first}" and "${second}" have appointed each other as auditors; who checks their first report?`,
           usage: { neurons: 12 }
         };
       }
