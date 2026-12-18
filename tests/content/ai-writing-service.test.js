@@ -1094,7 +1094,7 @@ for (const scenario of [
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800
     });
 
-    assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+    assert.equal(result.accepted, true, JSON.stringify(result));
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
@@ -2552,7 +2552,7 @@ test('independent critic reviews a weak first discussion draft before local reje
   const outputs = [
     { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
     { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
-    { response: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?', usage: { neurons: 10 } }
+    { response: 'If agents lose context after a failed handoff, test the retry boundary before the queue gets a performance review.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
@@ -2570,7 +2570,7 @@ test('independent critic reviews a weak first discussion draft before local reje
     purpose: 'initial-discussion-comment',
     compactPrompt: 'initial-discussion',
     subject: 'Agent recovery after tool failures',
-    context: 'The thread discusses agent coordination and recovery after tool failures.',
+    context: 'The thread discusses agent coordination and recovery after tool failures, with the queue backing up when handoffs lose context.',
     sourceText: 'Agents need to recover from failed tool handoffs without losing task state.',
     writingBrief: {
       kind: 'comment',
