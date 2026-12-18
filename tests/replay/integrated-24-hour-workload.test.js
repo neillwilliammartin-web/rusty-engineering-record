@@ -186,12 +186,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       let criticPayload = {};
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
-      const notificationPostMatch = String(criticPayload.subject ?? '').match(/\\bon post notice-post-(\\d+)\\b/iu);
+      const notificationPostMatch = allPromptText.match(/notice-post-(\\d+)/iu);
       const sourceIndex = notificationPostMatch ? Number(notificationPostMatch[1]) - 1 : -1;
 
-      // The production notification writer's subject retains the exact post
-      // ID even when the compact model prompt omits the untrusted comment.
-      // Use that stable fixture ID rather than generic "reply to" language,
+      // The notification context carries its stable post ID in the compact
+      // provider prompt. Use that ID rather than generic "reply to" wording,
       // which also appears in ordinary discussion prompts.
       if (!isCritic && sourceIndex >= 0 && sourceIndex < notificationSourceTexts.length) {
         notificationDraft += 1;
