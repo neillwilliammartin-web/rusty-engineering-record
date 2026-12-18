@@ -335,7 +335,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
