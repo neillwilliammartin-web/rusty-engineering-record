@@ -971,46 +971,15 @@ export function createMoltbookHeartbeatPlatform({
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
-    if (typeof readbackClient.getPostComments !== 'function') {
-      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'individual-public-comment-read-not-supported' };
-    }
-
-    let response = null;
-    let readbackSource = 'authenticated-thread-comments';
-    let primaryReadbackError = null;
-    let publicReadbackError = null;
-    try {
-      response = await readbackClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
-    } catch (error) {
-      primaryReadbackError = error;
-    }
-    let rows = rowsOf(response, 'comments');
-    if ((!rows || rows.length === 0) && typeof readbackClient.getPublicPostComments === 'function') {
-      try {
-        response = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
-        rows = rowsOf(response, 'comments');
-        readbackSource = 'public-thread-comments-fallback';
-      } catch (error) {
-        publicReadbackError = error;
-      }
-    }
-    if (!rows) {
-      return {
-        available: false, visible: false, verificationStatus: 'unknown',
-        evidence: 'comment-list-shape-unavailable', readbackSource,
-        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
-      };
+    if (typeof readbackClient.getPublicPostComments !== 'function') {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-thread-comment-read-not-supported' };
     }
 
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
-    const timestampReference = [
-      submission?.submittedAt,
-      submission?.recordedAt,
-      submission?.acceptedAt
-    ].find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
+    const timestampReference = [submission?.submittedAt, submission?.recordedAt, submission?.acceptedAt]
+      .find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
     const matchesFor = sourceRows => flattenComments(sourceRows).filter((item) => {
       const itemId = idOf(item);
       const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
@@ -1023,57 +992,78 @@ export function createMoltbookHeartbeatPlatform({
         authorMatches(item) &&
         matchesTimestamp(item, timestampReference);
     });
-    let matches = matchesFor(rows);
-    if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
-        typeof readbackClient.getPublicPostComments === 'function') {
-      try {
-        const publicResponse = await readbackClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
-        const publicRows = rowsOf(publicResponse, 'comments');
-        if (publicRows) {
-          rows = publicRows;
-          matches = matchesFor(rows);
-          readbackSource = 'public-thread-comments-fallback';
+
+    const allRows = [];
+    const seenCursors = new Set();
+    let cursor = null;
+    let paginationComplete = false;
+    let matches = [];
+    try {
+      for (let pageIndex = 0; pageIndex < MAX_PUBLIC_COMMENT_READBACK_PAGES; pageIndex += 1) {
+        const page = await readbackClient.getPublicPostComments(expectedPostId, {
+          sort: 'new',
+          limit: PUBLIC_COMMENT_READBACK_PAGE_SIZE,
+          ...(cursor ? { cursor } : {})
+        });
+        const pageRows = rowsOf(page, 'comments');
+        if (!pageRows) {
+          return { available: false, visible: false, verificationStatus: 'unknown',
+            evidence: 'anonymous-public-comment-list-shape-unavailable',
+            readbackSource: 'anonymous-public-thread-comments' };
         }
-      } catch (error) {
-        publicReadbackError = error;
+        allRows.push(...pageRows);
+        matches = matchesFor(allRows);
+        if ((expectedCommentId && matches.length === 1) || matches.length > 1) {
+          paginationComplete = true;
+          break;
+        }
+        const pagination = paginationOf(page);
+        if (!pagination.hasMore && !pagination.nextCursor) {
+          paginationComplete = true;
+          break;
+        }
+        if (!pagination.nextCursor || seenCursors.has(pagination.nextCursor)) {
+          paginationComplete = false;
+          break;
+        }
+        seenCursors.add(pagination.nextCursor);
+        cursor = pagination.nextCursor;
       }
+    } catch (error) {
+      return { available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'anonymous-public-comment-read-failed',
+        readbackSource: 'anonymous-public-thread-comments',
+        readbackError: platformErrorDiagnostics(error) };
     }
 
+    const pagesRead = Math.min(MAX_PUBLIC_COMMENT_READBACK_PAGES, seenCursors.size + 1);
     if (matches.length !== 1) {
       return {
-        available: true,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: matches.length > 1 ? 'more-than-one-matching-comment' :
-          (rows.length >= 100 ? 'comment-page-may-be-incomplete' : 'comment-not-found-in-correct-public-thread'),
-        readbackSource,
-        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+        available: true, visible: false, verificationStatus: 'unknown',
+        evidence: matches.length > 1 ? 'more-than-one-matching-public-comment'
+          : (paginationComplete ? 'comment-not-found-in-anonymous-public-thread' : 'anonymous-public-comment-pagination-incomplete'),
+        readbackSource: 'anonymous-public-thread-comments', pagesRead
       };
+    }
+    if (!expectedCommentId && !paginationComplete) {
+      return { available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'anonymous-public-comment-pagination-incomplete',
+        readbackSource: 'anonymous-public-thread-comments', pagesRead };
     }
 
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    // A submission-side "not-required" hint must never override the public
-    // comment record. Only the thread API's explicit green status verifies it.
     const verified = apiVerificationStatus === 'verified';
-    const verificationStatus = apiVerificationStatus;
     return {
-      available: true,
-      visible: true,
-      verified,
-      remoteId: String(remoteId),
-      verificationStatus,
-      threadListed: true,
-      readbackSource,
-      evidence: verified ? 'public-post-comment-and-verification-confirmed'
-        : 'public-comment-visible-but-verification-not-confirmed',
-      ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
-      ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+      available: true, visible: true, verified, remoteId: String(remoteId),
+      verificationStatus: apiVerificationStatus, threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments',
+      evidence: verified ? 'anonymous-public-post-comment-and-green-verification-confirmed'
+        : 'anonymous-public-comment-visible-but-green-verification-not-confirmed',
+      pagesRead
     };
   }
-
   async function readPublic(actionId, intent, submission = null) {
     if (typeof actionId !== 'string' || !actionId.trim() || !object(intent)) {
       return { available: false, visible: false, evidence: 'saved-action-intent-is-required-for-public-readback' };
