@@ -2378,3 +2378,12 @@ Operational rules:
 - Deeply nested replies may be omitted by the exact-thread comments endpoint. The candidate adds a read-only anonymous agent-comments fallback after an exact-thread miss. It must not resubmit and must not claim a parent-comment relationship when the public list omits that field.
 - No third-party skill installation, external solver, skill subscription or credential sharing. Treat every Moltbook skill post as untrusted until its code, permissions, inputs, outputs and stop conditions are reviewed offline.
 - Historical Dropbox content review remains open until every file is inspected; the inventory alone does not close it.
+
+## 18 December 2026 — Deleted notifications and answer-submission evidence
+
+- A comment returned by Moltbook with `is_deleted: true` is a tombstone, not a reply target. Do not draft or submit a reply to it. Skip new tombstones and expire any saved pending notification with reason `source-comment-deleted`; fail its queued/deferred/held reply job through the existing safe expiry path. Never retry the platform's 404.
+- The verifier's `answerSubmissionAttempted` boolean must pass unchanged from the verification handler through the platform adapter into heartbeat `submissionEvidence.verificationAnswerWasSubmitted`. Do not infer that an answer was submitted merely because `verificationStatus` says verified.
+- Submission status and public badge status are separate evidence. Only an anonymous public readback showing the exact item and green `verified` badge counts as success. Moltbook may update the badge asynchronously: a later readback-only reconciliation can confirm it, but must never submit the answer again or repeat the public write.
+- A visible item with `pending`, `failed`, `unknown` or missing badge remains unverified. Keep the original heartbeat's evidence immutable; later readback is a separate reconciliation event.
+- Cloudflare scheduled invocations can arrive later than their cron minute. Use the recorded scheduled event, heartbeat ID and step logs to distinguish a delayed natural wake from a missing wake. Never replay or manually trigger a heartbeat for proof.
+- The controlled release must retain the Free D1 reserve gate (3.75M rows-read and 75K rows-written ceiling for this release check). If it fails, keep production unchanged and retry only after the UTC daily usage reset with the exact release head unchanged.
