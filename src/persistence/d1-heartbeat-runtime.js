@@ -628,6 +628,8 @@ export function createD1HeartbeatRuntime({
             ...(typeof result.verificationRequired === 'boolean' ? { verificationRequired: result.verificationRequired } : {}),
             ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
             ...(typeof result.publicVerificationStatus === 'string' ? { publicVerificationStatus: result.publicVerificationStatus } : {}),
+            publicReadbackVisible: result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback),
+            ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
             ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {})
           }
         };
