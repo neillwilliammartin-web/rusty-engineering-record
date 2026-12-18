@@ -163,6 +163,10 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
+  const systemText = (input?.messages ?? []).map(message => String(message.content ?? '')).join(' ');
+  if (/direct reply to this exact notification|notification reply/i.test(systemText)) {
+    return `I reckon "${first}" matters, but "${second}" needs checking; otherwise, guesswork gets promoted.`;
+  }
   const openings = [
     `Blimey, "${first}"`, `Honestly, "${first}"`, `Listen, "${first}"`,
     `Cor, "${first}"`, `Look, "${first}"`, `Guv, "${first}"`,
