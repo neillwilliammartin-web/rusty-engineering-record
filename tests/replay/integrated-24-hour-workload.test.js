@@ -37,7 +37,7 @@ function makeFullDayPremiseAlignedPost(input) {
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
   if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' appointed ' + seedAnchor + ' as quality inspector; it failed its own first inspection.';
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' appointed ' + seedAnchor + ' as treasurer; the best bit is, even the accounts need a solicitor.';
 }
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
@@ -219,11 +219,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Cor blimey, "${premiseDetail}" won the argument; "${seedDetail}" now has to write the minutes.`,
-            `Fair play to "${premiseDetail}": "${seedDetail}" brought three offers and still went home empty-handed.`,
-            `Oi, "${premiseDetail}" set the rules; "${seedDetail}" now needs a permit to appeal.`,
-            `I asked "${premiseDetail}" for a compromise; "${seedDetail}" returned a strongly worded shrug.`,
-            `The verdict's in: "${premiseDetail}" keeps the crown; "${seedDetail}" handles the paperwork.`
+            `Blimey, "${premiseDetail}" appointed "${seedDetail}" as treasurer; the best bit is, even the accounts need a solicitor.`,
+            `Right then, "${premiseDetail}" put "${seedDetail}" in charge of standards; the irony is, nobody can find the rulebook.`,
+            `Fair play, "${premiseDetail}" promoted "${seedDetail}" to chair; the catch is, the chair has filed an objection.`,
+            `Oi, "${premiseDetail}" made "${seedDetail}" chief inspector; what could possibly go wrong with that appointment?`,
+            `Apparently, "${premiseDetail}" appointed "${seedDetail}" as legal counsel; so much for impartial advice.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
