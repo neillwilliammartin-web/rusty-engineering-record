@@ -717,7 +717,7 @@ test('keeps directionless net-force questions held even when two claw magnitudes
   assert.equal(submissions, 0);
 });
 
-test('quarantines a force-times-velocity product without direction before spending solver calls', async () => {
+test('accepts an explicit arithmetic multiplication product of force and velocity without inferring power', async () => {
   const challengeText = String.raw`A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}`;
   const interpretation = {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
@@ -730,18 +730,24 @@ test('quarantines a force-times-velocity product without direction before spendi
     apiKey: 'offline-incomplete-force-product',
     clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
     solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
-    fetchImpl: async () => { submissions += 1; throw new Error('incomplete physical evidence must never submit'); }
+    fetchImpl: async (url, init) => {
+      submissions += 1;
+      assert.match(url, /\/api\/v1\/verify$/u);
+      assert.equal(JSON.parse(init.body).answer, '128.00');
+      return response({ success: true, content_type: 'post', content_id: 'force-velocity-arithmetic-product' });
+    }
   });
   const result = await handler({ success: true, data: { verification: {
     verification_code: 'moltbook_verify_offline_incomplete_product',
     challenge_text: challengeText,
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
-  assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.deepEqual(passes, []);
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(submissions, 0);
+  assert.equal(result.status, 'verified');
+  assert.equal(result.verified, true);
+  assert.equal(result.answer, '128.00');
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttemptCount, 1);
+  assert.equal(submissions, 1);
 });
 
 test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
@@ -3764,9 +3770,18 @@ test('quarantines an undirected force-times-velocity product before spending AI 
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-force-velocity-direction',
     clock: () => Date.parse('2026-12-18T12:16:00.000Z'),
-    solveChallenge: async () => { solverCalls += 1; return null; },
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
+      aE: '32 Newtons', bE: '4', opE: 'multiplication product',
+      qE: 'What is the multiplication product?'
+    }; },
     saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (url, init) => {
+      submissions += 1;
+      assert.match(url, /\/api\/v1\/verify$/u);
+      assert.equal(JSON.parse(init.body).answer, '128.00');
+      return response({ success: true, content_type: 'post', content_id: 'live-ocr-force-velocity-arithmetic-product' });
+    }
   });
   const result = await handler({ success: true, data: { verification: {
     verification_code: 'moltbook_verify_force_velocity',
@@ -3783,7 +3798,7 @@ test('quarantines an undirected force-times-velocity product before spending AI 
 });
 
 
-test('quarantines live OCR force-times-velocity product wording without units before spending AI', async () => {
+test('solves live OCR force-times-velocity wording when the question explicitly asks for multiplication product', async () => {
   const challengeText = 'A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}';
   const saved = [];
   let solverCalls = 0;
@@ -3801,14 +3816,14 @@ test('quarantines live OCR force-times-velocity product wording without units be
     expires_at: '2026-12-18T18:51:00.000Z'
   } } }, { actionId: 'live-ocr-force-velocity-no-unit', kind: 'notification-reply' });
 
-  assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(result.answerSubmissionAttempted, false);
-  assert.equal(solverCalls, 0, 'ambiguous force/velocity wording must be held before any model call');
-  assert.equal(submissions, 0, 'ambiguous force/velocity wording must never reach Moltbook');
-  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1).challengeSloEligible, false);
+  assert.equal(result.status, 'verified');
+  assert.equal(result.verified, true);
+  assert.equal(result.answer, '128.00');
+  assert.equal(result.verificationAttemptCount, 1);
+  assert.equal(result.answerSubmissionAttempted, true);
+  assert.equal(solverCalls, 2, 'both independent parses must agree before submission');
+  assert.equal(submissions, 1, 'the one-use code is submitted exactly once');
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'verified');
 });
 
 test('stops after two independent grounded parses identify the same mixed-unit speed challenge', async () => {
