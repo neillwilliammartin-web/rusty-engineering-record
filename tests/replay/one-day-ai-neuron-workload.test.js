@@ -576,7 +576,7 @@ test('community work cannot consume the protected notification reserve and each 
     context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
-  assert.equal(writerCalls, accepted + 1, 'the notification draft is accepted on its first pass without a repair call');
+  assert.equal(writerCalls, accepted + 2, 'the notification draft may use one bounded repair after its first-pass editorial check');
   report = await runtime.repository.getAiUsageReport(now);
   const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
   const notificationUsed = 18.25;
