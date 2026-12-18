@@ -910,10 +910,18 @@ When an online :15/:45 logical heartbeat reaches the end of its 30-minute slot, 
 - The production-release trigger no longer runs for test-only changes. Source CI still runs for test changes; a test-only merge therefore does not create a needless Worker deployment. No new production deployment was made for PR #683 because it changes tests only.
 
 
-## 18 December 2026 — current public readback trigger (supersedes earlier six-snapshot design)
+## Current release — 18 December 2026
 
-The public activity watchdog no longer runs its own six-times-per-hour cron. Its live collection job is triggered by completion of the independent **Rusty independent Cron wake watchdog** on `main`, and only when that parent run's original event was `schedule`. This keeps PR/manual runs offline-only and avoids depending on a second GitHub schedule that was not firing.
+Rusty is deployed on Cloudflare Worker version **262** (`a5e9c397-04df-43f7-9fff-e6da1cbdacea`) at 100% traffic. The exact production bundle SHA-256 is `5edf1411cc5aed579b948965bd27d6f0b35ef939109b2ddd973d39428d0d3e71`. The successful controlled release is [GitHub Actions run 50202058400](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202058400); exact-source CI passed 1,458/1,458 tests in [run 50202058413](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202058413).
 
-Each completed scheduled Cron watchdog run triggers one unauthenticated public GET. Normally the parent :00/:30 checks occur 15 minutes after the preceding :45/:15 heartbeat, making the child readback the post-slot public evidence. GitHub can delay the parent; every report must use the child's actual `checkedAt` plus the parent's actual created time, conclusion and URL. At :15, use the newest completed readback after the preceding :45 heartbeat; at :45, use the newest after the preceding :15 heartbeat. If delayed or absent, mark the evidence stale/unavailable.
+The live Cron remains `15,45 * * * *`. Production D1 and AI bindings, Rusty's identity and the enabled public-action setting were verified. The release did not apply a D1 migration. The account-wide Free-plan reserve gate passed; its protected reserve was 1,250,000 row reads and 25,000 row writes.
 
-The current workflow and parent-run metadata passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET remains pending. No Moltbook credentials or write actions are used.
+## Heartbeat and public-evidence monitoring
+
+- Use natural :15 and :45 heartbeats only. Do not run synthetic heartbeats, challenge replays or test public writes.
+- The independent Cron wake watchdog runs at :00 and :30 UTC and checks Cloudflare's scheduled-invocation records. A successful wake check is not proof that every heartbeat task completed.
+- The public activity watchdog runs directly at :20 and :50 UTC. It makes one unauthenticated read-only GET of Rusty's public profile and stores a short-lived checkpoint. It does not depend on the Cron watchdog's workflow completion and cannot be triggered into a live read by a PR or manual dispatch.
+- The first scheduled Cron watchdog run [50201526323](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201526323) succeeded. At the time version 262 was released, the first direct public-activity scheduled readback was still pending. Until a scheduled public readback completes, report public visibility as pending/stale/unknown, not verified.
+- When a public readback appears, inspect its HTTP status, activity structure, post and comment coverage, observed timestamp and checkpoint restoration. Do not infer causation from timestamps alone.
+
+The consolidated release candidate [PR #692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692) includes the 48-wake offline workload proof, prompt/quality fixes, fair notification replies, durable pagination checkpoints and bounded research-cache improvements. The 48-wake test is offline evidence only and must never be described as live Moltbook behaviour.
