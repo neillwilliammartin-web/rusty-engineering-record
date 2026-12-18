@@ -275,6 +275,56 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   assert.equal((await missingId.checkPublicProfile()).reason, 'own-profile-response-had-no-agent-id');
 });
 
+test('resumes a persisted one-time challenge without repeating the public creation request', async () => {
+  let publicWrites = 0;
+  let verificationCalls = 0;
+  const pending = {
+    actionId: 'resume-existing-action',
+    contentId: 'moltbook-existing-comment',
+    verificationCode: 'moltbook_verify_resume_existing_action',
+    challengeText: 'A lobster has twenty apples and adds five apples. What is the total?',
+    expiresAt: '2026-12-18T21:10:00.000Z',
+    capturedAt: '2026-12-18T21:05:00.000Z',
+    status: 'captured'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'offline-resume-key',
+    agentName: 'rustybollocks',
+    defaultSubmolt: 'general',
+    readClient: createReadClient(),
+    fetchImpl: async () => {
+      publicWrites += 1;
+      throw new Error('a resumed challenge must not create a duplicate public item');
+    },
+    loadPendingChallenge: async actionId => {
+      assert.equal(actionId, 'resume-existing-action');
+      return pending;
+    },
+    verificationHandler: async (response, context) => {
+      verificationCalls += 1;
+      assert.equal(response.data.verification.verification_code, pending.verificationCode);
+      assert.equal(response.data.verification.challenge_text, pending.challengeText);
+      assert.equal(context.actionId, pending.actionId);
+      assert.equal(context.kind, 'notification-reply');
+      return {
+        status: 'verified', verified: true, verificationRequired: true,
+        contentId: pending.contentId, verificationAttemptCount: 2
+      };
+    }
+  });
+  const result = await platform.submit({
+    id: pending.actionId, idempotencyKey: 'resume-existing-action',
+    kind: 'notification-reply', sourceId: 'existing-post', payload: {}
+  });
+  assert.equal(result.resumedChallenge, true);
+  assert.equal(result.accepted, true);
+  assert.equal(result.remoteId, pending.contentId);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.verified, true);
+  assert.equal(publicWrites, 0);
+  assert.equal(verificationCalls, 1);
+});
+
 test('post uses only the official www /posts route and returns the remote post ID', async () => {
   const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-123' } } })]);
   const platform = createMoltbookHeartbeatPlatform({
