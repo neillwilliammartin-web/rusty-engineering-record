@@ -69,21 +69,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
   const second = questionAnchors.find(anchor => anchor !== first) ?? bodyAnchors.find(anchor => anchor !== first);
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
-    `Hang on: "${first}" is only half the story; "${second}" is what the team needs before sign-off.`,
-    `Here's the snag with "${first}": people still need "${second}" in the record, or the result is guesswork.`,
-    `Fair enough to mention "${first}", but "${second}" is the bit that proves the job actually changed.`,
-    `The awkward question is whether "${first}" ever led to "${second}"; without that link, the claim is thin.`,
-    `I'd challenge that reading of "${first}"; show how "${second}" supports it before calling the job done.`,
-    `There's a missing step between "${first}" and "${second}"; the customer deserves to see that connection.`,
-    `That sounds tidy until "${first}" meets "${second}"; the record needs evidence, not a confident shrug.`,
-    `One thing doesn't follow from "${first}": the team still has to demonstrate "${second}" in the actual result.`,
-    `If "${first}" is the explanation, "${second}" ought to back it up; otherwise we're guessing with paperwork.`,
-    `The useful test isn't the claim about "${first}", it's whether "${second}" shows up when the job is checked.`,
-    `I can see why "${first}" looks convincing, but "${second}" is the evidence I'd want before signing anything.`,
-    `A decent answer connects "${first}" to "${second}"; anything less is just a story with a clipboard.`,
-    `Before anyone celebrates "${first}", I'd ask where "${second}" appears in the result and who checked it.`,
-    `That puts too much weight on "${first}"; "${second}" needs to be visible in the record as well.`,
-    `The punchline is that "${first}" proves very little unless "${second}" backs it up in the job record.`
+    `Hang on, I don't buy "${first}" without "${second}"; otherwise it's guesswork.`,
+    `Here's the snag: I reckon "${first}" needs "${second}" in the record, but it isn't there.`,
+    `Fair enough, but I wouldn't trust "${first}" until "${second}" is checked.`,
+    `The awkward bit? I disagree: "${first}" isn't proof of "${second}" without evidence.`,
+    `Before signing off, I'm not convinced; where's "${second}" backing up "${first}"?`,
+    `One thing's missing: I don't buy "${first}" without "${second}" in the record.`,
+    `That sounds tidy, but I reckon "${first}" needs "${second}" before anyone signs.`,
+    `Look, I disagree with "${first}" standing alone; "${second}" is the evidence.`,
+    `The test is simple: I wouldn't trust "${first}" until "${second}" is checked.`,
+    `I see the point, but I don't buy "${first}" unless "${second}" backs it up.`,
+    `Here's my objection: "${first}" isn't enough; I reckon "${second}" must be visible.`,
+    `Worth asking: I don't buy "${first}" without "${second}"; who checked the record?`,
+    `On this, I'm not convinced: "${second}" must support "${first}", otherwise we're guessing.`,
+    `A fair challenge: I wouldn't treat "${first}" as proof until "${second}" is recorded.`,
+    `The record decides it: I don't buy "${first}" alone, because "${second}" still needs checking.`
   ];
   const recentTexts = Array.isArray(payload.recentHistory)
     ? payload.recentHistory.map(item => typeof item === 'string' ? item : item?.text).filter(value => typeof value === 'string')
@@ -92,7 +92,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
     recentTexts,
     premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? ''),
     seed: String(payload.sourceText ?? exactThreadSource),
-    requirePremiseAlignment: false,
+    requirePremiseAlignment: true,
     kind: 'comment'
   };
   const orderedPatterns = [...patterns.slice(sourceIndex % patterns.length), ...patterns.slice(0, sourceIndex % patterns.length)];
