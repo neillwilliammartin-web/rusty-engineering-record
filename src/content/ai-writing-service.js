@@ -1336,7 +1336,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
-        const pipelineErrorCode = safePipelineErrorCode(error?.code);
+        const pipelineErrorCode = safePipelineErrorCode(error?.code) ?? (error?.name === 'TypeError' ? safePipelineErrorCode(error?.message?.match(/(?:reading|setting) '([A-Za-z0-9_]+)'/u)?.[1]) : null);
         const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
           ? error.stage : 'repair-pipeline';
         return {
