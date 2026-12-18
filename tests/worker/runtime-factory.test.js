@@ -333,10 +333,11 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /One complete 8–18-word sentence, never more than 25 words, with terminal punctuation/iu);
-  assert.match(postPrompt, /The final clause must literally contain one checker cue/u);
-  assert.match(postPrompt, /at least two distinctive concrete details from the premise or seed in the actual sentence/u);
-  assert.match(postPrompt, /useful consequence, trade-off or recommendation using a cue such as so, otherwise, prevents/u);
+  assert.match(postPrompt, /20–60 words across 1–3 sentences/u);
+  assert.match(postPrompt, /shorter 8–19-word one-liner is welcome/u);
+  assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
+  assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
@@ -848,9 +849,11 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
-  assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn/);
-  assert.match(aiCalls[0].input.messages[0].content, /Target 8\/10 without forcing 2\/2 everywhere/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
+  assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
+  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /comedian-technique|comedy-technique/);

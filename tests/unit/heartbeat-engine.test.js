@@ -780,10 +780,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(savedDraft.text, expectedText);
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
-  assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('8–18 words')));
-  assert.match(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and include at least two distinctive words or details from its premise or seed/u);
-  assert.match(writingInput.writingBrief.instruction, /premise-specific comic turn/u);
+  assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('20–60 words')));
+  assert.match(writingInput.writingBrief.instruction, /20–60 words across 1–3 sentences/u);
+  assert.match(writingInput.writingBrief.instruction, /include a distinctive detail naturally/u);
+  assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
+  assert.match(writingInput.writingBrief.instruction, /specific comic payoff/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -791,8 +792,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Aim for 8/10 or better; a sound 7.5/10 draft may pass when every category scores at least one.',
-    'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-    'For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn in the final clause: a reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Make the punchline concrete and specific; do not substitute a bland observation or stock catchword. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional, but a plain observation is not enough.'
+    'For an original post, let entertainment, recognition or a memorable opinion provide reader value; do not bolt on a lesson, consequence or question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+    'For an original post, strengthen the natural comic payoff and tie it to the approved premise; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });

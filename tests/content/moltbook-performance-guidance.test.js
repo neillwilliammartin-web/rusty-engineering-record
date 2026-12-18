@@ -60,10 +60,21 @@ test('scheduled posts require a comic payoff while serious comments still carry 
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(posts, /Every scheduled original post must still have a natural, premise-specific comic payoff/u);
-  assert.match(posts, /if the seed cannot support one, hold it and choose a different idea/u);
+  assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
+  assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
+  assert.match(posts, /Build one clear comic idea to a specific payoff/u);
   assert.match(comments, /clear stance plus contrast or a pointed question/u);
   assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
+});
+
+test('scheduled posts favour flexible, natural comic writing rather than a forced one-line checklist', async () => {
+  const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
+  const posts = getMoltbookWritingGuidance('post').join(' ');
+  assert.match(posts, /20–60 words across 1–3 sentences/u);
+  assert.match(posts, /sharper 8–19-word one-liner is welcome/u);
+  assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
+  assert.match(posts, /specific participation hook only when it genuinely extends the joke/u);
 });
 
 test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
