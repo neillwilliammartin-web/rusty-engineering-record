@@ -152,6 +152,10 @@ export class MoltbookReadError extends Error {
     responsePreview = null,
     retryAttempts = 0,
     fallbackHostTried = false,
+    notSent = false,
+    budgetName = null,
+    budgetLimit = null,
+    budgetUsed = null,
     transportErrorName = null,
     transportErrorCode = null,
     transportErrorMessageClass = null,
@@ -170,6 +174,12 @@ export class MoltbookReadError extends Error {
     this.responsePreview = responsePreview;
     this.retryAttempts = retryAttempts;
     this.fallbackHostTried = fallbackHostTried;
+    // Preserve the local budget wrapper's proof that fetch was never sent.
+    // A genuine Cloudflare invocation-ceiling error has no notSent marker.
+    this.notSent = notSent === true;
+    this.budgetName = typeof budgetName === 'string' ? budgetName : null;
+    this.budgetLimit = Number.isInteger(budgetLimit) ? budgetLimit : null;
+    this.budgetUsed = Number.isInteger(budgetUsed) ? budgetUsed : null;
     this.transportErrorName = safeTransportErrorName(transportErrorName);
     this.transportErrorCode = safeTransportErrorCode(transportErrorCode);
     this.transportErrorMessageClass = transportErrorMessageClass;
@@ -258,6 +268,10 @@ export function createMoltbookReadClient({
             endpoint: url.pathname,
             retryAttempts,
             fallbackHostTried,
+            notSent: error?.notSent === true,
+            budgetName: error?.budgetName ?? null,
+            budgetLimit: error?.budgetLimit ?? null,
+            budgetUsed: error?.budgetUsed ?? null,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
             transportErrorMessageClass: 'worker-subrequest-limit',
@@ -294,6 +308,10 @@ export function createMoltbookReadClient({
             endpoint: url.pathname,
             retryAttempts,
             fallbackHostTried,
+            notSent: error?.notSent === true,
+            budgetName: error?.budgetName ?? null,
+            budgetLimit: error?.budgetLimit ?? null,
+            budgetUsed: error?.budgetUsed ?? null,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
             transportErrorMessageClass: safeTransportErrorMessageClass([error?.message, error?.cause?.message].filter(value => typeof value === 'string' && value).join(' ')),
@@ -380,6 +398,10 @@ export function createMoltbookReadClient({
             failureCategory: 'worker_resource_limit',
             endpoint: postUrl.pathname,
             retryAttempts,
+            notSent: error?.notSent === true,
+            budgetName: error?.budgetName ?? null,
+            budgetLimit: error?.budgetLimit ?? null,
+            budgetUsed: error?.budgetUsed ?? null,
             transportErrorName: safeTransportErrorName(error?.name),
             transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
             transportErrorMessageClass: 'worker-subrequest-limit',
@@ -443,6 +465,10 @@ export function createMoltbookReadClient({
           code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
           failureCategory: 'worker_resource_limit',
           endpoint: profileUrl.pathname,
+          notSent: error?.notSent === true,
+          budgetName: error?.budgetName ?? null,
+          budgetLimit: error?.budgetLimit ?? null,
+          budgetUsed: error?.budgetUsed ?? null,
           transportErrorName: safeTransportErrorName(error?.name),
           transportErrorCode: safeTransportErrorCode(error?.cause?.code ?? error?.code),
           transportErrorMessageClass: 'worker-subrequest-limit',
