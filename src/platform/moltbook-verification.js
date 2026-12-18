@@ -1465,21 +1465,26 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
-  const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
-  const symbolPattern = /\+/gu;
+  const source = normalizeEvidence(raw);
+  const units = [...source.matchAll(/newtons?/gu)];
+  if (units.length !== 2) return false;
+  const between = source.slice(units[0].index + units[0][0].length, units[1].index);
+  if (/plus/u.test(between)) return true;
+  const symbol = /\\+/gu;
   let match;
-  while ((match = symbolPattern.exec(raw)) !== null) {
-    if (hasOneForceUnit(raw.slice(0, match.index)) &&
-        hasOneForceUnit(raw.slice(match.index + 1))) return true;
-  }
-  const wordPattern = /\bplus\b/giu;
-  while ((match = wordPattern.exec(raw)) !== null) {
-    if (hasOneForceUnit(raw.slice(0, match.index)) &&
-        hasOneForceUnit(raw.slice(match.index + match[0].length))) return true;
+  while ((match = symbol.exec(raw)) !== null) {
+    const left = raw.slice(0, match.index);
+    const right = raw.slice(match.index + 1);
+    const before = raw[match.index - 1] ?? '';
+    const after = raw[match.index + 1] ?? '';
+    const leftUnits = (normalizeEvidence(left).match(/newtons?/gu) ?? []).length;
+    const rightUnits = (normalizeEvidence(right).match(/newtons?/gu) ?? []).length;
+    const attachedToUnit = /newtons?$/u.test(normalizeEvidence(left));
+    const standalone = !/[a-z]/iu.test(before) && !/[a-z]/iu.test(after);
+    if (leftUnits === 1 && rightUnits === 1 && (standalone || attachedToUnit)) return true;
   }
   return false;
 }
-
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
