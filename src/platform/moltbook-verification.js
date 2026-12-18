@@ -1929,26 +1929,25 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
   const sourceForceUnits = unitSignature(challengeText);
-  const forceProductContext = evidence => {
-    const source = normalizeEvidence(challengeText);
-    const phrase = normalizeEvidence(evidence);
-    const start = phrase ? source.indexOf(phrase) : -1;
-    return start < 0 ? '' : source.slice(Math.max(0, start - 36), Math.min(source.length, start + phrase.length + 36));
-  };
-  const forceProductHasOtherDimensionCue = evidence =>
+  const forceProductHasOtherDimensionCue = () =>
     /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u
-      .test(forceProductContext(evidence));
+      .test(normalizeEvidence(challengeText));
   const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
     forceProductOperandAUnit === forceProductOperandBUnit &&
     forceProductOperandAUnit === sourceForceUnits &&
-    !forceProductHasOtherDimensionCue(rawEvidence.operandA) &&
-    !forceProductHasOtherDimensionCue(rawEvidence.operandB);
+    !forceProductHasOtherDimensionCue();
+  const forceProductUsesScalarMultiplier =
+    ((forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) ||
+      (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit)) &&
+    !forceProductHasOtherDimensionCue();
+  const forceProductCue = operationCueMatches(/product(?:of)?/u, rawEvidence.operation + ' ' + challengeText);
   const forceProductOperation = operationCueMatches(
     /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
     rawEvidence.operation + ' ' + challengeText
   );
   const explicitForceScale = value.operator === '*' &&
-    (countedForceScaleEvidence || (forceProductOperation && forceProductUsesMatchingUnits)) &&
+    (countedForceScaleEvidence ||
+      (forceProductOperation && (!forceProductCue || forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
