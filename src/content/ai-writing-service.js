@@ -1168,7 +1168,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, inputLimit <= 1_500 ? 2 : 3).map(item => briefText(item, inputLimit <= 1_500 ? 80 : 180)).filter(Boolean)
+        ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 75)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -1184,7 +1184,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 620
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 760
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1196,7 +1196,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 180) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 75) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
@@ -1262,18 +1262,27 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
-      const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
-        ? reasons.map(reason => {
-            if (compactDiscussionPrompt &&
-                ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
-              return 'When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast; otherwise make a grounded challenge.';
-            }
-            const lesson = buildWritingLessonInstruction([reason], 'comment');
-            if (!reason.startsWith('editorial-')) return lesson;
-            const category = reason.replace(/^editorial-/u, '').replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, '');
-            return `${category}: ${lesson}`;
-          }).filter(Boolean).slice(0, 4)
-        : [];
+      const repairLessonsForRetry = compactNotificationPrompt
+        ? [
+            ...(reasons.some(reason => reason.startsWith('editorial-personality') || reason.startsWith('editorial-wit-and-edge'))
+              ? ['Use natural Cockney idiom, a confident stance and a thread-specific dry twist.'] : []),
+            ...(reasons.some(reason => reason.startsWith('editorial-reader-value'))
+              ? ['Add a concrete consequence, useful distinction or precise question.'] : []),
+            ...reasons.filter(reason => !/^(?:editorial-personality|editorial-reader-value|editorial-wit-and-edge)/u.test(reason))
+              .map(reason => buildWritingLessonInstruction([reason], 'comment'))
+          ].filter(Boolean).slice(0, 2)
+        : compactDiscussionPrompt || communityRepair
+          ? reasons.map(reason => {
+              if (compactDiscussionPrompt &&
+                  ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
+                return 'When humour fits, use a thread-specific reversal, absurd comparison or pointed contrast; otherwise make a grounded challenge.';
+              }
+              const lesson = buildWritingLessonInstruction([reason], 'comment');
+              if (!reason.startsWith('editorial-')) return lesson;
+              const category = reason.replace(/^editorial-/u, '').replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, '');
+              return `${category}: ${lesson}`;
+            }).filter(Boolean).slice(0, 4)
+          : [];
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
       const outputLimitedDiscussion = compactDiscussionPrompt && failureReason === 'ai-response-output-limited';
@@ -1638,8 +1647,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 28 : 36),
         avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 20 : 36),
         avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 48 : compactNotificationPrompt ? 32 : 64),
-        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 20 : 40),
-        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 20 : 40)
+        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40),
+        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
@@ -1667,14 +1676,24 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 620, {
-        instructionLimit: inputLimit <= 1_500 ? 72 : 220,
-        feedbackLimit: inputLimit <= 1_500 ? 80 : 180,
-        feedbackItems: inputLimit <= 1_500 ? 2 : 3,
-        preserveFeedback: true, preserveHistory: true,
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 760, {
+        instructionLimit: inputLimit <= 1_500 ? 72 : 180,
+        feedbackLimit: inputLimit <= 1_500 ? 80 : 75,
+        feedbackItems: 2,
+        preserveFeedback: true, preserveHistory: false,
         compactHistory: true,
         compactNotificationPrompt: true
       });
+      // Notification replies stay anchored to the actual comment. The system
+      // rubric carries Rusty's voice; research, RSS and idea cards belong in
+      // original posts rather than competing with a reply's source evidence.
+      compactBrief.rules = [];
+      compactBrief.successfulExamples = [];
+      compactBrief.research = [];
+      compactBrief.inspiration = [];
+      compactBrief.cockneyVocabulary = [];
+      compactBrief.ideaPromptPool = [];
+      compactBrief.recentHistory = [];
     } else if (compactDiscussionPrompt) {
       const discussionBriefLimit = inputLimit <= 2_500 ? 480 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
