@@ -1871,7 +1871,7 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
     'one post plus three bounded comment readbacks have protected capacity');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 5,
-    'one inbox page plus five post-comment pages have a protected notification lane');
+    'one inbox page plus four post-comment pages have a protected notification lane');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'joined conversations and RSS retain two optional requests');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, 2,
@@ -1917,7 +1917,9 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  await pools.discussionFetch('https://example.com/discussion-one');
+  for (let index = 0; index < 2; index += 1) {
+    await pools.discussionFetch('https://example.com/discussion-' + index);
+  }
   await assert.rejects(pools.discussionFetch('https://example.com/discussion-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
     assert.equal(error.notSent, true);
@@ -1940,7 +1942,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     name: 'research-optional', limit: 2, used: 2, remaining: 0
   });
   assert.deepEqual(pools.discussionFetch.getBudgetSnapshot(), {
-    name: 'research-discussion', limit: 1, used: 1, remaining: 0
+    name: 'research-discussion', limit: 2, used: 2, remaining: 0
   });
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
     name: 'research-discovery', limit: 7, used: 7, remaining: 0
