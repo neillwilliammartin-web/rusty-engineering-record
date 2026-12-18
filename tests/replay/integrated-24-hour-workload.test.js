@@ -262,9 +262,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const optional = { limit: 5, used: profileWakeIndex === 0 ? 5 : 0, remaining: profileWakeIndex === 0 ? 0 : 5 };
         const discovery = { limit: 7, used: 0, remaining: 7 };
         let budgetErrors = 0;
+        const budgetErrorDetails = [];
         const spend = (pool, amount, lane) => {
           if (pool.remaining < amount) {
             budgetErrors += 1;
+            budgetErrorDetails.push({ profile: workProfile, wakeIndex, lane, used: pool.used, remaining: pool.remaining, amount });
             const error = new Error(lane + ' request was not sent because its reserved pool was exhausted');
             error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
             error.notSent = true;
@@ -497,7 +499,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(researchProfiles.filter(profile => profile === 'b').length, 24);
   assert.equal(poolUsage.length, 48);
   assert.ok(poolUsage.every(item => item.optionalUsed <= 5 && item.discoveryUsed <= 7 && item.budgetErrors === 0),
-    'each wake must stay within its five optional and seven discovery requests without a doomed over-budget call');
+    'each wake must stay within its five optional and seven discovery requests without a doomed over-budget call: ' +
+      JSON.stringify(poolUsage.filter(item => item.budgetErrors > 0).slice(0, 8)));
   assert.ok(poolUsage.filter(item => item.profile === 'b').every(item => item.discoveryUsed === 7),
     'Profile B must use its full protected seven-request discovery pool on every due research wake');
   assert.ok(agentScans > 0, 'deferred agent discovery must make progress on later eligible wakes');
