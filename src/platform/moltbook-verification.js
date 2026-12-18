@@ -335,7 +335,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
@@ -1485,7 +1485,13 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const secondUnit = forceUnits[1];
   // A scalar total may use a binary plus between force operands or a
   // trailing plus immediately before its total-force question.
-  if (!hasExplicitScalarPlusCue(raw) && !hasExplicitPlusCue(raw)) return false;
+  const additionCue = /\\+|\\bplus\\b/iu.exec(raw);
+  const questionCue = /\\b(?:what|how|calculate|find|work)\\b/iu.exec(raw);
+  const firstClawCue = /claw/iu.exec(raw);
+  // The exception requires a literal plus/plus-word in the source before
+  // the question and after the first claw. A model-supplied '+' is not evidence.
+  if (!additionCue || !firstClawCue || additionCue.index <= firstClawCue.index ||
+      (questionCue && additionCue.index >= questionCue.index)) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
