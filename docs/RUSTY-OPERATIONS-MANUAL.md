@@ -975,3 +975,10 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Treat these repeated high readings as a material resource investigation, not as either a confirmed quota failure or an acceptable steady-state guarantee. Continue observing natural Cron events and invocation outcomes; investigate CPU profiling if the readings persist. Do not raise CPU limits, upgrade, use paid fallback, or consume Rusty's production allowances for tests.
 - A genuine exceeded-resource outcome (for example Cloudflare's `exceededCpu` / Error 1102) is a failure and must be reported separately from successful invocations with rollover readings.
 - Reference: [Cloudflare Workers limits and CPU rollover](https://developers.cloudflare.com/workers/platform/limits/).
+
+
+## 18 December 2026 01:37 UTC — scheduled CPU warning active on main
+
+Monitoring-only PR [#695](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/695) merged to `main` as `6dc1ad778da95cefe2926cfb136ec4a34efdcc4c`. Source CI [50202641536](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641536) and the watchdog's offline tests [50202641485](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641485) passed.
+
+The default-branch scheduled Cron watchdog now reports `RST-WDG-005` when Cloudflare reports more than 10,000 µs CPU for a successful invocation. It leaves the wake marked successful and adds a separate resource warning; it does not mislabel rollover as a failed heartbeat. This does not change Worker v262 or its production schedule. The next scheduled Cron watchdog run is the first live check using this updated warning logic.
