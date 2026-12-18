@@ -312,10 +312,14 @@ function normalizeEvidence(value) {
     ? value.toLocaleLowerCase('en-US')
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
+      // Preserve the plural noun "losses": collapsing its double s would turn
+      // it into the subtraction verb "loses" and invent an operation cue.
+      .replace(/\blosses\b/gu, 'lozses')
       // Correct this OCR error before removing spaces so token boundaries remain meaningful.
       .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
       .replace(/[^a-z0-9]/gu, '')
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
+      .replace(/lozses/gu, 'losses')
       .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/ga+i+n+s+/gu, 'gains')
       .replace(/multipl+i+es/gu, 'multiplies')
