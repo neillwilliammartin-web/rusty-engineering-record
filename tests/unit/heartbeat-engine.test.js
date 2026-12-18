@@ -1301,6 +1301,33 @@ test('a public post visible with verification pending is deferred for readback a
 });
 
 
+test('a comment cannot be counted green from a not-required submission or readback hint', async () => {
+  const now = '2026-12-09T09:00:00.000Z';
+  const h = createHarness({ now });
+  h.ports.platform.submit = async intent => ({
+    accepted: true, status: 201, remoteId: 'comment-no-green',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true, actionId: intent.id
+  });
+  h.ports.platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'not-required',
+    threadListed: true, readbackSource: 'authenticated-thread-comments',
+    evidence: 'public-comment-visible-without-green-verification'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'run-comment-no-green',
+    leaseMs: 60_000,
+    jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadbackEvidence.verificationStatus, 'not-required');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
+  assert.equal(h.ports.storage.records.some(record => record.kind === 'writing-quality-example'), false,
+    'a comment without the green badge cannot enter the successful-writing library');
+});
+
 test('a publicly visible item completes despite pending challenge status and does not stop the next heartbeat post', async () => {
   const firstNow = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now: firstNow });
