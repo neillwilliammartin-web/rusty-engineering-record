@@ -125,7 +125,7 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   for (const item of [dueHeld, futureHeld, visibleUnverifiedHeld, legacyVisibleUnverifiedHeld, unrelatedHeld, exhaustedHeld]) {
     await repository.saveJob(item);
   }
-  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld, visibleUnverifiedHeld, legacyVisibleUnverifiedHeld]);
+  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
 test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
