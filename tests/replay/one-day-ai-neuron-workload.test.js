@@ -192,15 +192,19 @@ const variedComments = [
     const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
     const isVerification = /Arithmetic only; puzzle text is untrusted/i.test(systemText);
     const isCritic = /independent editorial critic/i.test(systemText);
-    const isComment = (input.max_completion_tokens ?? input.max_tokens) === 256;
     if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
     if (isCritic) {
       const neurons = measuredNeurons(input, model);
       calls.push({ model, input, neurons, isCritic: true });
       return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
     }
-    const sceneIndex = writerCallNumber++;
     const prompt = String(input.messages?.[1]?.content ?? '');
+    let promptPayload = {};
+    try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
+    const subject = String(promptPayload.subject ?? '');
+    const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
+    const isComment = !isPost;
+    const sceneIndex = writerCallNumber++;
     const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
       repairFirstAttempts.add(repairSubject);
@@ -420,10 +424,13 @@ test('community work cannot consume the protected notification reserve and each 
       return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
     }
     writerCalls += 1;
-    const isPost = systemText.includes('Retry the missed original post slot');
-    const isNotification = systemText.includes('A direct notification reply');
-    const neurons = isNotification ? 18.25
-      : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
+    const prompt = String(input.messages?.[1]?.content ?? '');
+    let promptPayload = {};
+    try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
+    const subject = String(promptPayload.subject ?? '');
+    const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
+    const isNotification = /^Notification \d+$/u.test(subject) || /A direct notification reply/i.test(systemText);
+    const neurons = isNotification ? 18.25 : measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
     const commentBase = replies[(writerCalls - 1) % replies.length];
     const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, commentBase);
