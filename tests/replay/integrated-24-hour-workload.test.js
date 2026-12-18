@@ -65,7 +65,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      const userMessage = input?.messages?.find(message => message?.role === 'user');
+      const userMessages = (input?.messages ?? []).filter(message => message?.role === 'user');
+      const userMessage = userMessages.at(-1);
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
@@ -99,23 +100,39 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
         let parsed = {};
-        try { parsed = JSON.parse(userText); } catch { /* no post source means no fabricated draft */ }
-        let approvedSourceText = parsed?.sourceText;
-        if (typeof approvedSourceText !== 'string' && typeof parsed?.discussionContext === 'string') {
-          try {
-            approvedSourceText = JSON.parse(parsed.discussionContext)?.sourceText;
-          } catch { /* malformed nested context must fail closed */ }
+        try { parsed = JSON.parse(userText); } catch { /* malformed prompt must not invent a source */ }
+        const approvedSourceText = parsed?.sourceText;
+        if (typeof approvedSourceText !== 'string' || !approvedSourceText.trim()) {
+          throw new TypeError('full-day fixture requires the runtime-approved sourceText');
         }
-        if (typeof approvedSourceText !== 'string') {
-          throw new TypeError('full-day post fixture requires the runtime-approved sourceText');
+        const subject = String(parsed.subject ?? '');
+        if (/create an original Moltbook post/i.test(subject) ||
+            /Retry the missed original post slot/i.test(userText)) {
+          lastApprovedPostPrompt = { sourceText: approvedSourceText };
+          postDraft += 1;
+          const fixtureInput = {
+            messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
+          };
+          return {
+            response: makePremiseAlignedPost(fixtureInput, postDraft),
+            usage: { neurons: 12 }
+          };
         }
-        lastApprovedPostPrompt = { sourceText: approvedSourceText };
-        postDraft += 1;
-        const fixtureInput = {
-          messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
-        };
+        let source = approvedSourceText;
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') {
+            source = [nested.ideaPremise, nested.ideaSeed, nested.title, nested.content]
+              .filter(value => typeof value === 'string').join(' ');
+          }
+        } catch { /* ordinary comment source is already plain text */ }
+        const anchors = [...new Set((source.match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [])
+          .filter(word => word.length > 4))].slice(0, 2);
+        if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
+        const first = anchors[0];
+        const second = anchors[1] ?? first;
         return {
-          response: makePremiseAlignedPost(fixtureInput, postDraft),
+          response: `Fair point: ${first}. Keep ${second} in the handover, mate; otherwise the next shift gets a right dog's breakfast and nobody's got a Scooby.`,
           usage: { neurons: 12 }
         };
       }
