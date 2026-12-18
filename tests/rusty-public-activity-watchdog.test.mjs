@@ -140,6 +140,7 @@ test('public readback runs on its own scheduled checkpoints and stays offline on
   assert.match(workflow, /schedule:\s*\n\s*- cron: '0,20,30,50 \* \* \* \*'/u);
   assert.match(workflow, /collect-public-activity:\s*\n\s*if:\s*\$\{\{\s*github\.event_name\s*==\s*'schedule'\s*\}\}/u);
   assert.doesNotMatch(workflow, /workflow_run:/u);
+  assert.doesNotMatch(workflow, /github\\.event\\.workflow_run/u);
   assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
 });
 
@@ -167,9 +168,4 @@ test('summary includes the scheduled parent run used to trigger the public readb
 });
 
 
-test('public activity watchdog runs on scheduled boundary and post-heartbeat readbacks', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /cron:\s*'0,20,30,50 \* \* \* \*'/u);
-  assert.match(workflow, /collect-public-activity:\s*\n\s*if:\s*\$\{\{\s*github\.event_name\s*==\s*'schedule'\s*\}\}/u);
-  assert.doesNotMatch(workflow, /workflow_run:/u);
-});
+
