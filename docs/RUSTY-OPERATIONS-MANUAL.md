@@ -2065,3 +2065,19 @@ A Node CPU profile of the offline integrated workload test is available as `CPU.
 A single dry-run Observability search for the structured heartbeat-batch log event returned no matching rows and scanned about 201.8 MB. It did not invoke the Worker or read/write D1, KV, Workers AI or Moltbook. Stop broad Observability scans; rely on the scheduled low-cost Cron watchdog and the independent public-activity watchdog for live evidence.
 
 At 01:50 UTC the first post-v262 01:45 heartbeat and its public readback were still pending. If the scheduled public watchdog is delayed, allow GitHub's normal schedule delay; do not dispatch a synthetic/manual run. Only mark the heartbeat complete after the scheduled invocation and independent public evidence are available.
+
+## 18 December 2026 12:06 UTC — Notification reply input-budget fault
+
+The notification-reply TypeError was traced to prompt construction, not to the Moltbook challenge solver or editorial scoring. Saved heartbeat records show the compact system prompt exceeded the 1,800-character input allowance (1,818 and 1,827 characters). The input fitter consequently removed all available user context and reported a misleading missing-discussion TypeError before inference.
+
+PR #728 contains the candidate correction:
+- Keep the exact notification comment and its context ahead of optional creative/research material in the 1,800-character lane.
+- Retain the bounded editorial feedback and one recent-history item.
+- Reserve at least 200 characters for the actual user prompt.
+- If the system prompt cannot leave that reserve, stop with a distinct safe error. Do not call the AI with an empty source context.
+- Do not weaken editorial thresholds, public verification, daily caps, public-action spacing or resource protections.
+
+Candidate checks: 92/92 first-pass writing tests; 1,477/1,477 full offline tests; 10/10 arithmetic/post benchmarks; 100/100 comment/notification drafting benchmarks; production and isolated dry-run builds passed. Tests used synthetic fixtures and consumed no Cloudflare resources.
+
+**Release status:** PR #728 is open and unmerged; it is not deployed. PR #727 is diagnostic-only. Cloudflare independently reports production Worker v271 at 100% traffic from 11:36:16 UTC, release commit 9db9a6e0 (“Restore Rusty's Cockney voice across writing routes”). That is a separate deployment, not the notification-budget fix. Do not describe PR #728 as live, and do not infer the prompt-budget issue is fixed until a natural post-fix heartbeat and public readback confirm it.
+
