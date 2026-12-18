@@ -140,6 +140,59 @@ test('follow readback confirms a positive partial-feed match but never treats ab
   assert.equal(absent.authoritative, false);
 });
 
+test('comment readback retries the exact public thread once when an accepted comment has not propagated yet', async () => {
+  let threadReads = 0;
+  let profileReads = 0;
+  const delays = [];
+  const comment = {
+    id: 'c-late', content: 'A useful contribution.', post_id: 'post_123',
+    parent_id: null, created_at: '2026-12-07T12:00:03.000Z',
+    author: { id: 'rusty-id', name: 'Rusty' }, verification_status: 'pending'
+  };
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPublicPostComments(postId, options) {
+        assert.equal(postId, 'post_123');
+        assert.equal(options.limit, 100);
+        threadReads += 1;
+        return { success: true, data: { comments: threadReads === 1 ? [] : [comment] } };
+      },
+      async getPublicAgentComments() {
+        profileReads += 1;
+        return { success: true, data: { comments: [] } };
+      }
+    }),
+    readbackRetryDelayMs: 4_000,
+    sleep: async ms => { delays.push(ms); },
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'c-late',
+    submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true,
+    verificationStatus: 'pending',
+    verified: false
+  });
+
+  assert.equal(threadReads, 2);
+  assert.deepEqual(delays, [4_000]);
+  assert.equal(profileReads, 0, 'the exact thread retry should win before partial profile fallbacks');
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.remoteId, 'c-late');
+  assert.equal(result.readbackSource, 'public-thread-comments-retry');
+  assert.equal(result.threadListed, true);
+});
+
 test('comment readback falls back to public thread comments after an authenticated geo block', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
