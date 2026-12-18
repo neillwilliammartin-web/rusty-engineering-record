@@ -1922,8 +1922,42 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+  const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
+    unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
+    unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA);
+  const forceProductOperandBUnit = unitSignature(rawEvidence.operandB) ||
+    unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
+    unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
+  const sourceForceUnits = unitSignature(challengeText);
+  const forceProductHasOtherDimensionBetweenOperands = () => {
+    const sourceText = normalizeEvidence(challengeText);
+    const operandAPhrase = normalizeEvidence(rawEvidence.operandA);
+    const operandBPhrase = normalizeEvidence(rawEvidence.operandB);
+    if (!operandAPhrase || !operandBPhrase) return true;
+    const operandAStart = sourceText.indexOf(operandAPhrase);
+    const operandBStart = sourceText.indexOf(operandBPhrase);
+    if (operandAStart < 0 || operandBStart < 0 || operandAStart === operandBStart) return true;
+    const between = operandAStart < operandBStart
+      ? sourceText.slice(operandAStart + operandAPhrase.length, operandBStart)
+      : sourceText.slice(operandBStart + operandBPhrase.length, operandAStart);
+    return /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u.test(between);
+  };
+  const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
+    forceProductOperandAUnit === forceProductOperandBUnit &&
+    forceProductOperandAUnit === sourceForceUnits &&
+    !forceProductHasOtherDimensionBetweenOperands();
+  const forceProductUsesScalarMultiplier =
+    ((forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) &&
+      !forceProductHasOtherDimensionBetweenOperands()) ||
+    ((forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit) &&
+      !forceProductHasOtherDimensionBetweenOperands());
+  const forceProductOperation = operationCueMatches(
+    /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
+    rawEvidence.operation + ' ' + challengeText
+  );
   const explicitForceScale = value.operator === '*' &&
-    (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
+    (countedForceScaleEvidence ||
+      (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -3040,22 +3074,23 @@ export function createMoltbookVerificationHandler({
       'grabsaway', 'slowsby', 'reducedby', 'reducestheforceby', 'reduces',
       'reducespeedby', 'reducingspeedby', 'decreasedby', 'lose', 'loses', 'lost',
       'losing', 'removed', 'left', 'remaining', 'difference', 'oppositedirection',
-      'times', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
+      'times', 'product', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
       'triple', 'triples', 'tripled', 'tripling', 'usestwoclaws',
       'dividedby', 'quotient', 'over'
     ]);
     const sourceHasExplicitOperationCue = operationCuePhrases.some(phrase =>
       explicitOperationCuePhrases.has(phrase));
-    const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
-      attempts[0].operandA === attempts[1].operandA &&
-      attempts[0].operandB === attempts[1].operandB &&
-      attempts[0].operator === attempts[1].operator &&
-      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
-      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
-      (sharedDeterministicFailure === 'force-direction-ambiguous' ||
-        (!sourceHasExplicitOperationCue &&
-          attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
-          attempts[0].evidence?.question === attempts[1].evidence?.question));
+    const repeatedGroundedOperationFailure =
+      sharedDeterministicFailure === 'force-direction-ambiguous' ||
+      (sharedDeterministicFailure === 'operation-evidence-not-recognised' &&
+        attempts[0].operandA === attempts[1].operandA &&
+        attempts[0].operandB === attempts[1].operandB &&
+        attempts[0].operator === attempts[1].operator &&
+        attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
+        attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
+        !sourceHasExplicitOperationCue &&
+        attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
+        attempts[0].evidence?.question === attempts[1].evidence?.question);
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer

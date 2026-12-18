@@ -3645,3 +3645,43 @@ test('accepts source-grounded thirty-three evidence when Moltbook OCR spells thi
   assert.equal(submissions[0].answer, '58.00');
   assert.equal(saved.at(-1).challengeSloPass, true);
 });
+
+test('explicit product of two force magnitudes does not require vector direction', async () => {
+  const challengeText = 'A lobster claw snaps with force twenty three newtons; another lobster strikes back with claw force seven newtons. What is the product?';
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '*', confidence: 1,
+    aE: 'twenty three newtons', bE: 'seven newtons',
+    opE: 'product', qE: 'What is the product?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-explicit-force-product',
+    clock: () => Date.parse('2026-12-18T16:45:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_explicit_force_product',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T16:50:00.000Z'
+    } }
+  }, { actionId: 'explicit-force-product', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '161.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloPass, true);
+});
