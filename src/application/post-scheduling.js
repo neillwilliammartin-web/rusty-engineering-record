@@ -33,7 +33,6 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       typeof repository.getPublicActionIntent === 'function') {
     const heldJobs = await repository.listRecoverableHeldJobs(50);
     const slotsByDate = new Map();
-    let recoveredHeldPost = false;
     for (const held of heldJobs) {
       const heldScheduledAt = Date.parse(held?.scheduledAt ?? '');
       if (held?.kind !== 'post' || held.state !== 'held' ||
@@ -80,7 +79,6 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         throw new Error('version-upgraded held post slot could not be safely reopened');
       }
       slotsByDate.get(date).set(slotKey, recoveredSlot);
-      recoveredHeldPost = true;
       break;
     }
   }
