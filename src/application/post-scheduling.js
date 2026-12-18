@@ -25,6 +25,58 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
   const jobsById = new Map(existingJobs.filter(Boolean).map(job => [job.id, job]));
   let jobsCreated = 0;
 
+  // A new, tested writing-prompt version may safely recover an old held post
+  // only when the durable record proves no public-action intent was ever saved.
+  if (typeof repository.listRecoverableHeldJobs === 'function' &&
+      typeof repository.getPublicActionIntent === 'function') {
+    const heldJobs = await repository.listRecoverableHeldJobs(50);
+    const slotsByDate = new Map();
+    for (const held of heldJobs) {
+      if (held?.kind !== 'post' || held.state !== 'held' ||
+          held.reason !== 'ai-post-writing-quality-rejected' ||
+          held.payload?.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION) continue;
+      const intent = await repository.getPublicActionIntent(held.id);
+      if (intent) continue;
+      const slotKey = typeof held.payload?.postSlotKey === 'string'
+        ? held.payload.postSlotKey : held.sourceId;
+      if (typeof slotKey !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}:[a-z-]+$/u.test(slotKey)) continue;
+      const date = slotKey.slice(0, 10);
+      if (!slotsByDate.has(date)) {
+        const slots = await repository.listPostSlots(date);
+        slotsByDate.set(date, new Map(slots.map(item => [item.key, item])));
+      }
+      const slot = slotsByDate.get(date).get(slotKey);
+      if (!slot || !['held', 'queued', 'deferred'].includes(slot.state)) continue;
+      const queued = transitionJob(held, 'queued', {
+        reason: 'post-draft-recovery-version-updated',
+        nextAttemptAt: null
+      });
+      const recovered = createJob({
+        ...queued,
+        payload: {
+          ...held.payload,
+          postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
+          postDraftAttemptCount: 0,
+          postDraftQaFeedback: null,
+          postDraftTechnicalRetryCount: 0,
+          postSlotRecoveryPending: true,
+          postSlotRecoveryAttemptCount: 0,
+          postSlotRecoveryAttemptedAt: null,
+          postSlotRecoveryStartedAt: null
+        }
+      });
+      if (typeof repository.updateJob !== 'function' || await repository.updateJob(recovered) !== true) {
+        throw new Error('version-upgraded held post could not be safely requeued');
+      }
+      const recoveredSlot = { ...slot, state: 'queued' };
+      if (typeof repository.updatePostSlot !== 'function' ||
+          await repository.updatePostSlot(recoveredSlot) !== true) {
+        throw new Error('version-upgraded held post slot could not be safely reopened');
+      }
+      slotsByDate.get(date).set(slotKey, recoveredSlot);
+    }
+  }
+
   for (const plannedSlot of plannedSlots) {
     let slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     const jobId = 'scheduled-post:' + slot.key;
