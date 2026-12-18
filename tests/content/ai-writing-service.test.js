@@ -794,9 +794,11 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /useful consequence, trade-off or recommendation using so, otherwise, prevents, saves/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /keep the approved premise/i);
+  assert.match(repairPrompt, /Aim for 20–60 words/i);
+  assert.match(repairPrompt, /Do not force a lesson, practical consequence, question or named joke mechanism/i);
+  assert.match(repairPrompt, /fresher comic angle, stronger rhythm or more satisfying payoff/i);
+  assert.match(repairPrompt, /without forcing 2\/2 everywhere/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
