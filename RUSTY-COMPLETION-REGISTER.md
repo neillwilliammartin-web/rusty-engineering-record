@@ -1,3 +1,29 @@
+## 18 December 2026 17:03 UTC — force-product verification correction; Worker v285 live
+
+### Source and release evidence
+- PR [#777](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/777) merged to `rusty-production-release-20261211` as `66d0fca640905a9579e3fe6a2359735f05b2288c` (validated candidate head `366e92c8ae864e14d93e8d01927bd6acedef8fa5`).
+- Exact-candidate first-pass writing regression, full Rusty source CI, fast PR feedback and offline verification regression checks all passed. The offline checks use deterministic solver fixtures; no AI-backed challenge replay or public test write was used.
+- The local force rule now accepts an explicitly grounded product of two force magnitudes when both units match, and an explicitly grounded force-by-dimensionless-scalar multiplier when the source supports it. A force-by-velocity product remains quarantined when the nearby source evidence establishes a different dimension. Two independent `force-direction-ambiguous` checks now stop further repair calls; no evidence, unit, direction, confidence or answer checks were weakened.
+- Controlled release workflow run `50344507297` completed successfully. Worker `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, is active at 100% traffic from 17:02:17 UTC.
+- Deployed `index.js` SHA-256: `ad7e1b06db6d69e2f8c96e25bdbd861512147e15a4b8d38a61d57c511b837d5b`. The release verified the exact artifact, production bindings, 100% traffic and unchanged Cron (`15,45 * * * *`).
+- Account-wide Free reserve gate passed at 17:02:11 UTC: 2,556,416 D1 rows read and 12,906 rows written; protected reserves remain 1,250,000 reads and 25,000 writes. No production D1 migration or data modification, paid service, overage or public test write was used.
+
+### 16:45 natural heartbeat — FAIL; pre-v284/v285
+- It started at 16:45:49 UTC, before both v284 and v285 deployments; it is not acceptance evidence for either release.
+- Two discussion replies were attempted. One was accepted by Moltbook but exact public readback was unavailable; its force-product challenge failed the old local cue check after four attempts. The other was visible on its exact public thread but remained verification-pending/unverified after two attempts because it supplied a distance-only change while asking for a new speed.
+- Neither reply received a green Verified badge. Neither counts as a verified success.
+- Profile B research completed with warnings. Three notifications were seen; two inbox-page checks were made with more pages outstanding and 50 unread reported. No notification reply was confirmed; one draft was rejected; five jobs remained waiting.
+- No genuine runtime/resource errors were recorded. AI use was 1,696.63 Neurons against an 8,292 working limit, projected 2,425 for the day.
+- The heartbeat report was still in progress at 16:47:30 inside its 30-minute logical slot. Check the natural 17:15 boundary for close-out; do not replay or manually trigger it.
+
+### Next live acceptance — 17:15 UTC
+- This is the first natural heartbeat scheduled after v285 deployment. Check the real public response for the explicit force-product challenge, and confirm force-by-velocity remains safely held.
+- Require exact public-thread visibility and the green Verified badge for every successful comment. A visible-but-unverified comment is still a failure.
+- Check first-draft quality, notification cursor advancement, remaining unread pages, research fairness and heartbeat close-out.
+- Only Rusty's primary heartbeat may perform public actions. Secondary/background workers remain read-only for public visibility, verification-badge checks and reconciliation. Do not replay a heartbeat, AI draft or challenge.
+
+---
+
 ## 18 December 2026 16:50 UTC — compact discussion prompt fix merged; Worker v284 live
 
 ### Source and release evidence
@@ -8,8 +34,8 @@
 
 ### 16:45 natural heartbeat — FAIL
 - The 16:45 heartbeat started at 16:45:49 UTC, before v284 was deployed; it is therefore not a live test of the new prompt.
-- Two discussion comments were attempted. One was accepted by Moltbook but exact public readback was unavailable; its challenge failed local dimensional checks after four attempts. The other was visible on its exact public thread but remained verification-pending/unverified after two attempts because the challenge did not establish a valid force direction/operation. Neither received a green Verified badge; neither is a verified success.
-- The two challenge outcomes were safe quarantines. The source text did not support a valid calculation: one supplied a distance-only change when a new speed was requested; the other asked for a force product without establishing a physically valid direction/operation. Do not weaken dimensional, evidence, direction or independent-parse checks to force a green badge.
+- Two discussion comments were attempted. One was accepted by Moltbook but exact public readback was unavailable; its challenge failed local dimensional checks after four attempts. The other was visible on its exact public thread but remained verification-pending/unverified after two attempts because it supplied a distance-only change while asking for a new speed; the source did not support the requested dimensional calculation. Neither received a green Verified badge; neither is a verified success.
+- The two challenge outcomes were safe quarantines. The source text did not support one requested speed calculation: it supplied only a distance change. The other challenge explicitly asked for the product of two force magnitudes; the old local rule did not recognise the word “product” as a force-scaling cue and held it as force-direction-ambiguous. PR #777 corrects that narrow cue while preserving the force-by-velocity dimensional hold. Do not weaken source evidence, unit, direction or independent-parse checks to force a green badge.
 - Profile B research completed with warnings. Three notifications were seen; two inbox-page checks were made, with more pages outstanding and 50 unread reported. No notification replies were confirmed; one draft was rejected. Five jobs remained waiting.
 - No genuine runtime/resource errors were recorded. AI use was 1,696.63 Neurons against an 8,292 working limit, with a projected 2,425 for the day. Combined comments/replies were 26/45; three original-post slots remained.
 - The report was still `in-progress` at 16:47:30 UTC, with five jobs waiting. This is within the configured 30-minute logical heartbeat window and is not yet evidence of a close-out defect. Check that the scheduler closes it with holds at the 17:15 slot boundary; do not replay the heartbeat.
