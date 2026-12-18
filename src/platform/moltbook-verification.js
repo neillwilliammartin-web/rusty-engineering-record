@@ -1930,9 +1930,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
   const sourceForceUnits = unitSignature(challengeText);
-  const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
-    forceProductOperandAUnit === forceProductOperandBUnit &&
-    forceProductOperandAUnit === sourceForceUnits;
   const forceProductContext = evidence => {
     const sourceTokens = normalizeCueTokens(challengeText);
     const phraseTokens = normalizeCueTokens(evidence);
@@ -1944,9 +1941,16 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     }
     return '';
   };
+  const forceProductHasOtherDimensionCue = evidence =>
+    /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u
+      .test(forceProductContext(evidence));
+  const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
+    forceProductOperandAUnit === forceProductOperandBUnit &&
+    forceProductOperandAUnit === sourceForceUnits &&
+    !forceProductHasOtherDimensionCue(rawEvidence.operandA) &&
+    !forceProductHasOtherDimensionCue(rawEvidence.operandB);
   const forceProductScalarContextIsDimensionless = evidence =>
-    !containsNoisyTerm(forceProductContext(evidence),
-      ['speed', 'velocity', 'mass', 'distance', 'acceleration', 'energy', 'power', 'pressure', 'temperature', 'charge', 'current']);
+    !forceProductHasOtherDimensionCue(evidence);
   const forceProductUsesScalarMultiplier =
     (forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit &&
       forceProductScalarContextIsDimensionless(rawEvidence.operandB)) ||
