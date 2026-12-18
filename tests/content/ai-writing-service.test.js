@@ -2726,7 +2726,17 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
     }
   });
 
-  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, repairDiagnostics: result.repairDiagnostics, firstAttemptDiagnostics: result.firstAttemptDiagnostics }));
+  const safeCallSummary = calls.map(call => {
+    const user = JSON.parse(call.input.messages[1].content);
+    return { model: call.model, systemChars: call.input.messages[0].content.length,
+      userChars: call.input.messages[1].content.length, sourceChars: user.sourceText?.length ?? 0,
+      sourcePreserved: user.sourceText?.includes('THREAD_SOURCE_SENTINEL') === true };
+  });
+  assert.equal(result.accepted, true, JSON.stringify({
+    reason: result.reason, repairAttempts: result.repairAttempts,
+    responseDiagnostics: result.responseDiagnostics, repairDiagnostics: result.repairDiagnostics,
+    draftDiagnostics: result.draftDiagnostics, calls: safeCallSummary
+  }));
   assert.equal(result.repairAttempts, 1);
   assert.equal(calls.length, 3, 'the repair inference must run after the independent critic asks for a revision');
   assert.deepEqual(calls.map(call => call.model), [
