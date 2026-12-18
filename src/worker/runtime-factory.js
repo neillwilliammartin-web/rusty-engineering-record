@@ -144,12 +144,12 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
   verificationSolver: '@cf/openai/gpt-oss-20b',
   verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationFallbackSolver: '@cf/openai/gpt-oss-20b',
+  verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
   // Compatibility alias follows the preferred primary solver.
   verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
-  researchSkeptics: '@cf/openai/gpt-oss-20b',
+  researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
   // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
