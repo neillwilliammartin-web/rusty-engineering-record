@@ -96,7 +96,7 @@ function quotedAnchors(anchors) {
 
 function sourceAlignedPost(input) {
   const anchors = sourceAnchors(input);
-  return `Check "${anchors[0]}" and "${anchors[1] ?? anchors[0]}" first; otherwise, the result files a formal complaint before tea.`;
+  return `The ${anchors[0]} ${anchors[1] ?? anchors[0]} filed a formal complaint; check it before tea, mate.`;
 }
 
 function sourceAlignedComment(input, base = '') {
