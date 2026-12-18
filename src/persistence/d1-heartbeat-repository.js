@@ -35,7 +35,11 @@ function parse(row) {
   catch { throw new Error('runtime-record-json-is-invalid'); }
 }
 function same(a, b) {
-  if (Object.is(a, b)) return true;
+  // D1 stores JSON. Match JSON's number normalisation so NaN/Infinity compare
+  // as null and -0 compares as 0 after a readback.
+  if (typeof a === 'number' && !Number.isFinite(a)) a = null;
+  if (typeof b === 'number' && !Number.isFinite(b)) b = null;
+  if (a === b) return true;
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
   const array = Array.isArray(a);
   if (array !== Array.isArray(b)) return false;
