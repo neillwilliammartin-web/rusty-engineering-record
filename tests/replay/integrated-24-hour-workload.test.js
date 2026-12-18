@@ -187,8 +187,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
       const fixturePayload = getFixtureUserPayload(input);
-      const isNotificationDraft = typeof fixturePayload.subject === 'string' &&
-        /^Reply to /iu.test(fixturePayload.subject);
+      const isNotificationDraft = fixturePayload.purpose === 'notification-reply' ||
+        /"purpose"\s*:\s*"notification-reply"/iu.test(allPromptText) ||
+        (typeof fixturePayload.subject === 'string' && /^Reply to /iu.test(fixturePayload.subject));
       const serializedPrompt = `${allPromptText}\\n${JSON.stringify(input ?? {})}`;
       const matchedSourceIndex = notificationSourceTexts.findIndex(source => serializedPrompt.includes(source));
 
