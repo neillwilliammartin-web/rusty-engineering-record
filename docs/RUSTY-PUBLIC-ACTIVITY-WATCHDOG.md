@@ -47,9 +47,12 @@ Heartbeat attribution is **time-window-only**. A nearby timestamp does not prove
 
 A missing post or comment in the endpoint's recent window is not proof it was deleted or never published. If the endpoint, parent schedule or checkpoint is unavailable, the report must say **stale**, **partial** or **unknown** rather than blame Rusty.
 
-## Rollout status — 18 December 2026
+## Current rollout status — 18 December 2026
 
-- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the public-readback monitor and its original 15 offline tests passed.
-- The first scheduled Cron watchdog run completed successfully in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730). It found four eligible Rusty Cron slots and all four were successful. This verifies scheduled wakes only, not public posts or comments.
-- The attempted `workflow_run` hand-off produced no downstream run, despite the successful scheduled parent. The public monitor is therefore being changed to its own :20/:50 schedule in branch `fix/public-readback-direct-schedule-20261218`.
-- **Direct-schedule change is not yet deployed to `main`.** The first scheduled anonymous Moltbook GET and its returned post/comment coverage remain unverified. Do not report the monitor as live until the new workflow passes offline CI, is merged to `main`, and a scheduled run's HTTP response and actual records are inspected.
+- PR [#690](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/690) merged the direct scheduled-readback implementation. The live collector is scheduled directly at **:20 and :50 UTC** on the default `main` branch; it no longer depends on a `workflow_run` hand-off from the Cron watchdog.
+- The live collection job runs only for the `schedule` event. Pull-request and manually dispatched runs execute offline fixtures only and do not contact Moltbook.
+- The workflow performs one unauthenticated public-profile GET per scheduled run, with an eight-second timeout and no retries. It does not use Moltbook credentials, private inbox access, challenge submissions, or public writes, and it does not consume Rusty's production Worker, D1, KV or Workers AI allowances.
+- The independent Cron wake watchdog remains scheduled at :00/:30 UTC. Its latest successful scheduled run [50201526323](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201526323) completed at 01:29 UTC and confirmed four eligible natural Cron invocations. This is wake evidence only, not proof of heartbeat completion or public visibility.
+- **First scheduled public activity readback is still pending.** The Actions history currently contains no `schedule` run for this public-watchdog workflow. Therefore the anonymous endpoint access, response schema, checkpoint restore/save, and actual post/comment coverage have not yet been live-confirmed.
+- When the first scheduled run occurs, inspect its HTTP status, `checkedAt`, returned post/comment records, checkpoint status and artifact. If delayed, rate-limited, malformed or absent, report stale/partial/unknown using the actual observation time; do not infer that Rusty failed to publish.
+- The earlier `workflow_run` hand-off failure is historical and superseded by the direct schedule. Do not describe the public monitor as triggered by the Cron watchdog.
