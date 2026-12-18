@@ -1492,6 +1492,11 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('scheduled-comment');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-comment-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   await runtime.repository.saveJob(createJob({
     id: 'scheduled-comment', idempotencyKey: 'scheduled-comment-key', priority: 1,
@@ -1602,6 +1607,11 @@ test('runtime automatically records each step in one logical heartbeat report ac
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('comment-one', 'comment-two');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-comment-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   for (const [id, priority] of [['comment-one', 1], ['comment-two', 2]]) {
     await runtime.repository.saveJob(createJob({
@@ -1645,6 +1655,11 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const clock = createFakeClock('2026-12-07T16:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('notification-reply:comment-99');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-notification-reply-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform,
     notifications: null
