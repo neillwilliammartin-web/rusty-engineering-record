@@ -681,7 +681,7 @@ test('comment readback refuses to confirm the right text when the individual rec
   const result = await platform.readPublic(action.id, action);
   assert.equal(result.available, true);
   assert.equal(result.visible, false);
-  assert.equal(result.evidence, 'comment-not-found-in-correct-public-thread');
+  assert.equal(result.evidence, 'comment-not-found-in-anonymous-public-thread');
 });
 
 test('missing or ambiguous readback never claims that a public action succeeded', async () => {
