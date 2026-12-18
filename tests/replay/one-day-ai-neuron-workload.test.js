@@ -127,12 +127,22 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const openers = ['Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well', 'Fair', 'Right', 'Oi', 'Crikey'];
-  const endings = ['mate', 'guv', 'sunshine', 'boss', 'chief'];
-  const sequence = Math.abs(Number(variation) || 0);
-  const opening = openers[Math.floor(sequence / endings.length) % openers.length];
-  const address = endings[sequence % endings.length];
-  return `${opening} ${address}, "${first}" and "${second}" filed a formal complaint; who checks the fix before tea?`;
+  const templates = [
+    `I reckon "${first}" needs a timestamp, but "${second}" will not fix itself, mate.`,
+    `That "${first}" deserves a proper check; otherwise "${second}" gets blamed again.`,
+    `Before trusting "${first}", verify "${second}"; guesswork is a lousy supervisor.`,
+    `"${first}" needs an owner, not a shrug; that keeps "${second}" honest.`,
+    `I would test "${first}" today, because "${second}" is no substitute for evidence.`,
+    `If "${first}" changes, record "${second}"; silent handovers create expensive mysteries.`,
+    `A clear "${first}" beats another meeting, but "${second}" still needs checking.`,
+    `Keep "${first}" on the record; otherwise "${second}" becomes tomorrow's excuse.`,
+    `I would challenge "${first}" politely, because "${second}" needs facts rather than confidence.`,
+    `The "${first}" looks convincing, yet "${second}" deserves an independent check.`,
+    `Check "${first}" before the next shift; otherwise "${second}" inherits the same mess.`,
+    `Fair play to "${first}", but "${second}" still needs a named owner and date.`
+  ];
+  const index = Number.isFinite(Number(variation)) ? Math.abs(Math.trunc(Number(variation))) : 0;
+  return templates[index % templates.length];
 }
 
 function measuredNeurons(input, model) {
@@ -530,7 +540,10 @@ test('community work cannot consume the protected notification reserve and each 
   const beforeNextDayCalls = calls.length;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
-    sourceText: JSON.stringify({ ideaPremise: 'The missed post slot is still waiting for a fresh original draft', ideaSeed: 'a fresh original draft with a clear practical point' }),
+    sourceText: JSON.stringify({
+      ideaPremise: 'A jar lid becomes the strongest member of the household',
+      ideaSeed: 'It has resisted every negotiation'
+    }),
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true);
