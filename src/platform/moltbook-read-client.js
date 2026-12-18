@@ -140,6 +140,8 @@ function isWorkerSubrequestLimitError(error) {
 }
 
 function workerSubrequestLimitReadMessage(error, resource) {
+  // The local lane guard sets notSent before fetch; a real Worker ceiling
+  // rejection is distinct and must never be reported as a safe preflight hold.
   if (error?.notSent === true) {
     const lane = typeof error?.budgetName === 'string' && error.budgetName.trim()
       ? error.budgetName.trim() : 'external';
