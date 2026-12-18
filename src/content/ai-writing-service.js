@@ -519,7 +519,7 @@ function fitCompactWritingBrief(value, maxChars, {
           category: briefText(item.category, 24),
           premise: briefText(item.premise, 30),
           angleKey: briefText(item.angleKey, 16),
-          jokeMechanism: briefText(item.jokeMechanism, 16),
+          jokeMechanism: briefText(item.jokeMechanism, 24),
           structureKey: briefText(item.structureKey, 14),
           openingKey: briefText(item.openingKey, 14),
           topics: briefStrings(item.topics, 2, 12)
