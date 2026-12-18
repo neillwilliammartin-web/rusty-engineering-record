@@ -99,11 +99,18 @@ function sourceAlignedPost(input) {
   return `Check "${anchors[0]}" and "${anchors[1] ?? anchors[0]}" first; otherwise, the result files a formal complaint before tea.`;
 }
 
-function sourceAlignedComment(input) {
+function sourceAlignedComment(input, base = '') {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  return `Fair play, "${first}" and "${second}" matter here, so check the evidence before calling it sorted, mate.`;
+  const variation = Math.abs(String(base).length) % 4;
+  const options = [
+    `Keep "${first}" with "${second}" in the handover, mate, or the next shift gets a right dog's breakfast.`,
+    `Blimey, verify "${first}" against "${second}" before the next shift inherits a daft mystery tour.`,
+    `Put an owner and time beside "${first}" and "${second}", mate, or the paperwork wears a fancy hat.`,
+    `Check "${first}" and "${second}" together, or we're chasing our tails like a pair of daft spaniels.`
+  ];
+  return options[variation];
 }
 
 function measuredNeurons(input, model) {
