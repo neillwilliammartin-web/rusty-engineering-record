@@ -65,41 +65,37 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const specialistMix = {
     ...AI_MODEL_ASSIGNMENTS,
     scheduledPosts: '@cf/zai-org/glm-4.7-flash',
-    scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
-    communityComments: '@cf/zai-org/glm-4.7-flash',
-    communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
-    conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
-    conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
     initialDiscussionComments: '@cf/zai-org/glm-4.7-flash',
-    initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
-    notificationReplies: '@cf/zai-org/glm-4.7-flash',
-    notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
-    verificationReader: '@cf/google/gemma-4-26b-a4b-it',
     verificationSolver: '@cf/zai-org/glm-4.7-flash',
-    verification: '@cf/zai-org/glm-4.7-flash',
-    researchRecommendations: '@cf/zai-org/glm-4.7-flash'
+    verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
+    researchSkeptics: '@cf/google/gemma-4-26b-a4b-it'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 8_152);
-  assert.equal(budget.safetyReserve, 1_848);
-  assert.equal(calculateAiDailyBudget().workingLimit, 8_292,
-    'the approved Gemma/GLM mix reserves two independent parses and bounded fallbacks');
-  assert.equal(calculateAiDailyBudget().safetyReserve, 1_708,
-    'the measured Gemma/GLM workload preserves the existing Cloudflare Free reserve');
+  const productionBudget = calculateAiDailyBudget();
+  assert.ok(budget.workingLimit < productionBudget.workingLimit,
+    'the selected GPT-OSS high-value lanes must be priced above the lower-cost specialist mix');
+  assert.ok(budget.safetyReserve > productionBudget.safetyReserve);
+  assert.ok(productionBudget.safetyReserve >= 925,
+    'the measured GPT-OSS workload must retain at least 925 neurons for Free-plan headroom');
+  assert.equal(productionBudget.workingLimit + productionBudget.safetyReserve, 10_000);
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
-test('production model assignments preserve specialist roles and independent verification without GPT-OSS', () => {
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
+test('production model assignments use GPT-OSS for high-value drafts and primary verification with an independent reader', () => {
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/zai-org/glm-4.7-flash');
-  assert.notEqual(AI_MODEL_ASSIGNMENTS.verificationReader, AI_MODEL_ASSIGNMENTS.verificationSolver);
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/openai/gpt-oss-20b');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/zai-org/glm-4.7-flash');
-  assert.ok(Object.values(AI_MODEL_ASSIGNMENTS).every(model => !/gpt-oss/iu.test(model)));
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.researchSkeptics, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.researchSynthesizers, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.writingCritic, '@cf/zai-org/glm-4.7-flash');
+  assert.notEqual(AI_MODEL_ASSIGNMENTS.verificationReader, AI_MODEL_ASSIGNMENTS.verificationSolver);
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
