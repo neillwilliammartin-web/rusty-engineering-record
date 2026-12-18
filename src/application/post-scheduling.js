@@ -73,12 +73,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       if (typeof repository.updateJob !== 'function' || await repository.updateJob(recovered) !== true) {
         throw new Error('version-upgraded held post could not be safely requeued');
       }
-      const recoveredSlot = { ...slot, state: 'queued' };
-      if (typeof repository.updatePostSlot !== 'function' ||
-          await repository.updatePostSlot(recoveredSlot) !== true) {
-        throw new Error('version-upgraded held post slot could not be safely reopened');
-      }
-      slotsByDate.get(date).set(slotKey, recoveredSlot);
+      // updateJob atomically mirrors the job state to its durable post-slot row.
+      slotsByDate.get(date).set(slotKey, { ...slot, state: 'queued' });
       break;
     }
   }
