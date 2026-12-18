@@ -1025,10 +1025,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
     const compactNotificationPrompt = compactPrompt === true;
+    const compactCommunityRepairPrompt = compactPrompt === 'community-repair';
     const compactDiscussionPrompt = compactPrompt === 'initial-discussion' ||
       (kind === 'comment' && inputLimit <= 2_500 && !compactNotificationPrompt && !compactCommunityRepairPrompt);
-    const compactCommunityRepairPrompt = compactPrompt === 'community-repair';
-  const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
+    const compactScheduledPostPrompt = compactPrompt === 'scheduled-post';
     const recentPublicCommentHistory = kind === 'comment'
       ? await readRecentPublicCommentHistory(repository) : [];
     const recentCommentStyleHistory = [
@@ -1327,7 +1327,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           accepted: false,
           reason: 'draft-repair-pipeline-failed',
           neurons: settled + (Number(diagnostics?.criticReview?.neurons) || 0),
-          wordCount,
+          wordCount: countMoltbookCommentWords(rejectedDraftText),
           draftDiagnostics: diagnostics,
           rejectedText: safeRejectedDraftText(rejectedDraftText) ?? undefined,
           responseDiagnostics: markContentRejected(responseDiagnostics),
