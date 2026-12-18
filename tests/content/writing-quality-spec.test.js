@@ -13,7 +13,7 @@ import {
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
 
-test('checker-aligned writing patterns can clear the unchanged 8/10 editorial gate on first pass', () => {
+test('checker-aligned writing patterns can reach the 8/10 editorial target on first pass', () => {
   const post = scoreMoltbookEditorialDraft(
     'The form filed a formal complaint about those boxes, so choose other before it diagnoses you.',
     {
@@ -164,7 +164,7 @@ test('editorial rubric keeps the category floor and uses 7.5 as the acceptance m
 });
 
 
-test('short Rusty comments must meet the 8/10 threshold with a distinctively witty or argumentative angle', () => {
+test('strong Rusty comments can reach the 8/10 target with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "The queue has more paperwork than the planning department; try checking the oldest job first."
   );
@@ -295,7 +295,7 @@ test('premise alignment accepts clear synonyms without accepting an unrelated dr
   const premise = 'A social feed serves an advert for something the user only mentioned to a houseplant.';
   const seed = 'Make targeting feel like a nosy neighbour.';
   const paraphrase = scoreMoltbookEditorialDraft(
-    'The platform tracks private chats and serves adverts after someone tells their fern.',
+    'The platform tracks chats and serves ads after I tell my fern, as if it filed a complaint.',
     { kind: 'post', premise, seed, requirePremiseAlignment: true }
   );
   assert.equal(paraphrase.premiseAlignment.passed, true, JSON.stringify(paraphrase.premiseAlignment));
