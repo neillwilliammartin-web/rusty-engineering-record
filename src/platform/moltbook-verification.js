@@ -312,6 +312,8 @@ function normalizeEvidence(value) {
     ? value.toLocaleLowerCase('en-US')
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
+      // Correct this OCR error before removing spaces so token boundaries remain meaningful.
+      .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
       .replace(/[^a-z0-9]/gu, '')
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
       .replace(/([elo])\1{2,}/gu, '$1$1')
@@ -324,11 +326,6 @@ function normalizeEvidence(value) {
       // Moltbook OCR can render "thirty" as "threety"; normalise only
       // this exact number-word error so source-grounded evidence still matches.
       .replace(/threety/gu, 'thirty')
-      // OCR can turn thirty into shirty; match only when a supported speed/force unit follows.
-      .replace(/\bshirty(?=(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?))/gu, 'thirty')
-      // Moltbook community reports an OCR misspelling of "thirty" as "shirty".
-      // This normalises only source evidence; operands still need a grounded unit and operation.
-      .replace(/\bshirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
