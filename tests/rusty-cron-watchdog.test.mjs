@@ -63,6 +63,13 @@ test('expected slots follow the live UTC :15 and :45 schedule with a 15-minute g
   ]);
 });
 
+test('the default watchdog window covers all 48 natural heartbeats in the last day', () => {
+  const slots = getExpectedSlots(NOW);
+  assert.equal(slots.length, 48);
+  assert.equal(new Date(slots[0]).toISOString(), '2026-12-16T23:45:00.000Z');
+  assert.equal(new Date(slots.at(-1)).toISOString(), '2026-12-17T23:15:00.000Z');
+});
+
 test('query uses the dedicated exact scheduled-invocation dataset and narrow filters', () => {
   const query = buildScheduledInvocationsQuery(ACCOUNT_ID, '2026-12-17T21:43:00Z', '2026-12-17T23:30:00Z').query;
   assert.match(query, /workersInvocationsScheduled/u);
@@ -70,6 +77,7 @@ test('query uses the dedicated exact scheduled-invocation dataset and narrow fil
   assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
   assert.match(query, /scheduledDatetime_geq/u);
+  assert.match(query, /limit: 100/u);
   assert.doesNotMatch(query, /telemetry\/query|workersInvocationsAdaptive/u);
 });
 
@@ -83,7 +91,7 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
 
   assert.equal(report.ok, true);
   assert.equal(report.status, 'passed');
-  assert.equal(report.checks.length, 4);
+  assert.equal(report.checks.length, 48);
   assert.ok(report.checks.every(check => check.status === 'success'));
   assert.equal(report.queryCost, 1066666);
   assert.equal(report.remainingQueryBudget, 947200008);
