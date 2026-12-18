@@ -1156,10 +1156,10 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /useful reader consequence/i);
-      assert.match(firstPrompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
-      assert.match(firstPrompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
+      assert.match(firstPrompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1216,16 +1216,16 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
   assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /scorer-recognised edge cue/i);
-  assert.match(prompt, /fair why\/evidence\/unless\/except challenge, or a pointed question/i);
+  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
-  assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
-  assert.match(prompt, /Do not start with I reckon\/I think\/I do not buy; put the stance after the thread detail/i);
-  assert.match(prompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
+  assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
+  assert.match(prompt, /Do not use 'I do not buy' as a stock catchphrase/i);
+  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1953,12 +1953,12 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /Vary the opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
   assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
-  assert.match(prompt, /pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
-  assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
+  assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One 8–18-word sentence, max 25, with punctuation/i);
