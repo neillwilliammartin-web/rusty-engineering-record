@@ -1471,15 +1471,25 @@ function hasExplicitPlusCue(value) {
   const firstEnd = offsets[units[0].index + units[0][0].length - 1];
   const secondStart = offsets[units[1].index];
   if (!Number.isInteger(firstEnd) || !Number.isInteger(secondStart) || firstEnd >= secondStart) return false;
-  return /(?:\+|\bplus\b)/iu.test(raw.slice(firstEnd + 1, secondStart));
+  const between = raw.slice(firstEnd + 1, secondStart);
+  const symbol = /\+/gu;
+  let match;
+  while ((match = symbol.exec(between)) !== null) {
+    const before = between[match.index - 1] ?? '';
+    const after = between[match.index + 1] ?? '';
+    if (!/[a-z]/iu.test(before) && !/[a-z]/iu.test(after)) return true;
+  }
+  return /(?:^|[^a-z])plus(?:$|[^a-z])/iu.test(between);
 }
 
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
-  return hasExplicitPlusCue(raw) ||
-    /(?:\+|\bplus)$/iu.test(beforeQuestion);
+  const trailingPlusSymbol = beforeQuestion.endsWith('+') &&
+    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '');
+  const trailingPlusWord = /(?:^|[^a-z])plus$/iu.test(beforeQuestion);
+  return hasExplicitPlusCue(raw) || trailingPlusSymbol || trailingPlusWord;
 }
 
 function isExplicitTwoClawScalarTotal(challengeText) {
@@ -1492,19 +1502,9 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  // A scalar total may use a binary plus between force operands or a
-  // trailing plus immediately before its total-force question.
-  const lowerRaw = raw.toLocaleLowerCase('en-US');
-  const symbolIndex = raw.indexOf('+');
-  const plusWordIndex = lowerRaw.indexOf('plus');
-  const additionCueIndex = symbolIndex < 0 ? plusWordIndex :
-    plusWordIndex < 0 ? symbolIndex : Math.min(symbolIndex, plusWordIndex);
-  const questionCueIndex = lowerRaw.search(/what|how|calculate|find|work/u);
-  const firstClawIndex = lowerRaw.indexOf('claw');
-  // The exception requires a literal plus/plus-word in the source before
-  // the question and after the first claw. A model-supplied '+' is not evidence.
-  if (additionCueIndex < 0 || firstClawIndex < 0 || additionCueIndex <= firstClawIndex ||
-      (questionCueIndex >= 0 && additionCueIndex >= questionCueIndex)) return false;
+  // A scalar total requires a standalone source addition cue. Punctuation
+  // attached to the conjunction "and" is not enough to override vector ambiguity.
+  if (!hasExplicitScalarPlusCue(raw)) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
