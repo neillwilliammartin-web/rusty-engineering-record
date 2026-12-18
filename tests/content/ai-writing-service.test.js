@@ -1824,7 +1824,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.match(prompts[1], /Rusty.{0,80}natural, dry Cockney London voice/iu);
   assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
   assert.match(prompts[1], /natural, dry Cockney London voice/u);
-  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
 
 
@@ -2149,7 +2149,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -2225,7 +2225,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -2289,7 +2289,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /Use one exact thread detail, a clear stance and a useful consequence/u);
-    assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+    assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
     assert.match(repairPrompt, /natural, dry Cockney London voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
