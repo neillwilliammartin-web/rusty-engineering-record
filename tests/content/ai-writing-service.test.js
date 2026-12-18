@@ -1855,7 +1855,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
-  assert.match(prompt, /useful consequence/i);
+  assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value|useful implication or relevant question/i);
   assert.match(prompt, /wit and edge/i);
 });
 
