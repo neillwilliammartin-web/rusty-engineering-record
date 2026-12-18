@@ -2864,8 +2864,9 @@ test('failed inbox-page cursor persistence retains the post-scan cursor for safe
 });
 
 
-test('exhausted notification request lane defers comment GET before sending it and retains retry state', async () => {
+test('exhausted notification request lane defers comment GET without failure marker or warning', async () => {
   const repository = makeRepository();
+  let used = 0;
   let commentReads = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository,
@@ -2873,8 +2874,9 @@ test('exhausted notification request lane defers comment GET before sending it a
     clock: { now: () => '2026-12-16T23:30:00.000Z' },
     maxPosts: 1,
     readClient: {
-      getBudgetSnapshot() { return { name: 'notifications', limit: 11, used: 11, remaining: 0 }; },
+      getBudgetSnapshot() { return { name: 'notifications', limit: 1, used, remaining: 1 - used }; },
       async getNotifications() {
+        used += 1;
         return { notifications: [{ id: 'notification-budget-one', post_id: 'post-budget-one' }], has_more: false };
       },
       async getHomeActivity() { return { posts: [] }; },
@@ -2889,13 +2891,14 @@ test('exhausted notification request lane defers comment GET before sending it a
   const result = await sync.sync();
   assert.equal(commentReads, 0);
   assert.equal(result.postsChecked, 0);
-  assert.equal(result.postScanBlocked, true);
-  assert.match(result.warnings.join(' '), /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-budget-one'), {
-    cursor: null,
-    processedCommentIds: [],
-    retry: true
-  });
+  assert.equal(result.postScanBlocked, false);
+  assert.equal(result.postScanDeferredForBudget, true);
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationInboxReadDeferredForBudget, false);
+  assert.equal(result.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
+  assert.equal(await repository.getNotificationCommentPageState('post-budget-one'), null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(result.postsRemainingInPage, true);
 });
 
 
@@ -2933,4 +2936,62 @@ test('bounded notification page scan checks four posts and defers /home while th
   assert.equal(result.postsRemainingInPage, true);
   assert.equal(homeReads, 0, 'the supplementary /home read must not consume capacity while inbox posts remain');
   assert.equal(budgetUsed, 5, 'one inbox page and four post-comment pages fit the protected lane');
+});
+
+test('an exhausted notification lane safely defers inbox and comment reads without warnings or cursor loss', async () => {
+  const repository = makeRepository();
+  await repository.saveNotification({
+    id: 'saved-notification',
+    postId: 'saved-post',
+    commentId: 'saved-comment',
+    authorName: 'OtherAgent',
+    content: 'A saved comment waiting for a reply.',
+    receivedAt: '2026-12-18T13:44:00.000Z'
+  });
+  const calls = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-18T13:45:00.000Z' },
+    maxPosts: 4,
+    maxCommentsPerPost: 50,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 6,
+    readClient: {
+      getBudgetSnapshot() {
+        return { name: 'notifications', limit: 5, used: 5, remaining: 0 };
+      },
+      async getNotifications() {
+        calls.push('inbox');
+        throw new Error('an exhausted lane must not send this request');
+      },
+      async getPostComments() {
+        calls.push('comments');
+        throw new Error('an exhausted lane must not send this request');
+      },
+      async getHome() {
+        calls.push('home');
+        throw new Error('supplementary home reads must also defer');
+      }
+    },
+    async draftReply() {
+      throw new Error('do not draft until the saved comment page can be read');
+    }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(calls, []);
+  assert.equal(result.available, true, 'budget deferral is not an inbox service failure');
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationInboxReadDeferredForBudget, true);
+  assert.equal(result.notificationInboxReadErrorCode, null);
+  assert.equal(result.notificationPagesRead, 0);
+  assert.equal(result.postScanBlocked, false);
+  assert.equal(result.postScanDeferredForBudget, true);
+  assert.equal(result.postsChecked, 0);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.warnings.length, 0);
+  assert.ok(result.pendingWork.some(item => item.includes('safely deferred')));
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal((await repository.getNotification('saved-notification')).acknowledgedAt, null);
 });
