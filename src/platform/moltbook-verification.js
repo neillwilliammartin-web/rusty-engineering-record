@@ -1457,7 +1457,7 @@ function hasExplicitPlusCue(value) {
     }
     return false;
   };
-  const symbolPattern = /\\+/gu;
+  const symbolPattern = /\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
     const left = normalizeCueTokens(raw.slice(0, match.index));
