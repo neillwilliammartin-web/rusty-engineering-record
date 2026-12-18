@@ -1267,8 +1267,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = compactNotificationPrompt
         ? [
-            ...(reasons.some(reason => reason.startsWith('editorial-personality') || reason.startsWith('editorial-wit-and-edge'))
-              ? ['Use natural Cockney idiom, a confident stance and a thread-specific dry twist.'] : []),
+            ...(reasons.some(reason => reason.startsWith('editorial-personality'))
+              ? ['Use a clear first-person stance such as “I reckon” or “I think”, in natural Cockney phrasing.'] : []),
+            ...(reasons.some(reason => reason.startsWith('editorial-wit-and-edge'))
+              ? ['Make the edge scorer-visible: include an explicit contrast word such as but, however, yet or instead, or ask one pointed question. A practical consequence alone is not enough.'] : []),
             ...(reasons.some(reason => reason.startsWith('editorial-reader-value'))
               ? ['Add a concrete consequence, useful distinction or precise question.'] : []),
             ...reasons.filter(reason => !/^(?:editorial-personality|editorial-reader-value|editorial-wit-and-edge)/u.test(reason))
