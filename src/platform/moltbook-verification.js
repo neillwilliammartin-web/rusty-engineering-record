@@ -1923,7 +1923,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
-    (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
+    (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -3040,7 +3040,7 @@ export function createMoltbookVerificationHandler({
       'grabsaway', 'slowsby', 'reducedby', 'reducestheforceby', 'reduces',
       'reducespeedby', 'reducingspeedby', 'decreasedby', 'lose', 'loses', 'lost',
       'losing', 'removed', 'left', 'remaining', 'difference', 'oppositedirection',
-      'times', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
+      'times', 'product', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
       'triple', 'triples', 'tripled', 'tripling', 'usestwoclaws',
       'dividedby', 'quotient', 'over'
     ]);
