@@ -1005,7 +1005,7 @@ export async function runHeartbeat(input, ports) {
               continue;
             }
             const outcome = state.outcome ?? null;
-            const outcomeAllowsReadback = !outcome ||
+            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
               (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
                 !['visible', 'not-visible'].includes(outcome.resolution?.state));
             readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
@@ -1025,7 +1025,7 @@ export async function runHeartbeat(input, ports) {
             }
             const outcome = typeof ports.storage.getPublicOutcome === 'function'
               ? await ports.storage.getPublicOutcome(candidate.id) : null;
-            const outcomeAllowsReadback = !outcome ||
+            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
               (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
                 !['visible', 'not-visible'].includes(outcome.resolution?.state));
             readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
@@ -2369,6 +2369,7 @@ export async function runHeartbeat(input, ports) {
     verificationRequired: submissionResult?.verificationRequired === true,
     ...(typeof submissionResult?.verificationStatus === 'string'
       ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    publicReadbackEvidence,
     publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
