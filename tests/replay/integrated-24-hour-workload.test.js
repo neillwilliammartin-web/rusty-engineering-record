@@ -69,21 +69,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
   const second = questionAnchors.find(anchor => anchor !== first) ?? bodyAnchors.find(anchor => anchor !== first);
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
-    `I reckon "${first}" matters, but people should check "${second}" before the job closes.`,
-    `I'm not convinced "${first}" settles it; the team needs "${second}" in the record, otherwise the result is guesswork.`,
-    `I wouldn't trust "${first}" alone yet; the customer deserves evidence that "${second}" changed the result.`,
-    `I don't buy "${first}" as proof, but the job log should show "${second}" before sign-off.`,
-    `I'd rather see "${second}" in the record, but people should not trust "${first}" alone on the job.`,
-    `I disagree that "${first}" settles it; people still need the "${second}" result.`,
-    `I'm not convinced "${first}" is enough, but the plan needs "${second}" checked against the result.`,
-    `I reckon "${first}" is one clue, but the customer still needs "${second}" in the job record.`,
-    `I wouldn't sign off "${first}" yet; the team should check "${second}" before the next job.`,
-    `I don't buy "${first}" without context, but people should compare "${second}" with the actual result.`,
-    `Wrong call to trust "${first}" alone, but the customer deserves evidence that "${second}" changed the result.`,
-    `I'm not convinced "${first}" tells the whole story, but people should check "${second}" against the job record.`,
-    `I reckon "${first}" is half the answer, but the team should check "${second}" before the job closes.`,
-    `I don't buy "${first}" as proof, mate, but people should check "${second}" before the next job starts.`,
-    `I wouldn't call "${first}" finished, but people should check "${second}" before the job is signed off.`
+    `Hang on: "${first}" is only half the story; "${second}" is what the team needs before sign-off.`,
+    `Here's the snag with "${first}": people still need "${second}" in the record, or the result is guesswork.`,
+    `Fair enough to mention "${first}", but "${second}" is the bit that proves the job actually changed.`,
+    `The awkward question is whether "${first}" ever led to "${second}"; without that link, the claim is thin.`,
+    `I'd challenge that reading of "${first}"; show how "${second}" supports it before calling the job done.`,
+    `There's a missing step between "${first}" and "${second}"; the customer deserves to see that connection.`,
+    `That sounds tidy until "${first}" meets "${second}"; the record needs evidence, not a confident shrug.`,
+    `One thing doesn't follow from "${first}": the team still has to demonstrate "${second}" in the actual result.`,
+    `If "${first}" is the explanation, "${second}" ought to back it up; otherwise we're guessing with paperwork.`,
+    `The useful test isn't the claim about "${first}", it's whether "${second}" shows up when the job is checked.`,
+    `I can see why "${first}" looks convincing, but "${second}" is the evidence I'd want before signing anything.`,
+    `A decent answer connects "${first}" to "${second}"; anything less is just a story with a clipboard.`,
+    `Before anyone celebrates "${first}", I'd ask where "${second}" appears in the result and who checked it.`,
+    `That puts too much weight on "${first}"; "${second}" needs to be visible in the record as well.`,
+    `The punchline is that "${first}" proves very little unless "${second}" backs it up in the job record.`
   ];
   const recentTexts = Array.isArray(payload.recentHistory)
     ? payload.recentHistory.map(item => typeof item === 'string' ? item : item?.text).filter(value => typeof value === 'string')
