@@ -1196,6 +1196,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // all per-row accounting in JavaScript on each heartbeat.
       const purposeSql=`CASE
         WHEN job_id LIKE 'ai-verification:%' OR job_id LIKE 'ai-verification-%' THEN 'verification-checks'
+        WHEN job_id LIKE 'ai-writing-critic:%' THEN 'writing-critiques'
         WHEN job_id LIKE 'ai-writing:%' THEN
           CASE
             WHEN substr(job_id,12)='scheduled-post' OR substr(job_id,12) LIKE 'scheduled-post:%' THEN 'scheduled-posts'
