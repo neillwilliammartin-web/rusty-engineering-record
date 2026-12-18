@@ -2632,3 +2632,39 @@ test('repair pipeline diagnostic extracts an allow-listed source location from a
   });
   assert.equal(JSON.stringify(result.repairDiagnostics).includes('synthetic repair pipeline failure'), false);
 });
+
+test('notification reply repairs switch from the first-draft model to the assigned repair specialist', async () => {
+  const repo = repository();
+  const models = [];
+  const outputs = [
+    { response: 'Not quite yet.', usage: { neurons: 8 } },
+    { response: 'Check arrival times first; otherwise the queue gets promoted to management.', usage: { neurons: 19 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model) { models.push(model); return outputs.shift(); } },
+    repository: repo,
+    clock,
+    modelsByPurpose: {
+      'notification-reply': '@cf/zai-org/glm-4.7-flash',
+      'notification-reply-repair': '@cf/google/gemma-4-26b-a4b-it'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A notification asks about queue arrival times',
+    context: 'The author says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The notification says arrival times are not recorded, so the queue keeps backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 1);
+  assert.deepEqual(models, [
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
