@@ -96,6 +96,33 @@ test('normalizes only the observed OCR forms twoo and neewtons while retaining f
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
+test('keeps the noun losses distinct from the subtraction verb loses', async () => {
+  const challengeText = 'A report mentions losses from last quarter. A lobster claw exerts twenty five newtons and another exerts fifteen newtons; both forces act in the same direction. What is the total force?';
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 0.99,
+    aE: 'twenty five newtons', bE: 'fifteen newtons',
+    opE: 'both forces act in the same direction', qE: 'what is the total force'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-losses-is-not-loses',
+    clock: () => Date.parse('2026-12-15T11:46:40.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'losses-noun-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_losses_noun',
+    challenge_text: challengeText,
+    expires_at: '2026-12-15T11:55:00.000Z'
+  } } }, { actionId: 'losses-noun-proof', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '40.00');
+});
+
 test('recovers the live OCR single-claw force increase from source even when GPT-OSS returns error-shaped fields', async () => {
   const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const passes = [];
