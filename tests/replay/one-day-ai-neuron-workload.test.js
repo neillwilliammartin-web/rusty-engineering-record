@@ -396,7 +396,7 @@ const variedComments = [
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
   assert.equal(sharedParentBudget.workingLimit, 8_292, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 250, 'the remainder of the free account allowance stays protected');
+  assert.equal(report.protectedReserve, 1_708, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -597,7 +597,7 @@ test('community work cannot consume the protected notification reserve and each 
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
   const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 9750 - nextDayUsage);
+  assert.equal(report.remaining, 8292 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
