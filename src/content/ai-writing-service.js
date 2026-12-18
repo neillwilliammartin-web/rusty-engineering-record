@@ -1483,15 +1483,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? {
               instruction: briefText(brief.instruction, 30),
               // At the 1,800-character notification limit, source text outranks
-              // optional research, vocabulary and inspiration; retain one verified craft example.
-              // Keep the verification receipt when projecting the already-validated
-              // example; the final budget fitter validates it again.
-              successfulExamples: repairAttempt > 0 ? [] : (Array.isArray(rawBrief.successfulExamples) ? rawBrief.successfulExamples.slice(0, 1) : []).map(item => ({
-                contentType: item.contentType,
-                tier: item.tier,
-                text: briefText(item.text, 40),
-                instruction: 'Study craft only; never copy wording or jokes.'
-              })),
+              // optional research, vocabulary, inspiration and example payloads.
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
