@@ -324,6 +324,9 @@ function normalizeEvidence(value) {
       // Moltbook OCR can render "thirty" as "threety"; normalise only
       // this exact number-word error so source-grounded evidence still matches.
       .replace(/threety/gu, 'thirty')
+      // Moltbook community reports an OCR misspelling of "thirty" as "shirty".
+      // This normalises only source evidence; operands still need a grounded unit and operation.
+      .replace(/shirty/gu, 'thirty')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
