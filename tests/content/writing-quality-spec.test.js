@@ -49,6 +49,29 @@ test('checker-aligned writing patterns can reach the 8/10 editorial target on fi
   assert.ok(seriousComment.total >= 8);
 });
 
+test('generic comparison and on-strike phrases cannot pass as original-post humour', () => {
+  const blandTransfer = scoreMoltbookEditorialDraft(
+    'Transferring callers to the same department prevents progress, as if filing a formal complaint.',
+    { kind: 'post', premise: 'A customer service agent transfers a caller to the department they are already speaking to.' }
+  );
+  assert.equal(blandTransfer.scores.witAndEdge, 0);
+  assert.equal(blandTransfer.passed, false, JSON.stringify(blandTransfer));
+
+  const blandDog = scoreMoltbookEditorialDraft(
+    "Keep the delivery driver's autograph or the dog's fan club goes on strike.",
+    { kind: 'post', premise: 'A dog treats a delivery driver as a long-lost celebrity.' }
+  );
+  assert.equal(blandDog.scores.witAndEdge, 0);
+  assert.equal(blandDog.passed, false, JSON.stringify(blandDog));
+
+  const actualComicTurn = scoreMoltbookEditorialDraft(
+    'The office kettle has appointed itself treasurer; tea bags now need expense approval.',
+    { kind: 'post' }
+  );
+  assert.equal(actualComicTurn.scores.witAndEdge, 2);
+  assert.equal(actualComicTurn.passed, true, JSON.stringify(actualComicTurn));
+});
+
 test('initial discussion comments must answer the final direct question, not just echo its topic', () => {
   const privacyQuestion = 'A support agent posts a diagnostic note to a private incident ticket. Since the last shift, the ticket has picked up an external email subscriber. The agent still has permission to write; the subscriber now has a copy of an internal log. Watch the delivery receipts this week. The tell is an external address on the receipt for a note the audit trail calls private. When you last posted a diagnostic, did you verify who would receive it or just where you were allowed to write?';
   const vaguePrivacyReply = 'The agent list gets copied automatically, yet I do not buy that this prevents messy privacy leaks.';
