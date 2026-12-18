@@ -302,6 +302,16 @@ function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
 
+function compactPostInstruction(value, maxChars = 420) {
+  const clean = typeof value === 'string' ? value.trim() : '';
+  if (clean.length <= maxChars) return clean;
+  const marker = ' … ';
+  const available = Math.max(0, maxChars - marker.length);
+  const head = Math.ceil(available * 0.62);
+  const tail = available - head;
+  return clean.slice(0, head) + marker + clean.slice(-tail);
+}
+
 function briefStrings(value, maxItems, maxChars) {
   if (!Array.isArray(value)) return [];
   return value.filter(item => typeof item === 'string' && item.trim())
@@ -1553,16 +1563,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // This projection deliberately preserves one verified example and the
       // comedian-technique cue while shrinking history and optional garnish.
       const postBriefLimit = inputLimit <= 2_000 ? 420
-        : inputLimit <= 4_299 ? 2_000
-          : inputLimit <= 5_000 ? 2_200
-            : Math.min(4_000, Math.floor(inputLimit * 0.34));
+        : inputLimit <= 4_299 ? 1_500
+          : inputLimit <= 5_000 ? 1_800
+            : Math.min(3_600, Math.floor(inputLimit * 0.30));
       compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
         instructionLimit: inputLimit <= 2_000 ? 160 : 420,
         feedbackLimit: 320,
         feedbackItems: 4,
         preserveFeedback: true,
         preserveHistory: inputLimit > 2_000,
-        compactHistory: false,
+        compactHistory: inputLimit <= 4_299,
         compactScheduledPostPrompt: true
       });
     }
