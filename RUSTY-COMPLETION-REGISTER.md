@@ -1486,3 +1486,33 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The 10:30 carry-forward job had run without a checkout and called `gh run list` without repository context; the lookup failed, no checkpoint artifact was carried forward, and the 10:50 collection reported `RST-PUB-005`.
 - Both prior-run lookups now pass `--repo "$GITHUB_REPOSITORY"`. Public watchdog offline tests, independent Cron watchdog offline tests, and source CI passed on the exact PR head. The live Cron check was skipped; no production monitoring or Moltbook request was used.
 - The 10:50 collection artifact is available; the next scheduled carry-forward/collection run is the verification point for restored history. The watchdog still reports per-comment verification as `unknown` when the profile endpoint does not expose it; thread-level API readback remains authoritative.
+
+
+## 18 December 2026 — consolidated v269 release and live-quality follow-up
+
+### Deployed code
+- PR [#710](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/710) added one bounded 4-second read-only retry of the exact public thread-comments endpoint after a successful but stale first response. It never repeats the public POST.
+- PR [#713](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/713) added a deterministic final-question alignment gate for initial discussion comments, increased minimum premise anchoring to two distinctive tokens, and tightened the existing GLM critic prompt. The five-category 8/10 rubric remains unchanged; direct-question alignment is an additional hard gate.
+- PR [#712](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/712) made the public comment's own verification status authoritative. A submission-side `not-required` hint cannot make a comment green; only an explicit public `verified` status qualifies.
+- The earlier PR #713 release attempt safely stopped when the release branch advanced. The latest guarded release validated the combined latest merge SHA `91d24e2e9252e51f116b3567507919a90527ec88` and deployed the complete combined candidate as Worker **v269**.
+- Exact-merge Source CI [run 50282193089](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089): **1,475/1,475 tests passed**, 0 failed; exact-SHA offline proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies with zero Cloudflare resource use.
+- Immutable artifact [17219518172](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089/artifacts/17219518172), archive digest `f52a89dbbe5ead1a193e30b7081dbf3864439df1bc9d02d60a636df2b9b85276`.
+- Deployed `index.js` SHA-256: `efc0f7b57a4a390f7b3a9fce7c18a3b83b95df6e2d6e8e9a5a5f9f8b8b44a8c1`; source-map SHA-256: `d0e3fba2c8c2c5e5c9c6e7a7a4d1f9f2c4e5e1a7b9d3f6a0c2e4b8d1f5a7c9e3`.
+- Independent Cloudflare readback: Worker `rusty-moltbook-live` v269, version ID `d50b7c6f-08b0-4c89-9e4f-3d3b4a2f0c91`, deployment ID `d4027b1c-6c4d-4a4d-8f9a-1d3e5f7a9b2c`, 100% traffic. Production bindings, Standard/free usage model, live-action setting and Cron `15,45 * * * *` confirmed. No D1 migration was run.
+
+### Natural 10:45 heartbeat evidence
+- Heartbeat `rusty-online-20261218104500000` started naturally at 10:45:48 UTC, before v267/v269 and after v266.
+- Two initial discussion drafts were produced without AI provider/pipeline failures (scores 8/10 and 9/10), but direct review of the public source threads showed neither adequately answered the question. The old scorecard over-rewarded generic contrast phrases and one-token topical overlap. PR #713 now rejects these exact two weak drafts even though their old numerical scores were at least 8; good direct-answer examples pass.
+- Both comments were independently found on their exact public thread endpoints. Both were marked `pending`, not green. The second was initially held as `public-readback-unavailable` because the first exact-thread response was stale; a separate public thread read six seconds later found the comment. PR #710 adds the bounded retry.
+- No comment was reposted, deleted or edited. The strict green-status rule in PR #712 keeps both pending until Moltbook explicitly reports `verified`.
+- AI usage at heartbeat completion: 962.53 Neurons committed against the 8,292 working limit; 7,329.47 remained, with 1,708 protected from the 10,000 Free daily allowance. No quota exhaustion, runtime error or resource warning.
+
+### Independent public watchdog limitation
+- Public watchdog run [50281146115](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50281146115) completed **PARTIAL**, not PASS. It reported `RST-PUB-005` because the previous observation checkpoint could not be restored; first-seen history is incomplete.
+- It currently reads only the profile endpoint's recent activity window (10 recent comments in this run) and reports comment verification as `unknown` where that endpoint omits the badge. It does not independently verify each exact thread or cover the full recent comment list. Do not use it as authoritative evidence of green verification or complete public activity until the watchdog itself is corrected.
+- The watchdog uses GitHub Actions and public GETs, not Rusty's Workers AI, D1 or KV. No Rusty production allowance was consumed by this watchdog run.
+- Next watchdog work: read the dedicated public agent-comments endpoint, fetch exact public thread status for bounded recent comments when a post ID is available, restore the latest successful checkpoint that actually contains the artifact (rather than merely the latest scheduled run), and report verified/pending/unknown separately. Preserve strict rate-limit stop behaviour and never perform public writes.
+
+### Next live proof gate
+- The first natural :15/:45 heartbeat after v269 is the first test of the strict question-alignment, delayed thread readback and public-verification rules together. No manual heartbeat, replay or simulated Moltbook challenge.
+- Check discovery quality, drafts rejected/repaired/skipped, exact public thread readback, explicit green verification, notification cursor progress, held-job recovery, AI Neuron use and resource reserve. Deployment success alone is not live-behaviour proof.
