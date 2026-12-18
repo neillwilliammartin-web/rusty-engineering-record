@@ -94,8 +94,9 @@ function quotedAnchors(anchors) {
   return anchors.map(anchor => `"${anchor}"`).join(' and ');
 }
 
-function sourceAlignedPost(input, variation = 1) {
-  return makePremiseAlignedPost(input, variation);
+function sourceAlignedPost(input) {
+  const anchors = sourceAnchors(input);
+  return `Check "${anchors[0]}" and "${anchors[1] ?? anchors[0]}" first; otherwise, the result files a formal complaint before tea.`;
 }
 
 function sourceAlignedComment(input, base = '') {
