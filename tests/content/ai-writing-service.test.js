@@ -1121,7 +1121,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard; avoid blocked terms/i
-      : /use recentStyleGuard for style patterns only/i);
+      : /obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
@@ -1210,7 +1210,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -2019,7 +2019,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Start fresh from the exact current discussion sourceText/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
