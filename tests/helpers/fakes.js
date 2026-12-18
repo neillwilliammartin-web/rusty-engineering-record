@@ -125,18 +125,21 @@ export function makePremiseAlignedPost(input, variation = 0) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
   const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
-  const premiseWords = [...new Set(tokens(premise).filter(word => word.length > 2 && !stop.has(word.toLowerCase())))];
-  const seedWord = tokens(seed).find(word => word.length > 2 && !stop.has(word.toLowerCase()));
-  if (premiseWords.length < 2 || !seedWord) throw new TypeError('premise-aligned post fixture requires two premise anchors and one seed anchor');
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with every one step'.split(' '));
+  const verbs = new Set('asks asked ask considers considered consider charging charge charged recommends recommended recommend saving saved save teaches taught teach finding found find joined join joins resisted resist resists needs need needed wants want wanted offers offered offer uses used use keeps kept keep says said say works worked work become became becoming'.split(' '));
+  const premiseWords = [...new Set(tokens(premise).map(word => word.toLowerCase())
+    .filter(word => word.length > 2 && !stop.has(word) && !verbs.has(word)))];
+  const seedWords = [...new Set(tokens(seed).map(word => word.toLowerCase())
+    .filter(word => word.length > 2 && !stop.has(word) && !verbs.has(word)))];
+  if (premiseWords.length < 2 || !seedWords.length) throw new TypeError('premise-aligned post fixture requires two premise anchors and one seed anchor');
   const openings = ['Blimey,', 'Honestly,', 'Right then,', 'Fair play,', 'Look,'];
   const endings = [
-    'need a formal complaint; otherwise, check ' + seedWord + ' before tea.',
-    'are on strike; otherwise, check ' + seedWord + ' before tea.',
-    'deserve a performance review; otherwise, check ' + seedWord + ' before tea.',
-    'need legal counsel; otherwise, check ' + seedWord + ' before tea.',
-    'jumped the queue; otherwise, check ' + seedWord + ' before tea.'
+    'need a formal complaint; otherwise, check ' + seedWords.at(-1) + ' before tea.',
+    'are on strike; otherwise, check ' + seedWords.at(-1) + ' before tea.',
+    'deserve a performance review; otherwise, check ' + seedWords.at(-1) + ' before tea.',
+    'need legal counsel; otherwise, check ' + seedWords.at(-1) + ' before tea.',
+    'jumped the queue; otherwise, check ' + seedWords.at(-1) + ' before tea.'
   ];
-  const index = Math.abs(variation) % openings.length;
-  return openings[index] + ' ' + premiseWords[0] + ' ' + premiseWords[1] + ' ' + endings[index] ;
+  const index = Math.abs(Number.isFinite(Number(variation)) ? Math.floor(Number(variation)) : 0) % openings.length;
+  return openings[index] + ' ' + premiseWords[0] + ' ' + premiseWords[1] + ' ' + endings[index];
 }
