@@ -138,6 +138,90 @@ test('research cache refills an incomplete top-N view when a saved record leaves
   assert.equal(historyReads(), 2, 'an incomplete top-N cache must refill from D1 when its cached row leaves the filter');
 });
 
+test('research cache repositions changed records without another D1 history read', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'cache-a', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:00:00.000Z', title: 'A'
+  });
+  await repo.saveResearchRecord({
+    id: 'cache-b', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:30:00.000Z', title: 'B'
+  });
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id), ['cache-b', 'cache-a']);
+  assert.equal(historyReads(), 1);
+
+  await repo.saveResearchRecord({
+    id: 'cache-a', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:45:00.000Z', title: 'A moved newer'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id), ['cache-a', 'cache-b']);
+
+  await repo.saveResearchRecord({
+    id: 'cache-a', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T16:30:00.000Z', title: 'A moved older'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id), ['cache-b', 'cache-a']);
+  assert.equal(historyReads(), 1, 'a complete cached view can be re-ordered without another D1 read');
+});
+
+test('research cache refills an incomplete top-N view when a cached record moves older', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  for (const [id, minute] of [['cache-a', '17:00'], ['cache-b', '17:30'], ['cache-c', '18:00']]) {
+    await repo.saveResearchRecord({
+      id, kind: 'rss-item', lane: 'owner_factory',
+      createdAt: '2026-12-15T' + minute + ':00.000Z'
+    });
+  }
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 2 })).map(item => item.id), ['cache-c', 'cache-b']);
+  assert.equal(historyReads(), 1);
+
+  await repo.saveResearchRecord({
+    id: 'cache-c', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T16:00:00.000Z'
+  });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 2 })).map(item => item.id), ['cache-b', 'cache-a']);
+  assert.equal(historyReads(), 2, 'an incomplete top-N view must refill when a cached row moves behind its cutoff');
+});
+
+test('research cache marks a complete view incomplete when local inserts overflow its limit', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'overflow-a', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:00:00.000Z'
+  });
+  const historyReads = () => db.calls.filter(call =>
+    call.sql.startsWith('SELECT payload_json FROM rusty_research_records')
+  ).length;
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 2 })).map(item => item.id), ['overflow-a']);
+  assert.equal(historyReads(), 1);
+
+  await repo.saveResearchRecord({
+    id: 'overflow-b', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T17:30:00.000Z'
+  });
+  await repo.saveResearchRecord({
+    id: 'overflow-c', kind: 'rss-item', lane: 'owner_factory',
+    createdAt: '2026-12-15T18:00:00.000Z'
+  });
+  await repo.saveResearchRecord({
+    id: 'overflow-c', kind: 'discussion-candidate', lane: 'owner_factory',
+    createdAt: '2026-12-15T18:00:00.000Z'
+  });
+
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 2 })).map(item => item.id), ['overflow-b', 'overflow-a']);
+  assert.equal(historyReads(), 2, 'the cache must refill after an overflowing top-N entry leaves its filter');
+});
+
 test('D1 adapter stores schedules and prevents duplicate learning for one post', async () => {
   const repo = createD1ResearchRepository(fakeD1());
   await repo.setSchedule('rss', '2026-12-07T11:00:00Z');
