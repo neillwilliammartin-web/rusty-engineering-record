@@ -48,61 +48,19 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
-function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = []) {
-  const payload = getFixtureUserPayload(input);
-  const evidence = [];
-  const visit = (value, key = '') => {
-    if (typeof value === 'string') {
-      const trimmed = value.trim();
-      if (!trimmed) return;
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed && typeof parsed === 'object') {
-          visit(parsed, key);
-          return;
-        }
-      } catch { /* ordinary source text */ }
-      if (/(source|discussion|comment|thread|parent|post|context|title|content|text)/iu.test(key)) {
-        evidence.push(trimmed);
-      }
-      return;
-    }
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item, key);
-      return;
-    }
-    if (value && typeof value === 'object') {
-      for (const [childKey, child] of Object.entries(value)) visit(child, childKey);
-    }
-  };
-  visit(payload);
-  const rawUserText = [
-    ...(input?.messages ?? []).map(message => String(message?.content ?? '')),
-    String(input?.system ?? ''),
-    String(input?.user ?? ''),
-    String(input?.prompt ?? '')
-  ].join(' ');
-  const sourceIndex = Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);\n  const exactThreadSource = sourceTexts[sourceIndex] ?? '';
-  const questionPart = exactThreadSource.split(';').at(-1) ?? exactThreadSource;
-  const bodyPart = exactThreadSource.split(';')[0] ?? exactThreadSource;
-  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
-  const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
+function makeFullDaySourceAlignedComment(_input, variation = 0, sourceTexts = []) {
+  const sourceIndex = Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);
+  const exactThreadSource = sourceTexts[sourceIndex] ?? '';
+  const [bodyPart = exactThreadSource, questionPart = ''] = exactThreadSource.split(';');
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const anchorsIn = value => [...new Set((value.match(/[A-Za-z0-9]+/g) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
   const questionAnchors = anchorsIn(questionPart);
-  const bodyAnchors = anchorsIn(bodyPart).sort((a, b) => b.length - a.length);
+  const bodyAnchors = anchorsIn(bodyPart);
   const first = questionAnchors[0] ?? bodyAnchors[0];
-  const second = questionAnchors[1] ?? bodyAnchors.find(anchor => anchor !== first);
+  const second = questionAnchors.find(anchor => anchor !== first) ?? bodyAnchors.find(anchor => anchor !== first);
   if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
-  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
-  const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
-    .map(token => token.toLowerCase())
-    .filter(token => token.length > 3 && !stop.has(token)))];
-  let anchors = anchorsIn(source);
-  if (anchors.length < 2) anchors = anchorsIn(rawUserText);
-  if (anchors.length < 2) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
-  const first = anchors[0];
-  const second = anchors[1];
   const patterns = [
     `I reckon "${first}" matters, but people should check "${second}" because the problem needs evidence.`,
     `I don't buy "${first}" alone, mate; people need a proper reason for "${second}", because the job still depends on it.`,
