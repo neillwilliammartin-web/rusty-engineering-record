@@ -212,7 +212,9 @@ export function createMoltbookCommunityActionClient({
   verificationHandler = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
+  readbackRetryDelayMs = 0,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   const configuredAgentId = typeof agentId === 'string' && agentId.trim()
@@ -231,6 +233,10 @@ export function createMoltbookCommunityActionClient({
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 60_000) throw new TypeError('timeoutMs must be between 100 and 60000');
   if (!Number.isInteger(maxResponseBytes) || maxResponseBytes < 1_024 || maxResponseBytes > 5_000_000) throw new TypeError('maxResponseBytes must be between 1024 and 5000000');
+  if (!Number.isInteger(readbackRetryDelayMs) || readbackRetryDelayMs < 0 || readbackRetryDelayMs > 5_000) {
+    throw new TypeError('readbackRetryDelayMs must be between 0 and 5000');
+  }
+  if (typeof sleep !== 'function') throw new TypeError('sleep must be a function');
 
 
   async function post(path, body) {
@@ -557,6 +563,33 @@ export function createMoltbookCommunityActionClient({
           });
         }
       }
+
+      // Moltbook can accept a comment before its public thread listing catches
+      // up. One delayed, exact-thread read avoids classifying that short
+      // propagation window as an unavailable readback. It is read-only: a
+      // missing comment remains uncertain and never authorises another POST.
+      if (!recovery && readbackRetryDelayMs > 0 && rows &&
+          !inspected.match && !inspected.mismatch &&
+          typeof activeReadClient.getPublicPostComments === 'function') {
+        await sleep(readbackRetryDelayMs);
+        try {
+          const retryResponse = await activeReadClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+          const retryRows = commentRows(retryResponse);
+          if (retryRows) {
+            rows = retryRows;
+            inspected = inspectCommentRows(rows, {
+              expectedCommentId, content, postId, parentId: expectedParentId,
+              ownId, ownName, submittedAt
+            });
+            readbackSource = 'public-thread-comments-retry';
+            if (inspected.match) threadReadbackSource = 'public-thread-comments-retry';
+          }
+        } catch (error) {
+          if (isHardReadbackBudgetExhaustion(error)) throw error;
+          threadReadbackError = threadReadbackError ?? error;
+        }
+      }
+
       // Pending verification and uncertain submissions remain separate from
       // visibility. A public profile-comments read is a positive-evidence
       // fallback only; absence never authorises a resend.
