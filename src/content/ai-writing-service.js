@@ -545,7 +545,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
-  if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length && !compactDiscussionPrompt && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
@@ -623,7 +623,7 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
-    if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
+    if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
   }
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
     compact.recentHistory = preserveHistory
@@ -1090,13 +1090,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Use occasional adult humour, innuendo and natural swearing when the context earns it; never force it.',
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.'
       ],
-      inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
+      inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+        (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
-      research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
+      research: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+        (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1))
         .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
-      cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
+      cockneyVocabulary: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+        (writingBrief?.cockneyVocabulary ?? []).slice(0, 1))
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
-      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
+      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
         .map(item => ({
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
