@@ -420,7 +420,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
       commentSource,
       threadReadbacksRequested: threadResult.postIdsRequested,
       threadReadbacksSkipped: threadResult.postIdsSkipped,
-      threadReadbacksCompleted: threadResult.threadReadbacks.filter(item => item.status === 'checked').length
+      threadReadbacksCompleted: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
+      threadReadbacksComplete
     }
   };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
@@ -450,16 +451,15 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     return summary;
   }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
   const checkedAt = new Date().toISOString();
+  const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
-    threadResult.postIdsSkipped === 0 &&
-    threadResult.comments.every(item => item.threadReadbackStatus === 'visible' || item.verificationStatus !== 'unknown') &&
-    errors.length === 0;
+    threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
-    endpoint: endpointEvidence(profileResponse, profileStartedMs),
-    commentsEndpoint: endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT),
+    endpoint: { ...endpointEvidence(profileResponse, profileStartedMs), recordsReceived: extracted.posts.length },
+    commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), recordsReceived: extracted.comments.length },
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
     verificationSummary,
