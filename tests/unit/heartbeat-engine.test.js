@@ -3330,7 +3330,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 1);
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key reserves exactly one public action');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
+  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
 test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
@@ -3430,7 +3430,7 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.reason === 'scheduled-post-provider-recovery-ready'), true);
+  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the selected previous-day recovery completes after public readback');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'queued' && job.reason === 'scheduled-post-provider-recovery-ready'), true, 'the second eligible recovery remains queued for a later bounded step');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
