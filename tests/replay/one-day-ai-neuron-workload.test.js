@@ -530,7 +530,7 @@ test('community work cannot consume the protected notification reserve and each 
 
   const beforeNotificationCalls = calls.length;
   const notification = await runtime.writing.draftNotificationReply({
-    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
+    context: 'The parent comment asks whether the council budget covers the pavement repair before the next shift.'
   });
   assert.equal(notification.accepted, true, `notification reserve must remain available after community budget is used: ${JSON.stringify(notification)}`);
   assert.equal(writerCalls, accepted + 1);
