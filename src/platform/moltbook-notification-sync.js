@@ -1750,8 +1750,16 @@ export function createMoltbookNotificationSynchronizer({
         if (typeof repository.setNotificationCommentPageState === 'function' &&
             (commentPageState?.cursor || commentPageState?.processedCommentIds?.length || commentPageState?.retry === true)) {
           try {
-            await repository.setNotificationCommentPageState(currentPostId, null);
-            commentPageStates.delete(currentPostId);
+            // Clear only the pagination cursor. Keep the processed IDs so a
+            // later Worker isolate cannot rediscover and redraft already handled
+            // comments when Moltbook's unread counter lags behind.
+            const completedState = {
+              cursor: null,
+              processedCommentIds: [...coveredCommentIds].slice(-500),
+              retry: false
+            };
+            await repository.setNotificationCommentPageState(currentPostId, completedState);
+            commentPageStates.set(currentPostId, completedState);
             pendingCommentPagePostIds.delete(currentPostId);
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
