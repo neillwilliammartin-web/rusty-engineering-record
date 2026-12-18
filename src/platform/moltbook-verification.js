@@ -1951,10 +1951,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       forceProductScalarContextIsDimensionless(rawEvidence.operandB)) ||
     (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit &&
       forceProductScalarContextIsDimensionless(rawEvidence.operandA));
+  const forceProductOperation = operationCueMatches(
+    /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
+    rawEvidence.operation + ' ' + challengeText
+  );
   const explicitForceScale = value.operator === '*' &&
-    (countedForceScaleEvidence ||
-      (operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
-        (!forceProductCue || forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
+    (countedForceScaleEvidence || (forceProductOperation && forceProductUsesMatchingUnits)) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
