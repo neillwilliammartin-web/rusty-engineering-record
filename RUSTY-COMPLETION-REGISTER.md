@@ -1341,3 +1341,12 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Source CI [50202641536](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641536) and Cron watchdog offline tests [50202641485](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202641485) passed. The default-branch scheduled watchdog now emits `RST-WDG-005` for successful Cron wakes reporting more than 10,000 µs CPU, while keeping a successful invocation distinct from a failed wake.
 - This is monitoring-only: it does not change Worker v262, the :15/:45 schedule, bindings, or public actions. The next natural Cron watchdog check is the first live check using this updated warning logic.
 - CPU readings above the nominal limit remain a material resource investigation. Cloudflare documents rollover behaviour; only an actual `exceededCpu`/Error 1102 or failed invocation is a confirmed execution failure. Do not upgrade, raise limits or use paid fallback.
+
+
+## 18 December 2026 01:38 UTC — CPU rollover warning now active
+
+- The read-only Cron CPU warning was merged to the default branch through PR [#695](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/695), merge commit `6dc1ad778da95cefe2926cfb136ec4a34efdcc4c`. The duplicate PR #696 was closed unmerged.
+- The scheduled Cron watchdog now records `cpuBudgetStatus` for each invocation and emits `RST-WDG-005` as a warning when a successful invocation reports more than 10,000 µs CPU. It keeps invocation success/failure separate from CPU rollover warnings.
+- The first scheduled Cron watchdog run after this monitoring change is still pending. The 01:29 run #50201526323 was before the merge and therefore did not include the warning.
+- Worker v262 remains the verified production release at 100% traffic. This is a monitoring-only change; it does not deploy or alter the Worker.
+- The next post-v262 natural heartbeat is due at 01:45 UTC. The separate public-activity watchdog is due at 01:50 UTC; its result is still required to confirm public visibility. Until then, live public post/comment readback remains pending.
