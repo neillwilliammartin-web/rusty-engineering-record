@@ -1505,7 +1505,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     structureKey: briefText(item?.structureKey ?? item?.structure, 20),
                     openingKey: briefText(item?.openingKey, 20),
                     topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
-                  })) : []
+                  })) : [],
+            // Keep the mechanism cue independently visible as well as inside
+            // each history record; it is a key anti-repetition fingerprint.
+            recentMechanisms: compactScheduledPostPrompt && Array.isArray(compactBriefSource.recentHistory)
+              ? selectRecentWritingHistory(compactBriefSource.recentHistory, inputLimit <= 5_000 ? 4 : 10)
+                .map(item => briefText(item?.jokeMechanism, 24)).filter(Boolean)
+              : []
           };
     if (purpose.startsWith('research-')) {
       // The three-stage research council has a protected 2,048-character
