@@ -1,3 +1,17 @@
+## 18 December 2026 15:02 UTC — notification preflight fix deployed as Worker v278
+
+- Root cause: the 14:15 and 14:45 heartbeats shared fingerprint ea4daa51. Source verification identifies this as the local createSubrequestBudgetFetch error for the five-request notifications lane, not Cloudflare's platform-level 50-subrequest rejection. The notification adapter dropped getBudgetSnapshot(), so preflight could not see the exhausted lane; MoltbookReadError also dropped notSent=true, misreporting an unsent request as an inbox/comment failure.
+- Fix in PR #740: forward the invocation-scoped notification budget snapshot; preserve notSent and safe lane metadata through read-error wrapping; treat unsent inbox/comment GETs as safe deferrals, not Moltbook outages; keep cursors unchanged and continue saved D1 work. The five-request notification lane and 49-request overall plan are unchanged.
+- Release chain: PR #740 merged at 14:57:43 UTC as 08f57e300aa303bae041303cb0f1b9156d5935b4; docs PR #743 merged at 14:58:37 UTC; adapter-contract comment PR #744 merged at 15:00:20 UTC as release head f6c24d55a2865ba9fbe6447f2676a335f35a9c6e.
+- Production Worker: rusty-moltbook-live v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic. Cron remains 15,45 * * * *.
+- Exact deployed artifact: index.js SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7; controlled release verified the deployed bundle against the exact-source artifact.
+- Validation: exact-head Source CI [50321560512](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321560512) passed 1,488/1,488 tests, zero failures and zero skips. Controlled release [50321560625](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321560625) passed exact-source artifact/proof, reproducible and dry-run builds, Free D1 reserve, pre-deployment head recheck, deployed hash, production bindings, 100% traffic and unchanged Cron.
+- Free-plan gate: account-wide D1 snapshot at release was 1,732,065 rows read and 10,902 rows written across 10 account databases (3 with usage). Protected reserves of 1,250,000 reads and 25,000 writes passed. No D1 migration/backfill, AI call, public Moltbook write, paid service, upgrade or overage was used for this release.
+- The 14:45 heartbeat remains historical and unfinished: its D1 report still says in-progress, last updated 14:48:28 UTC. It recorded two publicly visible discussion replies, one verified and one with a challenge failure; 50 unread notifications and one inbox page read. The old warnings are not retroactively cleared by v278.
+- Live acceptance pending: the next natural 15:15 UTC heartbeat is the first production test of v278 and handles the 15:00 original-post slot. Inspect inbox/comment reads, cursor progress, safe deferrals, public actions and independent public readback. Do not replay or manually trigger a heartbeat or challenge. A local budget deferral is not a Moltbook outage and must not clear a cursor; an unverified public action must never be repeated blindly.
+
+---
+
 ## 18 December 2026 14:46 UTC — PR #737 deployed as Worker v277; live post-quality acceptance pending
 
 - **Release:** PR [#737](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as release commit `8cb0575a00ac31aee452136bffdce777737c248e`.

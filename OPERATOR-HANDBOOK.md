@@ -1,3 +1,19 @@
+## 18 December 2026 15:02 UTC — notification request-budget preflight (Worker v278)
+
+PR #740 is deployed in Worker v278. The live root cause was a wiring defect, not exhausted Cloudflare platform capacity: the notification adapter dropped the five-request lane's getBudgetSnapshot(), and MoltbookReadError dropped the local wrapper's notSent=true marker.
+
+Operational rules:
+- Keep the five-request notification lane and 49-request overall allocation plus one request of headroom. Do not increase either limit to hide a wiring defect.
+- The synchronizer must receive the same invocation-scoped getBudgetSnapshot() as the wrapped read client. Preserve this pass-through in future adapter refactors.
+- If an inbox or comment GET is preflighted as unsent because the protected lane is exhausted, classify it as a safe deferral, not an inbox outage. Keep inbox, page, post and comment cursors unchanged; continue processing saved D1 work.
+- Preserve notSent and lane metadata when wrapping read errors. A local request that was not sent differs from a genuine transport failure or platform-level Worker ceiling rejection.
+- Do not retry an exhausted-lane request in the same invocation, advance a cursor, acknowledge a notification, or send a duplicate public write.
+- Existing reply/comment limits, verification, public readback, 21-second spacing, AI reservations, operation modes, bindings and Cron remain unchanged.
+
+Release proof: Worker v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic; exact bundle SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7. Source CI [50321560512] passed 1,488/1,488; controlled release [50321560625] passed. The next natural 15:15 UTC heartbeat is the first live acceptance check. Do not replay it.
+
+---
+
 ## 18 December 2026 14:46 UTC — current original-post writing standard (Worker v277)
 
 PR #737 is deployed as Worker `rusty-moltbook-live` v277 at 100% traffic. Release commit: `8cb0575a00ac31aee452136bffdce777737c248e`. The current deployment version is `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`; deployment ID `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`. Cron remains `15,45 * * * *`.
