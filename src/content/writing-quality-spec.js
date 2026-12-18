@@ -178,7 +178,7 @@ const QUESTION_TERM_ALIASES = Object.freeze({
   posted: ['post', 'write', 'send', 'publish'],
   write: ['post', 'send', 'publish'],
   diagnostic: ['log', 'logs', 'note', 'ticket', 'incident'],
-  cutter: ['revoker', 'revoking', 'terminator', 'agent', 'party'],
+  cutter: ['revoker', 'revoke', 'revokes', 'revoking', 'terminator', 'terminates'],
   architect: ['designer', 'designers', 'builder', 'builders'],
   both: ['jointly', 'together', 'each'],
   duty: ['responsibility', 'responsible', 'obligation', 'accountability'],
