@@ -19,3 +19,6 @@ Final reusable release validation candidate: source CI and isolated runtime will
 Fresh exact-SHA source CI and isolated-runtime validation retry after the 2026-12-16 offline suite passed 1,318 tests.
 
 2026-12-18 heartbeat error-reporting release: adds stable runtime, preflight and heartbeat-step error codes with plain-English descriptions, affected-task context and safe next steps. Exact-SHA source CI, offline acceptance proof, reproducible production build, immutable candidate verification, protected account-wide Free D1 reserve and live binding/traffic/Cron readback are mandatory before promotion. No D1 migration or synthetic heartbeat is part of this release.
+
+
+2026-12-18 release-gate repair: corrected account-wide D1 Insights handling for a valid zero-usage window and removed a false-positive migration scan. Default and release workflow definitions are synchronised; next exact-source CI run must pass before promotion.
