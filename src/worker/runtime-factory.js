@@ -98,8 +98,8 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   researchOptional: 2,
   researchDiscovery: 7,
   publicActions: 8,
-  authoritativeReadback: 15,
-  readbackRecovery: 8
+  authoritativeReadback: 16,
+  readbackRecovery: 7
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
@@ -112,8 +112,9 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Two reservations may each need thread + profile reads, with a safe
-    // public-host fallback for either read: 2 jobs × 2 endpoints × 2 hosts.
+    // Seven requests allow one full two-endpoint/two-host reservation and
+    // bounded progress on another; anything not fully proven stays held for
+    // the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
