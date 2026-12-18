@@ -585,7 +585,8 @@ test('holds two force magnitudes with an explicit plus but no shared direction a
   } } });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.deepEqual(passes, [1, 2], 'two independent parses must agree before the direction guard quarantines the vector sum');
+  assert.deepEqual(passes, [], 'an attached plus is punctuation, so the directionless vector sum is held before model calls');
+  assert.equal(result.verificationAttemptCount, 0);
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
 });
