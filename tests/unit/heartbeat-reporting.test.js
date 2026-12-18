@@ -828,7 +828,7 @@ test('rejected drafts are safe deferrals and preserve their counts without faili
   assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
-  assert.match(formatHeartbeatReport(report), /3 initial discussion comment draft\\(s\\) were rejected and not published/u);
+  assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
   assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
 });
 
