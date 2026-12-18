@@ -355,7 +355,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       MOLTBOOK_AGENT_NAME: 'rustybollocks',
       MOLTBOOK_AGENT_ID: AGENT_ID,
       MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
-      MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+      MOLTBOOK_DEFAULT_SUBMOLT: 'general',
+      RUSTY_PUBLIC_ACTIONS_ENABLED: 'true'
     }, { clock, fetchImpl, platformOverride: platform });
     const notificationSync = runtime.ports.notifications.sync;
     runtime.ports.notifications = {
