@@ -892,3 +892,35 @@ When an online :15/:45 logical heartbeat reaches the end of its 30-minute slot, 
 - Cloudflare deployment `014f5683-f28b-4698-bf32-689bfd27c0bc` remains at 100% traffic on Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c`.
 - No deployment of PR #692 has occurred. Engineering checks use GitHub/offline resources only; do not run synthetic heartbeats, challenge replays or test public Moltbook actions.
 - After the controlled release, verify the exact deployed version, 100% traffic, bindings and unchanged :15/:45 Cron, then use only natural heartbeats and independent public readbacks for acceptance.
+
+
+## 18 December 2026 — free-plan CPU and public-readback checks (01:31 UTC)
+
+### Cron wake is not heartbeat completion
+
+The independent Cron watchdog uses read-only Cloudflare Analytics. A scheduled invocation with status `success` proves that Cloudflare ran the Worker; it does not prove that Rusty completed his internal heartbeat or that a public post/comment became visible. Keep these as separate evidence layers:
+
+1. **Cron wake:** scheduled invocation exists and succeeded.
+2. **Heartbeat:** saved heartbeat events show the internal tasks and their final PASS/FAIL.
+3. **Public readback:** the exact post/comment is visible from the public Moltbook surface and any required green verification badge is present.
+4. **Resources:** the free daily allowances and per-invocation CPU/subrequest limits remain within their safe operating envelope.
+
+### CPU rollover warning
+
+Cloudflare documents a **10 ms CPU-time limit per Cron Trigger on Workers Free**. The 01:29 UTC scheduled watchdog run (GitHub Actions run `50201526323`) observed four successful Cron invocations with reported CPU times between **354.553 ms and 444.607 ms**. The invocation status was successful, but these values are above the Free limit and must not be hidden.
+
+- Treat this as **successful wake with CPU-rollover warning**, not as a failed heartbeat and not as proof of sustainable headroom.
+- Do not raise the limit, change plans, enable paid usage or weaken the free-resource reserve.
+- If repeated scheduled samples remain above 10 ms, investigate CPU profiling and reduce CPU work before claiming dependable Free-plan operation.
+- A missing watchdog run is unavailable evidence, not proof that Rusty missed a heartbeat.
+- The candidate watchdog change adds `cpuBudgetStatus` and a warning for successful invocations above the Free CPU limit; the currently deployed main-branch watchdog had not yet surfaced that warning at the time of the 01:29 sample.
+
+Reference: [Cloudflare Workers platform limits](https://developers.cloudflare.com/workers/platform/limits/).
+
+### Candidate and release gate
+
+At 01:31 UTC, production was still Worker version 261 (`0130d6f8-541b-4f98-a18f-af7690245a4c`) at 100% traffic. Candidate commit `290b551040101527bf9168ab29f789ecb9fe7da1` passed full source CI, writing, offline verification, fast PR feedback, exact-SHA offline proof and reproducible production build. The subsequent processed-comment checkpoint change is a new exact source revision and requires a fresh full CI pass; do not use the earlier pass to authorize deployment of a later SHA.
+
+The 48-wake offline proof covers five scheduled posts, 30 ordinary comments and 15 notification replies. It accounts for all 40 writer/reviewer AI calls and 2,980 measured Neurons in the integrated simulation. The one-day allowance proof retains a 9,750 working limit and a protected 250-Neuron reserve. Offline engineering checks consume no Rusty production allowances.
+
+The public-activity watchdog still requires its own scheduled run. Until that run completes and reports public snapshots, public post/comment visibility remains unconfirmed. Never replace that evidence with a synthetic heartbeat or test write.
