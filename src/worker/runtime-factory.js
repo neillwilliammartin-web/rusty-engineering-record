@@ -88,24 +88,26 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
 // Keep every protected lane inside 49 requests so one request remains as
-// headroom. The previous lane limits accidentally summed to 55, which meant
-// individually protected pools could still collide with the platform ceiling.
+// headroom. Discussion thread reads have their own six-request pool (three
+// complete post+comment reads); RSS and optional research cannot consume it.
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
   notifications: 10,
-  researchOptional: 4,
-  researchDiscovery: 7,
-  publicActions: 8,
-  authoritativeReadback: 7,
+  researchOptional: 3,
+  researchDiscovery: 4,
+  researchThreadReads: 6,
+  publicActions: 7,
+  authoritativeReadback: 6,
   readbackRecovery: 8
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' })
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' }),
+    threadReadFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads' })
   });
 }
 
@@ -273,11 +275,13 @@ export function createRustyWorkerRuntime(env, {
   // and their alternate-host fallback without stealing fresh readback capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-source discovery batch in a physically separate
-  // request pool. Optional conversations, follow planning and RSS can use only
-  // the five-request optional pool; they cannot consume discovery capacity.
-  const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
-    createResearchSubrequestBudgetPools(runtimeFetch);
+  // Discovery, thread reads and optional RSS/research each have independent
+  // pools. Three complete discussion reads can no longer be starved by RSS.
+  const {
+    optionalFetch: researchOptionalFetch,
+    discoveryFetch: researchDiscoveryFetch,
+    threadReadFetch: researchThreadReadFetch
+  } = createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 
@@ -308,8 +312,13 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // The seven independent Profile B discovery sources have their own pool.
-    // Earlier conversation/follow/RSS work cannot consume these requests.
+    // Four rotating discovery sources run on every research heartbeat.
+    connectionRetries: 0
+  });
+  const researchThreadReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchThreadReadFetch,
+    // Each complete thread read needs the post and latest comments. Six
+    // requests guarantee three candidates can be inspected per heartbeat.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
@@ -367,12 +376,15 @@ export function createRustyWorkerRuntime(env, {
   const researchDiscoverySources = createMoltbookResearchSources({
     client: researchDiscoveryReadClient, interests: researchInterests
   });
+  const researchThreadReadSources = createMoltbookResearchSources({
+    client: researchThreadReadClient, interests: researchInterests
+  });
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
-    // Keep the discovery capacity snapshot paired with the same dedicated
-    // client that performs the seven-source scan.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
+    getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
+    getDiscussionThread: researchThreadReadSources.getDiscussionThread,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
@@ -674,7 +686,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
-    const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
+    const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(2, result.repairAttempts)) : 0;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
       result?.firstAttemptDiagnostics?.editorialReview ?? null;
@@ -894,7 +906,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       item => item?.id ?? item?.sourceUrl ?? item?.title, 2);
     const writingCockney = mergeCreativeItems(suppliedCockney, sharedCreativeContext.cockneyVocabulary,
       item => item?.phrase, 4);
-    const drafted = await aiWriting.draft({
+    let drafted;
+    try {
+      drafted = await aiWriting.draft({
       ...draftInput,
       kind,
       context: JSON.stringify({
@@ -929,7 +943,13 @@ function actionableWritingLessonReasons(reasons, contentType) {
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
-    });
+      });
+    } catch (error) {
+      if (error && typeof error === 'object' && !error.rustyDraftStage) {
+        error.rustyDraftStage = 'accounted-ai-writing-service';
+      }
+      throw error;
+    }
     if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
     const outcomeInput = { ...input, appliedWritingFeedbackRules: writingFeedbackRules };
