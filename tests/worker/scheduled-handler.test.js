@@ -476,10 +476,11 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
           logicalHeartbeatId: 'research-diagnostics-heartbeat',
           heartbeatStatus: 'in-progress',
           heartbeatReport: { status: 'in-progress' },
-          researchProfileAttempted: 'a',
-          researchProfileStatus: 'completed',
-          research: {
-            discussionsFound: 18,
+          result: {
+            researchProfileAttempted: 'a',
+            researchProfileStatus: 'completed',
+            research: {
+              discussionsFound: 18,
             initialThreadsChecked: 3,
             initialCommentsQueued: 0,
             initialCommentsSkipped: 0,
@@ -493,7 +494,8 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
               'editorial-reader-value-below-minimum': 2
             },
             feedItemsFound: 4,
-            rejectedDraftText: 'must never be logged'
+              rejectedDraftText: 'must never be logged'
+            }
           }
         };
       }
