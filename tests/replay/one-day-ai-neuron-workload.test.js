@@ -384,10 +384,10 @@ const variedComments = [
     JSON.stringify({ writingCalls: writingCalls.length, accepted: accepted.length, acceptedRepairCount }));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const writingModels = new Set(writingCalls.map(call => call.model));
-  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma remains the primary original-post and first-discussion writer');
+  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma handles bounded repairs and the independent verification reader');
   assert.ok(writingModels.has('@cf/zai-org/glm-4.7-flash'), 'GLM handles the separate high-volume community reply lane');
-  assert.ok(!writingCalls.some(call => call.model.startsWith('@cf/openai/gpt-oss-')),
-    'the live writing workload never selects GPT-OSS');
+  assert.ok(writingModels.has('@cf/openai/gpt-oss-20b'),
+    'GPT-OSS handles high-value scheduled posts and first discussion joins');
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);
@@ -395,8 +395,8 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 8_292, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
-  assert.equal(report.protectedReserve, 1_708, 'the remainder of the free account allowance stays protected');
+  assert.equal(sharedParentBudget.workingLimit, 9_750, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(report.protectedReserve, 250, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
   assert.ok(sharedParentBudget.used > 1_000,
@@ -411,16 +411,16 @@ const variedComments = [
   const communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', NOW);
   const communityChildNames = ['aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments'];
   const communityChildUsage = communityChildNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_296);
+  assert.equal(communityWritingBudget.dailyLimit, 3_586);
   assert.equal(communityWritingBudget.used, communityChildUsage);
   assert.ok(communityWritingBudget.used <= communityWritingBudget.dailyLimit);
   assert.equal(communityBudget.dailyLimit, null, 'ordinary community comments share the pooled allowance');
   assert.equal(notificationBudget.dailyLimit, 1_230, 'notification replies keep their protected separate allowance');
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 990);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_235);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
   const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW);
-  assert.equal(verificationBudget.dailyLimit, 2_370);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
   assert.equal(verificationBudget.used, verificationNeurons, 'verification capacity is reserved without replaying a challenge');
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
@@ -559,7 +559,7 @@ test('community work cannot consume the protected notification reserve and each 
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_296);
+  assert.equal(communityWritingBudget.dailyLimit, 3_586);
   assert.ok(communityWritingBudget.used > 0);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal(notificationBudget.used, 0);
