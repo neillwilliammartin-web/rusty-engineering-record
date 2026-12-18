@@ -937,77 +937,35 @@ export function createMoltbookHeartbeatPlatform({
   async function readPostByContent(intent) {
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedTitle = intent.payload?.title ?? intent.payload?.postTitle ?? null;
-
-    if (typeof readClient.getAgentProfile === 'function') {
-      const profile = await readProfileRecentPosts();
-      if (!profile.available) {
-        return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
-      }
-      const apiPosts = Array.isArray(profile.apiPosts) ? profile.apiPosts : [];
-      const matches = apiPosts.filter((item) => {
-        const preview = item.content_preview ?? item.contentPreview ?? '';
-        const previewMatches = typeof preview === 'string' && preview.length >= 24 &&
-          expectedText.startsWith(preview.replace(/[.…]+$/u, ''));
-        const titleMatches = !expectedTitle || item.title === expectedTitle;
-        return previewMatches && titleMatches && authorMatches(item) &&
-          matchesTimestamp(item, intent.createdAt);
-      });
-      if (matches.length !== 1) {
-        return {
-          available: true,
-          visible: false,
-          verificationStatus: 'unknown',
-          evidence: matches.length > 1 ? 'more-than-one-matching-public-profile-post' : 'post-not-listed-on-public-agent-profile'
-        };
-      }
-      const remoteId = idOf(matches[0]);
-      if (!remoteId) {
-        return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'public-profile-post-has-no-id' };
-      }
-      return verifyProfilePost(String(remoteId), intent);
+    const profile = await readProfileRecentPosts();
+    if (!profile.available) {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
     }
-
-    const response = await readClient.getPosts({ sort: 'new', limit: 50 });
-    const posts = rowsOf(response, 'posts');
-    if (!posts) return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'post-list-shape-unavailable' };
-    const matches = posts.filter((item) =>
-      contentOf(item) === expectedText &&
-      (!expectedTitle || item.title === expectedTitle) &&
-      authorName(item) === expectedAgent &&
-      matchesTimestamp(item, intent.createdAt)
-    );
+    const apiPosts = Array.isArray(profile.apiPosts) ? profile.apiPosts : [];
+    const matches = apiPosts.filter((item) => {
+      const preview = item.content_preview ?? item.contentPreview ?? '';
+      const previewMatches = typeof preview === 'string' && preview.length >= 24 &&
+        expectedText.startsWith(preview.replace(/[.…]+$/u, ''));
+      const titleMatches = !expectedTitle || item.title === expectedTitle;
+      return previewMatches && titleMatches && authorMatches(item) &&
+        matchesTimestamp(item, intent.createdAt);
+    });
     if (matches.length !== 1) {
       return {
-        available: false,
+        available: true,
         visible: false,
         verificationStatus: 'unknown',
-        evidence: matches.length > 1 ? 'more-than-one-matching-post' : 'post-not-found-in-bounded-recent-list'
+        evidence: matches.length > 1
+          ? 'more-than-one-matching-anonymous-public-profile-post'
+          : 'post-not-listed-on-anonymous-public-agent-profile'
       };
     }
     const remoteId = idOf(matches[0]);
-    if (!remoteId) return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'public-post-has-no-id' };
-    const result = await readPostById(String(remoteId));
-    if (!result.available) return { ...result, verificationStatus: 'unknown' };
-    const post = result.post;
-    const contentMatches = contentOf(post) === expectedText;
-    const titleMatches = !expectedTitle || post.title === expectedTitle;
-    const authorIsCorrect = authorMatches(post);
-    const timeMatches = matchesTimestamp(post, intent.createdAt);
-    const verificationStatus = verificationStatusOf(post);
-    const visible = contentMatches && titleMatches && authorIsCorrect && timeMatches;
-    const verified = visible && verificationStatus === 'verified';
-    return {
-      available: true,
-      visible,
-      verified,
-      remoteId: String(remoteId),
-      verificationStatus,
-      evidence: !visible ? 'post-content-author-or-time-mismatch'
-        : (verified ? 'public-post-id-content-author-time-and-verification-confirmed'
-          : 'public-post-visible-but-verification-not-confirmed')
-    };
+    if (!remoteId) {
+      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-profile-post-has-no-id' };
+    }
+    return verifyProfilePost(String(remoteId), intent);
   }
-
   async function readComment(intent, submission = null) {
     const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.payload?.threadId ?? intent.sourceId;
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
