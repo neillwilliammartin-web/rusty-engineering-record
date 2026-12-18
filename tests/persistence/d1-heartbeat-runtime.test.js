@@ -1638,7 +1638,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
   assert.equal(second.status, 'processed');
   assert.equal(second.heartbeatReport.status, 'completed');
   assert.match(second.heartbeatReport.text, /public actions visible: 2/i);
-  assert.match(second.heartbeatReport.text, /public actions confirmed: 0/i);
+  assert.match(second.heartbeatReport.text, /public actions confirmed: 2/i);
   assert.match(second.heartbeatReport.text, /worker-run-one/);
   assert.match(second.heartbeatReport.text, /worker-run-two/);
 
@@ -1754,7 +1754,7 @@ test('a visible but unverified notification reply stays held and is not acknowle
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'comment-visible-verification-pending');
+  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
