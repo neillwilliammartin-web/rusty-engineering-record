@@ -47,7 +47,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     async saveJob(job) { await repository.saveJob(job); return true; },
     getJob: repository.getJob.bind(repository),
     async updateJob(job) { await repository.updateJob(job); return true; },
-    listOpenJobs: repository.listOpenJobs.bind(repository),
+    // This adapter tests the supplied in-memory queue; production refresh is covered separately.
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
