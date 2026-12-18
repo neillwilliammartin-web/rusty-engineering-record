@@ -3562,3 +3562,47 @@ test('quarantines an undirected force-times-velocity product before spending AI 
   assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
+
+
+test('stops after two independent grounded parses identify the same mixed-unit speed challenge', async () => {
+  const challengeText = String.raw\`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?\`;
+  const interpretations = [
+    {
+      operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+      aE: 'twenty three centimetres', bE: 'seven centimetres',
+      opE: 'by', qE: 'What is the new speed?'
+    },
+    {
+      operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+      aE: 'twenty three centimetres per second', bE: 'seven centimetres',
+      opE: 'accelerates by', qE: 'What is the new speed?'
+    }
+  ];
+  const passes = [];
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-mixed-unit-retry-bound',
+    clock: () => Date.parse('2026-12-18T13:16:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretations[passes.length - 1] ?? interpretations[1];
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; throw new Error('mixed units must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_mixed_unit_retry_bound',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T13:25:00.000Z'
+  } } }, { actionId: 'mixed-unit-retry-bound', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes, [1, 2], 'different OCR evidence spans must not trigger two extra solver calls');
+  assert.equal(result.verificationAttempts.length, 2);
+  assert.ok(result.verificationAttempts.every(item =>
+    item.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1)?.challengeSloEligible, false);
+});
