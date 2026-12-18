@@ -2117,6 +2117,11 @@ test('scheduled post quality allows two bounded repair attempts across the AI wr
   assert.equal(pipelineFailure.result.responseDiagnostics.failureStage, 'writing-pipeline');
   assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorName, 'typeerror');
   assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorCode, 'err_context_build');
+  const compactSourceFailure = await runPost(original, new Error('approved-post-source-does-not-fit-reserved-input'));
+  assert.equal(compactSourceFailure.result.responseDiagnostics.pipelineErrorCode,
+    'approved-post-source-does-not-fit-reserved-input',
+    'known safe prompt-construction failures retain a useful stable code');
+  assert.equal(compactSourceFailure.result.responseDiagnostics.providerCode, null);
   assert.equal(pipelineFailure.result.responseDiagnostics.providerCode, null,
     'an exception outside the inference boundary must not be blamed on Gemma');
   assert.equal(pipelineFailure.h.platform.writes.length, 0);
