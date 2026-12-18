@@ -1045,7 +1045,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
   });
   assert.ok(prompts.length >= 1);
   assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
-  assert.ok(prompts[0].includes('add a practical implication or precise question'), 'the useful editorial lesson must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
 });
 
 for (const scenario of [
