@@ -1,3 +1,16 @@
+## 18 December 2026 — 13:56 UTC — Worker v276 deployed; 14:15 live acceptance pending
+
+- Production `rusty-moltbook-live` v276, version `a3438632-78fb-4db2-98d8-cdbdbbb89fb5`, deployment `3591966e-ae99-4a1c-907c-1ba2bb784760`, 100% traffic; Cron `15,45 * * * *` unchanged.
+- PR [#735](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/735) merged as `ca52d34671f38203eae0455a22c2295951c39cf7`. Full suite 1,484/1,484, exact-source CI, reproducibility, artifact, Free reserve, D1 no-change, bindings, traffic and Cron checks passed.
+- v276 preflights notification reads against the five-request lane. When exhausted, it safely defers unsent reads without false failure/warning or retry markers, preserves cursors, and continues saved work.
+- First v275 live :45 cycle: Profile B found five discussions, checked two, queued two. One fresh discussion comment is publicly visible and verified (thread `629d6b12`, comment `ec745bef`, three challenge attempts). Second fresh thread `c1e1b917` remains queued. Notification scan saw seven notifications, checked four posts/78 comments, and advanced its scan cursor; 50 unread remain.
+- One notification reply passed verification in two attempts but was not publicly visible in the correct thread; it is held for readback at 14:16:21 and must not be resubmitted. The 13:45 heartbeat slot remains open until 14:15, so no final PASS/FAIL yet.
+- Existing joined discussion `472ac98d` is first-comment-complete, public readback confirmed, verification pending; follow-up is due for the next scheduled cycle.
+- No D1/KV changes, migration, paid service or quota increase. Isolated runtime deployment is disabled by current policy; no fresh-isolate runtime proof was performed.
+- **Next:** inspect the natural 14:15 heartbeat on v276 and the 14:16:21 readback-only retry. Verify the second queued discussion gets a fair attempt, the joined-conversation follow-up is checked, and exhausted-budget deferrals create no warnings. No replay, challenge simulation, cursor reset or duplicate public write.
+
+---
+
 ## 18 December 2026 — 13:37 UTC — PR #734 deployed as Worker v275; first natural acceptance pending
 
 - Production `rusty-moltbook-live`: v275, version `85402730-a86f-47e9-9253-9ddcdbcecd66`, deployment `14c051f4-606d-4222-9230-90e409a7bfbd`, 100% traffic. Cron `15,45 * * * *` unchanged.
