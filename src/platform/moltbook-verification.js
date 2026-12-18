@@ -1941,13 +1941,20 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit)) &&
     !forceProductHasOtherDimensionCue();
   const forceProductCue = operationCueMatches(/product(?:of)?/u, rawEvidence.operation + ' ' + challengeText);
+  const forceProductScalarContextIsDimensionless = evidence =>
+    !forceProductHasOtherDimensionCue(evidence);
+  const forceProductUsesScalarMultiplier =
+    (forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit &&
+      forceProductScalarContextIsDimensionless(rawEvidence.operandB)) ||
+    (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit &&
+      forceProductScalarContextIsDimensionless(rawEvidence.operandA));
   const forceProductOperation = operationCueMatches(
     /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
     rawEvidence.operation + ' ' + challengeText
   );
   const explicitForceScale = value.operator === '*' &&
     (countedForceScaleEvidence ||
-      (forceProductOperation && (!forceProductCue || forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
+      (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
