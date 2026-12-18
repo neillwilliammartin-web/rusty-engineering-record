@@ -12,9 +12,23 @@ const DAY = '2026-12-17';
 const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
-function makeFullDayPremiseAlignedPost(input) {
+function getFixtureUserText(input) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
-  const payload = JSON.parse(userMessage?.content ?? '{}');
+  return String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
+}
+
+function getFixtureUserPayload(input) {
+  const text = getFixtureUserText(input);
+  try {
+    const payload = JSON.parse(text);
+    return payload && typeof payload === 'object' ? payload : {};
+  } catch {
+    return { sourceText: text };
+  }
+}
+
+function makeFullDayPremiseAlignedPost(input) {
+  const payload = getFixtureUserPayload(input);
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
@@ -27,8 +41,7 @@ function makeFullDayPremiseAlignedPost(input) {
 }
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
-  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
-  const payload = JSON.parse(userMessage?.content ?? '{}');
+  const payload = getFixtureUserPayload(input);
   const sourceValues = [payload.sourceText, payload.discussionContext]
     .filter(value => typeof value === 'string' && value.trim());
   const source = sourceValues.map(value => {
@@ -138,20 +151,22 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      const userMessages = (input?.messages ?? []).filter(message => message?.role === 'user');
-      const userMessage = userMessages.at(-1);
-      const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
-      // The notification purpose marker lives in the system prompt; the user
-      // payload carries the actual thread evidence. Inspect both, but parse
-      // only the user payload when building the reply.
-      const allPromptText = (input?.messages ?? [])
-        .map(message => String(message?.content ?? '')).join('\n') + '\n' +
-        String(input?.system ?? '');
+      const userText = getFixtureUserText(input);
+      // Gemma may receive a plain prompt while GPT-OSS uses messages. Include
+      // both shapes so notification routing and source extraction are tested
+      // against the same evidence the model actually receives.
+      const allPromptText = [
+        ...(input?.messages ?? []).map(message => String(message?.content ?? '')),
+        String(input?.system ?? ''),
+        String(input?.user ?? ''),
+        String(input?.prompt ?? '')
+      ].join('\n');
       const normalized = allPromptText.toLowerCase();
+      const isCritic = String(model).includes('glm-4.7-flash');
 
-      if (normalized.includes('notification-reply') ||
+      if (!isCritic && (normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
+          normalized.includes('reply to '))) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
