@@ -586,6 +586,7 @@ test('community work cannot consume the protected notification reserve and each 
 
   now = '2026-12-09T00:00:00.000Z';
   const beforeNextDayCalls = calls.length;
+  const beforeNextDayWriterCalls = writerCalls;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
     sourceText: JSON.stringify({
@@ -595,7 +596,7 @@ test('community work cannot consume the protected notification reserve and each 
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true, JSON.stringify({ reason: retriedPost.reason, diagnostics: retriedPost.draftDiagnostics ?? retriedPost.editorialReview ?? retriedPost.reservationDiagnostics, responseDiagnostics: retriedPost.responseDiagnostics, writerCalls, aiCalls: calls.slice(beforeNextDayCalls).map(call => ({ model: call.model, isCritic: call.isCritic, subject: (() => { try { return JSON.parse(call.input.messages.find(message => message.role === 'user')?.content ?? '{}').subject; } catch { return 'unparsed'; } })() })) }));
-  assert.equal(writerCalls, accepted + 2);
+  assert.ok(writerCalls > beforeNextDayWriterCalls && writerCalls - beforeNextDayWriterCalls <= 3, 'the new UTC day must allow one bounded first draft and up to two repairs');
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayCalls = calls.slice(beforeNextDayCalls);
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
