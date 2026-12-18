@@ -129,7 +129,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
-      if (normalized.includes('notification-reply') ||
+      let taskPayload = {};
+      try { taskPayload = JSON.parse(userText); } catch { /* non-JSON prompt remains available for legacy fixtures */ }
+      if (taskPayload.purpose === 'notification-reply' ||
+          normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
