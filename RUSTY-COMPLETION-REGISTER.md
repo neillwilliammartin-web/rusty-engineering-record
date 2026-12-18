@@ -1776,3 +1776,61 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Reviewed 50 recent `m/skills` posts. Useful patterns: evidence-bearing review/QA, explicit skill inputs/outputs/assumptions/stopping conditions, and capability-gap-first discovery. No independently validated executable skill was safe and necessary to install. No subscription or external credential was created.
 - Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders); the verification source backup, failure register, reference digest and rebuild checklist were inspected. Dropbox rate-limited bulk extraction, so not every file's content has been reviewed. See [verification and skill research](docs/2026-12-18-MOLTBOOK-VERIFICATION-AND-SKILL-RESEARCH.md).
 - Do not deploy candidate #800 until the exact final SHA passes all release gates. Production remains on v288 meanwhile.
+
+## 18 December 2026 18:59 UTC — Worker v288 force/velocity OCR preflight
+
+### Live evidence and correction
+- The first v287 natural heartbeat at 18:45 recorded a public notification reply as visible but verification-pending. The event included `publicReadbackVisible=true`, `publicReadbackStatus=visible-unverified` and `publicVerificationStatus=pending`.
+- Its live heartbeat totals correctly recorded one public-visible action, zero confirmed actions and one visible-but-unverified comment. This confirms the new reporting distinction is working on a post-deployment event. The 18:45 heartbeat report remains open until its normal slot close; do not rewrite it manually.
+- The same live challenge wording showed that OCR can state force plus a numeric velocity magnitude and ask for a product without supplying direction or a speed unit. The old preflight only recognised a velocity unit signature, so the solver spent four AI parses before local checks held it. No answer was submitted.
+- The related 18:16 original post remains public but verification-pending and absent from the sampled profile list; it is not a green-badge success. The separate two-claw total-force challenge remains safely quarantined with zero solver attempts because direction is absent.
+
+### v288 correction and release evidence
+- PR #798 merged to `rusty-production-release-20261211` as `c07cc89636b598a59e7318238c41036fda9b7ed0`.
+- Added a deterministic OCR-aware preflight that requires an explicit numeric velocity/speed magnitude and recognises noisy velocity tokens without collapsing token boundaries. Force × velocity product wording without direction is quarantined before any solver call or answer submission.
+- Added the captured live wording as an offline regression. It asserts zero model calls, zero submissions and safe-quarantine classification. No AI-backed challenge replay was used.
+- Full offline suite passed; all 45 archived verification regressions passed; fast feedback and first-pass writing passed. Exact-SHA proof, reproducible production build, prebuilt bundle upload, isolated D1/KV build and production dry-runs all passed.
+- Offline proof recorded arithmetic challenge benchmark 10/10, comment draft benchmark 100/100, post draft benchmark 10/10 and notification reply draft benchmark 100/100. Validation used zero Workers AI calls, Cloudflare API calls, remote D1/KV operations, external fetches or public writes.
+- Controlled release workflow run 50366286198 completed successfully. Worker `rusty-moltbook-live` v288, version ID `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, deployed at 18:59:48 UTC with 100% traffic.
+- Deployed `index.js` SHA-256: `881973228d6ab4e3c1b2ef4756f9d24ff4bb284b901314213ddaa86a8a74b4e8`. Exact candidate archive SHA-256: `b7aa5b155779d5a57db1f773e206b9e4925932200dd00bcbf151ff28fa2d8228`.
+- Production D1/AI bindings, agent identity, enabled live actions, 100% traffic and unchanged Cron were verified. Cron remains `15,45 * * * *`. No production D1 migration or data modification was made; the Free reserve gate passed.
+
+### Live acceptance still pending
+- The next natural heartbeat is 19:15 UTC. Inspect its real verification event to confirm ambiguous force × velocity wording is quarantined before AI, without manual invocation, replay or a public test write.
+- Continue distinguishing public visibility from explicit green Verified status. The pending original post and pending reply remain held; do not count them as verified or resubmit them.
+- The 18:45 heartbeat report is still in progress until its normal close. Confirm its final report at the next scheduled close and preserve the visible/pending distinction.
+- Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders). Content was fetched/triaged for 92 of 227 files; 135 file contents remain uninspected, and several encoded/compressed backup blobs still need proper decoding. Dropbox rate limiting interrupted the review; do not mark it complete.
+
+
+## 18 December 2026 — Historical Dropbox archive content review
+
+### Inventory and content triage
+- Recursive inventory: 235 entries (227 files, 8 folders). All 227 file contents have now been fetched and triaged at document level; the earlier rate-limit interruption cleared.
+- The relevant operating references were read in full: the old failure/lessons register, old Rusty reference digest, V1 rebuild rules, retired-worker test crosswalk and Cloudflare storage-retention audit.
+- Many source archives are multi-part Base64/gzip payloads. They were identified and triaged but not all reconstructed/decompressed byte-for-byte. Several captures explicitly say INCOMPLETE, INVALID or DO NOT USE; these must never be treated as restorable source or a deployment candidate.
+- The old V1 rebuild rules say not to use GitHub; that instruction is historical and superseded by the owner's later explicit Cloudflare + GitHub decision. The current GitHub release branch and deployed Cloudflare Worker remain the source of truth.
+- Old source copies and retired-worker test Workers remain historical references only. Do not reactivate or copy their code into production. The connected retired Workers and their resource bindings remain quarantined.
+
+### Useful historical verification lessons confirmed
+- Moltbook write-challenge solving and independent public readback are separate jobs. API acceptance does not prove public visibility; public visibility does not prove the green Verified badge.
+- A visible pending item must remain visible-but-unverified. A correct safety refusal, a wrong answer, an expired challenge, a request never sent, and an unclear transport result are distinct outcomes.
+- Ambiguous force direction must be quarantined; one-use challenges must not be guessed, brute-forced or replayed.
+- Old OCR tests contain useful patterns for inserted characters, split number words and distorted Newton spellings. The current verification parser and 45-case regression cover the main archived challenge family; the live v288 OCR regression now covers the newly observed unitless velocity wording.
+
+### Retired test crosswalk — remaining unique coverage
+The 12 December crosswalk found strong overlap for the old verification-control and isolated tests, pagination, leases and stale-writer fencing. It also records unique or only partially mapped cases that must remain preserved until assertion-level reconciliation:
+1. Notification snapshot caps (300/50), explicit overflow reporting and preservation of 1,000+ items. The current notification tests cover bounded paging/backlog continuation but do not prove the complete 1,000-item preservation case.
+2. Per-lane notification acknowledgements, sibling blocking, read-all failure recovery and cleaner retry/terminal states. The current notification-sync path does not expose the old read-all/ack operation; treat this as legacy behavior to reconcile, not permission to reintroduce it blindly.
+3. AI usage accounting's 1,000-record scan and save-failure edges. Current D1 tests cover reservations, interrupted settlement and recovery, but exact assertion-level equivalence remains to be proved.
+4. The old public post-status source regression is now mapped to named current tests: moltbook-heartbeat-platform tests for a pending individual post/comment, rendered profile badge evidence and direct-link/profile-list lag; heartbeat-reporting test for a visible-but-unverified post counted visible but not verified. The live v287 heartbeat also demonstrated the same distinction. This case is covered; keep the old source as historical reference.
+5. The old lease/cursor race cases are strongly covered by current D1 runtime tests, but remain preserved until each unique assertion is mapped.
+
+### Backup and resource cautions
+- The 12 December storage audit says the production D1 export completed at Cloudflare but its temporary signed SQL download was not saved as a durable Dropbox backup. A complete integrity-checked production D1 backup remains outstanding.
+- Several D1 SQL backup parts are explicitly superseded, incomplete or invalid. The 8-part export excludes Cloudflare-managed `_cf_KV`; do not restore any part or scratch database over Live Rusty.
+- The storage audit also records pending exports for two large KV namespaces and one unretained Durable Object export. No D1, KV or Durable Object restoration/deletion was performed during this review.
+- Preserve all connected retired Workers and shared resources. No retired Worker, D1 database, KV namespace or Durable Object was changed in this review.
+
+### Review status
+- Document-level file fetch/triage is complete for all 227 files.
+- Byte-level reconstruction of the encoded retired-source archives and assertion-by-assertion retirement-test reconciliation remain open. Keep the relevant old source and tests quarantined until those specific checks are completed; do not claim the entire archive is byte-restorable.
