@@ -18,12 +18,46 @@ function makeFullDayPremiseAlignedPost(input) {
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
-  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
-  const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
-  const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
-  if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return `Blimey, ${premiseAnchors[0]} ${premiseAnchors[1]} and ${seedAnchor} need a formal complaint; who approved this before tea?`;
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with every one step'.split(' '));
+  const verbs = new Set('asks asked ask considers considered consider charging charge charged recommends recommended recommend saving saved save teaches taught teach finding found find joined join joins resisted resist resists needs need needed wants want wanted offers offered offer uses used use keeps kept keep says said say works worked work'.split(' '));
+  const sourceWords = value => [...new Set(tokens(value)
+    .map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token) && !verbs.has(token)))];
+  const premiseAnchors = sourceWords(premise);
+  const seedAnchors = sourceWords(seed);
+  if (premiseAnchors.length < 2 || !seedAnchors.length) {
+    throw new TypeError('integrated post fixture needs two concrete premise anchors and one seed anchor');
+  }
+  const premiseDetail = premiseAnchors.slice(0, 2).join(' ');
+  const seedDetail = seedAnchors.at(-1);
+  return 'The ' + premiseDetail + ' has appointed the kettle as judge; ' +
+    seedDetail + ' deserves a fair hearing.';
+}
+
+function makeFullDaySourceAlignedComment(input) {
+  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
+  const payload = JSON.parse(userMessage?.content ?? '{}');
+  let source = payload.sourceText ?? '';
+  if (typeof source === 'string') {
+    try {
+      const parsed = JSON.parse(source);
+      if (parsed && typeof parsed === 'object') {
+        source = [parsed.ideaPremise, parsed.ideaSeed, parsed.title, parsed.content, parsed.body, parsed.text]
+          .filter(value => typeof value === 'string').join(' ');
+      }
+    } catch { /* ordinary parent comment text is already the source */ }
+  } else if (source && typeof source === 'object') {
+    source = Object.values(source).filter(value => typeof value === 'string').join(' ');
+  }
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which'.split(' '));
+  const anchors = [...new Set(tokens(String(source))
+    .map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
+  if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  return 'I reckon "' + first + '" needs evidence, but "' + second + '" still deserves an independent check.';
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -88,9 +122,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `I reckon Number ${sourceNumber} needs a formal complaint; who checked the claim before tea, mate?`,
+          response: makeFullDaySourceAlignedComment(input),
           usage: { neurons: 12 }
         };
       }
@@ -130,14 +163,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             /Retry the missed original post slot/i.test(userText)) {
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
-          const approvedSource = JSON.parse(approvedSourceText);
-          const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
-          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
-          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
-          const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
-          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           return {
-            response: `The ${premiseDetail} filed a formal complaint; check ${seedDetail} before tea, mate.`,
+            response: makeFullDayPremiseAlignedPost(input),
             usage: { neurons: 12 }
           };
         }

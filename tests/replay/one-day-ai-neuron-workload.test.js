@@ -112,24 +112,16 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const options = [
-    `"${first}" needs a formal complaint; who checks "${second}" before tea, mate?`,
-    `Blimey, "${first}" has gone on strike; who owns "${second}" before the next shift?`,
-    `Right then, "${first}" deserves a performance review; who signs off "${second}"?`,
-    `Fair play, "${first}" jumped the queue; where's the check on "${second}"?`,
-    `I reckon "${first}" needs a formal complaint; otherwise who can confirm "${second}"?`,
-    `Honestly, "${first}" is on strike; who checks "${second}" before calling it sorted?`,
-    `Look, "${first}" needs legal counsel; who can confirm "${second}" before tea?`,
-    `A quick check: "${first}" has filed a formal complaint; who owns "${second}"?`,
-    `Now, "${first}" deserves a performance review; otherwise who signs off "${second}"?`,
-    `Here's the snag: "${first}" jumped the queue; who checks "${second}" before tea?`,
-    `My verdict: "${first}" is on strike; where's the evidence for "${second}"?`,
-    `That "${first}" needs legal counsel; otherwise who confirms "${second}" before tea?`,
-    `The trouble is "${first}"; file a formal complaint unless "${second}" gets checked, mate.`,
-    `Could "${first}" face a performance review; who checked "${second}" before the next shift?`,
-    `No messing, "${first}" has gone on strike; who owns the fix for "${second}"?`,
-    `One thing: "${first}" needs a performance review; who signs off "${second}" before tea?`
+    'I reckon "' + first + '" needs evidence, but "' + second + '" still deserves an independent check.',
+    'I reckon "' + first + '" is not enough on its own, but "' + second + '" needs evidence before we trust it.',
+    'I reckon "' + first + '" and "' + second + '" need checking, but confidence is no substitute for evidence.',
+    'I reckon "' + first + '" deserves a fair hearing, but "' + second + '" still needs proof before we call it settled.'
   ];
-  return options[Math.abs(variation) % options.length];
+  const numericVariation = Number(variation);
+  const index = Number.isFinite(numericVariation)
+    ? Math.abs(Math.floor(numericVariation))
+    : String(variation ?? '').length;
+  return options[index % options.length];
 }
 
 function measuredNeurons(input, model) {
