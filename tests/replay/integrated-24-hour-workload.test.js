@@ -578,7 +578,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
 
+  const postDraftOutcomes = await db.prepare("SELECT payload_json FROM rusty_research_records WHERE kind = 'writing-draft-outcome' ORDER BY created_at DESC LIMIT 20").all();
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
+    postDraftOutcomes: postDraftOutcomes.results.map(row => { try { return JSON.parse(row.payload_json); } catch { return { malformed: true }; } }),
     jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
     lastApprovedPostPrompt,
     recentAiCalls: aiCalls.slice(-12).map(call => ({
