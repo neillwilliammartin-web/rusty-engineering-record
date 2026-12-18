@@ -536,6 +536,9 @@ export function createMoltbookReadClient({
   }
 
   const client = {
+    getBudgetSnapshot() {
+      return typeof fetchImpl.getBudgetSnapshot === 'function' ? fetchImpl.getBudgetSnapshot() : null;
+    },
     getOwnProfile() {
       return get('/agents/me');
     },
