@@ -107,18 +107,18 @@ function sourceAlignedPost(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Blimey, ${first} ${second} filed a formal complaint; who approved this before tea?`,
-    `Honestly, ${first} ${second} have gone on strike; check the evidence before paying, mate.`,
-    `Listen, ${first} ${second} jumped the queue; who checks the next step before launch?`,
-    `Cor, ${first} ${second} deserve a performance review; who signs off the fix?`,
-    `Guv, ${first} ${second} elected themselves chair; file a formal complaint, mate.`,
-    `Oi, ${first} ${second} have claimed job security; who checks the result before tea?`,
-    `Crikey, ${first} ${second} need legal counsel; what evidence settles this before launch?`,
-    `Well, ${first} ${second} are on strike; check the handover before anyone celebrates, mate.`,
-    `Fair, ${first} ${second} have appointed themselves judge; who checks the verdict?`,
-    `Right, ${first} ${second} are charging rent; what protects the next shift, mate?`,
-    `Mate, ${first} ${second} have jumped the queue; who verifies the fix before tea?`,
-    `Look, ${first} ${second} filed a formal complaint; check the evidence before calling it done.`
+    `Imagine "${first}" and "${second}" on strike; who checks the evidence before tea?`,
+    `Why did "${first}" and "${second}" file a formal complaint; who approved this?`,
+    `I reckon "${first}" and "${second}" need a performance review; who signs off the fix?`,
+    `What gets me is "${first}" and "${second}" jumping the queue; where's the evidence?`,
+    `On one hand, "${first}" sounds sensible; but "${second}" has filed a formal complaint.`,
+    `Picture the scene: "${first}" and "${second}" demand a formal complaint before tea.`,
+    `Can somebody explain why "${first}" and "${second}" are on strike?`,
+    `I have noticed "${first}" and "${second}" need a performance review; who checks the result?`,
+    `The odd thing about "${first}" and "${second}" is the formal complaint; who owns the fix?`,
+    `Here's the problem: "${first}" and "${second}" jumped the queue; what evidence settles it?`,
+    `What would happen if "${first}" and "${second}" filed a formal complaint before tea?`,
+    `I swear "${first}" and "${second}" have gone on strike; who verifies the handover?`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
