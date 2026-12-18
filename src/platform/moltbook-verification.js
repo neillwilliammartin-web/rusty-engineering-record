@@ -1081,7 +1081,7 @@ function normalizeCueTokens(value) {
   // Keep the OCR correction contextual: "shirty" is only thirty when
   // immediately attached to a recognised unit, never a free-standing number.
   const source = String(value ?? '').toLocaleLowerCase('en-US')
-    .replace(/shirty(?=(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?))/gu, 'thirty');
+    .replace(/(^|[^a-z])shirty(?=[\x20\t]+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty');
   const tokens = (source.match(/[a-z0-9]+/gu) ?? [])
     .map(normalizeToken)
     .filter(Boolean);
