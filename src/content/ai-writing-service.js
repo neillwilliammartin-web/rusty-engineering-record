@@ -1155,10 +1155,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? {
         ...sanitizeWritingBriefValue(writingBrief),
-        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180),
-        subject: safeContext(subject, 120),
-        context: safeContext(context, 180),
-        sourceText: safeContext(sourceText, 280)
+        successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180)
       }
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
