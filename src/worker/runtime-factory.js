@@ -343,12 +343,7 @@ export function createRustyWorkerRuntime(env, {
     const records = await runtime.researchRepository.listResearchRecords({
       kind: 'verification-challenge-capture', lane: 'owner_other', limit: 32
     });
-    return records.find(record =>
-      record.actionId === actionId &&
-      record.status === 'captured' &&
-      typeof record.verificationCode === 'string' && record.verificationCode &&
-      typeof record.challengeText === 'string' && record.challengeText
-    ) ?? null;
+    return records.find(record => record.actionId === actionId) ?? null;
   };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
     apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient,
