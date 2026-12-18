@@ -335,7 +335,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /20–60 words across 1–3 sentences/u);
   assert.match(postPrompt, /shorter 8–19-word one-liner is welcome/u);
-  assert.match(postPrompt, /Build one clear idea to a specific, surprising comic payoff/u);
+  assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
@@ -852,7 +852,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
   assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn/);
   assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
-  assert.match(aiCalls[0].input.messages[0].content, /Target 8\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
