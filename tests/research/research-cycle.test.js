@@ -1992,7 +1992,9 @@ test('a transient provider failure skips that thread for the day and tries the n
   assert.equal(result.initialCommentsSkipped, 1);
   assert.equal(failed.status, 'ai-skipped');
   assert.equal(failed.nextAttemptAt, null);
-  assert.equal(failed.skipUntil, '2026-12-12T10:00:00.000Z');
+  assert.equal(failed.skipUntil, '2026-12-11T10:20:00.000Z');
+  assert.equal(failed.lastDraftFailureDiagnostics?.name, 'Error');
+  assert.equal(failed.lastDraftFailureDiagnostics?.messageClass, 'timeout');
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'provider-fallback-thread');
 });
@@ -2036,8 +2038,8 @@ test('transient AI provider errors get one bounded retry and then become termina
   assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.draftAttemptCount, 1);
   assert.equal(candidate.terminalSkip, false);
-  assert.equal(candidate.nextAttemptAt, null);
-  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
+  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:20:00.000Z');
+  assert.equal(candidate.skipUntil, '2026-12-13T08:20:00.000Z');
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
@@ -2047,7 +2049,7 @@ test('transient AI provider errors get one bounded retry and then become termina
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 
   await runAutonomousResearchCycle({
-    now: '2026-12-14T08:01:00.000Z',
+    now: '2026-12-13T08:21:00.000Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, repository: researchRepository
   });
@@ -2085,8 +2087,10 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
     settings: { interests: ['AI', 'agents'], maxInitialCommentsPerCycle: 3, maxInitialDraftAttemptsPerCycle: 3 },
     sources: {
       async listDiscussions() { return discussions; },
-      async getDiscussionThread(item) {
-        return { available: true, post: { title: item.title, content: item.summary }, comments: [] };
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      getDiscussionThreadBudgetSnapshot() { return { remaining: 3 }; },
+      async getDiscussionThread(id, { post }) {
+        return { available: true, post, comments: [] };
       }
     },
     writing: {
@@ -2099,6 +2103,7 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
   });
   assert.equal(draftCalls, 3);
   assert.equal(result.initialThreadsChecked, 3);
+  assert.equal(result.initialThreadsDeferredForBudget ?? 0, 0);
   assert.equal(result.initialCommentsSkipped, 3);
   assert.equal(result.initialCommentsQueued, 0);
 });
