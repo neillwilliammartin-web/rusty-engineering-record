@@ -516,7 +516,7 @@ function fitCompactWritingBrief(value, maxChars, {
       ? compact.recentHistory.slice(0, 10).map(item => ({
           createdAt: briefText(item.createdAt, 24),
           text: briefText(item.text, 54),
-          category: briefText(item.category, 14),
+          category: briefText(item.category, 18),
           premise: briefText(item.premise, 30),
           angleKey: briefText(item.angleKey, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
