@@ -32,7 +32,7 @@ function makeJob(kind = 'thread-participation', id = 'community-1', priority = 4
   return createJob({
     id, idempotencyKey: `community:${id}`, priority, reason: `test ${kind}`,
     kind, sourceId: kind === 'follow-agent' ? 'agent-1' : 'thread-1',
-    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
+    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful source-grounded reply with a clear next check.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
     createdAt: now, ...overrides
   });
 }
@@ -44,6 +44,10 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   const storage = {
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
+    async saveJob(job) { await repository.saveJob(job); return true; },
+    getJob: repository.getJob.bind(repository),
+    async updateJob(job) { await repository.updateJob(job); return true; },
+    // This adapter tests the supplied in-memory queue; production refresh is covered separately.
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
@@ -684,18 +688,26 @@ test('a follow with stale candidate eligibility evidence is held without a publi
 
 test('original posts, discussion replies, notifications and follows run in the required order', async () => {
   const h = createHarness({ now, visibleIds: ['priority-post', 'priority-notification'] });
-  const { ports, calls } = communityPorts(h, { visible: [] });
+  const { ports, calls, repository } = communityPorts(h, { visible: [] });
+  ports.storage.listOpenJobs = repository.listOpenJobs.bind(repository);
   const post = createJob({ id: 'priority-post', idempotencyKey: 'post-key', priority: 1, reason: 'post', kind: 'post', sourceId: 'slot', payload: { text: 'post' }, scheduledAt: now, createdAt: now });
   const thread = makeJob('thread-participation', 'priority-thread', 2);
   const notification = makeJob('notification-reply', 'priority-notification', 3);
   const follow = makeJob('follow-agent', 'priority-follow', 6, { payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: now } });
   const jobs = [follow, notification, thread, post];
+  await Promise.all(jobs.map(job => ports.storage.saveJob(job)));
   let result = await runHeartbeat({ runId: 'priority-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.id, 'priority-post');
   assert.equal(calls.submits.length, 0);
   h.clock.advanceBy(21_000);
   result = await runHeartbeat({ runId: 'priority-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
-  assert.equal(result.job.id, 'priority-thread');
+  assert.equal(result.job.id, 'priority-thread', JSON.stringify({
+    now: h.clock.now(),
+    lastPublicWriteAt: h.heartbeatState.lastPublicWriteAt,
+    commentActions: commentActionsUsed(h.heartbeatState, 'priority-2'),
+    jobs: (await ports.storage.listOpenJobs(20)).map(({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }) =>
+      ({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }))
+  }));
   assert.equal(calls.submits.length, 1);
   h.clock.advanceBy(60_000);
   result = await runHeartbeat({ runId: 'priority-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
@@ -756,8 +768,8 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
   const httpCalls = [];
   const readClient = {
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
-    async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful reply.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
-    async getPublicPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful reply.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
+    async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
+    async getPublicPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
   const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
@@ -811,7 +823,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
   assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
-  assert.equal(conversationRecords[0].ourCommentText, 'A useful reply.');
+  assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {

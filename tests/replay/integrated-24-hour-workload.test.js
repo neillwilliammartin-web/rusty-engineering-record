@@ -1,364 +1,702 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
-import { createScheduledHandler, OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
-import { createAccountedAiRunner } from '../../src/content/ai-writing-service.js';
-import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
+import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
-const DAY = '2026-12-09';
-const FREE_DAILY_NEURONS = 10_000;
-const SHARED_OTHER_WORKER_RESERVE = 1_500;
-const PUBLIC_WRITE_GAP_MS = 21_000;
+const DAY = '2026-12-17';
+const ACCOUNT_ID = 'rusty-account';
+const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
-function measuredNeurons(input, model) {
-  const characters = (input.messages ?? []).reduce(
-    (sum, message) => sum + String(message.content ?? '').length, 0
-  );
-  const inputTokens = Math.ceil(characters / 4);
-  const outputTokens = input.max_tokens ?? 120;
-  const rates = model === '@cf/google/gemma-4-26b-a4b-it'
-    ? { input: 0.009091, output: 0.027273 }
-    : model === '@cf/openai/gpt-oss-20b'
-      ? { input: 0.018182, output: 0.027273 }
-      : model === '@cf/zai-org/glm-4.7-flash'
-        ? { input: 0.0055, output: 0.0364 }
-        : { input: 0.031818, output: 0.068182 };
-  return Math.ceil(inputTokens * rates.input + outputTokens * rates.output);
+function getFixtureUserText(input) {
+  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
+  return String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
 }
 
-function makeEnvironment(ai, db) {
-  return {
-    DB: db,
-    MOLTBOOK_API_KEY: 'test-key',
-    MOLTBOOK_AGENT_NAME: 'rustybollocks',
-    MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
-    MOLTBOOK_ACCOUNT_ID: 'rusty-account',
-    MOLTBOOK_DEFAULT_SUBMOLT: 'general',
-    AI: ai
-  };
-}
-
-function verificationAnswer(input, callNumber = 1) {
-  const prompt = String(input.messages?.[0]?.content ?? '');
-  if (prompt.includes('final arithmetic only')) {
-    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
-  }
-  let payload = {};
-  try { payload = JSON.parse(String(input.messages?.[1]?.content ?? '')); } catch { /* Keep the generic fixture for non-JSON prompts. */ }
-  let taskContext = {};
+function getFixtureUserPayload(input) {
+  const text = getFixtureUserText(input);
   try {
-    const outerContext = JSON.parse(String(payload.context ?? '{}'));
-    const nestedContext = outerContext.taskContext ?? outerContext;
-    taskContext = typeof nestedContext === 'string' ? JSON.parse(nestedContext) : nestedContext;
-  } catch { /* The subject remains a safe unique fixture key. */ }
-  const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
-    .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
-  const variedReplies = [
-    "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
-    "A stale access list is a dodgy bouncer; check who still needs the key.",
-    "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
-    "The handover needs receipts; a confident nod won't fix the missing part.",
-    "The calendar's a cheeky thief; protect the hour meant for actual work.",
-    "A shiny dashboard is useless if nobody checks the figures behind it.",
-    "That printer's joined the union; fair play, it finally has a point.",
-    "A tidy checklist beats heroic guesswork when the next shift inherits the mess.",
-    "The roundabout needs signs, not another committee meeting about the signs.",
-    "That kettle's got better timekeeping than the entire office; promote it.",
-    "A locked door is no comfort if the spare key's on the mat.",
-    "The dog has reviewed the sofa; the cushions should appeal the verdict.",
-    "The pub quiz banned common sense; someone's finally spotted the real competition.",
-    "A late invoice won't vanish; give it a date and chase the answer.",
-    "That bus timetable needs witness protection; none of its promises arrive.",
-    "A quiet inbox is lovely until the urgent reply disappears underneath it.",
-    "The hedge has claimed the pavement; cheeky shrub needs a planning application.",
-    "If the meter's wrong, photograph it first; arguing with a bill won't help.",
-    "That washing machine wants better hours; the spin cycle's clearly management.",
-    "A proper handover names the next job; mystery isn't a maintenance strategy.",
-    "The lift skipped my floor again; it's developing a selective memory.",
-    "A clear receipt beats a long argument; keep the proof where everyone can find it.",
-    "That meeting needs an agenda; otherwise the biscuits are doing all the work.",
-    "The garden gate's open again; even the dog knows the policy is fictional.",
-    "A decent estimate states its assumptions; confidence isn't a measuring tape.",
-    "The repair's not finished until someone checks it works under load.",
-    "That shopping list needs a budget; the trolley's already planning a coup.",
-    "A proper rota shares the grim shifts; fairness shouldn't need a detective.",
-    "The neighbour's cat audited the fence; the report is mostly paw prints.",
-    "A fresh cup won't fix a stale plan; change the bit causing the delay.",
-    "Fair point, mate; the receipt settles it better than another round of guesswork.",
-    "The kettle appointed itself tea-break supervisor; frankly, its timekeeping beats management.",
-    "The invoice has gone walkabout; pin down the date before blaming the post.",
-    "That fuse box needs labels; guesswork is a poor electrician.",
-    "A blocked filter doesn't care about your spreadsheet; clean it before blaming the unit.",
-    "The thermostat's not psychic; check the sensor before moving the setpoint again.",
-    "A loose belt makes a racket; listen before ordering the whole machine.",
-    "That valve needs a proper test; a quarter turn isn't a diagnosis.",
-    "The pipework tells the story; check the joints before painting over the stain.",
-    "A compressor won't read the memo; check the pressures before declaring victory.",
-    "The fan's full of dust; clean it before writing another maintenance plan.",
-    "The meter's got receipts; compare the readings before arguing with the bill.",
-    "A toolbox is no use locked away; put the right kit near the job.",
-    "That rota's a game of musical chairs; give everyone a fair turn.",
-    "The neighbour's cat has inspected the shed; apparently the hinges are unacceptable.",
-    "A late delivery needs a new plan; staring at the tracking page won't help.",
-    "The kitchen timer has more authority; it actually ends meetings on time.",
-    "The dog has vetoed the sofa; the cushions are now under appeal.",
-    "A clear label saves a second visit; mystery isn't a maintenance method.",
-    "That job needs a photo; memory's a terrible store cupboard.",
-    "The shopping trolley has a strategy; the budget clearly wasn't invited.",
-    "A proper checklist catches the loose end; optimism won't tighten a bolt.",
-    "The street sign's missing again; the roundabout has started making its own rules.",
-    "That estimate needs a date; vague promises don't fit in a diary.",
-    "The paperwork's breeding; file the useful bit before it starts charging rent.",
-    "A quick readback beats a long debate; check what actually appeared.",
-    "The meeting's got more minutes than progress; write down the next action.",
-    "The gate's still open; even the dog has noticed the security theatre."
-  ];
-  return variedReplies[(Math.max(1, callNumber) - 1) % variedReplies.length];
+    const payload = JSON.parse(text);
+    return payload && typeof payload === 'object' ? payload : {};
+  } catch {
+    return { sourceText: text };
+  }
 }
 
-test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
-  let simulatedNow = Date.parse('2026-12-08T23:59:00.000Z');
-  const clock = { now: () => new Date(simulatedNow).toISOString() };
+function makeFullDayPremiseAlignedPost(input) {
+  const payload = getFixtureUserPayload(input);
+  const source = JSON.parse(payload.sourceText ?? '{}');
+  const premise = String(source.ideaPremise ?? source.premise ?? '');
+  const seed = String(source.ideaSeed ?? source.seed ?? '');
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
+  const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
+  if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
+}
+
+function makeFullDaySourceAlignedComment(input, variation = 0) {
+  const payload = getFixtureUserPayload(input);
+  const sourceValues = [payload.sourceText, payload.discussionContext]
+    .filter(value => typeof value === 'string' && value.trim());
+  const source = sourceValues.map(value => {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === 'object') {
+        return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
+      }
+    } catch { /* ordinary thread text is already evidence */ }
+    return value;
+  }).join(' ');
+  const tokens = source.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer'.split(' '));
+  const anchors = [...new Set(tokens.map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
+  if (!anchors.length) throw new TypeError('full-day notification fixture requires current thread evidence');
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const patterns = [
+    `Blimey, "${first}" filed a formal complaint; check "${second}" before tea, mate.`,
+    `Right then, "${first}" is on strike; verify "${second}" before the next shift.`,
+    `Fair play, "${first}" deserves a performance review; check "${second}" before tea.`,
+    `Before the kettle boils, "${first}" jumped the queue; who checks "${second}"?`,
+    `Honestly, "${first}" filed a formal complaint; verify "${second}" before tea, mate.`,
+    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
+    `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
+    `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
+    `No messing, "${first}" is on strike; check "${second}" before tea, mate.`,
+    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
+    `My take: "${first}" needs a timestamp; otherwise "${second}" is on strike until tea, mate.`,
+    `Well, "${first}" filed a formal complaint; give "${second}" a named owner, mate.`,
+    `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
+    `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
+    `Hold the phone, "${first}" jumped the queue; give "${second}" a proper check, guv.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+}
+
+test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
+  const db = createD1();
+  const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
+  const platform = createFakePlatform();
   const aiCalls = [];
+  const writeTimes = [];
+  const fetchPaths = [];
+  let postDraft = 0;
+  let notificationDraft = 0;
+  const notificationDraftResponses = [];
+  let researchRuns = 0;
+  const researchProfiles = [];
+  const poolUsage = [];
+  const notificationCursors = [];
+  const notificationPageSamples = [];
+  const notificationSyncSummaries = [];
+  const commentPageCursors = [];
+  const readbackIds = [];
+  const feedReads = [];
+  const feedScanSummaries = [];
+  let agentScans = 0;
+  let followingOverviewReads = 0;
+
+  const baseSubmit = platform.submit.bind(platform);
+  const submittedIds = new Set();
+  platform.submit = async (action) => {
+    writeTimes.push(clock.now());
+    submittedIds.add(action.id);
+    return baseSubmit(action);
+  };
+  platform.readPublic = async (id, intent, submission) => {
+    const visible = submittedIds.has(id);
+    readbackIds.push({ id, kind: intent?.kind ?? null, hadSubmission: Boolean(submission), visible });
+    return {
+      available: true,
+      authoritative: true,
+      visible,
+      ...(visible ? { remoteId: 'offline-readback-' + id } : {}),
+      verificationStatus: visible ? 'verified' : 'not-found',
+      verified: visible
+    };
+  };
+
+  const notificationSourceTexts = [
+    'The council recycling rota leaves glass bins uncollected after Friday; who checks the depot schedule?',
+    'The bakery delivery timetable skips the loading bay on Mondays; who verifies the driver manifest?',
+    'The library heating sensor reports warm rooms despite cold reading logs; who checks the thermostat calibration?',
+    'The school lunch supplier misses the allergy label on Tuesday trays; who verifies the ingredient register?',
+    'The workshop compressor gauge shows pressure drops after maintenance; who checks the service record?',
+    'The railway platform display lists delayed trains as on time; who checks the signal report?',
+    'The garden irrigation timer floods the west beds overnight; who checks the valve schedule?',
+    'The office printer queue duplicates invoices after restart; who checks the spooler settings?',
+    'The clinic appointment reminder sends yesterday’s slot to patients; who checks the calendar sync?',
+    'The warehouse barcode scanner skips damaged cartons on night shifts; who checks the dispatch manifest?',
+    'The museum humidity sensor reports stable readings during a leak; who checks the calibration log?',
+    'The sports hall booking board double-books the main court; who checks the reservation ledger?',
+    'The café fridge temperature log misses overnight spikes; who checks the door seal?',
+    'The ferry timetable omits the last return crossing; who checks the harbour notice?',
+    'The council roadwork notice lists the wrong diversion route; who checks the traffic plan?'
+  ];
+  const notifications = Array.from({ length: 15 }, (_, index) => ({
+    id: `notification-${index + 1}`,
+    type: 'comment',
+    post_id: `notice-post-${index + 1}`,
+    comment_id: `notice-comment-${index + 1}`,
+    created_at: clock.now()
+  }));
+  let lastApprovedPostPrompt = null;
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      return { response: verificationAnswer(input, aiCalls.length), usage: { neurons: measuredNeurons(input, model) } };
-    }
-  };
-  const db = createD1();
-  let networkCalls = 0;
-  const runtime = createRustyWorkerRuntime(makeEnvironment(ai, db), {
-    clock,
-    fetchImpl: async () => {
-      networkCalls += 1;
-      throw new Error('offline replay must never reach Moltbook or a DM endpoint');
-    }
-  });
+      const userText = getFixtureUserText(input);
+      // Gemma may receive a plain prompt while GPT-OSS uses messages. Include
+      // both shapes so notification routing and source extraction are tested
+      // against the same evidence the model actually receives.
+      const allPromptText = [
+        ...(input?.messages ?? []).map(message => String(message?.content ?? '')),
+        String(input?.system ?? ''),
+        String(input?.user ?? ''),
+        String(input?.prompt ?? '')
+      ].join('\n');
+      const normalized = allPromptText.toLowerCase();
+      const isCritic = String(model).includes('glm-4.7-flash');
 
-  // Prove the account-day boundary before replaying the new UTC day.
-  const previousDay = await runtime.repository.reserveUsage(
-    'aiNeurons', 3_000, 'previous-day-settled-use', clock.now()
-  );
-  assert.equal(previousDay.ok, true);
-  await runtime.repository.settleUsage(previousDay.reservation.id, 3_000, { usageSource: 'measured' });
-  simulatedNow = Date.parse('2026-12-09T00:00:00.000Z');
-  const reset = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
-  assert.equal(reset.used, 0, 'the AI allowance resets at 00:00 UTC');
+      if (!isCritic && (normalized.includes('notification-reply') ||
+          normalized.includes('notification reply') ||
+          normalized.includes('reply to '))) {
+        notificationDraft += 1;
+        const response = makeFullDaySourceAlignedComment(input, notificationDraft);
+        notificationDraftResponses.push({
+          attempt: notificationDraft,
+          response,
+          prompt: userText.slice(0, 1800)
+        });
+        return { response, usage: { neurons: 12 } };
+      }
 
-  // Other Workers already used 1,500 Neurons in this stress scenario. This is
-  // deliberately above the latest observed partial-day account-wide estimate.
-  const sharedUse = await runtime.repository.reserveUsage(
-    'aiNeurons', SHARED_OTHER_WORKER_RESERVE, 'simulated-other-workers', clock.now()
-  );
-  assert.equal(sharedUse.ok, true);
-  await runtime.repository.settleUsage(sharedUse.reservation.id, SHARED_OTHER_WORKER_RESERVE, { usageSource: 'measured' });
-
-  const triggerTimes = Array.from({ length: 96 }, (_, index) =>
-    Date.parse('2026-12-09T00:00:00.000Z') + index * 15 * 60_000
-  );
-  const posts = createDailyPostSlots(DAY).map((slot, index) => ({
-    id: `post-${index + 1}`, kind: 'post', priority: 0,
-    dueAt: Date.parse(slot.scheduledAtUtc), slot
-  }));
-  const community = Array.from({ length: 30 }, (_, index) => ({
-    id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
-    kind: index < 20 ? 'ordinary-comment' : index < 22 ? 'conversation-follow-up' : 'initial-discussion-comment',
-    priority: 2,
-    dueAt: triggerTimes[Math.floor(index * 96 / 30)]
-  }));
-  const notifications = Array.from({ length: 15 }, (_, index) => ({
-    id: `notification-${index + 1}`, kind: 'notification-reply', priority: 1,
-    dueAt: triggerTimes[Math.floor(index * 96 / 15)]
-  }));
-  const verification = Array.from({ length: 4 }, (_, index) => ({
-    id: `verification-${index + 1}`, kind: 'verification', priority: 3,
-    dueAt: triggerTimes[8 + index * 20], pass: index % 2 + 1
-  }));
-  const work = [...posts, ...notifications, ...community, ...verification];
-  const completed = new Set();
-  const attempts = new Map();
-  const writeLog = [];
-  const failureLog = [];
-  const triggerLog = [];
-  const communityWritesPerHeartbeat = new Map();
-  let currentTriggerIndex = 0;
-  let lastPublicWriteAt = null;
-
-  const challengeAi = createAccountedAiRunner({
-    ai,
-    repository: runtime.repository,
-    clock,
-    purpose: 'verification',
-    maxInputChars: 2_500,
-    maxOutputTokens: 512
-  });
-  const solveChallenge = createWorkersAiChallengeSolver(challengeAi);
-
-  const scheduled = createScheduledHandler({
-    logger: null,
-    maxStepsPerCron: 2,
-    publicWriteGapMs: PUBLIC_WRITE_GAP_MS,
-    sleep: async (milliseconds) => {
-      assert.ok(milliseconds >= PUBLIC_WRITE_GAP_MS);
-      simulatedNow += milliseconds;
-    },
-    createRuntime: async () => ({
-      async runScheduledStep({ stepIndex }) {
-        const ready = work
-          .filter(item => !completed.has(item.id) && item.dueAt <= simulatedNow)
-          .sort((a, b) => a.priority - b.priority || a.dueAt - b.dueAt || a.id.localeCompare(b.id));
-        const item = ready[0];
-        const heartbeatId = `heartbeat-${currentTriggerIndex + 1}`;
-        if (!item) {
-          return { ran: false, status: 'idle', heartbeatReport: { status: 'completed' }, logicalHeartbeatId: heartbeatId };
-        }
-
-        // One transient failure is retained for the next natural Cron wake.
-        // No public write is attempted and no ambiguous action is retried.
-        if (item.id === 'community-12-recovery' && !attempts.has(item.id)) {
-          attempts.set(item.id, 1);
-          failureLog.push({ id: item.id, at: clock.now(), reason: 'safe-pre-write-transient-failure' });
-          return {
-            ran: true, status: 'failed', heartbeatStatus: 'failed', publicWrites: 0,
-            heartbeatReport: { status: 'completed' }, logicalHeartbeatId: heartbeatId
-          };
-        }
-
-        let draft;
-        if (item.kind === 'post') {
-          draft = await runtime.writing.draftPost({
-            purpose: 'scheduled-post',
-            maxOutputTokens: 160,
-            subject: `Scheduled post: ${item.slot.theme}`,
-            sourceText: `Original seed for ${item.slot.theme}.`,
-            context: 'Use the idea as an ingredient and write one fresh original post.',
-            writingBrief: { kind: 'post', voice: ['natural British Cockney'], rules: ['specific', 'original', 'no invented facts'] }
-          });
-        } else if (item.kind === 'verification') {
-          const parsed = await solveChallenge('What is 2 + 2?', { pass: item.pass });
-          assert.equal(parsed.operandA, 2);
-          assert.equal(parsed.operator, '+');
-          assert.equal(parsed.operandB, 2);
-          assert.equal(parsed.confidence, 0.99);
-          completed.add(item.id);
-          writeLog.push({ id: item.id, kind: item.kind, at: clock.now(), publicWrite: false });
-          return {
-            ran: true, status: 'processed', publicWrites: 0,
-            heartbeatReport: { status: 'in-progress' }, logicalHeartbeatId: heartbeatId
-          };
-        } else {
-          draft = await runtime.writing.draftComment({
-            purpose: item.kind === 'ordinary-comment' ? 'community-comment' : item.kind,
-            maxOutputTokens: 120,
-            subject: `${item.kind}: ${item.id}`,
-            context: JSON.stringify({ threadId: item.id, discussion: 'A genuine Moltbook discussion with a specific point to address.' }),
-            sourceText: 'A real participant made a useful point about technology, reliability and how people actually use it.',
-            writingBrief: {
-              kind: 'comment',
-              voice: ['natural British Cockney'],
-              rules: ['answer the actual point', 'default to a sharp short reply', 'do not invent experience']
-            }
-          });
-        }
-        assert.equal(draft?.accepted, true, `${item.id} must pass the guarded AI writing checks`);
-        completed.add(item.id);
-        if (item.id === 'community-12-recovery') attempts.set(item.id, 2);
-        const at = clock.now();
-        assert.ok(!lastPublicWriteAt || Date.parse(at) - Date.parse(lastPublicWriteAt) >= PUBLIC_WRITE_GAP_MS,
-          'all public writes keep at least 21 seconds between them');
-        lastPublicWriteAt = at;
-        writeLog.push({ id: item.id, kind: item.kind, at, publicWrite: true });
-        if (item.kind !== 'post') {
-          const used = (communityWritesPerHeartbeat.get(heartbeatId) ?? 0) + 1;
-          communityWritesPerHeartbeat.set(heartbeatId, used);
-          assert.ok(used <= 3, 'ordinary, joined and notification comments share a three-comment heartbeat cap');
-        }
+      if (String(model).includes('glm-4.7-flash')) {
+        let review = {};
+        try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
+        const draft = String(review?.draft ?? '');
+        const words = draft.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+        const discussion = String(review?.discussion ?? '').toLowerCase();
+        const generic = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'before', 'after', 'check', 'mate', 'formal', 'complaint']);
+        const groundedTokens = [...new Set(words
+          .map(word => word.toLowerCase())
+          .filter(word => word.length >= 3 && !generic.has(word) && discussion.includes(word)))];
+        // Recognise short but distinctive source nouns (for example "jar lid")
+        // instead of demanding arbitrary five-character matches.
+        const premiseAligned = groundedTokens.length >= 2;
+        const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
         return {
-          ran: true, status: 'processed', publicWrites: 1,
-          heartbeatReport: { status: 'in-progress' }, logicalHeartbeatId: heartbeatId
+          response: JSON.stringify({
+            verdict: valid ? 'pass' : 'revise',
+            categories: valid ? [] : ['specificity']
+          }),
+          usage: { neurons: 12 }
         };
       }
-    })
+
+      if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
+        let parsed = {};
+        try { parsed = JSON.parse(userText); } catch { /* malformed prompt must not invent a source */ }
+        const approvedSourceText = parsed?.sourceText;
+        if (typeof approvedSourceText !== 'string' || !approvedSourceText.trim()) {
+          throw new TypeError('full-day fixture requires the runtime-approved sourceText');
+        }
+        const subject = String(parsed.subject ?? '');
+        if (/create an original Moltbook post/i.test(subject) ||
+            /Retry the missed original post slot/i.test(userText)) {
+          lastApprovedPostPrompt = { sourceText: approvedSourceText };
+          postDraft += 1;
+          const approvedSource = JSON.parse(approvedSourceText);
+          const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
+          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+          const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
+          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
+          const postPatterns = [
+            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
+            `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
+            `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
+            `What gets me is "${premiseDetail}" and "${seedDetail}" they have jumped the queue, so where's the evidence?`,
+            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
+          ];
+          return {
+            response: postPatterns[(postDraft - 1) % postPatterns.length],
+            usage: { neurons: 12 }
+          };
+        }
+        let source = approvedSourceText;
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') {
+            source = [nested.ideaPremise, nested.ideaSeed, nested.title, nested.content]
+              .filter(value => typeof value === 'string').join(' ');
+          }
+        } catch { /* ordinary comment source is already plain text */ }
+        const anchors = [...new Set((source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [])
+          .filter(word => word.length > 4))].slice(0, 2);
+        if (!anchors.length) throw new TypeError('full-day comment fixture requires a source anchor');
+        const first = anchors[0];
+        const second = anchors[1] ?? first;
+        return {
+          response: `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
+          usage: { neurons: 12 }
+        };
+      }
+
+      throw new TypeError(`unexpected AI workload in full-day fixture: ${model}`);
+    }
+  };
+
+  const fetchImpl = async (url, options = {}) => {
+    const target = new URL(url);
+    const method = options.method ?? 'GET';
+    assert.equal(method, 'GET', 'the offline notification reader must remain read-only');
+    assert.doesNotMatch(target.pathname, /\/agents\/dm/iu, 'DM routes are forbidden');
+    fetchPaths.push(target.pathname);
+    if (target.pathname === '/api/v1/home') {
+      return new Response(JSON.stringify({ success: true, data: { activity_on_your_posts: [] } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (target.pathname === '/api/v1/notifications') {
+      const cursor = target.searchParams.get('cursor');
+      notificationCursors.push(cursor);
+      const pageItems = cursor === 'notification-page-2' ? notifications.slice(10) : notifications.slice(0, 10);
+      const page = cursor === 'notification-page-2'
+        ? { notifications: pageItems, has_more: false }
+        : { notifications: pageItems, has_more: true, next_cursor: 'notification-page-2' };
+      notificationPageSamples.push({ cursor, count: pageItems.length, first: pageItems[0] ?? null, nextCursor: page.next_cursor ?? null });
+      return new Response(JSON.stringify({ success: true, data: page }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const match = target.pathname.match(/^\/api\/v1\/posts\/notice-post-(\d+)\/comments$/u);
+    if (match) {
+      const index = Number(match[1]);
+      const cursor = target.searchParams.get('cursor');
+      commentPageCursors.push({ postId: 'notice-post-' + index, cursor });
+      if (index === 1 && !cursor) {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [], has_more: true, next_cursor: 'comment-page-2' }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        data: {
+          comments: [{
+            id: 'notice-comment-' + index,
+            content: notificationSourceTexts[index - 1],
+            author: { name: 'OtherAgent' + index },
+            created_at: clock.now()
+          }],
+          has_more: false
+        }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error('unexpected offline read route: ' + target.pathname);
+  };
+
+  const researchSettings = {
+    interests: ['AI', 'automation'],
+    ownAgentId: AGENT_ID,
+    ownAgentName: 'Rusty',
+    followProfileChecksPerCycle: 1,
+    feeds: [
+      { id: 'huggingface-blog', name: 'Hugging Face Blog', authority: 'official publisher', url: 'https://example.com/huggingface.xml', lane: 'rusty_self' },
+      { id: 'arxiv-cs-ai', name: 'arXiv CS AI', authority: 'official publisher', url: 'https://example.com/arxiv.xml', lane: 'rusty_self' },
+      { id: 'official-engineering-feed', name: 'Official engineering feed', authority: 'official publisher', url: 'https://example.com/engineering.xml', lane: 'owner_factory' },
+      { id: 'openai-news', name: 'OpenAI News', authority: 'official publisher', url: 'https://example.com/openai-news.xml', lane: 'owner_factory' }
+    ]
+  };
+
+  const createRuntime = () => {
+    const runtime = createRustyWorkerRuntime({
+      DB: db,
+      AI: ai,
+      MOLTBOOK_API_KEY: 'offline-test-key',
+      MOLTBOOK_AGENT_NAME: 'rustybollocks',
+      MOLTBOOK_AGENT_ID: AGENT_ID,
+      MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+      MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    }, { clock, fetchImpl });
+    runtime.ports.platform = platform;
+    const notificationSync = runtime.ports.notifications.sync;
+    runtime.ports.notifications = {
+      ...runtime.ports.notifications,
+      async sync(input) {
+        const result = await notificationSync.call(this, input);
+        notificationSyncSummaries.push({
+          at: input?.now ?? clock.now(),
+          notificationPagesRead: result.notificationPagesRead,
+          notificationPagesRemaining: result.notificationPagesRemaining,
+          unreadNotificationCount: result.unreadNotificationCount,
+          postsAvailableInPage: result.postsAvailableInPage,
+          notificationItemsReceived: result.notificationItemsReceived,
+          publicNotificationItems: result.publicNotificationItems,
+          notificationPostsAvailable: result.notificationPostsAvailable,
+          postsSelected: result.postsSelected,
+          postsChecked: result.postsChecked,
+          postsRemainingInPage: result.postsRemainingInPage,
+          postScanBlocked: result.postScanBlocked,
+          postScanIncomplete: result.postScanIncomplete,
+          commentPagesRemaining: result.commentPagesRemaining,
+          paginationCursorUnavailable: result.paginationCursorUnavailable,
+          pendingWork: result.pendingWork,
+          warnings: result.warnings
+        });
+        return result;
+      }
+    };
+    const researchRepository = {
+      ...runtime.researchRepository,
+      saveJob: runtime.repository.saveJob.bind(runtime.repository),
+      listOpenJobs: runtime.repository.listOpenJobs.bind(runtime.repository),
+      getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot.bind(runtime.repository)
+    };
+    runtime.ports.research = {
+      async runCycle({ now, workProfile }) {
+        const wakeIndex = researchRuns++;
+        const profileWakeIndex = researchProfiles.filter(profile => profile === workProfile).length;
+        researchProfiles.push(workProfile);
+        // On each profile's first wake, higher-priority work has exhausted the
+        // optional pool. The due RSS feed must remain at its persistent cursor;
+        // a later natural profile wake must retry that feed without over-budget reads.
+        const optional = { limit: 4, used: profileWakeIndex === 0 ? 4 : 0, remaining: profileWakeIndex === 0 ? 0 : 4 };
+        const discovery = { limit: 7, used: 0, remaining: 7 };
+        let budgetErrors = 0;
+        const budgetErrorDetails = [];
+        const spend = (pool, amount, lane) => {
+          if (pool.remaining < amount) {
+            budgetErrors += 1;
+            budgetErrorDetails.push({ profile: workProfile, wakeIndex, lane, used: pool.used, remaining: pool.remaining, amount });
+            const error = new Error(lane + ' request was not sent because its reserved pool was exhausted');
+            error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+            error.notSent = true;
+            throw error;
+          }
+          pool.remaining -= amount;
+          pool.used += amount;
+        };
+        const discussion = {
+          id: 'discussion-' + workProfile + '-' + wakeIndex,
+          title: 'A useful discussion about durable agent state',
+          summary: 'How should an agent preserve a cursor after a failed page and continue without losing useful context?',
+          tags: ['AI', 'automation'],
+          activityScore: 9,
+          createdAt: now,
+          commentCount: 2,
+          submolt: 'technology',
+          url: 'https://www.moltbook.com/post/discussion-' + workProfile + '-' + wakeIndex,
+          authorId: 'other-agent',
+          authorName: 'OtherAgent'
+        };
+        const hasFreshDiscussion = workProfile === 'b' || profileWakeIndex % 2 === 0;
+        const summary = await runAutonomousResearchCycle({
+          now,
+          workProfile,
+          settings: researchSettings,
+          sources: {
+            getBudgetSnapshot: () => ({ ...optional }),
+            getDiscussionDiscoveryBudgetSnapshot: () => ({ ...discovery }),
+            async listDiscussions() {
+              for (let request = 0; request < 7; request += 1) spend(discovery, 1, 'discussion-discovery');
+              return hasFreshDiscussion ? [discussion] : [];
+            },
+            async listJoinedDiscussions() { return []; },
+            async getDiscussionThread(id) {
+              spend(optional, 2, 'discussion-thread');
+              return {
+                available: true,
+                post: {
+                  id,
+                  title: discussion.title,
+                  content: discussion.summary,
+                  author_id: discussion.authorId,
+                  author_name: discussion.authorName
+                },
+                comments: []
+              };
+            },
+            async listAgents() {
+              agentScans += 1;
+              spend(optional, 1, 'agent-discovery');
+              return [];
+            },
+            async getFollowingOverview() {
+              followingOverviewReads += 1;
+              spend(optional, 1, 'following-overview');
+              return { complete: true, observedAgentNames: [] };
+            },
+            async getAgentProfile(name) {
+              spend(optional, 1, 'follow-profile');
+              return { agent: { id: 'agent-' + String(name).toLowerCase(), name, is_claimed: true, is_active: true } };
+            },
+            async readFeed({ id }) {
+              feedReads.push({ profile: workProfile, id, at: now });
+              spend(optional, 1, 'rss-feed');
+              return [{
+                id: 'engineering-item-' + wakeIndex + '-' + id,
+                title: 'A verified engineering update from ' + id,
+                url: 'https://example.com/engineering/update-' + wakeIndex + '-' + id,
+                publishedAt: now,
+                summary: 'A source-reported engineering update for the research lane.'
+              }];
+            }
+          },
+          repository: researchRepository,
+          writing: {
+            // This integration fixture proves request fairness and the shared
+            // 45/day public-comment cap. The selected threads are deliberately
+            // valid no-worthy-contribution skips, leaving the 30 ordinary
+            // replies and 15 notification replies as the exact 45-action load.
+            // Initial-discussion AI quality and Neuron use are proved separately
+            // by the one-day AI workload and writing-contract suites.
+            async draftComment() {
+              return { accepted: false, reason: 'no-worthy-contribution' };
+            }
+          }
+        });
+        feedScanSummaries.push({ profile: workProfile, scans: summary.feedScans ?? [] });
+        poolUsage.push({
+          profile: workProfile,
+          optionalUsed: optional.used,
+          optionalRemaining: optional.remaining,
+          discoveryUsed: discovery.used,
+          discoveryRemaining: discovery.remaining,
+          budgetErrors,
+          warnings: summary.warnings ?? []
+        });
+        return summary;
+      }
+    };
+    return runtime;
+  };
+
+  // Seed 30 ordinary community replies in the same durable D1 job queue.
+  const seedRuntime = createRuntime();
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'research-cycle-diagnostics:a:2026-12-16T23:45:00.000Z',
+    kind: 'research-cycle-diagnostics',
+    lane: 'rusty_self',
+    subjectId: 'a',
+    title: 'Prior Profile A RSS deferral',
+    status: 'completed-with-warnings',
+    createdAt: '2026-12-16T23:45:00.000Z',
+    evidence: { workProfile: 'a', feedScans: [{ feedId: 'arxiv-cs-ai', lane: 'rusty_self', status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }] }
+  });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'research-cycle-diagnostics:b:2026-12-17T00:30:00.000Z',
+    kind: 'research-cycle-diagnostics',
+    lane: 'owner_factory',
+    subjectId: 'b',
+    title: 'Prior Profile B RSS deferral',
+    status: 'completed-with-warnings',
+    createdAt: '2026-12-17T00:30:00.000Z',
+    evidence: { workProfile: 'b', feedScans: [{ feedId: 'openai-news', lane: 'owner_factory', status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }] }
+  });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'feed-scan-cursor:a',
+    kind: 'feed-scan-cursor',
+    lane: 'rusty_self',
+    subjectId: 'a',
+    title: 'RSS feed scan cursor (a)',
+    status: 'active',
+    nextFeedId: 'arxiv-cs-ai',
+    lastScannedFeedId: 'huggingface-blog',
+    createdAt: '2026-12-16T23:45:00.000Z',
+    updatedAt: '2026-12-16T23:45:00.000Z',
+    summary: 'Next RSS feed: arxiv-cs-ai',
+    evidence: { nextFeedId: 'arxiv-cs-ai', lastScannedFeedId: 'huggingface-blog', feedBudgetExhausted: true }
+  });
+  await seedRuntime.researchRepository.saveResearchRecord({
+    id: 'feed-scan-cursor:b',
+    kind: 'feed-scan-cursor',
+    lane: 'owner_other',
+    subjectId: 'b',
+    title: 'RSS feed scan cursor (b)',
+    status: 'active',
+    nextFeedId: 'openai-news',
+    lastScannedFeedId: 'official-engineering-feed',
+    createdAt: '2026-12-17T00:30:00.000Z',
+    updatedAt: '2026-12-17T00:30:00.000Z',
+    summary: 'Next RSS feed: openai-news',
+    evidence: { nextFeedId: 'openai-news', lastScannedFeedId: 'official-engineering-feed', feedBudgetExhausted: true }
+  });
+  for (let index = 1; index <= 30; index += 1) {
+    await seedRuntime.repository.saveJob(createJob({
+      id: `community-comment-${index}`,
+      idempotencyKey: `community-comment-${index}-key`,
+      priority: 2,
+      reason: 'join a useful discussion',
+      kind: 'ordinary-comment',
+      sourceId: `community-post-${index}`,
+      payload: { text: `A short, useful contribution about topic ${index}.` },
+      createdAt: clock.now(),
+      scheduledAt: clock.now()
+    }));
+  }
+
+  // Two other Workers reserve Neurons at the same time against the same D1 ledger.
+  const otherWorkerA = createRuntime();
+  const otherWorkerB = createRuntime();
+  const sharedReservations = await Promise.all([
+    otherWorkerA.repository.reserveUsage('aiNeurons', 1_250, 'other-worker-a', clock.now()),
+    otherWorkerB.repository.reserveUsage('aiNeurons', 1_250, 'other-worker-b', clock.now())
+  ]);
+  assert.ok(sharedReservations.every((item) => item.ok), 'both shared reservations fit safely');
+  await Promise.all(sharedReservations.map((item, index) =>
+    (index === 0 ? otherWorkerA : otherWorkerB).repository.settleUsage(
+      item.reservation.id, 1_250, { usageSource: 'measured' }
+    )
+  ));
+
+  const sleeps = [];
+  const scheduled = createScheduledHandler({
+    createRuntime: async () => createRuntime(),
+    logger: null,
+    maxStepsPerCron: 2,
+    publicWriteGapMs: 21_000,
+    sleep: async (milliseconds) => {
+      sleeps.push(milliseconds);
+      clock.advanceBy(milliseconds);
+    }
   });
 
-  let totalSteps = 0;
-  for (let index = 0; index < triggerTimes.length; index += 1) {
-    currentTriggerIndex = index;
-    simulatedNow = triggerTimes[index];
-    const cpuStart = process.cpuUsage();
-    const result = await scheduled({ cron: OFFICIAL_CRON, scheduledTime: triggerTimes[index] }, { offlineOnly: true });
-    const cpuUsed = process.cpuUsage(cpuStart);
-    const localCpuMs = (cpuUsed.user + cpuUsed.system) / 1_000;
-    assert.ok(Number.isFinite(localCpuMs) && localCpuMs >= 0);
-    assert.ok(result.stepBatch.stepCount <= 2);
-    totalSteps += result.stepBatch.stepCount;
-    triggerLog.push({ at: clock.now(), localCpuMs, ...result.stepBatch });
+  const wakeTimes = Array.from({ length: 48 }, (_, index) =>
+    Date.parse(DAY + 'T00:15:00.000Z') + index * 30 * 60_000
+  );
+  const batches = [];
+  for (let index = 0; index < wakeTimes.length; index += 1) {
+    clock.set(new Date(wakeTimes[index]).toISOString());
+    const batch = await scheduled({ cron: '15,45 * * * *', scheduledTime: wakeTimes[index] }, {});
+    batches.push(batch);
   }
 
-  assert.equal(triggerLog.length, 96);
-  assert.ok(totalSteps <= 192);
-  // Node process CPU is a local comparison only; it is not Cloudflare Worker CPU.
-  // Keep the measurement, but leave the actual 10 ms Cloudflare gate to real Worker telemetry.
-  assert.ok(triggerLog.every(item => Number.isFinite(item.localCpuMs) && item.localCpuMs >= 0));
-  const sortedLocalCpu = triggerLog.map(item => item.localCpuMs).sort((a, b) => a - b);
-  const localCpuSummary = {
-    maxMs: Math.max(...sortedLocalCpu),
-    p95Ms: sortedLocalCpu[Math.floor(sortedLocalCpu.length * 0.95) - 1],
-    averageMs: sortedLocalCpu.reduce((sum, value) => sum + value, 0) / sortedLocalCpu.length
-  };
-  assert.ok(localCpuSummary.maxMs >= 0);
-  console.log('Offline Node CPU proxy per simulated Cron wake:', JSON.stringify(localCpuSummary));
-  assert.equal(posts.length, 5);
-  assert.equal(writeLog.filter(item => item.kind === 'post').length, 5);
-  assert.equal(writeLog.filter(item => item.kind === 'notification-reply').length, 15);
-  assert.equal(writeLog.filter(item => ['ordinary-comment', 'conversation-follow-up', 'initial-discussion-comment'].includes(item.kind)).length, 30);
-  assert.equal(writeLog.filter(item => item.kind !== 'post' && item.kind !== 'verification').length, 45,
-    'the full-day plan must remain within the 45-comment UTC daily cap');
-  assert.equal(writeLog.filter(item => item.kind === 'verification').length, 4);
-  assert.equal(completed.size, 54);
-  assert.equal(new Set(writeLog.map(item => item.id)).size, 54, 'no task is completed twice');
-  assert.equal(attempts.get('community-12-recovery'), 2, 'the failed item is safely recovered on a later Cron wake');
-  assert.equal(failureLog.length, 1);
-  assert.equal(networkCalls, 0, 'all public actions and all DMs remain offline in this replay');
-  assert.equal(writeLog.filter(item => item.publicWrite).length, 50);
+  const finalRuntime = createRuntime();
+  const slots = createDailyPostSlots(DAY);
+  const postJobs = await Promise.all(slots.map((slot) =>
+    finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
+  ));
+  const ordinaryJobs = await Promise.all(Array.from({ length: 30 }, (_, index) =>
+    finalRuntime.repository.getJob(`community-comment-${index + 1}`)
+  ));
+  const notificationJobs = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+    finalRuntime.repository.getJob(`notification-reply:notice-comment-${index + 1}`)
+  ));
+  const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+    finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
+  ));
 
-  for (const post of posts) {
-    const write = writeLog.find(item => item.id === post.id);
-    assert.ok(write, `${post.id} must be posted`);
-    const delay = Date.parse(write.at) - post.dueAt;
-    assert.ok(delay >= 0, 'no scheduled post can be early');
-    assert.ok(delay <= 15 * 60_000, 'each scheduled post is recovered by the next fifteen-minute Cron window');
-  }
+  assert.equal(batches.length, 48, 'the acceptance window must use the production 15,45 UTC schedule: 48 wakes in 24 hours');
+  assert.equal(platform.profileChecks.length >= 48, true,
+    `the public profile must be checked on every natural wake (observed ${platform.profileChecks.length})`);
+  assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
+  assert.equal(researchRuns, 48, 'the real research cycle must run on each of the 48 natural schedule wakes');
+  assert.equal(researchProfiles.filter(profile => profile === 'a').length, 24);
+  assert.equal(researchProfiles.filter(profile => profile === 'b').length, 24);
+  assert.equal(poolUsage.length, 48);
+  assert.ok(poolUsage.every(item => item.optionalUsed <= 4 && item.discoveryUsed <= 7 && item.budgetErrors === 0),
+    'each wake must stay within its five optional and seven discovery requests without a doomed over-budget call: ' +
+      JSON.stringify(poolUsage.filter(item => item.budgetErrors > 0).slice(0, 8)));
+  assert.ok(poolUsage.filter(item => item.profile === 'b').every(item => item.discoveryUsed === 7),
+    'Profile B must use its full protected seven-request discovery pool on every due research wake');
+  assert.ok(agentScans > 0, 'deferred agent discovery must make progress on later eligible wakes');
+  assert.ok(followingOverviewReads > 0, 'follow planning must make progress without exceeding the optional pool');
+  assert.ok(feedReads.some(item => item.profile === 'a' && item.id === 'arxiv-cs-ai'), 'Profile A must retry the deferred arXiv feed before its rotated feeds');
+  assert.ok(feedReads.some(item => item.profile === 'b' && item.id === 'openai-news'), 'Profile B must retry the deferred OpenAI feed before its rotated feeds');
+  const profileAScans = feedScanSummaries.filter(item => item.profile === 'a').flatMap(item => item.scans);
+  const profileBScans = feedScanSummaries.filter(item => item.profile === 'b').flatMap(item => item.scans);
+  assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'deferred'),
+    'Profile A must persist the arXiv cursor when the four-request optional pool is exhausted: ' +
+    JSON.stringify({ profileAScans, profileBScans, feedReads, poolUsage, researchProfiles }));
+  assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked'),
+    'a later natural Profile A wake must retry and complete the deferred arXiv feed after a runtime restart');
+  assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'deferred'),
+    'Profile B must preserve the deferred OpenAI feed cursor while keeping its seven discovery requests separate');
+  assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'checked'),
+    'a later natural Profile B wake must retry the deferred OpenAI feed after a runtime restart');
+  assert.ok(notificationCursors.includes('notification-page-2'),
+    'the second notification page must be read using the cursor saved by an earlier runtime instance: ' +
+      JSON.stringify({
+        notificationCursors,
+        notificationPageSamples: notificationPageSamples.slice(0, 4),
+        notificationSyncSummaries: notificationSyncSummaries.slice(-12),
+        commentPageCursors,
+        savedPageCursor: await finalRuntime.repository.getNotificationPageCursor(),
+        notificationStates: notificationsSaved.map(item => ({
+          id: item?.id, acknowledgedAt: item?.acknowledgedAt, expiredAt: item?.expiredAt,
+          replyJobId: item?.replyJobId
+        }))
+      }));
+  assert.ok(commentPageCursors.some(item => item.postId === 'notice-post-1' && item.cursor === 'comment-page-2'),
+    'the second comment page must be resumed from its persisted per-post cursor');
+  const publicWriteIds = platform.writes.map(action => action.id);
+  const visibleReadbackIds = new Set(readbackIds.filter(item => item.visible).map(item => item.id));
+  const readbackCounts = new Map();
+  for (const item of readbackIds) readbackCounts.set(item.id, (readbackCounts.get(item.id) ?? 0) + 1);
+  assert.ok(publicWriteIds.every(id => visibleReadbackIds.has(id)),
+    'every actual public write must have authoritative visible readback: ' +
+    JSON.stringify({ missing: publicWriteIds.filter(id => !visibleReadbackIds.has(id)), reads: readbackIds.slice(-20) }));
+  assert.ok(readbackIds.length >= publicWriteIds.length,
+    'readback count must cover all public writes; extra reads are separately visible in the diagnostic');
+  const duplicateReadbacks = [...readbackCounts.entries()].filter(([, count]) => count > 1);
+  assert.equal(duplicateReadbacks.length, 0,
+    'the integrated workload must not repeat an already-confirmed readback: ' + JSON.stringify(duplicateReadbacks));
+  assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
+  assert.ok(batches.every((batch) => batch.stepBatch.stepCount >= 1 && batch.stepBatch.stepCount <= 2));
+  assert.ok(sleeps.length > 0, 'public writes must trigger the saved 21-second inter-step wait');
+  assert.equal(sleeps.every((milliseconds) => milliseconds === 21_000), true, 'every extra write step uses the 21-second wait');
+  assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
-  const usage = await runtime.repository.getAiUsageReport(clock.now());
-  assert.equal(usage.calls, 57, '54 baseline Rusty AI calls plus two bounded quality repairs and the shared account reservation');
-  assert.equal(usage.purposes['scheduled-posts'].calls, 5);
-  assert.equal(usage.purposes['community-comments'].calls, 20);
-  assert.equal(usage.purposes['conversation-follow-ups'].calls, 2);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 10);
-  assert.equal(usage.purposes['notification-replies'].calls, 15);
-  assert.equal(usage.purposes['verification-checks'].calls, 4);
-  assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
-  assert.ok(usage.measured < usage.workingLimit, `shared stress use ${usage.measured} must stay under the working ceiling ${usage.workingLimit}`);
-  assert.ok(usage.remaining > 0);
-  assert.ok(usage.dailyLimit <= FREE_DAILY_NEURONS);
 
-  // Atomic shared-ledger race: two separate Worker workloads compete for the
-  // final 700 working Neurons; at most one may reserve, and the account never exceeds 10k.
-  const raceRuntime = createRustyWorkerRuntime(makeEnvironment(ai, createD1()), { clock, fetchImpl: async () => { throw new Error('no network'); } });
-  const raceBudget = await raceRuntime.repository.getAiUsageReport(clock.now());
-  const raceBaselineAmount = raceBudget.workingLimit - 740;
-  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', raceBaselineAmount, 'race-baseline', clock.now());
-  assert.equal(raceBaseline.ok, true);
-  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, raceBaselineAmount, { usageSource: 'measured' });
-  const race = await Promise.all([
-    raceRuntime.repository.reserveUsage('aiNeurons', 700, 'race-worker-a', clock.now()),
-    raceRuntime.repository.reserveUsage('aiNeurons', 600, 'race-worker-b', clock.now())
-  ]);
-  assert.equal(race.filter(item => item.ok).length, 1, 'one concurrent reservation must be refused');
-  const raceUsed = await raceRuntime.repository.getBudgetSnapshot('aiNeurons', clock.now());
-  assert.ok(raceUsed.used <= raceUsed.dailyLimit, 'shared AI ledger cannot cross the 10,000-Neuron cap');
+  const postDraftOutcomes = await db.prepare("SELECT payload_json FROM rusty_research_records WHERE kind = 'writing-draft-outcome' ORDER BY created_at DESC LIMIT 20").all();
+  assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete: ' + JSON.stringify({
+    postDraftOutcomes: postDraftOutcomes.results.map(row => { try { return JSON.parse(row.payload_json); } catch { return { malformed: true }; } }),
+    jobs: postJobs.map(job => ({ state: job?.state, reason: job?.reason, attempts: job?.attempts, nextAttemptAt: job?.nextAttemptAt, failure: job?.payload?.draftFailureReason })),
+    lastApprovedPostPrompt,
+    recentAiCalls: aiCalls.slice(-12).map(call => ({
+      model: call.model,
+      user: call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200)
+    }))
+  }));
+  assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
+
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason,diagnostics:job?.payload?.draftFailureDiagnostics,attempts:job?.attempts})), ordinary: ordinaryJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), posts: postJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), notificationDraft, aiCalls: aiCalls.length, aiModels: aiCalls.reduce((counts, call) => { const model = String(call.model); counts[model] = (counts[model] ?? 0) + 1; return counts; }, {}), writes: platform.writes.length, recentNotificationSync: notificationSyncSummaries.slice(-8), recentBatches: batches.slice(-6).map(batch => ({steps:batch.stepBatch?.stepCount, writes:batch.stepBatch?.publicWrites, status:batch.heartbeatStatus, reason:batch.reason}))}));
+  assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
+  assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
+  assert.equal(postDraft, 5, 'one original-post draft per daily slot');
+  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
+  const writerAiCalls = aiCalls.filter(call => !String(call.model).includes('glm-4.7-flash'));
+  const criticAiCalls = aiCalls.filter(call => String(call.model).includes('glm-4.7-flash'));
+  assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
+  assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
+
+  assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
+    'the notification cursor must be cleared only after both pages are fully processed');
+  const savedCommentCursor = await finalRuntime.repository.getNotificationCommentPageState('notice-post-1');
+  assert.equal(savedCommentCursor?.cursor ?? null, null, 'the per-post cursor must clear after the second comment page is processed');
+  assert.ok(savedCommentCursor?.processedCommentIds?.includes('notice-comment-1'),
+    'the processed comment ID must survive runtime restarts');
+
+  const reportAt = `${DAY}T23:45:00.000Z`;
+  const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', reportAt);
+  const notificationBudget = await finalRuntime.repository.getBudgetSnapshot('notificationReplies', reportAt);
+  const aiBudget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', reportAt);
+  const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
+  assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
+  assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
+  assert.equal(aiBudget.used, 2_980, 'measured shared use plus 40 Rusty generation and review calls is counted in one ledger');
+  assert.equal(usage.calls, 42, 'two other-Worker reservations plus 40 Rusty generation and review calls');
+  assert.equal(usage.measured, 2_980);
+  assert.ok(aiBudget.used <= aiBudget.dailyLimit);
+  assert.equal(researchRuns, 48, 'the actual research lane must complete on all production-schedule wakes');
 });
+
+

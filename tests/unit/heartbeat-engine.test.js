@@ -10,7 +10,7 @@ function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
-    payload: { text: `text for ${id}` }, scheduledAt, createdAt: now
+    payload: { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
 
@@ -306,15 +306,17 @@ test('an unverified inbox never sends an old notification reply but does not blo
   const now = '2026-12-07T09:03:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-during-inbox-outage'] });
   h.ports.notifications = { async sync() { return { available: false, reason: 'inbox-unavailable' }; } };
+  const jobs = [
+    job('old-notification-reply', 'notification-reply', 1, now),
+    job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
+  ];
+  await Promise.all(jobs.map(item => h.ports.storage.saveJob(item)));
   const result = await engine.runHeartbeat({
     runId: 'safe-comment-during-inbox-outage', leaseMs: 60_000,
-    jobs: [
-      job('old-notification-reply', 'notification-reply', 1, now),
-      job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
-    ],
+    jobs,
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify({ result, events: h.events, writes: h.platform.writes, heartbeatState: h.heartbeatState }));
   assert.equal(result.job.id, 'comment-during-inbox-outage');
   assert.equal(h.events.includes('submit'), true);
   assert.equal(h.events.some(item => item.includes('old-notification-reply')), false);
@@ -1422,6 +1424,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   const h = createHarness({ now, visibleIds: [reply.id] });
   let syncCalls = 0;
   h.ports.notifications = { async sync() { syncCalls += 1; return { available: false }; } };
+  await h.ports.storage.saveJob(reply);
 
   // This is a continuation after a due post already caused inbox sync to be
   // skipped. The queued reply came from an earlier successful read, so it
@@ -1442,6 +1445,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   const blocked = createHarness({ now, visibleIds: [] });
   const unread = job('saved-notification-reply-after-failed-read', 'notification-reply', 3, now, now);
   blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
+  await blocked.ports.storage.saveJob(unread);
   const held = await engine.runHeartbeat({
     runId: 'worker-notification-failed-read',
     logicalHeartbeatId: 'rusty-normal-20261209081500000',
@@ -1452,7 +1456,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
     heartbeatState: blocked.heartbeatState,
     utcDateCount: 0
   }, blocked.ports);
-  assert.notEqual(held.job?.id, unread.id);
+  assert.notEqual(held.job?.id, unread.id, JSON.stringify({ held, writes: blocked.platform.writes }));
   assert.equal(blocked.platform.writes.length, 0, 'a recorded failed inbox read must still hold notification replies');
 });
 
@@ -2117,6 +2121,11 @@ test('scheduled post quality allows two bounded repair attempts across the AI wr
   assert.equal(pipelineFailure.result.responseDiagnostics.failureStage, 'writing-pipeline');
   assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorName, 'typeerror');
   assert.equal(pipelineFailure.result.responseDiagnostics.pipelineErrorCode, 'err_context_build');
+  const compactSourceFailure = await runPost(original, new Error('approved-post-source-does-not-fit-reserved-input'));
+  assert.equal(compactSourceFailure.result.responseDiagnostics.pipelineErrorCode,
+    'approved-post-source-does-not-fit-reserved-input',
+    'known safe prompt-construction failures retain a useful stable code');
+  assert.equal(compactSourceFailure.result.responseDiagnostics.providerCode, null);
   assert.equal(pipelineFailure.result.responseDiagnostics.providerCode, null,
     'an exception outside the inference boundary must not be blamed on Gemma');
   assert.equal(pipelineFailure.h.platform.writes.length, 0);
@@ -3321,7 +3330,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 1);
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key reserves exactly one public action');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
+  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
 test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
@@ -3421,7 +3430,7 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.reason === 'scheduled-post-quality-recovery-ready'), true);
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.reason === 'scheduled-post-provider-recovery-ready'), true);
+  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the selected previous-day recovery completes after public readback');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'queued' && job.reason === 'scheduled-post-provider-recovery-ready'), true, 'the second eligible recovery remains queued for a later bounded step');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });

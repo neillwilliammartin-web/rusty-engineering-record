@@ -18,6 +18,7 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
+const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
@@ -1182,6 +1183,10 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  // A saved reply can run while inbox sync is unavailable only when the
+  // sync layer explicitly confirms that it came from a previously verified
+  // durable backlog. A genuinely failed read must not send an unverified old
+  // reply, and must not prevent independent public work from running.
   const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
     !(candidate.kind === 'notification-reply' &&
       !isReadbackRecoveryJob(candidate) &&
@@ -1189,10 +1194,9 @@ export async function runHeartbeat(input, ports) {
       input.notificationSyncSummary?.available === false &&
       input.notificationSyncSummary?.durableBacklogAvailable !== true);
   const selectRunnableJob = () => {
-    // Respect the shared public-work order: posts, community comments,
-    // notification replies, then lower-priority work. Notification capacity
-    // remains protected in its separate AI budget; it does not jump ahead of
-    // community comments in the public-action queue.
+    // Keep the shared public-work order: original posts, ordinary comments,
+    // notification replies, then joined-thread participation. A continuous
+    // stream of newly discovered threads must not starve an older inbox reply.
     const runnable = input.jobs.filter(isRunnableNow);
     // Thread-participation readback recovery is handled in its own reserved
     // lane above and must never fall back into a public submission path.
@@ -1201,7 +1205,34 @@ export async function runHeartbeat(input, ports) {
     );
     // Other saved-intent recovery remains behind fresh public work.
     const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
-    return sortWorkByPriority(fresh.length ? fresh : withoutThreadRecovery)[0] ?? null;
+    const candidates = fresh.length ? fresh : withoutThreadRecovery;
+    const effectivePriority = candidate => {
+      // Preserve priority 1/2 work, but age a waiting notification reply into
+      // the ordinary-comment band after one official :15/:45 interval.
+      if (candidate.kind === 'notification-reply') {
+        const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+        if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
+          return Math.min(candidate.priority, 2);
+        }
+      }
+      // Joined-thread work is still public commenting, but its continuous
+      // discovery stream must not permanently outrank the saved inbox queue.
+      if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
+      return candidate.priority;
+    };
+    return candidates.map((candidate, index) => ({
+      candidate,
+      index,
+      priority: effectivePriority(candidate),
+      // A fresh inbox reply remains behind joined-thread participation;
+      // once aged into priority 2 it naturally moves ahead of that lane.
+      kindOrder: candidate.kind === 'thread-participation' ? 0 :
+        candidate.kind === 'notification-reply' ? 1 : 0,
+      scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
+    })).sort((a, b) =>
+      a.priority - b.priority || a.kindOrder - b.kindOrder ||
+      a.scheduledAt - b.scheduledAt || a.index - b.index
+    )[0]?.candidate ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
@@ -1599,6 +1630,9 @@ export async function runHeartbeat(input, ports) {
           // the first pass as well as the one bounded technical retry; this is
           // not an editorial rewrite and cannot create another public action.
           maxOutputTokens: 512,
+          // Use the bounded scheduled-post prompt so the approved idea card
+          // remains intact when the system brief grows across a full-day run.
+          compactPrompt: 'scheduled-post',
           // Share one editorial repair allowance across the AI writer and the
           // heartbeat retry. A resumed repair must not start a second repair.
           repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
@@ -1626,8 +1660,15 @@ export async function runHeartbeat(input, ports) {
         // their safe type/code without falsely blaming Gemma.
         const pipelineErrorName = typeof error?.name === 'string' && /^[a-z][a-z0-9]{0,31}$/iu.test(error.name)
           ? error.name.toLowerCase() : null;
+        const safePipelineCodes = [
+          ['approved-post-source-does-not-fit-reserved-input', 'approved-post-source-does-not-fit-reserved-input'],
+          ['writing-context-exceeds-reserved-input-limit', 'writing-context-exceeds-reserved-input-limit'],
+          ['real discussion or subject context is required', 'writing-context-empty']
+        ];
+        const safeMessageCode = safePipelineCodes.find(([message]) =>
+          typeof error?.message === 'string' && error.message.includes(message))?.[1] ?? null;
         const pipelineErrorCode = typeof error?.code === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(error.code)
-          ? error.code.toLowerCase() : null;
+          ? error.code.toLowerCase() : safeMessageCode;
         const failureStage = error?.stage === 'usage-settlement' ? 'usage-settlement' : 'writing-pipeline';
         generated = {
           accepted: false,

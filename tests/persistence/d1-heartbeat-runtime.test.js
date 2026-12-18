@@ -1408,11 +1408,8 @@ test('runtime uses the curated feed list when feed settings are not overridden',
     }
   });
   await runtime.run({ runId: 'default-feed-list', leaseMs: 60000 });
-  assert.deepEqual(calls.map(feed => feed.id).sort(), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id).sort());
-  assert.deepEqual(
-    Object.fromEntries(calls.map(feed => [feed.id, feed.url])),
-    Object.fromEntries(DEFAULT_RESEARCH_FEEDS.map(feed => [feed.id, feed.url]))
-  );
+  assert.deepEqual(calls.map(feed => feed.id), DEFAULT_RESEARCH_FEEDS.map(feed => feed.id));
+  assert.deepEqual(calls.map(feed => feed.url), DEFAULT_RESEARCH_FEEDS.map(feed => feed.url));
 });
 
 
@@ -2344,9 +2341,11 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   const platform = createFakePlatform();
   let submitCalls = 0;
   let readbackCalls = 0;
+  let readbackRecoveryUsed = false;
   const communityActions = {
-    async readback() {
+    async readback(_intent, _submission, options = {}) {
       readbackCalls += 1;
+      readbackRecoveryUsed = options.recovery === true;
       return { available: false, authoritative: false, visible: false };
     },
     async submit() {
@@ -2411,6 +2410,7 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
+  assert.equal(readbackRecoveryUsed, true, 'uncertain reused replies must use the reserved recovery readback client');
   assert.equal(submitCalls, 0);
   assert.equal(platform.writes.length, 0);
   assert.ok(actionEvent);

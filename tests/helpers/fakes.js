@@ -92,8 +92,20 @@ export function createFakeStorage() {
     async getPublicActionIntent(id) {
       return [...intents].reverse().find(intent => intent.id === id) ?? null;
     },
+    async saveJob(job) {
+      const index = jobs.findIndex(item => item.id === job.id);
+      if (index >= 0) jobs[index] = structuredClone(job);
+      else jobs.push(structuredClone(job));
+      return true;
+    },
+    async getJob(id) {
+      const job = jobs.find(item => item.id === id);
+      return job ? structuredClone(job) : null;
+    },
     async updateJob(job) {
-      jobs.push(structuredClone(job));
+      const index = jobs.findIndex(item => item.id === job.id);
+      if (index >= 0) jobs[index] = structuredClone(job);
+      else jobs.push(structuredClone(job));
       return true;
     },
     async recordOutcome(outcome) {
@@ -109,43 +121,81 @@ export function createFakeStorage() {
 export function makePremiseAlignedPost(input, variation = 0) {
   let source = input;
   if (Array.isArray(input?.messages)) {
-    const userMessage = input.messages.find(message => message?.role === 'user');
-    try { source = JSON.parse(userMessage?.content ?? '{}').sourceText ?? {}; }
-    catch { source = {}; }
-  } else if (input && typeof input === 'object' && typeof input.sourceText === 'string') {
-    source = input.sourceText;
+    const userMessage = [...input.messages].reverse().find(message => message?.role === 'user');
+    try {
+      const payload = JSON.parse(userMessage?.content ?? '{}');
+      source = payload.sourceText ?? payload;
+    } catch { source = {}; }
+  } else if (typeof input?.sourceText === 'string') {
+    try { source = JSON.parse(input.sourceText); }
+    catch { source = input; }
   }
   if (typeof source === 'string') {
     try { source = JSON.parse(source); }
     catch { source = {}; }
   }
-  const premise = source?.ideaPremise ?? source?.premise;
-  const seed = source?.ideaSeed ?? source?.seed;
+  const premise = source?.ideaPremise ?? source?.premise ?? source?.card?.premise;
+  const seed = source?.ideaSeed ?? source?.seed ?? source?.card?.seed;
   if (typeof premise !== 'string' || !premise.trim() || typeof seed !== 'string' || !seed.trim()) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
-  const clean = value => value.trim().replace(/[.!?]+$/u, '');
-  const premiseText = clean(premise);
-  const seedText = clean(seed);
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const premiseWords = tokens(premiseText).slice(0, 6);
-  const allSeedWords = tokens(seedText);
-  const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
-  const seedWords = allSeedWords.slice(seedOffset, seedOffset + 3);
-  const formats = [
-    ['Blimey,', 'as if'],
-    ['Honestly,', 'unless'],
-    ['Cheeky little thing:', 'instead'],
-    ['Bloody typical:', 'before tea'],
-    ['Proper nonsense:', 'jumped the queue'],
-    ['Daft idea:', 'retired before'],
-    ['Rubbish, frankly:', 'diplomatic immunity'],
-    ['Bollocks, really:', 'on strike'],
-    ['Right then:', 'elected'],
-    ['Well, blimey:', 'job security'],
-    ['Oh, cheeky:', 'for the privilege'],
-    ['Properly daft:', 'the only thing is']
+  const stop = new Set('a an and are as at be becomes by for from has have had how if in is it its of on or the this to was were what when who why with every one step now same whole we'.split(' '));
+  const verbs = new Set('asks asked ask considers considered consider charging charge charged recommends recommended recommend saving saved save teaches taught teach finding found find joined join joins resisted resist resists needs need needed wants want wanted offers offered offer uses used use keeps kept keep says said say works worked work becomes became arrived arrive arrives comes came got gets getting filing filed started starts promoted promotes put puts putting jumped jumps outranks outranked deserves deserve appointed appoint appoints elected elects elect'.split(' '));
+  const words = value => (String(value).match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
+    .map(word => word.toLocaleLowerCase('en-GB'))
+    .filter(word => word.length > 3 && !stop.has(word) && !verbs.has(word));
+  const premiseWords = [...new Set(words(premise))];
+  const seedWords = [...new Set(words(seed))];
+  if (premiseWords.length < 2 || seedWords.length < 1) {
+    throw new TypeError('premise-aligned post fixture requires two premise anchors and one seed anchor');
+  }
+  const premiseDetail = premiseWords.slice(0, 2).join(' ');
+  const seedDetail = seedWords.at(-1);
+  const sourceText = premise + ' ' + seed;
+  const lowStakes = [
+    'washing machine','parking meter','traffic cone','bagging area','carrier bag','shopping bag',
+    'barcode scanner','self-checkout','pub quiz','kettle','calendar','queue','pavement','coffee',
+    'tea','cup','mug','printer','spreadsheet','meeting','lift','pothole','bus','train','sat-nav',
+    'phone','app','website','notification','inbox','cursor','post','comment','toaster','dog','cat',
+    'pigeon','cardboard','packaging','box','gadget','review','menu','receipt','shop','office',
+    'form','hedge','shrub','checkout','till','scanner','bag','battery','device','test','runtime',
+    'malloc','arraylist','buffer','memory'
   ];
-  const [opening, turn] = formats[Math.abs(variation) % formats.length];
-  return `${opening} ${premiseWords.join(' ')} — ${turn} ${seedWords.join(' ')}.`;
+  const escape = value => value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+  const lowStakeWord = [...lowStakes].sort((a, b) => b.length - a.length)
+    .find(noun => new RegExp('\\b' + escape(noun) + '\\b', 'iu').test(sourceText))
+    ?? ['kettle','printer','calendar','pigeon','toaster'][Math.abs(Number(variation) || 0) % 5];
+  const mechanism = String(source?.jokeMechanism ?? source?.mechanismKey ?? source?.mechanism ?? '')
+    .toLocaleLowerCase('en-GB');
+  const index = Number.isFinite(Number(variation))
+    ? Math.abs(Math.floor(Number(variation)))
+    : String(variation ?? '').length;
+  const productReview = [
+    'I reckon the ' + premiseDetail + ' earns five stars; ' + seedDetail + ' is hiding in the terms and conditions, mate.',
+    'Fair play, the ' + premiseDetail + ' gets five stars; ' + seedDetail + ' has filed a formal complaint, mate.'
+  ];
+  const ruleOfThree = [
+    'Blimey, the ' + premiseDetail + ' filed paperwork for ' + seedDetail + '; the forms have gone on strike, mate.',
+    'I checked the ' + premiseDetail + '; ' + seedDetail + ' now needs a form for its formal complaint, mate.'
+  ];
+  const statusReversal = [
+    'Fair play, the ' + premiseDetail + ' promoted ' + seedDetail + '; the hobbies filed a formal complaint, mate.',
+    'I reckon the ' + premiseDetail + ' put ' + seedDetail + ' in charge; the hobbies are now on strike, mate.'
+  ];
+  const absurdComparison = [
+    'Cor, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
+    'Blimey, the ' + premiseDetail + ' outranked the household; ' + seedDetail + ' retired before tea, mate.'
+  ];
+  const defaultFormats = [
+    'I reckon the ' + premiseDetail + ' filed a formal complaint; ' + seedDetail + ' has gone on strike, mate.',
+    'Blimey, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
+    'Fair play, the ' + premiseDetail + ' is on strike; ' + seedDetail + ' has filed a formal complaint, mate.',
+    'Cor, the ' + premiseDetail + ' retired before tea; ' + seedDetail + ' now chairs the inquiry, mate.',
+    'I checked the ' + premiseDetail + '; ' + seedDetail + ' is hiding in the terms and conditions, mate.'
+  ];
+  if (mechanism.includes('mock product review')) return productReview[index % productReview.length];
+  if (mechanism.includes('rule-of-three')) return ruleOfThree[index % ruleOfThree.length];
+  if (mechanism.includes('status reversal')) return statusReversal[index % statusReversal.length];
+  if (mechanism.includes('absurd comparison')) return absurdComparison[index % absurdComparison.length];
+  return defaultFormats[index % defaultFormats.length];
 }

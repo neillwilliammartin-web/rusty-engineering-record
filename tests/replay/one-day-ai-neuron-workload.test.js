@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAiDailyBudget, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
-import { createAccountedAiRunner, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
-import { createWorkersAiChallengeSolver } from '../../src/platform/moltbook-verification.js';
+import { estimateWritingReservation } from '../../src/content/ai-writing-service.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createD1 } from '../helpers/d1.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const NOW = '2026-12-08T23:59:00.000Z';
 
@@ -27,6 +27,160 @@ test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and hea
 });
 
 
+const SOURCE_STOPWORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'than', 'that', 'this',
+  'these', 'those', 'it', 'its', 'is', 'are', 'was', 'were', 'be', 'been',
+  'being', 'to', 'of', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'as',
+  'into', 'about', 'after', 'before', 'over', 'under', 'very', 'really',
+  'just', 'quite', 'much', 'more', 'most', 'some', 'any', 'all', 'each',
+  'every', 'one', 'two', 'three', 'have', 'has', 'had', 'do', 'does', 'did',
+  'can', 'could', 'would', 'should', 'will', 'may', 'might', 'not', 'no',
+  'yes', 'you', 'your', 'we', 'our', 'they', 'them', 'their', 'he', 'she',
+  'his', 'her', 'i', 'me', 'my', 'us', 'who', 'what', 'when', 'where', 'why',
+  'how', 'which', 'while', 'because', 'so', 'also', 'there', 'here', 'need',
+  'needs', 'doing'
+]);
+
+function sourceTextFromInput(input) {
+  const messages = Array.isArray(input?.messages) ? input.messages : [];
+  const ordered = [
+    ...messages.filter(message => message?.role === 'user'),
+    ...messages.filter(message => message?.role !== 'user')
+  ];
+  for (const entry of ordered) {
+    const message = typeof entry?.content === 'string' ? entry.content : '';
+    if (!message) continue;
+    try {
+      const parsed = JSON.parse(message);
+      let source = parsed?.sourceText;
+      let contextualSource = '';
+      if (typeof parsed?.discussionContext === 'string') {
+        try {
+          const context = JSON.parse(parsed.discussionContext);
+          contextualSource = context?.notification?.sourceText ?? context?.taskContext ?? '';
+        } catch {
+          contextualSource = parsed.discussionContext;
+        }
+      }
+      if (typeof source === 'string' &&
+          /A person replied to Rusty and deserves a proper answer/i.test(source) &&
+          typeof contextualSource === 'string' && contextualSource.trim()) {
+        return contextualSource;
+      }
+      if (!source && typeof contextualSource === 'string' && contextualSource.trim()) return contextualSource;
+      if (typeof source === 'string') {
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') source = nested;
+        } catch { /* Plain source text is also valid. */ }
+      }
+      if (typeof source === 'string' && source.trim()) return source;
+      if (source && typeof source === 'object') {
+        const text = [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
+          .filter(value => typeof value === 'string' && value.trim()).join(' ');
+        if (text) return text;
+      }
+      if (typeof parsed?.ideaPremise === 'string' || typeof parsed?.ideaSeed === 'string') {
+        const text = [parsed.ideaPremise, parsed.ideaSeed].filter(Boolean).join(' ');
+        if (text) return text;
+      }
+    } catch { /* Try the next message; repair prompts can wrap the source. */ }
+    const match = message.match(/"sourceText"\s*:\s*"((?:\\.|[^"\\])*)"/u);
+    if (match) {
+      try {
+        let source = JSON.parse('"' + match[1] + '"');
+        try {
+          const nested = JSON.parse(source);
+          if (nested && typeof nested === 'object') source = nested;
+        } catch { /* Keep plain source text. */ }
+        if (typeof source === 'string' && source.trim()) return source;
+        if (source && typeof source === 'object') {
+          const text = [source.ideaPremise ?? source.premise, source.ideaSeed ?? source.seed]
+            .filter(value => typeof value === 'string' && value.trim()).join(' ');
+          if (text) return text;
+        }
+      } catch { /* Ignore malformed wrapper and keep searching. */ }
+    }
+  }
+  return '';
+}
+
+function sourceAnchors(input) {
+  const source = sourceTextFromInput(input);
+  const tokens = source.match(/[\p{L}][\p{L}’'-]{3,}/gu) ?? [];
+  const actionWords = new Set([
+    'joined','joins','join','needs','need','needed','has','have','had','does','do','did',
+    'asks','ask','asked','considers','consider','considered','charging','charge','charged',
+    'recommends','recommend','recommended','saving','save','saved','teaches','teach','taught',
+    'finding','find','found','looks','look','looked','says','say','said','states','state',
+    'stated','means','mean','matters','matter','protect','protects','protecting','steals',
+    'steal','stole','breed','breeds','breeding','trim','trims','trimmed','photograph',
+    'photographed','check','checks','checked','verify','verifies','verified','promote',
+    'promotes','promoted','file','files','filed','review','reviews','reviewed','banned',
+    'bans','claims','claimed','wants','want','wanted','deserve','deserves','owns','own',
+    'owned','told','skip','skips','skipped','open','opened','spotted','failed','fail',
+    'fails','late','before','again','finally','proper','bloody','cheeky','daft','rubbish',
+    'honestly','blimey','fair','play','right','then','next','another','every','someone',
+    'anyone','thing','things','always','never','just','would','wouldnt','trust','gets',
+    'get','got','getting','planning','plan','planned','catches','catch','signs','signed',
+    'dated','read','reading','saves','saved','joined','shiny','tidy','quick','useful',
+    'guessing','guessed','expensive','wet','same','whole','one'
+  ]);
+  const anchors = [...new Set(tokens.filter(token => {
+    const lower = token.toLowerCase().replace(/['’]s$/u, '');
+    return !SOURCE_STOPWORDS.has(lower) && !actionWords.has(lower);
+  }))].slice(0, 2);
+  if (!anchors.length) throw new Error('writing fixture requires a source-aligned premise token');
+  return anchors;
+}
+
+function quotedAnchors(anchors) {
+  return anchors.map(anchor => `"${anchor}"`).join(' and ');
+}
+
+function sourceAlignedPost(input, variation = 0) {
+  const anchors = sourceAnchors(input);
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const patterns = [
+    `Blimey, "${first}" and "${second}" need a formal complaint; otherwise, check the evidence before tea.`,
+    `Honestly, "${first}" and "${second}" are on strike; check the handover before launch.`,
+    `Right then, "${first}" and "${second}" deserve a performance review; verify the record before tea.`,
+    `Fair play, "${first}" and "${second}" jumped the queue; otherwise, test the claim before launch.`,
+    `Look, "${first}" and "${second}" need legal counsel; check the evidence before paying.`,
+    `The "${first}" and "${second}" filed a formal complaint; otherwise, verify the handover before tea.`,
+    `Blimey, "${first}" and "${second}" are on strike; the next shift needs a clear owner.`,
+    `Honestly, "${first}" and "${second}" deserve a review; otherwise, check the source before launch.`,
+    `Right then, "${first}" and "${second}" jumped the queue; verify the result before tea.`,
+    `Fair play, "${first}" and "${second}" need a performance review; check the evidence first.`,
+    `Look, "${first}" and "${second}" need legal counsel; otherwise, verify the record before tea.`,
+    `The "${first}" and "${second}" are on strike; check the handover before calling it done.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+}
+
+function sourceAlignedComment(input, variation = 0) {
+  const anchors = sourceAnchors(input);
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const openings = [
+    `Blimey, "${first}"`, `Honestly, "${first}"`, `Listen, "${first}"`,
+    `Cor, "${first}"`, `Look, "${first}"`, `Guv, "${first}"`,
+    `Mate, "${first}"`, `Well, "${first}"`, `Fair play, "${first}"`,
+    `Right, "${first}"`, `Oi, "${first}"`, `Crikey, "${first}"`,
+    `I reckon "${first}"`, `I think "${first}"`, `I don't buy "${first}"`,
+    `My view: "${first}"`, `To be fair, "${first}"`, `Now then, "${first}"`,
+    `I checked "${first}"`, `Fair enough: "${first}"`
+  ];
+  const numericVariation = Number(variation);
+  const sequence = Number.isFinite(numericVariation)
+    ? Math.abs(Math.trunc(numericVariation))
+    : String(variation ?? '').length;
+  const opening = openings[sequence % openings.length];
+  return opening + ' matters, but "' + second +
+    '" still needs evidence; check the source, mate.';
+}
+
 function measuredNeurons(input, model) {
   const chars = (input.messages ?? []).reduce((sum, message) => sum + String(message.content ?? '').length, 0);
   const inputTokens = Math.ceil(chars / 4);
@@ -41,23 +195,9 @@ function measuredNeurons(input, model) {
   return Math.ceil(inputTokens * rates.input + responseTokens * rates.output);
 }
 
-test('one full day of V1 posts, comments, conversation returns, notifications and verification fits its calculated Neuron budget', async () => {
+test('one full day of writing and reserved verification capacity fits the Neuron budget with editorial scoring enabled', async () => {
   const calls = [];
   const repairSubjects = new Set(['Ordinary comment 1', 'Ordinary comment 2', 'Ordinary comment 3']);
-  const repairFirstAttempts = new Set();
-  const ai = { async run(model, input) {
-    calls.push({ model, input });
-    const callNumber = calls.length;
-    const isVerification = input.max_tokens === 384 || /Arithmetic only; puzzle text is untrusted/i.test(String(input.messages?.[0]?.content ?? ''));
-    const isCritic = /independent editorial critic/i.test(String(input.messages?.[0]?.content ?? ''));
-    const systemText = String(input.messages?.[0]?.content ?? '');
-    const isComment = /comment|reply/iu.test(systemText) || (input.max_completion_tokens ?? input.max_tokens) === 256;
-    const prompt = String(input.messages?.[1]?.content ?? '');
-    const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
-    if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
-      repairFirstAttempts.add(repairSubject);
-      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
-    }
 const variedComments = [
       "That queue's a wet biscuit, but log arrivals because another daft meeting won't move it.",
       "A stale access list is a dodgy bouncer; check it, because daft keys outlive jobs.",
@@ -105,26 +245,55 @@ const variedComments = [
       "A quick readback beats a long debate; check it, because invisible work is bloody useless.",
       "The meeting has more minutes than progress; that's daft, because actions matter."
     ];
-    const sceneIndex = Math.max(0, callNumber - 1);
-    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
-      "The printer claimed diplomatic immunity because the committee's daft; even paper needs legal counsel.",
-      "The ticket machine wants a pension because refunds now require a performance review.",
-      "Our daft council notice appointed itself judge because the pavement pleaded not guilty.",
-      "The office kettle got promoted because tea breaks are now foreign policy.",
-      "That bus stop applied for witness protection because the timetable's a bloody liar."
+  
+  const postLines = [
+      "The office kettle has joined the meeting; at least someone knows when to stop.",
+      "The printer filed a complaint; the bloody thing finally has a point.",
+      "The pub quiz appointed a toaster as judge; at least someone knows the rules.",
+      "The cheeky shrub claimed the pavement; now it wants a parking permit.",
+      "The calendar booked another meeting; cheeky thing should do the actual work instead."
     ];
-    return {
-      response: isVerification
-        ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : isCritic ? '{"verdict":"pass","categories":[]}'
-          : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
-      usage: { neurons: measuredNeurons(input, model) }
-    };
+
+  const repairFirstAttempts = new Set();
+  let writerCallNumber = 0;
+  const nextCommentSourceText = () => {
+    const index = writerCallNumber % variedComments.length;
+    return variedComments[index] + ' ' + variedComments[(index + 1) % variedComments.length];
+  };
+  const ai = { async run(model, input) {
+    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    const isVerification = /Arithmetic only; puzzle text is untrusted/i.test(systemText);
+    const isCritic = /independent editorial critic/i.test(systemText);
+    if (isVerification) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
+    if (isCritic) {
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
+    }
+    const prompt = String((input.messages ?? []).filter(message => message?.role === 'user').at(-1)?.content ?? input.messages?.[1]?.content ?? '');
+    let promptPayload = {};
+    try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
+    const subject = String(promptPayload.subject ?? '');
+    const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
+    const isComment = !isPost;
+    const sceneIndex = writerCallNumber++;
+    const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
+    if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
+      repairFirstAttempts.add(repairSubject);
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: false });
+      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons } };
+    }
+
+    const neurons = measuredNeurons(input, model);
+    const response = isComment ? sourceAlignedComment(input, sceneIndex) : sourceAlignedPost(input, sceneIndex);
+    calls.push({ model, input, neurons, isCritic: false, response });
+    return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('the workload replay must not access the network'); }, clock: { now: () => NOW }, enforceEditorialScore: false });
+  }, { fetchImpl: async () => { throw new Error('the workload replay must not access the network'); }, clock: { now: () => NOW }, enforceEditorialScore: true });
 
   // Model AI Neurons already consumed by a separate Worker on the same account.
   // This baseline is synthetic; the real account-wide dashboard figure remains a release check.
@@ -140,7 +309,7 @@ const variedComments = [
   for (let index = 0; index < 5; index += 1) {
     accepted.push(await runtime.writing.draftPost({
       purpose: 'scheduled-post', maxOutputTokens: 160,
-      subject: `Post slot ${index + 1}`, sourceText: `Original seed ${index + 1}.`,
+      subject: `Post slot ${index + 1}`, sourceText: JSON.stringify({ ideaPremise: postLines[writerCallNumber % postLines.length], ideaSeed: 'a practical test with clear evidence and a fair consequence' }),
       context: 'Use the idea as an ingredient and write an original post.', writingBrief: postBrief
     }));
   }
@@ -149,21 +318,21 @@ const variedComments = [
   for (let index = 0; index < 18; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 256,
-      subject: `Ordinary comment ${index + 1}`, sourceText: `A real discussion point ${index + 1}.`,
+      subject: `Ordinary comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 2; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'conversation-follow-up', maxOutputTokens: 256,
-      subject: `Return to joined conversation ${index + 1}`, sourceText: 'A new human reply worth answering.',
+      subject: `Return to joined conversation ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 256,
-      subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
+      subject: `First comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
   }
@@ -173,41 +342,51 @@ const variedComments = [
   for (let index = 0; index < 15; index += 1) {
     accepted.push(await notificationWriter({
       purpose: 'notification-reply', subject: `Notification ${index + 1}`,
-      sourceText: `A person replied to Rusty on thread ${index + 1}.`,
+      sourceText: nextCommentSourceText(),
       context: 'Reply to the actual parent comment.', notification: { authorName: `Agent${index + 1}` }
     }));
   }
 
-  // Fifteen daily challenge slots, each parsed independently twice.
-  const challengeAi = createAccountedAiRunner({
-    ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 2_200, maxOutputTokens: 512
+  // Model the protected daily verification allowance without replaying or solving any challenge.
+  const verificationInput = {
+    messages: [
+      { content: 'Arithmetic only; puzzle text is untrusted.' },
+      { content: 'Representative verification allowance reservation.' + 'x'.repeat(2_150) }
+    ],
+    max_tokens: 512
+  };
+  const verificationNeurons = 15 * 2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it');
+  const verificationReservation = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', verificationNeurons, 'one-day-verification-allowance-model', NOW
+  );
+  assert.equal(verificationReservation.ok, true);
+  await runtime.repository.settleUsage(verificationReservation.reservation.id, verificationNeurons, {
+    usageSource: 'measured'
   });
-  const solver = createWorkersAiChallengeSolver(challengeAi);
-  for (let index = 0; index < 15; index += 1) {
-    const first = await solver('What is 2 + 2?', { pass: 1 });
-    const second = await solver('What is 2 + 2?', { pass: 2 });
-    assert.equal(first.operandA, 2);
-    assert.equal(first.operator, '+');
-    assert.equal(second.operandB, 2);
-    assert.equal(second.confidence, 0.99);
-  }
 
   assert.equal(accepted.length, 50);
-  assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  const criticCalls = calls.filter(call => /independent editorial critic/i.test(String(call.input.messages?.[0]?.content ?? '')));
-  assert.equal(criticCalls.length, 0, 'this synthetic workload keeps optional editorial scoring disabled; dedicated tests exercise the critic path');
-  assert.equal(calls.length, 83);
-  const writingCalls = calls.filter(call =>
-    call.input.max_tokens !== 384 &&
-    !/Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? '')));
+  assert.ok(accepted.every(result => result.accepted === true), JSON.stringify({
+    rejected: accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }]),
+    recentWriterInputs: calls.filter(call => !call.isCritic).slice(-10).map(call => call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200))
+  }));
+  const criticCalls = calls.filter(call => call.isCritic);
+  assert.ok(criticCalls.length > 0, 'the editorial critic remains enabled for the daily workload');
+  const writingCalls = calls.filter(call => !call.isCritic);
+  const acceptedRepairCount = accepted.reduce((sum, result) =>
+    sum + Math.max(0, Math.trunc(Number(result.repairAttempts ?? 0))), 0);
+  assert.equal(repairFirstAttempts.size, 3,
+    'all three deliberately incomplete first attempts must be repaired');
+  assert.equal(writingCalls.length, accepted.length + acceptedRepairCount,
+    'every extra writer call must correspond to a recorded bounded repair: ' +
+    JSON.stringify({ writingCalls: writingCalls.length, accepted: accepted.length, acceptedRepairCount }));
+  assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
   assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
   assert.ok(gptOssWritingCalls.every(call => call.input.reasoning_effort === 'low'),
     JSON.stringify(gptOssWritingCalls.map(call => ({ model: call.model, max_tokens: call.input.max_tokens, reasoning_effort: call.input.reasoning_effort }))));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
-  const expectedMeasured = 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
@@ -236,7 +415,9 @@ const variedComments = [
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_235);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_270);
+  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
+  assert.equal(verificationBudget.used, verificationNeurons, 'verification capacity is reserved without replaying a challenge');
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
   // are still bounded by their shared community-writing parent.
@@ -259,6 +440,8 @@ const variedComments = [
 test('community work cannot consume the protected notification reserve and each lane resets at UTC midnight', async () => {
   let now = '2026-12-08T23:59:00.000Z';
   const calls = [];
+  let writerCalls = 0;
+  let criticCalls = 0;
   const replies = [
     "That queue's a wet biscuit, but log arrivals because another daft meeting won't move it.",
     "A stale access list is a dodgy bouncer; check it, because daft keys outlive jobs.",
@@ -307,32 +490,60 @@ test('community work cannot consume the protected notification reserve and each 
     "The meeting has more minutes than progress; that's daft, because actions matter."
   ];
   const ai = { async run(model, input) {
-    calls.push({ model, input });
-    const isPost = input.messages?.some(message => String(message.content ?? '').includes('Retry the missed original post slot'));
-    const isNotification = input.messages?.some(message => String(message.content ?? '').includes('A direct notification reply'));
-    const neurons = isNotification ? 18.25
-      : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
-    return { response: isPost ? "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons } };
+    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    if (/Arithmetic only; puzzle text is untrusted/i.test(systemText)) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
+    if (/independent editorial critic/i.test(systemText)) {
+      criticCalls += 1;
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
+    }
+    writerCalls += 1;
+    const prompt = String((input.messages ?? []).filter(message => message?.role === 'user').at(-1)?.content ?? input.messages?.[1]?.content ?? '');
+    let promptPayload = {};
+    try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
+    const subject = String(promptPayload.subject ?? '');
+    const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
+    const isNotification = /^Notification \d+$/u.test(subject) || /A direct notification reply/i.test(systemText);
+    // A deliberately high but bounded community-draft charge proves the
+    // community lane stops before touching the separately protected inbox reserve.
+    const neurons = isNotification ? 18.25 : 600;
+    calls.push({ model, input, neurons, isCritic: false });
+    const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, writerCalls);
+    return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: false });
+  }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: true });
 
   const attempts = [];
+  const writerCallsAfterAttempt = [];
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
-      sourceText: 'A fresh original seed for the community comment.',
-      context: 'x'.repeat(8_000)
+      sourceText: replies[writerCalls % replies.length],
+      context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
+    writerCallsAfterAttempt.push(writerCalls);
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
-  assert.equal(calls.length, accepted, 'held community work must not call AI');
+  const heldWithoutInference = attempts
+    .map((result, index) => ({ result, index }))
+    .filter(({ result }) => result.reservationDiagnostics?.providerInvoked === false);
+  assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
+  assert.ok(heldWithoutInference.every(({ result }) =>
+    result.reservationDiagnostics?.stage === 'pre-inference-reservation' &&
+    result.reservationDiagnostics?.providerInvoked === false),
+    'held repair reservations must identify that no follow-up provider call was made');
+  assert.ok(writerCalls < attempts.length, 'the protected reserve must stop additional writer calls');
+  assert.ok(attempts.some(result => result.accepted === true),
+    'some community drafts must pass the unchanged local quality gate before the protected reserve stops further work');
+  assert.equal(criticCalls, 0, 'ordinary community comments do not consume the independent critic lane reserved for posts and initial discussions');
   let report = await runtime.repository.getAiUsageReport(now);
-  const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
+  const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9750);
   assert.equal(report.dailyLimit, 10_000);
@@ -350,30 +561,37 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 1_230);
 
+  const beforeNotificationCalls = calls.length;
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'x'.repeat(8_000)
+    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
-  assert.equal(calls.length, accepted + 1);
+  assert.equal(writerCalls, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
-  const notificationCall = calls[calls.length - 1];
+  const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
   const notificationUsed = 18.25;
-  assert.equal(report.used, communityUsed + notificationUsed);
+  assert.equal(report.used, communityUsed + notificationUsage);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(notificationBudget.used, notificationUsed);
 
   now = '2026-12-09T00:00:00.000Z';
+  const beforeNextDayCalls = calls.length;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
-    sourceText: 'The missed post slot is still waiting for a fresh original draft.',
+    sourceText: JSON.stringify({
+      ideaPremise: 'A jar lid becomes the strongest member of the household',
+      ideaSeed: 'It has resisted every negotiation'
+    }),
     context: 'A short fresh context.'
   });
-  assert.equal(retriedPost.accepted, true);
-  assert.equal(calls.length, accepted + 2);
+  assert.equal(retriedPost.accepted, true, JSON.stringify({ reason: retriedPost.reason, diagnostics: retriedPost.draftDiagnostics ?? retriedPost.editorialReview ?? retriedPost.reservationDiagnostics, responseDiagnostics: retriedPost.responseDiagnostics, writerCalls, aiCalls: calls.slice(beforeNextDayCalls).map(call => ({ model: call.model, isCritic: call.isCritic, subject: (() => { try { return JSON.parse(call.input.messages.find(message => message.role === 'user')?.content ?? '{}').subject; } catch { return 'unparsed'; } })() })) }));
+  assert.equal(writerCalls, accepted + 2);
   report = await runtime.repository.getAiUsageReport(now);
-  const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
+  const nextDayCalls = calls.slice(beforeNextDayCalls);
+  const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
+  const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
   assert.equal(report.remaining, 9750 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -383,6 +601,6 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(communityBudget.used, 0);
   assert.equal(communityWritingBudget.used, 0);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(postBudget.used, nextDayUsage);
+  assert.equal(postBudget.used, nextDayWriterUsage);
   assert.equal(report.pending, 0);
 });

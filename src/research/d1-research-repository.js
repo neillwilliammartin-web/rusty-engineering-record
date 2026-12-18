@@ -60,13 +60,14 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         throw new TypeError('valid vote decision record is required');
       }
       const updatedAt = clock();
+      const saved = { ...record, status: 'pending', updatedAt };
       const result = await run(
         'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
         record.id, 'vote-decision', 'moltbook', record.subjectId, record.createdAt,
-        updatedAt, JSON.stringify({ ...record, status: 'pending', updatedAt })
+        updatedAt, JSON.stringify(saved)
       );
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
-      if (claimed) invalidateRecordCache();
+      if (claimed) updateRecordCache(saved);
       return claimed;
     },
     async claimResearchRecord(id, expectedUpdatedAt, claimedRecord) {
@@ -79,8 +80,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         updatedAt, JSON.stringify({ ...claimedRecord, updatedAt }), id, expectedUpdatedAt, 'research-task', claimedRecord.claimedAt
       );
       const changes = result?.meta?.changes ?? result?.changes ?? 0;
-      if (changes === 1) invalidateRecordCache();
-      return changes === 1 ? { ...claimedRecord, updatedAt } : null;
+      const saved = { ...claimedRecord, updatedAt };
+      if (changes === 1) updateRecordCache(saved);
+      return changes === 1 ? saved : null;
     },
     async updateClaimedResearchRecord(id, claimToken, updatedRecord) {
       if (!id || !claimToken || updatedRecord?.id !== id) throw new TypeError('valid claimed research task update is required');
@@ -90,8 +92,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         updatedAt, JSON.stringify({ ...updatedRecord, updatedAt }), id, 'research-task', claimToken, updatedRecord.updatedAt
       );
       const changes = result?.meta?.changes ?? result?.changes ?? 0;
-      if (changes === 1) invalidateRecordCache();
-      return changes === 1 ? { ...updatedRecord, updatedAt } : null;
+      const saved = { ...updatedRecord, updatedAt };
+      if (changes === 1) updateRecordCache(saved);
+      return changes === 1 ? saved : null;
     },
     async listResearchRecords({ kind, lane, limit = 500 } = {}) {
       const clauses = [];

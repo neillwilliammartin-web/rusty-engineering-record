@@ -1750,12 +1750,20 @@ export function createMoltbookNotificationSynchronizer({
         if (typeof repository.setNotificationCommentPageState === 'function' &&
             (commentPageState?.cursor || commentPageState?.processedCommentIds?.length || commentPageState?.retry === true)) {
           try {
-            await repository.setNotificationCommentPageState(currentPostId, null);
-            commentPageStates.delete(currentPostId);
+            // Clear only the continuation cursor. Keep the bounded processed-ID
+            // set so a fresh isolate cannot redraft a comment already handled.
+            const completedState = {
+              cursor: null,
+              processedCommentIds: [...coveredCommentIds].slice(-500),
+              retry: false
+            };
+            const saved = await repository.setNotificationCommentPageState(currentPostId, completedState);
+            if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
+            commentPageStates.set(currentPostId, saved);
             pendingCommentPagePostIds.delete(currentPostId);
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-            summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; a later wake may safely repeat this page.`);
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; its processed IDs remain required for safe restart recovery.`);
             summary.postScanBlocked = true;
             break;
           }
