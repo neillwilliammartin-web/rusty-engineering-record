@@ -792,8 +792,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Aim for 8/10 or better; a sound 7.5/10 draft may pass when every category scores at least one.',
-    'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-    'For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn in the final clause: a reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Make the punchline concrete and specific; do not substitute a bland observation or stock catchword. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional, but a plain observation is not enough.'
+    'For an original post, let entertainment, recognition or a memorable opinion provide reader value; do not bolt on a lesson, consequence or question. For a comment, add one useful observation or genuine follow-up.',
+    'For an original post, strengthen the natural comic payoff and tie it to the approved premise; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
