@@ -579,7 +579,8 @@ test('community work cannot consume the protected notification reserve and each 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
+    context: 'The parent comment asks how the next shift can tell whether the repair is finished.',
+    compactPrompt: true, maxInputChars: 1_800
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
   assert.equal(writerCalls, accepted + 1);
