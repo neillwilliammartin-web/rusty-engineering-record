@@ -389,7 +389,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const existing = jobs.get(id);
       if (existing && existing.idempotencyKey !== key) throw new Error('job idempotency conflict');
       jobs.set(id, clone(job));
-      return clone(job);
+      return true;
     },
     getJob(jobId) {
       return clone(jobs.get(jobId) ?? null);
