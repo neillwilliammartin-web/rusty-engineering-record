@@ -1491,7 +1491,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
-            instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
+            kind: compactScheduledPostPrompt ? 'post' : kind,
+            instruction: typeof compactBriefSource.instruction === 'string'
+              ? briefText(compactBriefSource.instruction, compactScheduledPostPrompt ? 420 : briefLimit <= 1500 ? 90 : 180) : '',
             voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, briefLimit <= 1500 ? 1 : 2).map(value => String(value).slice(0, briefLimit <= 1500 ? 60 : 90)) : [],
             rules: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.rules) ? compactBriefSource.rules.slice(0, 3).map(value => String(value).slice(0, 100)) : [],
             inspiration: inspirationItems.slice(0, 1).map(compactItem),
@@ -1505,7 +1507,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
+            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules)
+              ? compactBriefSource.writingFeedbackRules.slice(0, compactScheduledPostPrompt ? 4 : briefLimit <= 1500 ? 1 : 3)
+                .map(value => String(value).slice(0, compactScheduledPostPrompt ? 220 : briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
                   createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
@@ -1516,7 +1520,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   structureKey: briefText(item?.structureKey ?? item?.structure, 20),
                   openingKey: briefText(item?.openingKey, 20),
                   topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
-                })) : []
+                })) : [],
+            successfulExamples: compactScheduledPostPrompt
+              ? compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 2, 180) : []
           };
     if (purpose.startsWith('research-')) {
       // The three-stage research council has a protected 2,048-character
@@ -1541,11 +1547,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // This projection deliberately preserves one verified example and the
       // comedian-technique cue while shrinking history and optional garnish.
       const postBriefLimit = inputLimit <= 2_000 ? 420
-        : inputLimit <= 5_000 ? 1_450
-          : Math.min(2_800, Math.floor(inputLimit * 0.24));
+        : inputLimit <= 5_000 ? 1_800
+          : Math.min(3_600, Math.floor(inputLimit * 0.30));
       compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
-        instructionLimit: 160,
-        feedbackLimit: 160,
+        instructionLimit: 420,
+        feedbackLimit: 220,
         feedbackItems: 4,
         preserveFeedback: true,
         preserveHistory: inputLimit > 2_000,
