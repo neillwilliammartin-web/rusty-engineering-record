@@ -1776,7 +1776,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     let cleanSource = safeSourceContext(sourceText, sourceBudget);
     const requiresApprovedSource = compactScheduledPostPrompt &&
       typeof sourceText === 'string' && sourceText.trim().length > 0;
-    let userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
+    let userPrompt = JSON.stringify({ purpose, kind, subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     // JSON escaping can expand quotes and backslashes. Trim optional context
     // first, then rebuild the source from its original value with the newly
     // freed capacity. Never progressively truncate an already compacted idea
