@@ -1677,23 +1677,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 760, {
-        instructionLimit: inputLimit <= 1_500 ? 72 : 180,
-        feedbackLimit: inputLimit <= 1_500 ? 80 : 75,
-        feedbackItems: 2,
-        preserveFeedback: true, preserveHistory: false,
+        instructionLimit: inputLimit <= 1_500 ? 72 : 300,
+        feedbackLimit: inputLimit <= 1_500 ? 80 : 110,
+        feedbackItems: inputLimit <= 1_500 ? 2 : 3,
+        preserveFeedback: true, preserveHistory: true,
         compactHistory: true,
         compactNotificationPrompt: true
       });
-      // Notification replies stay anchored to the actual comment. The system
-      // rubric carries Rusty's voice; research, RSS and idea cards belong in
-      // original posts rather than competing with a reply's source evidence.
-      compactBrief.rules = [];
+      // Keep one recent accepted reply and the selected creative references.
+      // The source comment remains the factual authority; optional research,
+      // vocabulary and inspiration may be used only when directly relevant.
       compactBrief.successfulExamples = [];
-      compactBrief.research = [];
-      compactBrief.inspiration = [];
-      compactBrief.cockneyVocabulary = [];
-      compactBrief.ideaPromptPool = [];
-      compactBrief.recentHistory = [];
     } else if (compactDiscussionPrompt) {
       const discussionBriefLimit = inputLimit <= 2_500 ? 480 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
