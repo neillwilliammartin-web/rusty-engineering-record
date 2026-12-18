@@ -110,7 +110,7 @@ test('readback-only recovery returns public verification status separately from 
   assert.equal(submissions, 1, 'readback recovery must never resubmit the public action');
 });
 
-test('visible comments complete for the owner while visible posts await challenge verification', () => {
+test('visible but unverified public activity remains uncertain until the green badge is read back', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -118,7 +118,7 @@ test('visible comments complete for the owner while visible posts await challeng
       createdAt: '2026-12-15T19:00:00.000Z'
     });
     const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
-    assert.equal(result.state, kind === 'post' ? 'uncertain' : 'visible', kind);
+    assert.equal(result.state, 'uncertain', kind);
     assert.equal(result.retryable, false, kind);
     assert.match(result.reason, /verification-pending/u, kind);
   }
@@ -557,7 +557,7 @@ test('defers uncertain actions with a bounded readback-only retry time', async (
 
   assert.equal(second.readbackOnlyRecovery, true);
   assert.equal(second.job.state, 'deferred');
-  assert.equal(second.job.reason, 'public-readback-not-confirmed');
+  assert.equal(second.job.reason, 'submission-accepted-verification-passed-readback-pending');
   assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
@@ -1160,7 +1160,7 @@ test('fresh discussion work gets the action slot before an older readback-only r
     publicReadback: 'unavailable',
     submissionEvidence: { remoteId: 'old-remote-comment', submittedAt: '2026-12-07T12:00:01.000Z' },
     recordedAt: '2026-12-07T12:00:02.000Z',
-    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
   });
   const recovery = createJob({
     id: 'old-readback-recovery',
@@ -1339,6 +1339,8 @@ test('a public post visible with verification pending is deferred for readback a
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.reason, 'post-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadbackEvidence.visible, true);
+  assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
@@ -1369,11 +1371,13 @@ test('a comment cannot be counted green from a not-required submission or readba
   }, h.ports);
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
 });
 
-test('a publicly visible item completes despite pending challenge status and does not stop the next heartbeat post', async () => {
+test('a visible but unverified comment stays held without blocking the next heartbeat post', async () => {
   const firstNow = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now: firstNow });
   const submitted = [];
@@ -1402,9 +1406,10 @@ test('a publicly visible item completes despite pending challenge status and doe
     jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(held.job.state, 'completed');
-  assert.equal(held.resolution.state, 'visible');
-  assert.equal(held.resolution.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(held.job.state, 'deferred');
+  assert.equal(held.job.reason, 'comment-visible-verification-pending');
+  assert.equal(held.resolution.state, 'uncertain');
+  assert.equal(held.resolution.reason, 'comment-visible-verification-pending');
   assert.equal(held.publicReadback, 'visible-unverified');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
@@ -1964,7 +1969,7 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText.slice(0, 220));
   assert.equal(examples[0].publicEvidence.actionId, post.id);
-  assert.equal(examples[0].publicEvidence.verificationStatus, 'not-required');
+  assert.equal(examples[0].publicEvidence.verificationStatus, 'verified');
   assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
@@ -2616,8 +2621,8 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     actionId: id,
     idempotencyKey,
     transportOutcome: 'accepted',
-    publicReadback: 'unavailable',
-    publicReadbackEvidence: { available: false, visible: false, evidence: 'old timestamp false negative' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'pending', evidence: 'legacy visible comment awaiting verification' },
     submissionEvidence: {
       status: 201,
       remoteId: 'comment-from-current-day',
@@ -2630,8 +2635,9 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
   });
   const jobs = [createJob({
-    id, idempotencyKey, priority: 2, state: 'queued',
-    reason: 'retrying-readback-only-recovery',
+    id, idempotencyKey, priority: 2, state: 'held',
+    reason: 'public-readback-confirmed-verification-pending',
+    nextAttemptAt: null,
     kind: 'ordinary-comment', sourceId: 'parent-post', payload,
     createdAt: jobCreatedAt
   })];
@@ -2664,9 +2670,11 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(submitCalls, 0);

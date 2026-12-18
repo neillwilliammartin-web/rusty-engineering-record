@@ -275,6 +275,56 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   assert.equal((await missingId.checkPublicProfile()).reason, 'own-profile-response-had-no-agent-id');
 });
 
+test('resumes a persisted one-time challenge without repeating the public creation request', async () => {
+  let publicWrites = 0;
+  let verificationCalls = 0;
+  const pending = {
+    actionId: 'resume-existing-action',
+    contentId: 'moltbook-existing-comment',
+    verificationCode: 'moltbook_verify_resume_existing_action',
+    challengeText: 'A lobster has twenty apples and adds five apples. What is the total?',
+    expiresAt: '2026-12-18T21:10:00.000Z',
+    capturedAt: '2026-12-18T21:05:00.000Z',
+    status: 'captured'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'offline-resume-key',
+    agentName: 'rustybollocks',
+    defaultSubmolt: 'general',
+    readClient: readClient({}),
+    fetchImpl: async () => {
+      publicWrites += 1;
+      throw new Error('a resumed challenge must not create a duplicate public item');
+    },
+    loadPendingChallenge: async actionId => {
+      assert.equal(actionId, 'resume-existing-action');
+      return pending;
+    },
+    verificationHandler: async (response, context) => {
+      verificationCalls += 1;
+      assert.equal(response.data.verification.verification_code, pending.verificationCode);
+      assert.equal(response.data.verification.challenge_text, pending.challengeText);
+      assert.equal(context.actionId, pending.actionId);
+      assert.equal(context.kind, 'notification-reply');
+      return {
+        status: 'verified', verified: true, verificationRequired: true,
+        contentId: pending.contentId, verificationAttemptCount: 2
+      };
+    }
+  });
+  const result = await platform.submit({
+    id: pending.actionId, idempotencyKey: 'resume-existing-action',
+    kind: 'notification-reply', sourceId: 'existing-post', payload: {}
+  });
+  assert.equal(result.resumedChallenge, true);
+  assert.equal(result.accepted, true);
+  assert.equal(result.remoteId, pending.contentId);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.verified, true);
+  assert.equal(publicWrites, 0);
+  assert.equal(verificationCalls, 1);
+});
+
 test('post uses only the official www /posts route and returns the remote post ID', async () => {
   const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-123' } } })]);
   const platform = createMoltbookHeartbeatPlatform({
@@ -443,6 +493,48 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.threadListed, true,
     'the exact comment was found in the saved target thread');
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+});
+
+test('deeply nested replies can be verified from the anonymous agent-comments list when the thread endpoint omits them', async () => {
+  const comment = {
+    id: 'deep-profile-reply', post_id: 'post-deep',
+    content: 'The exact deeply nested reply.',
+    // The author-filtered public profile endpoint omits author metadata.
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+    // Moltbook's profile comments list omits parent_id for this nested reply.
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-deep');
+        return { success: true, post_id: postId, comments: [] };
+      },
+      async getPublicAgentComments(name, options) {
+        assert.equal(name, 'rustybollocks');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [comment] };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-deep', {
+    text: 'The exact deeply nested reply.', postId: 'post-deep',
+    parentCommentId: 'deep-parent'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'deep-profile-reply', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.profileListed, true);
+  assert.equal(result.threadListed, false);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.readbackSource, 'anonymous-public-agent-comments');
 });
 
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {

@@ -388,6 +388,7 @@ export function createMoltbookHeartbeatPlatform({
   readClient,
   readbackClient = readClient,
   verificationHandler = null,
+  loadPendingChallenge = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
@@ -491,6 +492,51 @@ export function createMoltbookHeartbeatPlatform({
     const actionId = text(id, 'action id', 128);
     text(idempotencyKey, 'idempotencyKey', 256);
     if (!object(payload)) throw new TypeError('action payload must be an object');
+
+    // The creation response is the only reliable source of the one-time
+    // challenge code. If a worker restarted after capturing it, resume that
+    // exact challenge rather than creating a duplicate public action.
+    if (typeof loadPendingChallenge === 'function') {
+      const pending = await loadPendingChallenge(actionId);
+      if (pending && typeof pending.verificationCode === 'string' &&
+          typeof pending.challengeText === 'string') {
+        const responseData = {
+          success: true,
+          data: {
+            verification: {
+              verification_code: pending.verificationCode,
+              challenge_text: pending.challengeText,
+              expires_at: pending.expiresAt
+            },
+            ...(pending.contentId ? { post: { id: pending.contentId }, comment: { id: pending.contentId } } : {})
+          }
+        };
+        const verification = typeof verificationHandler === 'function'
+          ? await verificationHandler(responseData, {
+              actionId, kind, createdAt: pending.createdAt ?? pending.capturedAt
+            })
+          : { status: 'unresolved', verified: false, verificationRequired: true,
+              reason: 'challenge-solver-unavailable' };
+        return {
+          accepted: true,
+          actionId,
+          submittedAt: pending.createdAt ?? pending.capturedAt ?? new Date().toISOString(),
+          remoteId: pending.contentId === null || pending.contentId === undefined
+            ? null : String(pending.contentId),
+          remoteKind: kind === 'post' ? 'post' : 'comment',
+          verificationRequired: true,
+          verificationStatus: verification.status,
+          verified: verification.verified === true,
+          published: verification.verified === true,
+          resumedChallenge: true,
+          ...(verification.reason ? { verificationReason: verification.reason } : {}),
+          ...(Number.isInteger(verification.verificationAttemptCount)
+            ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+          ...(typeof verification.verificationAnswerSubmitted === 'string'
+            ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
+        };
+      }
+    }
 
     let path;
     let body;
@@ -1054,6 +1100,55 @@ export function createMoltbookHeartbeatPlatform({
 
     const pagesRead = Math.min(MAX_PUBLIC_COMMENT_READBACK_PAGES, seenCursors.size + 1);
     if (matches.length !== 1) {
+      if (matches.length === 0 && expectedCommentId &&
+          typeof readbackClient.getPublicAgentComments === 'function') {
+        // Deeply nested replies can be omitted by Moltbook's exact-thread
+        // comments endpoint while still appearing in the anonymous agent-comments
+        // list with their exact ID, post, author, text and verification badge.
+        // Use that public list as positive evidence only; absence never proves
+        // that a write failed and never authorises a duplicate submission.
+        try {
+          const profileResponse = await readbackClient.getPublicAgentComments(expectedAgent, { limit: 100 });
+          const profileRows = rowsOf(profileResponse, 'comments');
+          if (profileRows) {
+            const profileMatch = flattenComments(profileRows).filter(item => {
+              const itemId = idOf(item);
+              const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
+              const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
+              const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
+              const hasAuthorEvidence = Boolean(author?.id ?? author?.name ??
+                item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
+              return String(itemId ?? '') === String(expectedCommentId) &&
+                (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
+                (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
+                contentOf(item) === expectedText &&
+                (!hasAuthorEvidence || authorMatches(item)) &&
+                matchesTimestamp(item, timestampReference);
+            });
+            if (profileMatch.length === 1) {
+              const comment = profileMatch[0];
+              const status = verificationStatusOf(comment);
+              const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
+              return {
+                available: true, authoritative: true, visible: true,
+                verified: status === 'verified', remoteId: String(idOf(comment)),
+                verificationStatus: status, threadListed: false,
+                profileListed: true,
+                parentRelationConfirmed: expectedParent ? String(parentId ?? '') === String(expectedParent) : true,
+                readbackSource: 'anonymous-public-agent-comments',
+                evidence: status === 'verified'
+                  ? 'anonymous-public-agent-comments-exact-id-content-post-author-and-green-badge-confirmed'
+                  : 'anonymous-public-agent-comments-exact-item-visible-but-green-badge-not-confirmed'
+              };
+            }
+          }
+        } catch (error) {
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+              error?.failureCategory === 'worker_resource_limit') throw error;
+          // Keep the exact-thread result authoritative when the profile fallback
+          // is unavailable; a failed optional fallback is not a negative match.
+        }
+      }
       return {
         available: true, visible: false, verificationStatus: 'unknown',
         evidence: matches.length > 1 ? 'more-than-one-matching-public-comment'

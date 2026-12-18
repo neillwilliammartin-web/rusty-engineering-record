@@ -254,7 +254,9 @@ export function createRustyWorkerRuntime(env, {
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
   enforceEditorialScore = true,
-  researchCycle = runAutonomousResearchCycle
+  researchCycle = runAutonomousResearchCycle,
+  platformOverride = null,
+  communityActionsOverride = null
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -336,15 +338,28 @@ export function createRustyWorkerRuntime(env, {
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
+  const loadPendingChallenge = async actionId => {
+    if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return null;
+    const records = await runtime.researchRepository.listResearchRecords({
+      kind: 'verification-challenge-capture', lane: 'owner_other', limit: 32
+    });
+    return records.find(record =>
+      record.actionId === actionId &&
+      record.status === 'captured' &&
+      typeof record.verificationCode === 'string' && record.verificationCode &&
+      typeof record.challengeText === 'string' && record.challengeText
+    ) ?? null;
+  };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
     apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient,
-    fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
+    fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, loadPendingChallenge
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
+  const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
   const platform = Object.freeze({
-    ...liveHeartbeatPlatform,
+    ...selectedPlatform,
     submit: publicWritesEnabled
-      ? liveHeartbeatPlatform.submit
+      ? selectedPlatform.submit
       : async () => {
         const error = new Error('Rusty public actions are disabled by the environment');
         error.code = 'PUBLIC_ACTIONS_DISABLED';
@@ -353,7 +368,10 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, readbackRetryDelayMs: 4_000 })
+    ? (communityActionsOverride ?? createMoltbookCommunityActionClient({
+        apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient,
+        fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, readbackRetryDelayMs: 4_000
+      }))
     : null;
 
   const researchInterests = Object.freeze([
@@ -424,6 +442,18 @@ export function createRustyWorkerRuntime(env, {
       if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
       return runtime.researchRepository.listResearchRecords({
         kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
+      });
+    },
+    saveChallenge: async record => {
+      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function' ||
+          typeof record?.actionId !== 'string' || !record.actionId) return false;
+      return saveResearchRecordWithTransientRetry(runtime.researchRepository, {
+        ...record,
+        id: 'verification-challenge-capture:' + record.actionId,
+        kind: 'verification-challenge-capture',
+        lane: 'owner_other',
+        subjectId: record.contentId ?? record.actionId,
+        createdAt: record.capturedAt
       });
     },
     saveAttempt: async record => {

@@ -312,10 +312,14 @@ function normalizeEvidence(value) {
     ? value.toLocaleLowerCase('en-US')
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
+      // Preserve the plural noun "losses": collapsing its double s would turn
+      // it into the subtraction verb "loses" and invent an operation cue.
+      .replace(/\blosses\b/gu, 'lozses')
       // Correct this OCR error before removing spaces so token boundaries remain meaningful.
       .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
       .replace(/[^a-z0-9]/gu, '')
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
+      .replace(/lozses/gu, 'losses')
       .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/ga+i+n+s+/gu, 'gains')
       .replace(/multipl+i+es/gu, 'multiplies')
@@ -331,7 +335,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
@@ -811,7 +815,15 @@ function canonicalUnitWord(token) {
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
   const normalizedValue = value.toLocaleLowerCase('en-US')
-    .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty');
+    .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty')
+    // Keep the captured fragmented thirty-two phrase and "nee-utons" unit
+    // together before unit parsing, so both force operands remain grounded.
+    .replace(/\bthirr\s+t\s+yy\s+t\s+woo\b/gu, 'thirty two')
+    .replace(/\bnee[-\s]?utons?\b/gu, 'newtons')
+    // Exact OCR variant observed in the live challenge: "neuw/tons".
+    .replace(/neuw\/?tons?/gu, 'newtons')
+    // OCR may concatenate the spelled number and its following force unit.
+    .replace(/thirtytwo(?=newtons?)/gu, 'thirty two ');
   const tokens = normalizedValue.replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
@@ -884,6 +896,16 @@ function unitSignature(value) {
     previousNumber = false;
     previousUnit = false;
     denominator = false;
+  }
+  if (units.length === 0) {
+    // OCR can corrupt the number and unit as one phrase ("thirrt ty two nEe-UtOnS").
+    // The numeric operand is still validated separately against the source; this
+    // fallback only recovers a Newton unit when a source number precedes it.
+    const compactEvidence = normalizeEvidence(value);
+    const newtonIndex = compactEvidence.indexOf('newton');
+    if (newtonIndex > 0 && matchLeadingChallengeNumber(compactEvidence.slice(0, newtonIndex))) {
+      return '*newton';
+    }
   }
   return [...new Set(units)].join('|');
 }
@@ -1427,7 +1449,9 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const velocityTokens = String(challengeText ?? '').trim().split(/\s+/u)
+  const velocitySourceText = String(challengeText ?? '').toLowerCase()
+    .replace(/velo[^a-z0-9]*o?city/gu, 'velocity');
+  const velocityTokens = velocitySourceText.trim().split(/\s+/u)
     .map(token => normalizeEvidence(token)).filter(Boolean);
   const hasVelocityMagnitude = velocityTokens.some((token, index) => {
     if (token !== 'velocity' && token !== 'speed') return false;
@@ -1437,21 +1461,73 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   });
   const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
     hasVelocityMagnitude;
-  const asksForProduct = source.includes('productof') ||
-    /(?:multiply|multiplied|multiplication)/u.test(source);
+  const asksForPhysicalPower = /(?:power|dotproduct|rateofwork)/u.test(source);
+  const asksForExplicitArithmeticProduct = /(?:multiplication|multiply|multiplied)product/u.test(source);
+  const asksForAmbiguousProduct = source.includes('productof') || source.includes('product');
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
-  // Force × velocity is a directional (dot) product. Without an explicit
-  // direction, its magnitude cannot be inferred safely; quarantine before
-  // spending model calls rather than trying repeated repairs.
-  return hasForce && hasVelocity && asksForProduct && !hasDirection;
+  // A physical power/dot-product request needs direction. A clearly stated
+  // "multiplication product" is an arithmetic magnitude product; a generic
+  // "product of these" remains held when force direction is absent.
+  return hasForce && hasVelocity &&
+    (asksForPhysicalPower || (asksForAmbiguousProduct && !asksForExplicitArithmeticProduct)) &&
+    !hasDirection;
 }
+function hasExplicitPlusCue(value) {
+  const raw = String(value ?? '');
+  const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
+  const symbolPattern = /\+/gu;
+  let match;
+  while ((match = symbolPattern.exec(raw)) !== null) {
+    const hasWhitespaceOnBothSides = match.index > 0 &&
+      /\s/u.test(raw[match.index - 1]) && /\s/u.test(raw[match.index + 1] ?? '');
+    if (hasWhitespaceOnBothSides &&
+        hasOneForceUnit(raw.slice(0, match.index)) &&
+        hasOneForceUnit(raw.slice(match.index + 1))) return true;
+  }
+  return false;
+}
+
+function hasExplicitScalarPlusCue(value) {
+  const raw = String(value ?? '');
+  const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
+  const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
+  const trailingPlusSymbol = beforeQuestion.endsWith('+') &&
+    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '');
+  const trailingPlusWord = /(?:^|[^a-z])plus$/iu.test(beforeQuestion);
+  return hasExplicitPlusCue(raw) || trailingPlusSymbol || trailingPlusWord;
+}
+
+function isExplicitTwoClawScalarTotal(challengeText) {
+  const raw = String(challengeText ?? '');
+  const source = normalizeEvidence(raw);
+  const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
+  if (physicalDimension(raw) !== 'force' || !/(?:totalforce|totalclawforce)/u.test(question)) return false;
+  if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2) return false;
+  const firstUnit = forceUnits[0];
+  const secondUnit = forceUnits[1];
+  // A scalar total requires a standalone source addition cue. Punctuation
+  // attached to the conjunction "and" is not enough to override vector ambiguity.
+  if (!hasExplicitScalarPlusCue(raw)) return false;
+  const clawIndex = source.indexOf('claw');
+  const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
+  // The first claw is named before its measured force; "the other" must
+  // explicitly introduce the second measured claw-force magnitude.
+  return clawIndex >= 0 && clawIndex < firstUnit.index &&
+    otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
-  const asksTotalForce = normalizeEvidence(question ?? '').includes('totalforce') ||
-    source.includes('totalforce');
+  const asksTotalForce = /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
+    /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
+  if (isExplicitTwoClawScalarTotal(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  // Net/resultant force is a vector question: a plus cue cannot replace direction.
+  if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
@@ -1762,8 +1838,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) ||
-      (detectedSymbolOperators.length === 1 && detectedSymbolOperators[0] === '+')) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   // "grabs away" is a bounded, source-grounded reduction cue from a live
   // challenge. It is accepted only with both grounded operands and a force
@@ -1896,8 +1971,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   let effectiveOperator = value.operator;
   const forceVelocityDimensions = (dimensionA === 'force' && dimensionB === 'speed') ||
     (dimensionA === 'speed' && dimensionB === 'force');
+  const normalizedQuestionCues = normalizeEvidence(rawEvidence.question);
   const forceVelocityPowerRequest = forceVelocityDimensions &&
-    containsNoisyTerm(rawEvidence.question, ['power']);
+    /(?:power|dotproduct|rateofwork)/u.test(normalizedQuestionCues);
   const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
   const forceVelocityDirectionText = normalizeEvidence(forceVelocityRawDirectionText);
   const forceVelocityOppositeDirection =
@@ -1970,9 +2046,17 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
+  const explicitForceVelocityArithmeticProduct = dimensionA === 'force' &&
+    Number.isFinite(operandA) && Number.isFinite(operandB) &&
+    effectiveOperator === '*' &&
+    normalizeEvidence(rawEvidence.operation).includes('multiplicationproduct') &&
+    normalizedQuestionCues.includes('multiplicationproduct') &&
+    normalizeEvidence(challengeText).replace(/veloocity/gu, 'velocity').includes('velocity') &&
+    !forceVelocityPowerRequest;
+  const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
-    explicitCompoundProduct || forceVelocityPowerProduct;
+    explicitCompoundProduct || forceVelocityPowerProduct || explicitForceVelocityArithmeticProduct || explicitTwoClawScalarTotal;
   const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
     sourceSymbolOperators[0] === effectiveOperator;
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
@@ -1980,18 +2064,17 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   if (!operationCueMatches(OPERATION_CUES[effectiveOperator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
-  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !explicitCompoundProduct && !forceVelocityPowerProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !explicitCompoundProduct && !forceVelocityPowerProduct &&
+      !explicitForceVelocityArithmeticProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
   const dimension = source;
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = effectiveOperator === '-' &&
-    (operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) ||
-      symbolSupportsOperator) &&
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = effectiveOperator === '+' &&
-    (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
-      symbolSupportsOperator) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
@@ -2030,7 +2113,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (countedForceScaleEvidence ||
       (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
+  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction &&
+      !explicitForceIncrease && !explicitForceScale && !torqueProduct && !explicitTwoClawScalarTotal &&
+      !explicitForceVelocityArithmeticProduct) {
+    return fail('force-direction-ambiguous');
+  }
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2040,8 +2127,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
-  const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
-  const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
+  const explicitTwoClawNewtonUnits = explicitTwoClawScalarTotal && sourceUnits === '*newton';
+  const unitsA = unitSignature(rawEvidence.operandA) ||
+    (explicitTwoClawNewtonUnits ? sourceUnits : '') ||
+    (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
+  const unitsB = unitSignature(rawEvidence.operandB) ||
+    (explicitTwoClawNewtonUnits ? sourceUnits : '') ||
+    (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
   const effectiveUnitsB = speedDeltaUnitCompletion ? groundedSpeedUnit : unitsB;
   const speedCueText = normalizeCueTokens(challengeText).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
@@ -2058,7 +2150,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const validTorqueProduct = torqueProduct && Boolean(unitsA) && Boolean(unitsB);
   const validExplicitCompoundProduct = explicitCompoundProduct && Boolean(unitsA) && Boolean(unitsB);
   const validForceVelocityPowerProduct = forceVelocityPowerProduct && Boolean(unitsA) && Boolean(unitsB);
-  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct && !validExplicitCompoundProduct && !validForceVelocityPowerProduct &&
+  const validForceVelocityArithmeticProduct = explicitForceVelocityArithmeticProduct &&
+    Boolean(unitsA) && unitsA === sourceUnits && (!unitsB || dimensionB === 'speed');
+  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct &&
+      !validExplicitCompoundProduct && !validForceVelocityPowerProduct && !validForceVelocityArithmeticProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
     if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
       rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB, effectiveUnitsB,
@@ -2288,22 +2383,22 @@ function summarizePlatformFeedback(body, statusCode) {
 }
 
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
-  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
-  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
-  'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
-  'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
-  'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
-  'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
-  'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
-  'force-velocity-direction-unknown': 'Force multiplied by velocity is directional power: require explicit direction of force relative to motion; if the source does not establish it, hold and do not submit.',
-  'force-velocity-direction-opposed': 'The source says force opposes motion. Do not submit a positive power product or guess a sign; hold unless the challenge explicitly defines the signed convention.',
-  'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
-  'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
-  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
-  'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
-  'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
+  'operand-or-question-evidence-not-grounded': 'Quote full source numbers, units/count nouns and exact question; never infer words.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each to its exact source phrase and unit.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; never convert distance into speed.',
+  'operand-dimensions-conflict': 'Reject mixed physical dimensions, even if the arithmetic looks plausible.',
+  'multiple-or-conflicting-operation-cues': 'Use one complete operation cue; ignore OCR coincidences and hold conflicts.',
+  'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
+  'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
+  'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
+  'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
+  'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
+  'force-source-count-not-grounded': 'Count only source-shown objects sharing the same named force source and unit.',
+  'same-operand-evidence-not-distinct': 'Prove both operands are distinct source occurrences.',
+  'invalid-operands-operator-or-confidence': 'Return finite numeric operands, a supported operator and confidence ≥0.95; both parses must agree.',
+  'solver-output-not-object': 'Return only the complete required JSON object.',
+  'answer-out-of-range': 'Recalculate locally; result must be finite and in range.'
 });
 
 export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
@@ -2368,7 +2463,7 @@ export function buildVerificationLearningGuidance(records = []) {
   let used = 0;
   for (const lesson of lessons) {
     const cost = lesson.length + (bounded.length ? 1 : 0);
-    if (used + cost > 850) break;
+    if (used + cost > 700) break;
     bounded.push(lesson);
     used += cost;
   }
@@ -2384,7 +2479,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
+  'force-direction-ambiguous': 'Require direction for vector/net force; allow only the explicit other-claw plus scalar-total exception.',
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
@@ -2417,7 +2512,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2447,7 +2542,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Force direction explicit; counts need matching nouns.',
+        'Rule: Force direction explicit; otherwise hold.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
@@ -2635,7 +2730,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction.',
+      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: explicit other-claw plus scalar-total may sum; net force still needs direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
@@ -2799,6 +2894,7 @@ export function createMoltbookVerificationHandler({
   solveChallenge = null,
   loadLearning = null,
   saveAttempt = null,
+  saveChallenge = null,
   clock = () => Date.now(),
   timeoutMs = 12000,
   maxResponseBytes = 256000
@@ -2832,6 +2928,22 @@ export function createMoltbookVerificationHandler({
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
+    const challengeCapture = challenge ? {
+      id: 'verification-challenge-capture:' + (actionId ?? contentId ?? 'unknown'),
+      actionId,
+      contentId,
+      actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
+      verificationCode: challenge.verificationCode || null,
+      challengeText: challenge.challengeText?.slice(0, 1200) ?? null,
+      expiresAt: challenge.expiresAt ?? null,
+      capturedAt: new Date(clock()).toISOString(),
+      createdAt: typeof context.createdAt === 'string' ? context.createdAt : new Date(clock()).toISOString(),
+      status: 'captured',
+      kind: 'verification-challenge-capture',
+      lane: 'owner_other',
+      subjectId: contentId ?? actionId
+    } : null;
+    let challengeCaptureSaved = false;
 
     const finish = async (result) => {
       const verificationAttempts = attempts.map(item => item);
@@ -2902,6 +3014,16 @@ export function createMoltbookVerificationHandler({
           learningRecordSaved = false;
         }
       }
+      if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
+        const terminalCapture = {
+          ...challengeCapture,
+          status: result.status,
+          completedAt: new Date(clock()).toISOString(),
+          verificationCode: null,
+          challengeText: null
+        };
+        try { await saveChallenge(terminalCapture); } catch { /* final learning record remains authoritative */ }
+      }
       return {
         ...result,
         decision: result.decision ?? (result.status === 'uncertain' ? 'fresh-challenge-required' :
@@ -2947,6 +3069,19 @@ export function createMoltbookVerificationHandler({
       }
     };
 
+    if (challenge && typeof saveChallenge === 'function') {
+      try {
+        challengeCaptureSaved = await saveChallenge(challengeCapture) !== false;
+      } catch {
+        challengeCaptureSaved = false;
+      }
+      if (!challengeCaptureSaved) {
+        return finish({
+          status: 'unresolved', verified: false, reason: 'challenge-capture-not-persisted',
+          decision: 'hold-without-submission', verificationRequired: true
+        });
+      }
+    }
     if (!challenge) {
       return finish({ status: 'quarantined', verified: false, reason: 'challenge-object-missing' });
     }
@@ -3220,7 +3355,7 @@ export function createMoltbookVerificationHandler({
         status: 'quarantined',
         verified: false,
         decision: 'must-remain-held',
-        reason: solverFailed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks'
+        reason: solverFailed ? 'challenge-solver-failed' : repeatedGroundedOperationFailure ? sharedDeterministicFailure : 'challenge-solution-failed-local-checks'
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
@@ -3239,7 +3374,6 @@ export function createMoltbookVerificationHandler({
       });
     }
 
-    answerSubmitted = first.answer;
     verifiedInterpretation = {
       operandA: first.a,
       operandB: first.b,
@@ -3252,6 +3386,25 @@ export function createMoltbookVerificationHandler({
       solverPasses: [firstPass, secondPass],
       evidence: attempts.find(item => item.pass === firstPass)?.evidence ?? null
     };
+    if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
+      let submitStateSaved = false;
+      try {
+        submitStateSaved = await saveChallenge({
+          ...challengeCapture,
+          status: 'submitting',
+          answerSubmissionStartedAt: new Date(clock()).toISOString()
+        }) !== false;
+      } catch {
+        submitStateSaved = false;
+      }
+      if (!submitStateSaved) {
+        return finish({
+          status: 'unresolved', verified: false, reason: 'challenge-submit-state-not-persisted',
+          decision: 'hold-without-submission', verificationRequired: true
+        });
+      }
+    }
+    answerSubmitted = first.answer;
     let verificationResponse;
     try {
       verificationResponse = await fetchMoltbookApi(fetchImpl, new URL(API_BASE + '/verify'), {

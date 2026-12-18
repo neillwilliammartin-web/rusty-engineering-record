@@ -14,7 +14,16 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'public-action-outcome-uncertain',
   'public-action-intent-conflict',
   'public-readback-unavailable',
-  'public-readback-not-confirmed'
+  'public-readback-not-confirmed',
+  'comment-visible-verification-pending',
+  'public-readback-confirmed-verification-pending'
+]);
+export const READBACK_RECOVERY_HELD_JOB_REASONS = Object.freeze([
+  'public-readback-not-confirmed',
+  'public-readback-unavailable',
+  'reused-reservation-readback-unavailable-or-not-authoritative',
+  'comment-visible-verification-pending',
+  'public-readback-confirmed-verification-pending'
 ]);
 
 function assertDatabase(db) {
@@ -215,6 +224,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
+      const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
         WHERE job.record_type='job' AND (
           job.state IN ('queued','deferred')
@@ -256,7 +266,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
@@ -469,12 +479,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
+      const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
+      const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
           (job.state='held' AND (
-            json_extract(job.payload_json,'$.reason') IN
-              ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
+            json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
             OR (
               json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
               AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
@@ -523,11 +534,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 AND intent.parent_id=job.record_id
             ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,...RECOVERABLE_HELD_JOB_REASONS,bounded);
+      ...READBACK_RECOVERY_HELD_JOB_REASONS,
+      timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,
+      ...RECOVERABLE_HELD_JOB_REASONS,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,

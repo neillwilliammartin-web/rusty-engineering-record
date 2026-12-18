@@ -11,6 +11,19 @@ test('exhausting verification-check AI allowance does not stop notification writ
   const db = createD1();
   const now = '2026-12-09T00:15:00.000Z';
   const clock = createFakeClock(now);
+  const platformWrites = [];
+  const platform = {
+    async checkPublicProfile() {
+      return { available: true, profileName: 'rustybollocks', publicRecentPostsCount: 0, publicRecentCommentsCount: 0 };
+    },
+    async submit(action) {
+      platformWrites.push(action);
+      return { accepted: true, actionId: action.id };
+    },
+    async readPublic(actionId) {
+      return { available: true, visible: true, verified: true, verificationStatus: 'verified', remoteId: 'public-' + actionId };
+    }
+  };
   const runtime = createRustyWorkerRuntime({
     DB: db,
     MOLTBOOK_API_KEY: 'offline-test-key',
@@ -20,7 +33,7 @@ test('exhausting verification-check AI allowance does not stop notification writ
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     AI: { async run() { return { response: 'That memory note needs its source timestamp, mate; otherwise nobody can tell which version is current.', usage: { neurons: 18.25 } }; } }
-  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); }, enforceEditorialScore: false });
+  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); }, enforceEditorialScore: false, platformOverride: platform });
 
   const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
   const verificationAllowance = verificationBudget.dailyLimit;
@@ -42,19 +55,6 @@ test('exhausting verification-check AI allowance does not stop notification writ
   assert.equal(notificationDraft.accepted, true, 'notification replies use their own AI allowance');
   assert.equal(notificationDraft.neurons, 18.25);
 
-  const platformWrites = [];
-  runtime.ports.platform = {
-    async checkPublicProfile() {
-      return { available: true, profileName: 'rustybollocks', publicRecentPostsCount: 0, publicRecentCommentsCount: 0 };
-    },
-    async submit(action) {
-      platformWrites.push(action);
-      return { accepted: true, actionId: action.id };
-    },
-    async readPublic(actionId) {
-      return { available: true, visible: true, verified: true, verificationStatus: 'verified', remoteId: 'public-' + actionId };
-    }
-  };
   runtime.ports.notifications = {
     async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] }; }
   };
@@ -79,10 +79,10 @@ test('exhausting verification-check AI allowance does not stop notification writ
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
   ).first();
   const mode = JSON.parse(modeRow.payload_json);
-  const verificationBudgetAfterRun = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
+  const verificationBudgetAfter = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
   const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
 
-  assert.equal(verificationBudgetAfterRun.status, 'exhausted', JSON.stringify(verificationBudgetAfterRun));
+  assert.equal(verificationBudgetAfter.status, 'exhausted', JSON.stringify(verificationBudgetAfter));
   assert.equal(notificationBudget.status, 'available');
   assert.equal(savedJob.state, 'completed', 'ordinary comments must remain eligible');
   assert.equal(platformWrites.length, 1);

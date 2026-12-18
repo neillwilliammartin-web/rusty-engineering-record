@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
   agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
   recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
-    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2 }],
+    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2, verification_status: 'pending' }],
   recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
     created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: null, post_id: 'post-1', verification_status: 'verified' }]
 };
@@ -29,6 +29,92 @@ test('extracts the dedicated public agent-comments response', () => {
   assert.equal(result.ok, true);
   assert.equal(result.comments[0].metadata.postId, 'post-1');
   assert.equal(result.comments[0].verificationStatus, 'verified');
+});
+
+test('exact public post detail overrides an unknown profile badge', async () => {
+  const post = { id: 'post-detail-1', title: 'A public Rusty post', content: 'A visible post body.',
+    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' } };
+  const profile = { ...FIXTURE, recentPosts: [post], recentComments: [] };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(profile);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+    if (url === POST_DETAIL_ENDPOINT(post.id)) return response({ success: true, post: {
+      ...post, verification_status: 'verified'
+    }});
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.posts[0].verificationStatus, 'verified');
+  assert.equal(report.posts[0].verificationStatusSource, 'public_post_detail');
+  assert.equal(report.posts[0].postDetailReadbackStatus, 'checked');
+  assert.equal(report.postVerificationSummary.verified, 1);
+  assert.equal(report.postVerificationSummary.profileOnlyVerified, 0);
+  assert.equal(report.postReadbacks[0].postId, post.id);
+  assert.equal(report.coverage.postReadbacksComplete, true);
+});
+
+test('bounded exact post readbacks rotate fairly across the public post window', async () => {
+  const posts = Array.from({ length: MAX_POST_READBACKS_PER_RUN + 2 }, (_, index) => ({
+    id: 'rotating-public-post-' + (index + 1),
+    title: 'Public post ' + (index + 1),
+    content: 'A public post body ' + (index + 1),
+    created_at: new Date(Date.parse(NOW) - index * 60_000).toISOString(),
+    author: { name: 'rustybollocks' }
+  }));
+  const firstReads = [];
+  const fetchImpl = async url => {
+    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+    const post = posts.find(item => url === POST_DETAIL_ENDPOINT(item.id));
+    if (post) {
+      firstReads.push(post.id);
+      return response({ success: true, post: { ...post, verification_status: 'pending' } });
+    }
+    throw new Error('Unexpected URL ' + url);
+  };
+  const firstRun = await runPublicWatchdog({ now: new Date(NOW), fetchImpl });
+  assert.equal(firstReads.length, MAX_POST_READBACKS_PER_RUN);
+  assert.equal(firstRun.coverage.postReadbacksSkipped, 2);
+  assert.equal(firstRun.postVerificationSummary.unknown, 2);
+
+  const secondReads = [];
+  const second = await runPublicWatchdog({
+    now: new Date(Date.parse(NOW) + 30 * 60_000),
+    previousState: firstRun.nextState,
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+      const post = posts.find(item => url === POST_DETAIL_ENDPOINT(item.id));
+      if (post) {
+        secondReads.push(post.id);
+        return response({ success: true, post: { ...post, verification_status: 'pending' } });
+      }
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(secondReads.length, 2);
+  assert.ok(secondReads.includes('rotating-public-post-6'));
+  assert.ok(secondReads.includes('rotating-public-post-7'));
+  assert.equal(second.postVerificationSummary.unknown, 0);
+  assert.equal(second.coverage.postReadbacksComplete, true);
+});
+
+test('public post detail HTTP 429 stops further post and thread requests', async () => {
+  const posts = [
+    { id: 'post-rate-1', title: 'One', content: 'One', author: { name: 'rustybollocks' } },
+    { id: 'post-rate-2', title: 'Two', content: 'Two', author: { name: 'rustybollocks' } }
+  ];
+  const urls = [];
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    urls.push(url);
+    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+    if (url === POST_DETAIL_ENDPOINT('post-rate-1')) return response({}, 429);
+    throw new Error('Request continued after public post HTTP 429: ' + url);
+  }});
+  assert.deepEqual(urls, [PROFILE_ENDPOINT, COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT('post-rate-1')]);
+  assert.equal(report.postReadbacks[0].status, 'rate_limited');
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
+  assert.equal(report.posts.find(item => item.id === 'post-rate-2').verificationStatus, 'unknown');
 });
 
 test('exact public thread status overrides an unknown agent-list badge', async () => {

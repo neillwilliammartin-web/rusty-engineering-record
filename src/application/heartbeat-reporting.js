@@ -145,9 +145,8 @@ function buildScheduledWakeSummaries(events) {
     .includes(event.details?.actionKind ?? event.details?.jobKind);
   const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
     event.details?.jobKind === 'post' || isCommentAction(event);
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
-    event.details?.confirmed === true || event.details?.resolution === 'visible' ||
-    event.type === 'public-action-confirmed';
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
+    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const verificationConfirmed = (event) =>
     event.details?.publicVerificationStatus === 'verified';
   const confirmed = (event) => publicVisible(event) &&
@@ -357,9 +356,8 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
-    event.details?.confirmed === true || event.details?.resolution === 'visible' ||
-    event.type === 'public-action-confirmed';
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
+    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const attempted = (event) => event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
   const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
@@ -394,7 +392,7 @@ export function buildHeartbeatReport({
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
-      event.details?.publicVerificationStatus !== 'verified'),
+      ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
     postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsVerified: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countEvents(normalizedEvents, (event) =>
@@ -466,8 +464,11 @@ export function buildHeartbeatReport({
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
+  // Draft rejection is a safe no-write decision, not a failed public action.
+  // Keep both rejection counters visible in the report, but fail only on runtime,
+  // resource, verification, or public-readback failures.
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    counts.errors > 0 || counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
+    counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
     counts.verificationChallengeFailures > 0;

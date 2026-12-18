@@ -98,6 +98,18 @@ test('due job listing includes held public-readback recovery jobs but not unrela
     reason: 'public-readback-unavailable',
     nextAttemptAt: '2026-12-07T12:30:00.000Z'
   });
+  const visibleUnverifiedHeld = createJob({
+    ...job('held-visible-unverified', 'notification-reply'),
+    state: 'held',
+    reason: 'comment-visible-verification-pending',
+    nextAttemptAt: null
+  });
+  const legacyVisibleUnverifiedHeld = createJob({
+    ...job('held-legacy-visible-unverified', 'thread-participation'),
+    state: 'held',
+    reason: 'public-readback-confirmed-verification-pending',
+    nextAttemptAt: null
+  });
   const unrelatedHeld = createJob({
     ...job('held-content-rejected', 'notification-reply'),
     state: 'held',
@@ -110,10 +122,10 @@ test('due job listing includes held public-readback recovery jobs but not unrela
     reason: 'public-readback-recovery-exhausted',
     nextAttemptAt: null
   });
-  for (const item of [dueHeld, futureHeld, unrelatedHeld, exhaustedHeld]) {
+  for (const item of [dueHeld, futureHeld, visibleUnverifiedHeld, legacyVisibleUnverifiedHeld, unrelatedHeld, exhaustedHeld]) {
     await repository.saveJob(item);
   }
-  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
+  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
 test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {

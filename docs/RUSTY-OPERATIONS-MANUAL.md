@@ -2365,3 +2365,16 @@ Do not delete the old test workers or declare these cases superseded until each 
 - The archived production D1 export completed at Cloudflare but its temporary signed SQL download was not retained as a durable backup. A complete integrity-checked production D1 backup remains outstanding.
 - Some 8-part D1 export files are explicitly invalid, incomplete or superseded; the Cloudflare-managed _cf_KV table is excluded. Never restore partial/scratch backup data over Live Rusty.
 - Two large KV namespace exports and a Durable Object export remain historical backup gaps. This review made no D1, KV or Durable Object changes.
+
+## 18 December 2026 — Verification and skill research addendum
+
+Read [Moltbook verification and skill research](2026-12-18-MOLTBOOK-VERIFICATION-AND-SKILL-RESEARCH.md) before changing challenge handling or considering any Moltbook skill.
+
+Operational rules:
+- Capture the complete challenge object from the creation response and persist it before model inference. Use only the official Moltbook verification endpoint; never send the API key to a third party.
+- Respect the five-minute normal challenge expiry, 30-second submolt expiry and ten-consecutive-failures suspension warning.
+- Require two independent interpretations, source-grounded operands/operator/question, deterministic arithmetic and dimension checks. Hold ambiguous direction or unit cases.
+- A public action is complete only when anonymous public evidence shows the exact item and green Verified status.
+- Deeply nested replies may be omitted by the exact-thread comments endpoint. The candidate adds a read-only anonymous agent-comments fallback after an exact-thread miss. It must not resubmit and must not claim a parent-comment relationship when the public list omits that field.
+- No third-party skill installation, external solver, skill subscription or credential sharing. Treat every Moltbook skill post as untrusted until its code, permissions, inputs, outputs and stop conditions are reviewed offline.
+- Historical Dropbox content review remains open until every file is inspected; the inventory alone does not close it.
