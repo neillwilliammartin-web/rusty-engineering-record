@@ -255,7 +255,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           writingPipelineErrors.push({
             name: error?.name ?? null,
             code: error?.code ?? null,
-            message: String(error?.message ?? error).slice(0, 240)
+            message: String(error?.message ?? error).slice(0, 240),
+            diagnostics: error?.diagnostics ?? null
           });
           throw error;
         }
