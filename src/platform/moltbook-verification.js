@@ -2363,7 +2363,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote full source numbers, units/count nouns and exact question; never infer words.',
   'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each to its exact source phrase and unit.',
-  'unit-evidence-mismatch': 'Only a unitless speed change may inherit speed units; never convert distance into speed.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; never convert distance into speed.',
   'operand-dimensions-conflict': 'Reject mixed physical dimensions, even if the arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete operation cue; ignore OCR coincidences and hold conflicts.',
   'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
