@@ -76,6 +76,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const fetchPaths = [];
   let postDraft = 0;
   let notificationDraft = 0;
+  const notificationDraftResponses = [];
   let researchRuns = 0;
   const researchProfiles = [];
   const poolUsage = [];
@@ -167,10 +168,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
       if (normalized.includes('moltbook-notification-reply-compact-v1')) {
         notificationDraft += 1;
-        return {
-          response: makeFullDaySourceAlignedComment(input, notificationDraft),
-          usage: { neurons: 12 }
-        };
+        const response = makeFullDaySourceAlignedComment(input, notificationDraft);
+        notificationDraftResponses.push({
+          attempt: notificationDraft,
+          response,
+          prompt: userText.slice(0, 1800)
+        });
+        return { response, usage: { neurons: 12 } };
       }
 
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
@@ -645,7 +649,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification');
+  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
   assert.equal(aiCalls.length, 20, 'five post and fifteen notification AI calls must be accounted');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
