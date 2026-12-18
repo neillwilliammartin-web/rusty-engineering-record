@@ -381,6 +381,9 @@ export function buildHeartbeatReport({
       event.details?.verificationRequired === true &&
       (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) !== 'verified'),
     postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
+    postsVerified: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    postsVisibleButUnverified: countEvents(normalizedEvents, (event) =>
+      publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
