@@ -2272,7 +2272,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
         aE: 'tWeNtY ThReE MeTeRs PeR SeCoNd', bE: 'FiVe MeTeRs PeR SeCoNd',
         opE: 'SpEeDs Up By', qE: 'What is the new speed?' },
       answer: '28.00'
-
+    }
   ];
   for (const item of cases) {
     let submittedAnswer = null;
