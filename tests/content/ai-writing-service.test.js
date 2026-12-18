@@ -2595,18 +2595,24 @@ test('independent critic reviews a weak first discussion draft before local reje
 
 test('repair pipeline diagnostic extracts an allow-listed source location from a multiline stack', async () => {
   const repo = repository();
-  let calls = 0;
-  const writer = createAccountedAiWritingService({
-    ai: { async run() {
-      calls += 1;
-      if (calls === 1) {
-        return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } };
-      }
-      const error = new TypeError('synthetic repair failure');
-      error.stack = 'TypeError: synthetic repair failure\n' +
-        '    at draft (src/content/ai-writing-service.js:1363:12)\n' +
+  const originalReserve = repo.reserveUsage.bind(repo);
+  let reservationCalls = 0;
+  repo.reserveUsage = async (...args) => {
+    reservationCalls += 1;
+    if (reservationCalls === 2) {
+      const error = new TypeError('synthetic repair pipeline failure');
+      error.stack = 'TypeError: synthetic repair pipeline failure\n' +
+        '    at reserveUsage (src/content/ai-writing-service.js:1363:12)\n' +
         '    at async retryCommentOnce (src/content/ai-writing-service.js:1363:12)';
       throw error;
+    }
+    return originalReserve(...args);
+  };
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } };
     } },
     repository: repo,
     clock,
@@ -2617,11 +2623,12 @@ test('repair pipeline diagnostic extracts an allow-listed source location from a
     subject: 'A real discussion',
     context: 'A specific point to answer'
   });
-  assert.equal(calls, 2);
+  assert.equal(modelCalls, 1, 'the failed repair reservation must stop before a second inference');
+  assert.equal(reservationCalls, 2);
   assert.equal(result.reason, 'draft-repair-pipeline-failed');
   assert.deepEqual(result.repairDiagnostics.pipelineErrorLocation, {
     file: 'src/content/ai-writing-service.js',
     line: 1363
   });
-  assert.equal(JSON.stringify(result.repairDiagnostics).includes('synthetic repair failure'), false);
+  assert.equal(JSON.stringify(result.repairDiagnostics).includes('synthetic repair pipeline failure'), false);
 });
