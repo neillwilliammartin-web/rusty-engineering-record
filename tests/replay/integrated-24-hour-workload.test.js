@@ -26,6 +26,47 @@ function makeFullDayPremiseAlignedPost(input) {
   return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
 }
 
+function makeFullDaySourceAlignedComment(input, variation = 0) {
+  const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
+  const payload = JSON.parse(userMessage?.content ?? '{}');
+  const sourceValues = [payload.sourceText, payload.discussionContext]
+    .filter(value => typeof value === 'string' && value.trim());
+  const source = sourceValues.map(value => {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === 'object') {
+        return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
+      }
+    } catch { /* ordinary thread text is already evidence */ }
+    return value;
+  }).join(' ');
+  const tokens = source.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer'.split(' '));
+  const anchors = [...new Set(tokens.map(token => token.toLowerCase())
+    .filter(token => token.length > 3 && !stop.has(token)))].slice(0, 2);
+  if (!anchors.length) throw new TypeError('full-day notification fixture requires current thread evidence');
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const patterns = [
+    `Blimey, "${first}" filed a formal complaint; check "${second}" before tea, mate.`,
+    `Right then, "${first}" is on strike; verify "${second}" before the next shift.`,
+    `Fair play, "${first}" deserves a performance review; check "${second}" before tea.`,
+    `Look, "${first}" jumped the queue; who checks "${second}" before sign-off?`,
+    `Honestly, "${first}" needs legal counsel; verify "${second}" before tea, mate.`,
+    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
+    `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
+    `A useful check: "${first}" filed paperwork; verify "${second}" before sign-off.`,
+    `No messing, "${first}" needs legal counsel; otherwise "${second}" gets blamed again.`,
+    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
+    `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
+    `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`,
+    `Before tea, "${first}" deserves a fair hearing; check "${second}" first, mate.`,
+    `The "${first}" filed a complaint; who can verify "${second}" before tea?`,
+    `Right, "${first}" jumped the queue; "${second}" needs a proper check, mate.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+}
+
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
