@@ -815,7 +815,11 @@ function canonicalUnitWord(token) {
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
   const normalizedValue = value.toLocaleLowerCase('en-US')
-    .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty');
+    .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty')
+    // Keep the captured fragmented thirty-two phrase and "nee-utons" unit
+    // together before unit parsing, so both force operands remain grounded.
+    .replace(/\bthirr\s+t\s+yy\s+t\s+woo\b/gu, 'thirty two')
+    .replace(/\bnee[-\s]?utons?\b/gu, 'newtons');
   const tokens = normalizedValue.replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
