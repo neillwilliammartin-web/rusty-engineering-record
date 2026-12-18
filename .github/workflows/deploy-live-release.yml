@@ -10,7 +10,6 @@ on:
       - rusty-production-release-20261211
     paths:
       - "src/**"
-      - "tests/**"
       - "scripts/**"
       - "migrations/**"
       - "staging/**"
