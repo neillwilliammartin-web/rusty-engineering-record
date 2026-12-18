@@ -1469,6 +1469,7 @@ function hasExplicitPlusCue(value) {
   const symbolPattern = /\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
+    // Require a standalone operator; an obfuscation marker attached to “and” is not enough.
     const hasWhitespaceOnBothSides = match.index > 0 &&
       /\s/u.test(raw[match.index - 1]) && /\s/u.test(raw[match.index + 1] ?? '');
     if (hasWhitespaceOnBothSides &&
