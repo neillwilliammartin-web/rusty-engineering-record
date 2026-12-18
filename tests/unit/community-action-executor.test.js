@@ -47,7 +47,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     saveJob: repository.saveJob.bind(repository),
     getJob: repository.getJob.bind(repository),
     updateJob: repository.updateJob.bind(repository),
-    listOpenJobs: repository.listOpenJobs.bind(repository),
+    listOpenJobs: repository.listOutstandingJobs.bind(repository),
     reserveCommunityAction: repository.reserveCommunityAction,
     getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
