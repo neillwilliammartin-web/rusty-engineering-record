@@ -1471,21 +1471,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefLimit <= 2_000
           ? {
               instruction: briefText(brief.instruction, 30),
-              cockneyVocabulary: repairAttempt > 0 ? [] : Array.isArray(brief.cockneyVocabulary)
-                ? brief.cockneyVocabulary.slice(0, 1).map(item => ({
-                    phrase: briefText(item?.phrase, 12), meaning: briefText(item?.meaning, 14)
-                  })) : [],
-              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1).map(item => ({
-                kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 22)
-              })) : [],
-              research: repairAttempt > 0 ? [] : Array.isArray(brief.research) ? brief.research.slice(0, 1).map(item => ({
-                title: briefText(item?.title, 32), summary: briefText(item?.summary, 24)
-              })).filter(item => item.title || item.summary) : [],
-              ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool)
-                ? brief.ideaPromptPool.slice(0, 1).map(item => ({ category: briefText(item?.category, 12) }))
-                  .filter(item => item.category) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 84).map(item => ({ ...item, text: briefText(item.text, 48), instruction: 'Craft only; never copy.' })),
-              ...(Array.isArray(brief.writingFeedbackRules) ? { writingFeedbackRules: brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, repairAttempt > 0 ? 48 : 32)) } : {}),
+              // At the 1,800-character notification limit, source text outranks
+              // optional research, vocabulary, inspiration and example payloads.
+              writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 24),
@@ -1776,6 +1765,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
+    const minimumUserPromptChars = compactNotificationPrompt ? 200 : 64;
+    if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
+      throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
+    }
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.05 : 0.08;
     const contextShare = stageOnly ? 0.65 : compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt && purpose === 'community-comment' ? 0.40 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
