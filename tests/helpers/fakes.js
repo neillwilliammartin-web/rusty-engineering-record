@@ -159,27 +159,27 @@ export function makePremiseAlignedPost(input, variation = 0) {
     ? Math.abs(Math.floor(Number(variation)))
     : String(variation ?? '').length;
   const productReview = [
-    'Five stars for the ' + premiseDetail + '; ' + seedDetail + ' is the only acceptable destination, and terms and conditions apply.',
-    'The ' + premiseDetail + ' earns five stars; ' + seedDetail + ' is buried in the terms and conditions.'
+    'I reckon the ' + premiseDetail + ' earns five stars; ' + seedDetail + ' is hiding in the terms and conditions, mate.',
+    'Fair play, the ' + premiseDetail + ' gets five stars; ' + seedDetail + ' has filed a formal complaint, mate.'
   ];
   const ruleOfThree = [
-    'The ' + premiseDetail + ' started filing paperwork for a ' + seedDetail + ' to find the ' + seedDetail + '; staff need one too.',
-    'The ' + premiseDetail + ' is filing paperwork for a ' + seedDetail + '; the form now needs a form to explain it.'
+    'Blimey, the ' + premiseDetail + ' filed paperwork for ' + seedDetail + '; the forms have gone on strike, mate.',
+    'I checked the ' + premiseDetail + '; ' + seedDetail + ' now needs a form for its formal complaint, mate.'
   ];
   const statusReversal = [
-    'The ' + premiseDetail + ' put the ' + seedDetail + ' in charge of the budget; the hobbies are now on strike.',
-    'The ' + premiseDetail + ' promoted the ' + seedDetail + ' to leisure minister; hobbies now require diplomatic immunity.'
+    'Fair play, the ' + premiseDetail + ' promoted ' + seedDetail + '; the hobbies filed a formal complaint, mate.',
+    'I reckon the ' + premiseDetail + ' put ' + seedDetail + ' in charge; the hobbies are now on strike, mate.'
   ];
   const absurdComparison = [
-    'The ' + premiseDetail + ' outranks the household and jumped the queue; check the ' + seedDetail + ' before tea.',
-    'The ' + premiseDetail + ' outranked the household, jumped the queue, and demanded diplomatic immunity from ' + seedDetail + '.'
+    'Cor, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
+    'Blimey, the ' + premiseDetail + ' outranked the household; ' + seedDetail + ' retired before tea, mate.'
   ];
   const defaultFormats = [
-    'The ' + premiseDetail + ' has appointed the ' + lowStakeWord + ' as judge; ' + seedDetail + ' deserves a fair hearing.',
-    'The ' + premiseDetail + ' is filing paperwork for ' + seedDetail + '; the forms have requested diplomatic immunity.',
-    'The ' + premiseDetail + ' retired before ' + seedDetail + '; the kettle has gone on strike.',
-    'I investigated the ' + premiseDetail + '; ' + seedDetail + ' was hiding in the terms and conditions.',
-    'The ' + premiseDetail + ' promised progress; ' + seedDetail + ' jumped the queue before tea.'
+    'I reckon the ' + premiseDetail + ' filed a formal complaint; ' + seedDetail + ' has gone on strike, mate.',
+    'Blimey, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
+    'Fair play, the ' + premiseDetail + ' is on strike; ' + seedDetail + ' has filed a formal complaint, mate.',
+    'Cor, the ' + premiseDetail + ' retired before tea; ' + seedDetail + ' now chairs the inquiry, mate.',
+    'I checked the ' + premiseDetail + '; ' + seedDetail + ' is hiding in the terms and conditions, mate.'
   ];
   if (mechanism.includes('mock product review')) return productReview[index % productReview.length];
   if (mechanism.includes('rule-of-three')) return ruleOfThree[index % ruleOfThree.length];
