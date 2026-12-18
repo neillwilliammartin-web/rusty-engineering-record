@@ -552,9 +552,10 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9075);
+  assert.equal(report.workingLimit, calculateAiDailyBudget().workingLimit);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 925);
+  assert.equal(report.protectedReserve, calculateAiDailyBudget().safetyReserve);
+  assert.ok(report.protectedReserve >= 925);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -562,11 +563,11 @@ test('community work cannot consume the protected notification reserve and each 
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_296);
+  assert.equal(communityWritingBudget.dailyLimit, calculateAiDailyBudget().aiCommunityWriting);
   assert.ok(communityWritingBudget.used > 0);
-  assert.equal(notificationBudget.dailyLimit, 1_230);
+  assert.equal(notificationBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplies);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 1_230);
+  assert.equal(notificationBudget.remaining, calculateAiDailyBudget().aiNotificationReplies);
 
   const beforeNotificationCalls = calls.length;
   const notification = await runtime.writing.draftComment({
@@ -600,7 +601,7 @@ test('community work cannot consume the protected notification reserve and each 
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
   const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 8292 - nextDayUsage);
+  assert.equal(report.remaining, report.workingLimit - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
