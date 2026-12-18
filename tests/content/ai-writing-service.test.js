@@ -2035,7 +2035,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
     maxInputChars: 2_500
   });
 
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.accepted, true, JSON.stringify({ reason: result.reason, repairDiagnostics: result.repairDiagnostics, firstAttemptDiagnostics: result.firstAttemptDiagnostics }));
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
