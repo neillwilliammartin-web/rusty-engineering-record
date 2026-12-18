@@ -1,98 +1,55 @@
-# Rusty Public Activity Watchdog
+# Rusty public activity watchdog
 
 ## Purpose
 
-This is a separate, independent public-readback monitor. The existing Cron wake watchdog remains unchanged and remains the authority for Cloudflare scheduled invocation records. This monitor checks what Moltbook publicly exposes about Rusty.
+This monitor independently reads Rusty's public Moltbook profile so heartbeat reports can distinguish **what the Worker says it attempted** from **what Moltbook publicly shows**. It does not wake Rusty and does not perform any public action.
 
-## Schedule and heartbeat reporting
+## Trigger and timing
 
-The workflow takes six read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC.
+- The monitor has **no separate cron schedule**.
+- It starts automatically when the **Rusty independent Cron wake watchdog** workflow completes on `main`.
+- It performs a live public read only when the parent workflow's original event was `schedule`. Pull-request and manually dispatched runs stay offline-fixture-only.
+- The parent Cron watchdog is scheduled for :00 and :30 UTC. When it completes, this monitor performs one public read. If GitHub delays the parent schedule, the child read is delayed too; the report records the actual read time and the parent run's actual time.
+- At a :15 report, use the newest completed readback after the previous :45 heartbeat (normally triggered by the :00 Cron check). At :45, use the newest completed readback after the previous :15 heartbeat (normally triggered by the :30 Cron check). If the parent was delayed, use the actual timestamps and say the evidence is late. The heartbeat just becoming due at :15/:45 remains pending/in progress until its own later execution and public readback are available.
 
-- :00 and :30 are pre-heartbeat checks for the next :15/:45 slot. They also provide a later follow-up readback of the preceding heartbeat.
-- :15 and :45 are boundary checks for the heartbeat just becoming due. They are not proof that the new heartbeat has finished.
-- :20 and :50 are the primary post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts.
-- At a :15 report, use the :50 readback for the preceding :45 heartbeat (falling back to the :00 snapshot only if the :50 run is delayed or unavailable). At a :45 report, use the :20 readback for the preceding :15 heartbeat (falling back to the :30 snapshot only if the :20 run is delayed or unavailable). Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
-- If a report is requested after the heartbeat has had time to run, use the newest available :20/:50 or later readback for that slot.
-- GitHub Actions can delay scheduled runs. Always use the actual checkedAt timestamp, not the cron schedule minute. If the relevant readback is delayed, stale or unavailable, say so plainly; never present cached data as fresh.
+## Public request and safety limits
 
-## Public request boundary
+- One unauthenticated `GET` to Rusty's public profile per scheduled parent completion.
+- Eight-second timeout; no retries.
+- No Moltbook API key, bearer token or private-message access.
+- No posting, commenting, voting, following, challenge submission or verification action.
+- No Rusty production Worker, D1, KV, Workers AI or other production allowance is used.
+- GitHub Actions standard runners only; no paid service, database or external scheduler.
+- State checkpoint is capped at 500 items and retained as a GitHub artifact for one day.
 
-The first implementation uses one unauthenticated GET per scheduled run to:
+## Data collected
 
-https://www.moltbook.com/api/v1/agents/profile?name=rustybollocks
+Where the public endpoint exposes the fields, the report retains:
 
-It sends no API key, bearer token, cookie or other credential. It makes no write request and does not access private notifications or messages. It does not trigger Rusty's Worker or consume Rusty's Cloudflare, D1, KV, Workers AI or Moltbook write allowances.
+- Full post and comment text, including line breaks.
+- Stable content ID, public URL, author, content type and source-created UTC timestamp.
+- Observed UTC timestamp, first-seen/last-seen timestamps and edit history (up to three previous versions).
+- Parent post/comment and community details.
+- Public counters and verification status only when explicitly returned.
+- Profile status and counters, latest public activity, daily totals and a chronological timeline.
+- HTTP status, response time, rate-limit headers, record counts, history/checkpoint status and workflow run links.
+- Parent Cron watchdog run ID, event, actual creation time, conclusion and URL.
 
-The endpoint and its returned schema remain unverified until the first scheduled run confirms an anonymous response. A 401/403, 404, 429, timeout, invalid JSON or unexpected response is reported as an endpoint/readback problem, not as missing Rusty activity. No retry is attempted in the same run.
+Heartbeat attribution is **time-window-only**. A nearby timestamp does not prove which heartbeat caused an action.
 
-## Evidence captured
+## Error reporting
 
-Where the public response exposes the fields, each post/comment record retains:
-- stable content ID, content type, public URL and author;
-- full text and title, preserving line breaks;
-- source-created timestamp and observed timestamp, normalised to UTC;
-- verification status only where explicitly supplied;
-- parent/post IDs, community, upvotes, downvotes, score and comment count;
-- selected source fields needed to identify schema changes.
+- `RST-PUB-001`: the public profile could not be read.
+- `RST-PUB-002`: the public endpoint rate-limited the request.
+- `RST-PUB-003`: the public response did not contain the expected activity structure.
+- `RST-PUB-004`: an item had no stable ID and cannot be safely deduplicated.
+- `RST-PUB-005`: the previous observation checkpoint could not be restored.
 
-Edited content retains up to three previous full text versions. The checkpoint records first-seen/last-seen timestamps, content hashes, edit detection, profile changes, daily totals from retained observations and last public activity. It is bounded to 500 items.
-
-Profile fields include claimed/active status, karma, public post/comment totals, follower/following counts and last-active timestamp where exposed.
-
-## Scheduled original-post slots
-
-The monitor compares publicly observed posts against the five expected Europe/London local slots: 09:00, 12:00, 14:00, 18:00 and 21:00. A public post within 30 minutes of a slot is shown as a time-window match. A missing match is reported as not observed in the recent profile window, not as proof that the slot failed, a post was rejected or content was deleted.
-
-## Heartbeat attribution and reporting
-
-Public timestamps can place an item in a time window around a :15 or :45 heartbeat, but they cannot prove that the heartbeat caused a particular comment or post. The public monitor does not have private action-intent receipts. Reports must distinguish:
-- Cloudflare scheduled wake evidence;
-- internal heartbeat completion evidence, if separately available;
-- Moltbook acceptance evidence, if separately available;
-- independent public visibility evidence.
-
-A public item is not proof that a particular internal action attempt succeeded. A missing item in a limited recent-activity window is not proof of deletion, rejection or non-publication. Do not resend any action based on this monitor.
-
-## Stable error codes
-
-| Code | Plain-English meaning |
-|---|---|
-| RST-PUB-001 | Moltbook's public profile could not be read, so public activity could not be refreshed. |
-| RST-PUB-002 | Moltbook asked the watchdog to slow down; it stopped without retrying. |
-| RST-PUB-003 | Moltbook's response did not include the expected public activity fields, so the report is partial. |
-| RST-PUB-004 | A public item had no stable ID, so it cannot be safely matched or deduplicated. |
-| RST-PUB-005 | The previous run or saved checkpoint could not be read, so first-seen history may be incomplete. |
-
-Each error includes observed evidence and a safe next step. An unavailable endpoint is never described as Rusty failing to post or comment.
-
-## Free-tier and safety controls
-
-- Standard ubuntu-latest runner only.
-- One public GET per scheduled run; strict eight-second timeout; no retries.
-- Bounded parsing and history: 100 items per content type per response; 500 checkpoint records.
-- Artifact retention: one day. Each run creates a full JSON report and readable Actions summary.
-- Pull-request and manual workflow_dispatch runs execute offline fixtures only. Only scheduled runs make public Moltbook GET requests.
-- No paid services, larger runners, external database, browser service, secrets or production instrumentation.
-- Reports state coverage limits and blind spots: private inbox, unpublished drafts, model reasoning, internal holds and exact AI consumption.
-
-## Report-time freshness
-
-At every user-requested :15 or :45 report, identify the previous heartbeat and use its latest post-slot public readback. Keep the newly due heartbeat separate and pending/in progress until execution and later public visibility are independently confirmed. If the latest scheduled readback is delayed or unavailable, report the evidence gap rather than guessing.
-
-## Validation
-
-- Dedicated offline suite passed 15/15 tests on code/workflow head `84cc84d9667449dc8b29ba732f80bbaf1555cd8e`, run [50188794478](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188794478). The scheduled live-collection job was skipped on the pull request, as required.
-- Existing Rusty source-CI passed on the same head, run [50188794460](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188794460). Broader application build/test stages remain skipped because the repository baseline has no npm lockfile.
-- The six-point schedule and offline-only manual guard are included in the merged workflow.
-
-## Current implementation status
-
-The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
+A missing post or comment in the endpoint's recent window is not proof it was deleted or never published. If the endpoint, parent schedule or checkpoint is unavailable, the report must say **stale**, **partial** or **unknown** rather than blame Rusty.
 
 ## Rollout status — 18 December 2026
 
-- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) is merged to `main`.
-- Offline tests passed 15/15 in [run 50188825887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188825887).
-- The schedule is :00, :15, :20, :30, :45 and :50 UTC. :20/:50 are the post-slot readbacks for the :15/:45 heartbeats.
-- The first scheduled live public GET has not yet been confirmed. Do not claim the endpoint/schema is working until a scheduled run reports its actual HTTP status and content coverage.
-- Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs contact Moltbook, using one unauthenticated GET with no retries or writes.
+- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the public-readback monitor; its original 15 offline tests passed.
+- The event-driven follow-up is now on `main`: public readback follows the scheduled Cron watchdog completion, instead of relying on a separate GitHub schedule. The workflow, report metadata and boundary tests passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188).
+- The Cron watchdog's first scheduled run completed in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730) at 00:25 UTC, approximately 25 minutes after its :00 schedule. It matched four eligible Cron slots, all successful.
+- **First chained public GET is still pending.** Do not claim the Moltbook anonymous endpoint or its returned post/comment schema is verified until the child workflow completes and its HTTP status and actual records are inspected.
