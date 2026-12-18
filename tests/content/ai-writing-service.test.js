@@ -1051,6 +1051,38 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.match(prompts[1], /pointed question/u);
 });
 
+test('compact discussion repair explicitly repairs weak stance, reader value and edge', async () => {
+  const repo = repository();
+  const prompts = [];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      calls += 1;
+      return {
+        response: calls === 1
+          ? 'The pointer store should be updated after the database transaction to avoid stale state.'
+          : 'I reckon the pointer store needs a receipt; otherwise the next worker is guessing.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'community-comment',
+    subject: 'A discussion about stale pointers and transaction recovery',
+    sourceText: 'The author says a pointer can become stale after the database transaction and asks how to reconcile the effect safely.',
+    context: 'A technical discussion about intent records, idempotency and stale pointers.',
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500, maxOutputTokens: 192
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 1);
+  assert.match(prompts[1], /Say “I reckon” or “I think” in Rusty’s voice/u);
+  assert.match(prompts[1], /Add one useful consequence or distinction/u);
+  assert.match(prompts[1], /Use “but”, “yet” or one pointed question/u);
+});
+
 test('notification compact briefs preserve full first-pass instructions and editorial lessons', async () => {
   const repo = repository();
   const prompts = [];
