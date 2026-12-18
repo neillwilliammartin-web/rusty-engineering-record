@@ -675,8 +675,18 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
   assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
-  const writerAiCalls = aiCalls.filter(call => !String(call.model).includes('glm-4.7-flash'));
-  const criticAiCalls = aiCalls.filter(call => String(call.model).includes('glm-4.7-flash'));
+  const parseCallPayload = (call) => {
+    const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
+    try { return JSON.parse(userContent); } catch { return {}; }
+  };
+  const criticAiCalls = aiCalls.filter(call => {
+    const payload = parseCallPayload(call);
+    return typeof payload?.draft === 'string' && typeof payload?.discussion === 'string';
+  });
+  const writerAiCalls = aiCalls.filter(call => {
+    const purpose = parseCallPayload(call)?.purpose;
+    return purpose === 'scheduled-post' || purpose === 'notification-reply';
+  });
   assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
   assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
 
