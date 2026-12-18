@@ -7,7 +7,9 @@ const API_BASE = API_ORIGIN + '/api/v1';
 const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
 const MATCH_WINDOW_MS = 5 * 60_000;
-const MAX_PROFILE_FEED_ITEMS = 10;
+const MAX_PROFILE_FEED_ITEMS = 50;
+const MAX_PUBLIC_COMMENT_READBACK_PAGES = 5;
+const PUBLIC_COMMENT_READBACK_PAGE_SIZE = 100;
 const MAX_RENDERED_PROFILE_POSTS = 20;
 const MAX_PROFILE_ITEM_TEXT_LENGTH = 4_000;
 
@@ -299,6 +301,22 @@ function rowsOf(response, key) {
     ...keys.map(name => response?.[name])
   ];
   return candidates.find(Array.isArray) ?? null;
+}
+
+function paginationOf(response) {
+  const responseRoot = object(response);
+  const data = responseRoot?.data;
+  const root = object(data) ?? responseRoot;
+  const pagination = object(root?.pagination) ?? object(responseRoot?.pagination) ?? {};
+  const nextCursor = root?.next_cursor ?? root?.nextCursor ??
+    pagination.next_cursor ?? pagination.nextCursor ??
+    root?.meta?.next_cursor ?? root?.meta?.nextCursor ?? null;
+  const hasMore = root?.has_more === true || root?.hasMore === true ||
+    pagination.has_more === true || pagination.hasMore === true || Boolean(nextCursor);
+  return {
+    nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null,
+    hasMore
+  };
 }
 
 function flattenComments(rows) {
