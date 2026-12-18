@@ -785,7 +785,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
     },
     subject: 'The office keeps leaving kettle duty to the newest employee.',
     context: 'The office kettle has appointed itself treasurer over unpaid tea breaks.',
-    sourceText: 'The kettle has filed a formal complaint about unpaid tea breaks.'
+    sourceText: 'The office kettle has appointed itself treasurer over unpaid tea breaks.'
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
