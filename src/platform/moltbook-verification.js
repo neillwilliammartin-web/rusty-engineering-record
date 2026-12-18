@@ -1472,13 +1472,20 @@ function hasExplicitPlusCue(value) {
   return false;
 }
 
+function hasExplicitScalarPlusCue(value) {
+  const raw = String(value ?? '');
+  return hasExplicitPlusCue(raw) ||
+    /\bplus\b/iu.test(raw) ||
+    /(?:^|\s)\+(?=\s*(?:what|how|what's|whats|total)\b)/iu.test(raw);
+}
+
 function isExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
   if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
-  if (!hasExplicitPlusCue(raw)) return false;
+  if (!hasExplicitScalarPlusCue(raw)) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
@@ -1501,7 +1508,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
+  const explicitForceChange = hasExplicitScalarPlusCue(challengeText) || operationCueMatches(
     /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
@@ -2451,7 +2458,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Vector/net force needs direction; only explicit other-claw plus scalar-total wording permits the narrow addition exception.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2465,7 +2472,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'A total alone never proves vector direction; only explicit other-claw plus scalar-total wording permits adding the two magnitudes.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2495,8 +2502,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Force direction explicit; otherwise hold.',
-        'Rule: One operation cue; conflicts hold.',
+          'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
   const verifiedRecord = source.find(record =>
