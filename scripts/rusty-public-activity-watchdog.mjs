@@ -255,6 +255,11 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     errors, nextState: { version: 1, checkedAt, profile: extracted.profile, items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS) } };
 }
 
+export function isPublicReadbackDue(previousState = {}, now = Date.now(), maxAgeMs = 20 * 60_000) {
+  const checkedAt = Date.parse(previousState?.checkedAt ?? '');
+  return !Number.isFinite(checkedAt) || now - checkedAt >= maxAgeMs;
+}
+
 export function formatSummary(report) {
   const lines = ['# Rusty public activity watchdog', '',
     '**Result:** ' + (report.status === 'passed' ? 'PASS' : report.status === 'partial' ? 'PARTIAL' : 'FAIL'),
