@@ -717,7 +717,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return clone(await get('notification', text(notificationId, 'notificationId')));
     },
     async getNotificationsByIds(ids) {
-      if (!Array.isArray(ids) || ids.length > 200) throw new TypeError('notification IDs must be an array of at most 200 items');
+      if (!Array.isArray(ids) || ids.length > 1_000) throw new TypeError('notification IDs must be an array of at most 1,000 items');
       const unique = [...new Set(ids.map((id) => text(id, 'notificationId')))];
       if (!unique.length) return [];
       const result = [];
