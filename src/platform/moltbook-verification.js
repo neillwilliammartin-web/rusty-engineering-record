@@ -2112,8 +2112,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
-  const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
-  const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
+  const explicitTwoClawNewtonUnits = explicitTwoClawScalarTotal && sourceUnits === '*newton';
+  const unitsA = unitSignature(rawEvidence.operandA) ||
+    (explicitTwoClawNewtonUnits ? sourceUnits : '') ||
+    (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
+  const unitsB = unitSignature(rawEvidence.operandB) ||
+    (explicitTwoClawNewtonUnits ? sourceUnits : '') ||
+    (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
   const effectiveUnitsB = speedDeltaUnitCompletion ? groundedSpeedUnit : unitsB;
   const speedCueText = normalizeCueTokens(challengeText).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
