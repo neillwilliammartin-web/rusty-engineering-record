@@ -1,3 +1,15 @@
+## 18 December 2026 15:02 UTC — notification budget preflight fix deployed as v278
+
+- PR #740, Fix notification request-budget preflight and safe deferral, merged at 14:57:43 UTC. It forwards the invocation-scoped notification lane snapshot and preserves notSent/lane metadata through MoltbookReadError. Unsent reads are safe deferrals; cursors remain unchanged.
+- PR #743 documentation-only editorial-standard alignment merged at 14:58:37 UTC.
+- PR #744 source-comment guardrail documenting the required adapter contract merged at 15:00:20 UTC.
+- PR #742 closed unmerged because PR #740 superseded it with the complete fix, including error-marker preservation and stronger regression coverage.
+- Release head f6c24d55a2865ba9fbe6447f2676a335f35a9c6e. Source CI [50321560512] passed 1,488/1,488; controlled release [50321560625] passed.
+- Production: Worker v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic; Cron unchanged at 15,45 * * * *. Bundle SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7.
+- Next: use the natural 15:15 heartbeat as the first live acceptance check. No heartbeat replay or challenge replay.
+
+---
+
 ## 18 December 2026 14:46 UTC — PR #737 merged; original-post comedy release verified
 
 - **PR:** [#737 Restore natural comedy in Rusty's original posts](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as release commit `8cb0575a00ac31aee452136bffdce777737c248e`.
