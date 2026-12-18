@@ -135,35 +135,30 @@ test('items outside the recent profile window are retained historically, not dec
 });
 
 
-test('live public readback is triggered only by a scheduled Cron watchdog completion', () => {
+test('live public readback runs directly on its scheduled boundary and post-heartbeat cron', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /workflow_run:\s*\n\s*workflows:\s*\["Rusty independent Cron wake watchdog"\]/u);
-  assert.match(workflow, /github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'/u);
-  assert.doesNotMatch(workflow, /schedule:\s*\n\s*- cron:/u);
+  assert.match(workflow, /schedule:\s*\n\s*- cron: '0,20,30,50 \* \* \* \*'/u);
+  assert.match(workflow, /collect-public-activity:\s*\n\s*if:\s*\$\{\{\s*github\.event_name\s*==\s*'schedule'\s*\}\}/u);
+  assert.doesNotMatch(workflow, /workflow_run:/u);
   assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
 });
 
-test('summary includes the scheduled parent run used to trigger the public readback', () => {
+test('summary identifies the watchdog own scheduled run without a parent workflow', () => {
   const summary = formatSummary({
     status: 'passed',
     checkedAt: '2026-12-18T00:25:30.000Z',
     endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200 },
     workflow: {
-      url: 'https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/123',
-      parentRun: {
-        id: '456',
-        event: 'schedule',
-        createdAt: '2026-12-18T00:25:00.000Z',
-        conclusion: 'success',
-        url: 'https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/456'
-      }
+      url: 'https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/456',
+      eventName: 'schedule'
     },
     history: { status: 'first-run', previousItemsAvailable: false },
     coverage: { complete: true, postsFieldExposed: true, commentsFieldExposed: true, truncated: false },
     posts: [], comments: [], timeline: [], scheduledPostSlots: [], profileChanges: [], dailyTotals: [], changes: [], errors: []
   });
-  assert.match(summary, /Scheduled parent run: https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
-  assert.match(summary, /event: schedule; created: 2026-12-18T00:25:00\.000Z; result: success/u);
+  assert.match(summary, /Workflow run:\*\* https:\/\/github\.com\/neillwilliammartin-web\/rusty-engineering-record\/actions\/runs\/456/u);
+  assert.match(summary, /Workflow event:\*\* schedule/u);
+  assert.doesNotMatch(summary, /Scheduled parent run/u);
 });
 
 
