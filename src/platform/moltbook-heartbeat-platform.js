@@ -1089,9 +1089,10 @@ export function createMoltbookHeartbeatPlatform({
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    const challengeNotRequired = submission?.verificationRequired === false && submission?.verificationStatus === 'not-required';
-    const verified = challengeNotRequired || apiVerificationStatus === 'verified';
-    const verificationStatus = challengeNotRequired ? 'not-required' : apiVerificationStatus;
+    // A submission-side "not-required" hint must never override the public
+    // comment record. Only the thread API's explicit green status verifies it.
+    const verified = apiVerificationStatus === 'verified';
+    const verificationStatus = apiVerificationStatus;
     return {
       available: true,
       visible: true,
@@ -1100,9 +1101,8 @@ export function createMoltbookHeartbeatPlatform({
       verificationStatus,
       threadListed: true,
       readbackSource,
-      evidence: challengeNotRequired ? 'public-post-comment-and-no-challenge-required-confirmed'
-        : (verified ? 'public-post-comment-and-verification-confirmed'
-          : 'public-comment-visible-but-verification-not-confirmed'),
+      evidence: verified ? 'public-post-comment-and-verification-confirmed'
+        : 'public-comment-visible-but-verification-not-confirmed',
       ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
       ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
     };
