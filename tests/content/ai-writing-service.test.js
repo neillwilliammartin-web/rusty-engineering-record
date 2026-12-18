@@ -1156,7 +1156,7 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
       assert.match(firstPrompt, /useful consequence/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
@@ -1221,10 +1221,10 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful consequence/i);
-  assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
+  assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
+  assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
   assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
@@ -1953,7 +1953,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /Vary opening/i);
-  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
@@ -2023,7 +2023,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when apt/i);
+  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
