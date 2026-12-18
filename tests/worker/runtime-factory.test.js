@@ -2049,3 +2049,46 @@ test('core profile check can complete all five required API reads within its pro
     '/api/v1/agents/rustybollocks/comments'
   ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
+
+
+test('notification synchronizer receives the protected lane snapshot and defers reads after five requests', async () => {
+  const now = '2026-12-18T14:45:00.000Z';
+  const calls = [];
+  const runtime = createTestRuntime(env(), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      calls.push(target.pathname);
+      assert.equal(options.method ?? 'GET', 'GET');
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [1, 2, 3, 4].map(index => ({
+            id: 'notification-' + index,
+            post_id: 'notification-post-' + index,
+            comment_id: 'notification-comment-' + index,
+            created_at: now
+          })) }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (/^\\/api\\/v1\\/posts\\/notification-post-[1-4]\\/comments$/u.test(target.pathname)) {
+        return new Response(JSON.stringify({ success: true, data: { comments: [] } }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      throw new Error('unexpected notification read route: ' + target.pathname);
+    }
+  });
+
+  const first = await runtime.ports.notifications.sync({ now });
+  assert.equal(first.notificationPagesRead, 1, JSON.stringify(first));
+  assert.equal(calls.filter(path => path === '/api/v1/notifications').length, 1);
+  assert.equal(calls.filter(path => /\\/comments$/u.test(path)).length, 4);
+  assert.equal(calls.length, 5, 'one inbox page and four comment pages consume the protected lane');
+
+  const second = await runtime.ports.notifications.sync({ now });
+  assert.equal(calls.length, 5, 'an exhausted notification lane must prevent another outbound read');
+  assert.equal(second.notificationInboxReadDeferredForBudget, true, JSON.stringify(second));
+  assert.equal(second.notificationInboxReadFailed, false, 'budget deferral is not an inbox outage');
+  assert.equal(second.available, true);
+});
