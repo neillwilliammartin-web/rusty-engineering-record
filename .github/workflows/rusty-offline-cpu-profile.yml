@@ -24,8 +24,10 @@ jobs:
       MOLTBOOK_API_KEY: ""
       MOLTBOOK_API_TOKEN: ""
     steps:
-      - name: Check out source
+      - name: Check out exact deployed source
         uses: actions/checkout@v4
+        with:
+          ref: rusty-production-release-20261211
 
       - name: Set up Node
         uses: actions/setup-node@v4
