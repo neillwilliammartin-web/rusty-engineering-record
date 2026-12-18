@@ -408,6 +408,72 @@ test('own comments are never turned into reply notifications', async () => {
   assert.equal(repository.jobs.size, 0);
 });
 
+test('deleted public comments are skipped before saving or drafting a notification reply', async () => {
+  const repository = makeRepository();
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-deleted', comment_id: 'deleted-comment' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'deleted-comment', content: 'Deleted comment',
+          author: { name: 'AnotherAgent' }, is_deleted: true,
+          verification_status: 'failed', created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { draftCount += 1; throw new Error('Deleted comments must never be drafted'); }
+  });
+  const result = await sync.sync();
+  assert.equal(result.deletedCommentNotificationsSkipped, 1);
+  assert.equal(result.notificationsSeen, 0);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCount, 0);
+  assert.equal(repository.notifications.size, 0);
+  assert.equal(repository.jobs.size, 0);
+});
+
+test('saved notifications for deleted comments expire without drafting or retrying', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:deleted-saved-comment';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z',
+    source: 'moltbook-post-comment', postId: 'post-deleted-saved',
+    commentId: 'deleted-saved-comment', parentCommentId: 'parent-comment',
+    authorName: 'AnotherAgent', content: 'An old saved comment.',
+    acknowledgedAt: null, replyJobId: null
+  });
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments(postId) {
+        assert.equal(postId, 'post-deleted-saved');
+        return { comments: [{
+          id: 'deleted-saved-comment', content: 'Deleted comment',
+          author: { name: 'AnotherAgent' }, is_deleted: true,
+          verification_status: 'failed', created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { draftCount += 1; throw new Error('Deleted saved comments must never be drafted'); }
+  });
+  const result = await sync.sync();
+  const saved = repository.notifications.get(notificationId);
+  assert.equal(result.deletedCommentNotificationsSkipped, 1);
+  assert.equal(result.expiredNotifications, 1);
+  assert.equal(saved.expiryReason, 'source-comment-deleted');
+  assert.equal(saved.expiredAt, '2026-12-07T12:05:00.000Z');
+  assert.equal(draftCount, 0);
+  assert.equal(repository.jobs.size, 0);
+});
+
 test('duplicate notification sync does not create duplicate reply jobs', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
