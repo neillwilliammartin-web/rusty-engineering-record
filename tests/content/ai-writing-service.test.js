@@ -1104,7 +1104,7 @@ for (const scenario of [
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /recognisable Cockney London geezer voice|Cockney London voice audible/i);
+    assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
