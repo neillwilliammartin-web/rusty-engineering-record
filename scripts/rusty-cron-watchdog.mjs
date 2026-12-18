@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 export const RUSTY_WORKER_NAME = 'rusty-moltbook-live';
 export const RUSTY_CRON = '15,45 * * * *';
 export const RUSTY_ENVIRONMENT = 'production';
+export const FREE_PLAN_CRON_CPU_LIMIT_US = 10_000;
 export const GRAPHQL_ENDPOINT = 'https://api.cloudflare.com/client/v4/graphql';
 
 export const WATCHDOG_ERRORS = Object.freeze({
@@ -22,6 +23,10 @@ export const WATCHDOG_ERRORS = Object.freeze({
   DUPLICATE_EVIDENCE: {
     code: 'RST-WDG-004',
     description: 'Cloudflare gave more than one record for the same wake, so the result is not clear.'
+  },
+  CPU_ROLLOVER_WARNING: {
+    code: 'RST-WDG-005',
+    description: 'Rusty completed its wake, but CPU time exceeded the Free-plan 10 ms allowance. Occasional rollover is possible; repeated overruns risk termination.'
   }
 });
 
@@ -122,6 +127,7 @@ function queryFailure(message, details = {}) {
 export function classifyScheduledEvents(events, slots) {
   const checks = [];
   const errors = [];
+  const warnings = [];
 
   for (const slotMs of slots) {
     const matching = events.filter(event =>
@@ -154,15 +160,32 @@ export function classifyScheduledEvents(events, slots) {
     }
 
     const event = matching[0];
+    const cpuTimeUs = Number(event.cpuTimeUs);
+    const hasCpuTime = Number.isFinite(cpuTimeUs) && cpuTimeUs >= 0;
+    const cpuTimeMs = hasCpuTime ? Number((cpuTimeUs / 1_000).toFixed(3)) : null;
+    const cpuOverFreeLimit = hasCpuTime && cpuTimeUs > FREE_PLAN_CRON_CPU_LIMIT_US;
     const check = {
       slot,
       status: event.status === 'success' ? 'success' : 'failed',
       scheduledDatetime: event.scheduledDatetime,
       actualDatetime: event.datetime,
       invocationStatus: event.status,
-      cpuTimeUs: event.cpuTimeUs
+      cpuTimeUs: hasCpuTime ? cpuTimeUs : null,
+      cpuTimeMs,
+      freePlanCpuLimitMs: 10,
+      cpuBudgetStatus: !hasCpuTime ? 'unavailable' : cpuOverFreeLimit ? 'above-free-plan-limit' : 'within-free-plan-limit'
     };
     checks.push(check);
+
+    if (cpuOverFreeLimit) {
+      warnings.push({
+        ...WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING,
+        slot,
+        cpuTimeUs,
+        cpuTimeMs,
+        freePlanLimitUs: FREE_PLAN_CRON_CPU_LIMIT_US
+      });
+    }
 
     if (event.status !== 'success') {
       errors.push({
@@ -176,8 +199,9 @@ export function classifyScheduledEvents(events, slots) {
 
   return {
     ok: errors.length === 0,
-    status: errors.length === 0 ? 'passed' : 'failed',
+    status: errors.length > 0 ? 'failed' : warnings.length > 0 ? 'passed-with-warnings' : 'passed',
     errors,
+    warnings,
     checks
   };
 }
@@ -273,17 +297,27 @@ export function formatSummary(report) {
   const lines = [
     '# Rusty Cron wake watchdog',
     '',
-    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
+    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH WARNINGS' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
     report.checkedAt ? `**Checked:** ${report.checkedAt}` : '',
     report.message ?? '',
     ''
   ].filter(Boolean);
 
   if (report.checks?.length) {
-    lines.push('| Expected UTC slot | Result | Cloudflare event time | Invocation outcome |');
-    lines.push('|---|---|---|---|');
+    lines.push('| Expected UTC slot | Result | Cloudflare event time | Invocation outcome | CPU time | Free CPU check |');
+    lines.push('|---|---|---|---|---:|---|');
     for (const check of report.checks) {
-      lines.push(`| ${check.slot} | ${check.status} | ${check.actualDatetime ?? '—'} | ${check.invocationStatus ?? '—'} |`);
+      lines.push(`| ${check.slot} | ${check.status} | ${check.actualDatetime ?? '—'} | ${check.invocationStatus ?? '—'} | ${check.cpuTimeMs == null ? '—' : check.cpuTimeMs + ' ms'} | ${check.cpuBudgetStatus ?? 'unavailable'} |`);
+    }
+    lines.push('');
+  }
+
+  if (report.warnings?.length) {
+    lines.push('## Resource warnings');
+    for (const warning of report.warnings) {
+      lines.push(`- **${warning.code}** — ${warning.description}`);
+      if (warning.slot) lines.push(`  - Expected slot: ${warning.slot}`);
+      if (warning.cpuTimeMs != null) lines.push(`  - Observed CPU: ${warning.cpuTimeMs} ms; Free-plan limit: 10 ms.`);
     }
     lines.push('');
   }
