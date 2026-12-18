@@ -268,7 +268,7 @@ export function formatSummary(report) {
     '**Rate limit:** ' + (report.endpoint?.rateLimit?.remaining ?? 'remaining unknown') + ' remaining of ' + (report.endpoint?.rateLimit?.limit ?? 'limit unknown') + '; reset: ' + (report.endpoint?.rateLimit?.reset ?? 'not supplied') + '; retry-after: ' + (report.endpoint?.rateLimit?.retryAfter ?? 'not supplied'),
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available'),
     '**Workflow event:** ' + (report.workflow?.eventName ?? 'not available')];
-  if (report.workflow?.parentRun) lines.push('**Scheduled parent run:** ' + (report.workflow.parentRun.url ?? report.workflow.parentRun.id ?? 'not available') +
+  if (report.workflow?.parentRun) lines.push('Scheduled parent run: ' + (report.workflow.parentRun.url ?? report.workflow.parentRun.id ?? 'not available') +
     '; event: ' + (report.workflow.parentRun.event ?? 'unknown') + '; created: ' + (report.workflow.parentRun.createdAt ?? 'unknown') +
     '; result: ' + (report.workflow.parentRun.conclusion ?? 'unknown'));
   lines.push('');
