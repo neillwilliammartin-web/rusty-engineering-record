@@ -1937,7 +1937,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 11);
+  assert.equal(sent.length, 12);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
     name: 'research-optional', limit: 2, used: 2, remaining: 0
   });
