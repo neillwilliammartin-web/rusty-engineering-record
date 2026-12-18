@@ -779,6 +779,33 @@ test('a visible comment with an unresolved challenge is visible but not verified
 });
 
 
+test('a passed submission with missing public badge readback is not mislabeled as a challenge failure', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-submission-passed-badge-unavailable',
+    startedAt: '2026-12-18T20:45:00.000Z',
+    updatedAt: '2026-12-18T20:47:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'submission-passed-public-badge-missing',
+      heartbeatId: 'hb-submission-passed-badge-unavailable',
+      at: '2026-12-18T20:46:00.000Z',
+      type: 'public-action-attempted',
+      description: 'Moltbook accepted the reply and submission verification passed, but public badge readback did not confirm it.',
+      details: {
+        actionKind: 'notification-reply', attempted: false, confirmed: false,
+        resolution: 'uncertain', verificationRequired: true,
+        verificationStatus: 'verified', publicVerificationStatus: 'unknown',
+        publicReadbackVisible: false, publicReadbackStatus: 'not-visible'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.verificationChallengeFailures, 0);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
+
 test('a failed challenge fails the heartbeat even when another comment is publicly visible', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-challenge-and-comment',
