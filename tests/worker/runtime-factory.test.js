@@ -1265,7 +1265,7 @@ test('notification writer preserves the real reason when a generated draft is in
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 0);
-  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')), JSON.stringify(result));
+  assert.ok(result.warnings.some(warning => warning.includes('comment-incomplete-or-unpunctuated')), JSON.stringify(result));
   assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
 });
 
