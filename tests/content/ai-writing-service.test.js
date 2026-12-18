@@ -1581,7 +1581,7 @@ for (const scenario of [
   { name: 'notification reply', purpose: 'notification-reply', compactPrompt: true },
   { name: 'initial discussion comment', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
 ]) {
-  test(`${scenario.name} compact prompts receive only a publicly verified reply craft example`, async () => {
+  test(`${scenario.name} compact prompts exclude optional examples under tight source budgets`, async () => {
     const repo = repository();
     let prompt = '';
     const writer = createAccountedAiWritingService({
@@ -1630,13 +1630,9 @@ for (const scenario of [
         ]
       }
     });
-    if (scenario.purpose === 'notification-reply') {
-      assert.match(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.match(prompt, /study craft only\. Never copy wording, jokes or distinctive phrasing/u);
-    } else {
-      assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
-      assert.doesNotMatch(prompt, /Study craft only; never copy wording or jokes/u);
-    }
+    assert.doesNotMatch(prompt, /VERIFIED REPLY CRAFT EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
+    assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNVERIFIED LEGACY REPLY EXAMPLE/u);
     assert.doesNotMatch(prompt, /UNSUPPORTED THREAD RECEIPT EXAMPLE/u);
   });
@@ -2665,7 +2661,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(systemPrompt.length <= 1_600,
     'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
   assert.ok(systemPrompt.includes('Make the reader consequence'));
-  assert.ok(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'));
+  assert.equal(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'), false);
   assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
   for (const optionalMarker of [
     'OPTIONAL_INSPIRATION_MARKER',
