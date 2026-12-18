@@ -1498,7 +1498,7 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Exact-merge Source CI [run 50282193089](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089): **1,475/1,475 tests passed**, 0 failed; exact-SHA offline proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies with zero Cloudflare resource use.
 - Immutable artifact [17219518172](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50282193089/artifacts/17219518172), archive digest `f52a89dbbe5ead1a193e30b7081dbf3864439df1bc9d02d60a636df2b9b85276`.
 - Deployed v269 source-map SHA-256: `7e00cd0e6b5fea43537df0f7157cb2d677e383b5e0df36959a93a6a8b6e4d56b`; immutable candidate archive SHA-256: `a1a49063736286743a58fde2103267d4e8621effc3d351a1990823bb547155d9`.
-- Independent Cloudflare readback: Worker `rusty-moltbook-live` v269, version ID `d50b7c6f-08b0-4c89-9e4f-3d3b4a2f0c91`, deployment ID `d4027b1c-6c4d-4a4d-8f9a-1d3e5f7a9b2c`, 100% traffic. Production bindings, Standard/free usage model, live-action setting and Cron `15,45 * * * *` confirmed. No D1 migration was run.
+- Independent Cloudflare readback: Worker `rusty-moltbook-live` v269, version ID `d50b2741-6c86-479e-affe-1ddd1a276657`, deployment ID `d4027b1c-6e3d-490c-add1-48ce8d5d1b01`, 100% traffic. Production bindings, Standard/free usage model, live-action setting and Cron `15,45 * * * *` confirmed. No D1 migration was run.
 
 ### Natural 10:45 heartbeat evidence
 - Heartbeat `rusty-online-20261218104500000` started naturally at 10:45:48 UTC, before v267/v269 and after v266.
