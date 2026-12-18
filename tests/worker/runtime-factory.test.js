@@ -80,11 +80,11 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 8_152);
-  assert.equal(budget.safetyReserve, 1_848);
-  assert.equal(calculateAiDailyBudget().workingLimit, 9_075,
+  assert.equal(budget.workingLimit, 8_625);
+  assert.equal(budget.safetyReserve, 1_375);
+  assert.equal(calculateAiDailyBudget().workingLimit, 9_750,
     'the GPT-OSS high-value lanes reserve two independent parses and bounded fallbacks');
-  assert.equal(calculateAiDailyBudget().safetyReserve, 925,
+  assert.equal(calculateAiDailyBudget().safetyReserve, 250,
     'the measured GPT-OSS workload remains below the Cloudflare Free daily ceiling');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -171,21 +171,21 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const criticBudget = await runtime.repository.getBudgetSnapshot('aiWritingCritiques', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 136);
-  assert.equal(researchBudget.workingLimit, 136);
-  assert.equal(communityWritingBudget.dailyLimit, 3_296);
-  assert.equal(communityWritingBudget.workingLimit, 3_296);
+  assert.equal(researchBudget.dailyLimit, 159);
+  assert.equal(researchBudget.workingLimit, 159);
+  assert.equal(communityWritingBudget.dailyLimit, 3_586);
+  assert.equal(communityWritingBudget.workingLimit, 3_586);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 990);
-  assert.equal(verificationBudget.dailyLimit, 2_370);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_235);
+  assert.equal(verificationBudget.dailyLimit, 3_270);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8_292);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1_708);
+  assert.equal(totalAiBudget.workingLimit, 9_750);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 250);
   assert.equal(requests, 0);
 });
 
@@ -208,7 +208,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_296);
+  assert.equal(pooled.dailyLimit, 3_586);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
@@ -230,7 +230,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_370);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_270);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -625,10 +625,10 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the configured Gemma scheduled-post model and settles the real D1 repository', async () => {
+test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, '@cf/openai/gpt-oss-20b');
     assert.ok(Array.isArray(input.messages));
     return {
       response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
@@ -683,7 +683,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 512, 'the runtime bounds GLM verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 512, 'the runtime bounds GPT-OSS verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -758,9 +758,9 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.deepEqual(aiCalls.map(call => call.model), [
     '@cf/zai-org/glm-4.7-flash',
     '@cf/zai-org/glm-4.7-flash',
-    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/openai/gpt-oss-20b',
     '@cf/google/gemma-4-26b-a4b-it'
-  ], 'the research council keeps its three specialist roles on the approved Gemma/GLM model set');
+  ], 'the research council uses the preferred GPT-OSS skeptic with the independent Gemma synthesizer');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
@@ -962,7 +962,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 990, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 1_235, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1426,7 +1426,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit;
-  assert.equal(perRecommendation, 136);
+  assert.equal(perRecommendation, 159);
 
   const first = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:first', at
@@ -1459,7 +1459,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8_292);
+  assert.equal(total.committed, 9_750);
   assert.equal(total.remaining, 0);
 });
 
@@ -1552,10 +1552,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 34, 'a full-size GLM conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 3_296,
+  assert.ok(reservationEstimate * 2 <= 3_586,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 3_296);
+  assert.equal(budget.workingLimit, 3_586);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
