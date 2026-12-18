@@ -1065,7 +1065,7 @@ const OPERATOR_INFERENCE_CUES = Object.freeze({
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', 'grab away', 'grabs away', 'grabbed away', '-'],
-  '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', 'force*distance', '*'],
+  '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', 'factor of', 'force*distance', '*'],
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
@@ -1078,7 +1078,11 @@ function normalizeCueTokens(value) {
     .replace(/cementers?/gu, 'centimetres')
     .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
     .replace(/seec/gu, 'second');
-  const tokens = (String(value ?? '').toLocaleLowerCase('en-US').match(/[a-z0-9]+/gu) ?? [])
+  // Keep the OCR correction contextual: "shirty" is only thirty when
+  // immediately attached to a recognised unit, never a free-standing number.
+  const source = String(value ?? '').toLocaleLowerCase('en-US')
+    .replace(/\\bshirty(?=\\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\\b)/gu, 'thirty');
+  const tokens = (source.match(/[a-z0-9]+/gu) ?? [])
     .map(normalizeToken)
     .filter(Boolean);
   return tokens.map(token => token.replace(/^acelerat(e|es|ed|ing)$/u, 'accelerat$1'));
