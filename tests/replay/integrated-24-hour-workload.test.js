@@ -86,6 +86,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const fetchPaths = [];
   let postDraft = 0;
   let notificationDraft = 0;
+  const notificationDraftCalls = [];
   let researchRuns = 0;
   const researchProfiles = [];
   const poolUsage = [];
@@ -173,6 +174,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
+        notificationDraftCalls.push({subject:taskPayload.subject ?? null,sourceText:taskPayload.sourceText ?? null});
         return {
           response: makeFullDaySourceAlignedComment(input, notificationDraft),
           usage: { neurons: 12 }
@@ -643,7 +645,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification');
+  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftCalls));
   assert.equal(aiCalls.length, 20, 'five post and fifteen notification AI calls must be accounted');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
