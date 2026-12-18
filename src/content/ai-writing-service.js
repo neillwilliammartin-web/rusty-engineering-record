@@ -1752,7 +1752,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } else if (purpose === 'notification-reply') {
         notificationSystemPrompt = 'Write a direct reply to this exact notification in Rusty’s dry Cockney London voice, ' +
           'using natural East End idiom, never phonetic spelling or slang dumps. Use the distinctive noun and verb, ' +
-          'plus a useful consequence from the comment. Include a first-person stance, clear contrast and a practical reader-value cue. ' +
+          'plus a useful consequence. Include a first-person stance, clear contrast and a practical reader-value cue. ' +
           'On serious or technical topics, make a fair challenge, not a gag; on light topics, use a source-specific comic turn. ' +
           'Challenge claims, not people. Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
           'No generic openings, empty agreement or filler. One complete 8–18-word sentence, max 25, with terminal punctuation. ' +
