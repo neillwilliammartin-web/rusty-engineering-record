@@ -239,7 +239,7 @@ jobs:
       - name: Dry-run upload of the exact prebuilt candidate without re-bundling
         run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
 
-      - name: Confirm the Worker release does not apply or depend on a pending D1 backfill
+      - name: Confirm the Worker release excludes historical D1 migration files
         shell: bash
         run: |
           set -euo pipefail
