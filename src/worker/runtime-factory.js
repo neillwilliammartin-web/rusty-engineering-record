@@ -385,6 +385,9 @@ export function createRustyWorkerRuntime(env, {
     // thread-read allowance.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
+    // Both joined-conversation checks and fresh discussion context use the
+    // dedicated discussion reserve, never the RSS/optional pool.
+    getDiscussionThread: researchDiscussionSources.getDiscussionThread,
     getDiscussionComments: researchDiscussionSources.getDiscussionComments,
     listDiscussions: researchDiscoverySources.listDiscussions,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
@@ -1089,10 +1092,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Read up to five posts from the saved inbox page per wake. The six-call
-    // lane covers one inbox page plus five comment pages; its cursor carries
-    // anything remaining safely into the next heartbeat.
-    maxPosts: 5,
+    // Read up to four posts from the saved inbox page per wake. The six-call
+    // lane leaves room for one comment-page continuation; anything remaining
+    // stays on the durable cursor for the next heartbeat.
+    maxPosts: 4,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block
