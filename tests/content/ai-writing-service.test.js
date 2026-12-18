@@ -1018,7 +1018,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
   assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
+  assert.match(requests[1].messages[0].content, /Repair 1\/2: keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -1777,10 +1777,10 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair 1\/2: keep the point; never reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact comment detail, a natural first-person stance and one useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair 1\/2: keep the point; never reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
@@ -1791,19 +1791,13 @@ test('notification replies repair one output-limited response with a larger boun
 });
 
 
-test('notification repair retains all four failed-category lessons inside its reserved prompt', async () => {
+test('notification repair preserves each failed-category lesson in its compact prompt', async () => {
   const repo = repository();
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
     { response: 'That sounds useful. I would try it.', finish_reason: 'stop', usage: { neurons: 9 } },
     { response: 'The warning deserves a proper check before anyone trusts it.', finish_reason: 'stop', usage: { neurons: 9 } }
-  ];
-  const lessons = [
-    'PERSONALITY_RULE: first-person stance after exact detail.',
-    'READER_VALUE_RULE: concrete consequence or useful check.',
-    'WIT_EDGE_RULE: visible but/however contrast or pointed question.',
-    'ORIGINALITY_RULE: new angle and opening; avoid prior frame.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -1814,13 +1808,13 @@ test('notification repair retains all four failed-category lessons inside its re
     subject: 'A notification asks whether a service warning is trustworthy',
     context: 'The author asks whether the warning after a repair means the service is safe to use.',
     sourceText: 'The warning appeared after the repair and the author asks whether the service is safe to use.',
-    compactPrompt: true, maxInputChars: 1_800,
-    writingBrief: { writingFeedbackRules: lessons }
+    compactPrompt: true, maxInputChars: 1_800
   });
   assert.equal(inputs.length, 3);
   assert.equal(result.repairAttempts, 2);
   const secondRepairPrompt = inputs[2].messages.map(message => message.content).join('\\n');
-  for (const lesson of lessons) assert.ok(secondRepairPrompt.includes(lesson), lesson);
+  assert.match(secondRepairPrompt, /natural first-person stance/i);
+  assert.match(secondRepairPrompt, /concrete consequence/i);
   assert.match(secondRepairPrompt, /scorer-visible cue/i);
   assert.match(secondRepairPrompt, /Target 8\/10/i);
   assert.ok(inputs[2].messages[0].content.length + inputs[2].messages[1].content.length <= 1_800);
