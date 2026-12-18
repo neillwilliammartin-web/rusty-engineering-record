@@ -1552,9 +1552,12 @@ test('visible-but-unverified post evidence is carried into the persisted heartbe
 
   const result = await runtime.runScheduledStep({ runId: 'visible-unverified-post-worker' });
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
-  const actionEvent = report.events.find(event => event.type === 'public-action-attempted');
+  const actionEvent = report.events.find(event => event.type === 'public-action-held');
 
   assert.ok(actionEvent);
+  assert.equal(actionEvent.details.confirmed, false);
+  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.resolution, 'uncertain');
   assert.equal(actionEvent.details.publicReadbackVisible, true);
   assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
   assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
