@@ -8,7 +8,7 @@ import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const NOW = '2026-12-08T23:59:00.000Z';
 
-test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and headroom', () => {
+test('Gemma and GLM model reservations preserve the account allowance and headroom', () => {
   const gemma = calculateAiDailyBudget('@cf/google/gemma-4-26b-a4b-it');
   assert.equal(gemma.workingLimit, 8_802);
   assert.equal(gemma.safetyReserve, 1_198);
@@ -355,7 +355,10 @@ const variedComments = [
     ],
     max_tokens: 512
   };
-  const verificationNeurons = 15 * 2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it');
+  const verificationNeurons = 15 * (
+    2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it') +
+    2 * measuredNeurons(verificationInput, '@cf/zai-org/glm-4.7-flash')
+  );
   const verificationReservation = await runtime.repository.reserveUsage(
     'aiVerificationChecks', verificationNeurons, 'one-day-verification-allowance-model', NOW
   );
@@ -380,10 +383,11 @@ const variedComments = [
     'every extra writer call must correspond to a recorded bounded repair: ' +
     JSON.stringify({ writingCalls: writingCalls.length, accepted: accepted.length, acceptedRepairCount }));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
-  const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
-  assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
-  assert.ok(gptOssWritingCalls.every(call => call.input.reasoning_effort === 'low'),
-    JSON.stringify(gptOssWritingCalls.map(call => ({ model: call.model, max_tokens: call.input.max_tokens, reasoning_effort: call.input.reasoning_effort }))));
+  const writingModels = new Set(writingCalls.map(call => call.model));
+  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma remains the primary original-post and first-discussion writer');
+  assert.ok(writingModels.has('@cf/zai-org/glm-4.7-flash'), 'GLM handles the separate high-volume community reply lane');
+  assert.ok(!writingCalls.some(call => call.model.startsWith('@cf/openai/gpt-oss-')),
+    'the live writing workload never selects GPT-OSS');
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);
@@ -391,7 +395,7 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 9_750, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(sharedParentBudget.workingLimit, 8_292, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
   assert.equal(report.protectedReserve, 250, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -407,16 +411,16 @@ const variedComments = [
   const communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', NOW);
   const communityChildNames = ['aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments'];
   const communityChildUsage = communityChildNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_586);
+  assert.equal(communityWritingBudget.dailyLimit, 3_296);
   assert.equal(communityWritingBudget.used, communityChildUsage);
   assert.ok(communityWritingBudget.used <= communityWritingBudget.dailyLimit);
   assert.equal(communityBudget.dailyLimit, null, 'ordinary community comments share the pooled allowance');
   assert.equal(notificationBudget.dailyLimit, 1_230, 'notification replies keep their protected separate allowance');
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_235);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 990);
   assert.equal(laneUsage.aiInitialDiscussionComments.dailyLimit, null);
   assert.equal(laneUsage.aiConversationReturns.dailyLimit, null);
   const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW);
-  assert.equal(verificationBudget.dailyLimit, 3_270);
+  assert.equal(verificationBudget.dailyLimit, 2_370);
   assert.equal(verificationBudget.used, verificationNeurons, 'verification capacity is reserved without replaying a challenge');
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Unlimited child lanes
@@ -545,9 +549,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9750);
+  assert.equal(report.workingLimit, 8292);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 250);
+  assert.equal(report.protectedReserve, 1708);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -555,7 +559,7 @@ test('community work cannot consume the protected notification reserve and each 
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(communityBudget.dailyLimit, null);
   assert.ok(communityBudget.used > 0);
-  assert.equal(communityWritingBudget.dailyLimit, 3_586);
+  assert.equal(communityWritingBudget.dailyLimit, 3_296);
   assert.ok(communityWritingBudget.used > 0);
   assert.equal(notificationBudget.dailyLimit, 1_230);
   assert.equal(notificationBudget.used, 0);
