@@ -642,7 +642,8 @@ export function createMoltbookCommunityActionClient({
       // The documented public agent profile response includes recentComments.
       // Use it as positive evidence only; an absent comment remains uncertain.
       if (!recovery && !inspected.match && !inspected.mismatch && ownName &&
-          typeof activeReadClient.getPublicAgentProfile === 'function') {
+          typeof activeReadClient.getPublicAgentProfile === 'function' &&
+          typeof activeReadClient.getPublicPostPage !== 'function') {
         try {
           const publicProfileResponse = await activeReadClient.getPublicAgentProfile(ownName);
           const publicProfileRows = commentRows(publicProfileResponse);
