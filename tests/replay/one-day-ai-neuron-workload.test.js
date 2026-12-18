@@ -240,11 +240,9 @@ const variedComments = [
     }
 
     const neurons = measuredNeurons(input, model);
-    calls.push({ model, input, neurons, isCritic: false });
-    return {
-      response: isComment ? sourceAlignedComment(input, sceneIndex) : sourceAlignedPost(input, sceneIndex),
-      usage: { neurons }
-    };
+    const response = isComment ? sourceAlignedComment(input, sceneIndex) : sourceAlignedPost(input, sceneIndex);
+    calls.push({ model, input, neurons, isCritic: false, response });
+    return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
@@ -328,7 +326,9 @@ const variedComments = [
   const criticCalls = calls.filter(call => call.isCritic);
   assert.ok(criticCalls.length > 0, 'the editorial critic remains enabled for the daily workload');
   const writingCalls = calls.filter(call => !call.isCritic);
-  assert.equal(writingCalls.length, accepted.length + 3, 'the three deliberate first attempts are repaired without weakening the quality gate');
+  assert.equal(writingCalls.length, accepted.length + 3,
+    'the three deliberate first attempts are repaired without weakening the quality gate: ' +
+    JSON.stringify(writingCalls.map((call, index) => ({ index, response: call.response })).slice(-18)));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const gptOssWritingCalls = writingCalls.filter(call => call.model.startsWith('@cf/openai/gpt-oss-'));
   assert.ok(gptOssWritingCalls.length > 0, 'the workload includes GPT-OSS writing calls');
