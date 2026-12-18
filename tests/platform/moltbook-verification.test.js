@@ -686,7 +686,7 @@ test('keeps directionless net-force questions held even when two claw magnitudes
   } } }, { actionId: 'two-claw-net-force-hold', kind: 'thread-participation' });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.verificationAttemptCount, 0, 'deterministic preflight must hold before spending solver calls');
   assert.equal(submissions, 0);
 });
 
