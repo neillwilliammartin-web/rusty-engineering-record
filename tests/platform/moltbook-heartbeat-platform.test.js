@@ -449,7 +449,7 @@ test('deeply nested replies can be verified from the anonymous agent-comments li
   const comment = {
     id: 'deep-profile-reply', post_id: 'post-deep',
     content: 'The exact deeply nested reply.',
-    author: { id: 'rusty-1', name: 'rustybollocks' },
+    // The author-filtered public profile endpoint omits author metadata.
     verification_status: 'verified',
     created_at: '2026-12-07T12:02:00.000Z'
     // Moltbook's profile comments list omits parent_id for this nested reply.
