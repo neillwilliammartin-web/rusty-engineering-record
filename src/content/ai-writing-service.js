@@ -517,7 +517,7 @@ function fitCompactWritingBrief(value, maxChars, {
       (compactNotificationPrompt || !(compactDiscussionPrompt || keepPostComedyTechnique))) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && (compactNotificationPrompt || !compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
-    const historyLimit = compactNotificationPrompt ? 1 : compactDiscussionPrompt
+    const historyLimit = compactNotificationPrompt ? 2 : compactDiscussionPrompt
       ? (maxChars <= 300 ? 1 : maxChars <= 700 ? 2 : maxChars <= 900 ? 3 : 4)
       : (maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4);
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
