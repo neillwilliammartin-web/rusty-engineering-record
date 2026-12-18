@@ -532,6 +532,7 @@ export function createMoltbookHeartbeatPlatform({
           ...(verification.reason ? { verificationReason: verification.reason } : {}),
           ...(Number.isInteger(verification.verificationAttemptCount)
             ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+          answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
           ...(typeof verification.verificationAnswerSubmitted === 'string'
             ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
         };
@@ -639,6 +640,7 @@ export function createMoltbookHeartbeatPlatform({
       ...(verification.reason ? { verificationReason: verification.reason } : {}),
       ...(Number.isInteger(verification.verificationAttemptCount)
         ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+      answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
       ...(typeof verification.verificationAnswerSubmitted === 'string'
         ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {}),
       ...(verification.verificationFeedback ? { verificationFeedback: verification.verificationFeedback } : {}),
