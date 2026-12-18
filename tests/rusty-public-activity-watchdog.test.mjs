@@ -20,7 +20,7 @@ test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   assert.equal(result.ok, true); assert.equal(result.profile.claimed, true);
   assert.equal(result.posts[0].id, 'post-1'); assert.equal(result.posts[0].content, 'First line\nSecond line');
   assert.equal(result.posts[0].createdAt, '2026-12-18T00:10:00.000Z'); assert.equal(result.posts[0].metadata.upvotes, 3);
-  assert.equal(result.comments[0].verificationStatus, 'verified'); assert.equal(result.comments[0].metadata.parentId, 'post-1');
+  assert.equal(result.comments[0].verificationStatus, 'verified'); assert.equal(result.comments[0].metadata.parentId, null); assert.equal(result.comments[0].metadata.postId, 'post-1');
 });
 
 
