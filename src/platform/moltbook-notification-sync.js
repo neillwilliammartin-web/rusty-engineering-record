@@ -712,9 +712,8 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
-        // Durable saved records may still be processed after an inbox outage,
-        // but the live inbox itself is not available until its read succeeds.
-        available: !notificationInboxReadFailed && !notificationInboxReadDeferredForBudget,
+        // A budget deferral is not an inbox outage; saved work remains available.
+        available: !notificationInboxReadFailed,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
         homeActivityPostsExpired,
