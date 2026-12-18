@@ -183,6 +183,14 @@ function mayHaveWrittenPublicly(result) {
     Boolean(result?.conservativeWriteGapStartedAt);
 }
 
+function safeCountMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => /^[a-z0-9-]{1,80}$/u.test(key))
+    .slice(0, 12)
+    .map(([key, count]) => [key, Math.max(0, Math.floor(Number(count) || 0))]));
+}
+
 function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
@@ -420,6 +428,26 @@ export function createScheduledHandler({
         }
       }
       steps.push(result);
+      const researchProfile = result?.researchProfileAttempted ??
+        (['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null);
+      if (['a', 'b'].includes(researchProfile) && result?.research && typeof logger?.info === 'function') {
+        logger.info({
+          event: 'rusty-research-profile-finished',
+          heartbeatId: result.logicalHeartbeatId ?? null,
+          stepIndex,
+          profile: researchProfile,
+          status: result.researchProfileStatus ??
+            (result.researchProfileCompleted === researchProfile ? 'completed' : 'failed'),
+          discussionsFound: Number(result.research.discussionsFound ?? 0),
+          initialThreadsChecked: Number(result.research.initialThreadsChecked ?? 0),
+          initialCommentsQueued: Number(result.research.initialCommentsQueued ?? 0),
+          initialCommentsSkipped: Number(result.research.initialCommentsSkipped ?? 0),
+          initialCommentsDraftFailures: Number(result.research.initialCommentsDraftFailures ?? 0),
+          initialCommentDraftFailureReasons: safeCountMap(result.research.initialCommentDraftFailureReasons),
+          initialCommentDraftQaFailures: safeCountMap(result.research.initialCommentDraftQaFailures),
+          feedItemsFound: Number(result.research.feedItemsFound ?? 0)
+        });
+      }
       if (isTerminalStep(result)) break;
       waitBeforeNextStep = mayHaveWrittenPublicly(result);
     }
