@@ -205,19 +205,43 @@ function rowsFromThread(payload) {
   return Array.isArray(rows) ? rows : null;
 }
 
-async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt }) {
+async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
+  // Persist the last attempted readback per thread so the bounded per-run cap
+  // rotates through the whole public comment window instead of checking the
+  // same ten newest threads on every scheduled run.
+  const lastReadbackByPost = new Map();
+  for (const item of previousState.items ?? []) {
+    const postId = item?.type === 'comment' ? item?.metadata?.postId : null;
+    const attemptedAt = item?.threadReadbackAttemptedAt ?? item?.threadReadbackAt ?? null;
+    if (!postId || !attemptedAt) continue;
+    const previous = lastReadbackByPost.get(postId);
+    if (!previous || String(attemptedAt) > String(previous)) lastReadbackByPost.set(postId, attemptedAt);
+  }
   const enriched = comments.map(comment => ({
     ...comment,
+    threadReadbackAttemptedAt: lastReadbackByPost.get(comment.metadata?.postId) ?? null,
     threadReadbackStatus: comment.metadata?.postId ? 'not_checked' : 'unavailable_no_post_id',
     verificationStatusSource: comment.verificationStatus === 'unknown' ? 'not_exposed' : 'public_agent_comments'
   }));
-  const newest = [...enriched].filter(item => item.metadata?.postId)
-    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
-  const postIds = [...new Set(newest.map(item => item.metadata.postId))];
+  const newestByPost = new Map();
+  for (const item of enriched) {
+    const postId = item.metadata?.postId;
+    if (!postId) continue;
+    const current = newestByPost.get(postId);
+    if (!current || String(item.createdAt ?? '') > current) newestByPost.set(postId, String(item.createdAt ?? ''));
+  }
+  const postIds = [...newestByPost.keys()].sort((a, b) => {
+    const lastA = String(lastReadbackByPost.get(a) ?? '');
+    const lastB = String(lastReadbackByPost.get(b) ?? '');
+    return lastA.localeCompare(lastB) || String(newestByPost.get(b)).localeCompare(String(newestByPost.get(a)));
+  });
   const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
   const threadReadbacks = [], errors = [];
   let rateLimited = false;
   for (const postId of selected) {
+    for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
+      item.threadReadbackAttemptedAt = observedAt;
+    }
     const url = THREAD_COMMENTS_ENDPOINT(postId), started = Date.now();
     try {
       const response = await fetchImpl(url, {
@@ -419,7 +443,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
 
   let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
   if (!commentsRateLimited && commentsEndpointStatus === 'available') {
-    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt });
+    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...threadResult.errors);
   }
   const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
