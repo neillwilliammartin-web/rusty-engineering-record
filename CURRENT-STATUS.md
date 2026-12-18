@@ -5032,3 +5032,13 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - The new Worker version `68f02a9f-1e5b-403b-bc1a-7e58e1139560` was deployed at 02:16:46 UTC from exact candidate source `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`. It includes the 13 compact verification lessons and bounded Moltbook GET retries. Source CI run `49196516282`, isolated runtime run `49196516286`, and production release run `49197263797` all passed.
 - Next genuine behaviour check: 02:45 UTC. Verify the new version actually handles the next natural challenge and public comment. Never replay or manually trigger a heartbeat or challenge.
 
+# Current production checkpoint — 2026-12-18T12:06:41Z
+
+- **Live Worker:** `rusty-moltbook-live` v272, version `55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34`, deployment `f154bb25-ac4b-4e6b-a3be-e2c0a1b9677e`, 100% traffic. Deployed 12:05:29 UTC. Exact deployed bundle SHA-256 `7d30c51380f62834dfa5a5a1cc970b7ef872c429bbf74cc1667e41ee8ca12b04`.
+- PR #728 (compact notification reply prompt overflow) merged as `c0345b77ee878f78f2ad4f04c21533fc4aa1b18a`. Exact-merge Source CI: 1,477/1,477; first-pass writing: 92/92; fast feedback: 1,449/1,449; controlled production release: PASS.
+- Root cause: 15 December live records showed notification system prompts at 1,818 and 1,827 characters against the 1,800-character limit. This consumed the source/context reservation and failed before Workers AI inference. PR #728 keeps the notification rubric compact and reserves space for the actual source comment.
+- No editorial score, sentence limit, verification rule, public-action cap, retry cap or resource allowance was weakened. Free D1 reserve gate passed; no production D1 migration/data modification. Production bindings and Cron `15,45 * * * *` unchanged.
+- Cockney restoration was already in v271 and is preserved in v272. PR #727 remains unmerged and diagnostic-only.
+- Documentation-only follow-up commits: completion register `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; operations manual `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. These markdown-only changes do not trigger another Worker release.
+- **Live acceptance pending:** at 12:06:41 UTC no heartbeat report existed after the v272 deployment. Last pre-deployment natural 11:45 heartbeat: 2 comments confirmed/verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected (`writing-quality-rejected`), overall outcome FAIL; inbox reported 50 unread and 38 held reply jobs. The next natural :15/:45 heartbeat is the first post-v272 test. No manual heartbeat, replay, challenge replay or test public write.
+
