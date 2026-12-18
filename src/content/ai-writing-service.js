@@ -1390,14 +1390,43 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             writingFeedbackRules: failedEditorialCategories
           }
         : { ...brief, instruction };
-      const repaired = await draft({
-        kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
-        writingBrief: repairBrief,
-        maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-        compactPrompt, repairAttempt: repairAttempt + 1
-      });
-      return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)), firstAttemptFailure: failureReason,
-        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
+      let repaired;
+      try {
+        repaired = await draft({
+          kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
+          writingBrief: repairBrief,
+          maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
+          compactPrompt, repairAttempt: repairAttempt + 1
+        });
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        return {
+          accepted: false,
+          reason: 'draft-repair-pipeline-failed',
+          neurons: settled + (Number(diagnostics?.criticReview?.neurons) || 0),
+          wordCount,
+          draftDiagnostics: diagnostics,
+          rejectedText: safeRejectedDraftText(text) ?? undefined,
+          responseDiagnostics: markContentRejected(responseDiagnostics),
+          repairDiagnostics: {
+            failureClass: 'pipeline-error',
+            failureStage: ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
+              ? error.stage : 'repair-pipeline',
+            pipelineErrorName: safeErrorName(error?.name) ?? 'error',
+            pipelineErrorCode: safePipelineErrorCode(error?.code),
+            providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
+          },
+          repairAttempted: true,
+          repairAttempts: 0,
+          firstAttemptFailure: failureReason,
+          firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
+          ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
+        };
+      }
+      return { ...repaired, repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)),
+        repairAttempted: true, firstAttemptFailure: failureReason,
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
+        ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {}) };
     };
     const commentVoiceExamples = '';
     const commentLengthGuidance = compactNotificationPrompt
@@ -1970,7 +1999,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
       editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: `${cleanSubject} ${cleanContext}`, seed: cleanSource, requirePremiseAlignment: kind === 'post' || purpose === 'initial-discussion-comment', minimumPremiseTokens: kind === 'comment' ? 1 : 2, kind: kind === 'post' ? 'post' : 'comment' });
     }
-    let criticReview = null;
 // A second model independently challenges only high-value first drafts.
     // It cannot rewrite content, approve unsafe material, or bypass local QA.
     let criticReview = null;
