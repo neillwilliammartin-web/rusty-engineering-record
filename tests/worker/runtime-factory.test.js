@@ -2071,7 +2071,7 @@ test('notification synchronizer receives the protected lane snapshot and defers 
           })) }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (/^\\/api\\/v1\\/posts\\/notification-post-[1-4]\\/comments$/u.test(target.pathname)) {
+      if (target.pathname.startsWith('/api/v1/posts/notification-post-') && target.pathname.endsWith('/comments')) {
         return new Response(JSON.stringify({ success: true, data: { comments: [] } }), {
           status: 200, headers: { 'content-type': 'application/json' }
         });
@@ -2083,7 +2083,7 @@ test('notification synchronizer receives the protected lane snapshot and defers 
   const first = await runtime.ports.notifications.sync({ now });
   assert.equal(first.notificationPagesRead, 1, JSON.stringify(first));
   assert.equal(calls.filter(path => path === '/api/v1/notifications').length, 1);
-  assert.equal(calls.filter(path => /\\/comments$/u.test(path)).length, 4);
+  assert.equal(calls.filter(path => path.endsWith('/comments')).length, 4);
   assert.equal(calls.length, 5, 'one inbox page and four comment pages consume the protected lane');
 
   const second = await runtime.ports.notifications.sync({ now });
