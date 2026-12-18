@@ -343,7 +343,7 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const confirmed = (event) => event.details?.confirmed === true ||
+  const publicVisible = (event) => event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const attempted = (event) => event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
@@ -354,29 +354,32 @@ export function buildHeartbeatReport({
   const resolutionState = (event) => typeof event.details?.resolution === 'string'
     ? event.details.resolution
     : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
-  const definitivelyNotVisible = (event) => attempted(event) && !confirmed(event) &&
+  const definitivelyNotVisible = (event) => attempted(event) && !publicVisible(event) &&
     resolutionState(event) === 'not-visible';
-  const verificationConfirmed = (event) => {
-    const details = event.details ?? {};
-    const publicStatus = details.publicVerificationStatus;
-    const submissionStatus = details.verificationStatus;
-    if (details.verificationRequired === true) return publicStatus === 'verified';
-    return ['verified', 'not-required'].includes(publicStatus) ||
-      ['verified', 'not-required'].includes(submissionStatus);
-  };
+  // For posts and comments, internal submission success is not enough:
+  // only a public readback carrying the platform's Verified badge counts.
+  const verificationConfirmed = (event) =>
+    event.details?.publicVerificationStatus === 'verified';
+  const requiresPublicVerification = (event) =>
+    actionKind('post')(event) || isCommentAction(event);
+  const confirmed = (event) => publicVisible(event) &&
+    (!requiresPublicVerification(event) || verificationConfirmed(event));
   const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
     !verificationConfirmed(event);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
+    publicActionsVisible: countEvents(normalizedEvents, publicVisible),
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
     commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
+    commentActionsVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
     commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
       (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) !== 'verified'),
+    postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
