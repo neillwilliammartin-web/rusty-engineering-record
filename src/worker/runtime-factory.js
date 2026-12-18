@@ -53,7 +53,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use natural cheeky Cockney phrasing and a clear, confident stance.',
   'editorial-reader-value-needs-improvement': 'Add a useful observation, concrete consequence or precise question.',
-  'editorial-wit-and-edge-needs-improvement': 'Add a thread-specific dry twist or pointed contrast; never force a gag.',
+  'editorial-wit-and-edge-needs-improvement': 'Add a thread-specific reversal or dry twist; never force a gag.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
