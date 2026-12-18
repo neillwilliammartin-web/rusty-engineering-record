@@ -991,3 +991,11 @@ The default-branch scheduled Cron watchdog now reports `RST-WDG-005` when Cloudf
 - A CPU rollover warning is not itself an invocation failure or proof of a quota termination. Keep it visible and investigate repeated high readings; do not upgrade, raise limits or use paid fallback.
 - The 01:29 Cron watchdog run predates this change. Wait for the next natural scheduled watchdog run before claiming the warning is live in its output.
 - Worker v262 remains unchanged at 100% traffic. The next natural post-v262 heartbeat is due at 01:45 UTC; its public-only readback is due at 01:50 UTC. Do not use manual heartbeats, challenge replay or test public writes to fill this evidence gap.
+
+
+## 18 December 2026 01:48 UTC — D1 issue closure and CPU follow-up
+
+- The Cloudflare D1 daily row-read-limit issue (`4c609a1e-077a-4b58-93c1-3bae61d90e64`) is marked resolved. Its 16 historical occurrences were all on Worker v206; the last was 15 December 2026 at 23:45:47 UTC. The current release is v262, and the production preflight/resource-lock protection remains enabled. Keep the old occurrences as history; do not delete or rewrite them.
+- CPU remains a separate open investigation. A bounded sample of 12 successful scheduled invocations reported 345–1,676 ms CPU, and a sampled trace had 491 spans with no trace errors. Cloudflare Free Cron allowance remains 10 ms. Rollover can explain occasional successful over-limit events, but repeated high readings are not an acceptable steady-state guarantee. Never raise CPU limits, upgrade or use paid fallback.
+- A broad read-only Observability query scanned 4.4 million rows / 7.65 GB. It did not touch Worker, D1, KV, Workers AI or Moltbook allowances, but further broad telemetry queries are prohibited. Prefer the dedicated `workersInvocationsScheduled` Analytics dataset for wake/CPU monitoring; do not scan the generic Observability datasets across a 24-hour window again.
+- The :20/:50 public activity watchdog still has no scheduled run in Actions. Its first natural scheduled readback is required before public profile/comment visibility can be marked verified. Do not dispatch manually or create synthetic public activity.
