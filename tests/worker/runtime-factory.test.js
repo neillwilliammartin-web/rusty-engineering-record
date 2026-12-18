@@ -226,7 +226,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   assert.equal(notification.ok, true);
   assert.equal(verification.ok, true);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now)).dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 3_270);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now)).dailyLimit, 2_370);
 });
 
 test('public writes remain disabled unless the explicit environment switch is true', async () => {
@@ -678,7 +678,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens, 512, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 512, 'the runtime bounds GLM verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1420,7 +1420,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit;
-  assert.equal(perRecommendation, 159);
+  assert.equal(perRecommendation, 136);
 
   const first = await runtime.repository.reserveUsage(
     'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:first', at
@@ -1546,10 +1546,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
   assert.equal(reservationEstimate, 34, 'a full-size GLM conversation follow-up uses the model-priced reservation');
-  assert.ok(reservationEstimate * 2 <= 3_586,
+  assert.ok(reservationEstimate * 2 <= 3_296,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(budget.workingLimit, 3_586);
+  assert.equal(budget.workingLimit, 3_296);
   assert.ok(budget.remaining >= 0);
   assert.ok(budget.used >= historicalUsed,
     'legacy conversation usage must remain charged after the pool cutover');
