@@ -417,6 +417,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt });
     errors.push(...threadResult.errors);
   }
+  const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
 
   const extracted = {
     ...profileExtracted,
@@ -460,7 +461,6 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     return summary;
   }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
   const checkedAt = new Date().toISOString();
-  const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
     threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
