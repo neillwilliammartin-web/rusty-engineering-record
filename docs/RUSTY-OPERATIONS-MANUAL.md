@@ -1318,3 +1318,13 @@ This section supersedes the earlier “96 files fetched” archive count and the
 - Validation: 1,517 source tests, 184 offline verification tests, 607 verification regression checks including all 45 retired cases, and 95 first-pass writing tests passed. Offline benchmarks: arithmetic 10/10, comments 100/100, posts 10/10, notification replies 100/100. Wrangler dry-runs passed for production and isolated configurations.
 - The 18:45 heartbeat started before the v288 deployment and remains open until its natural 19:15 close. Check its final report and exact public readbacks; do not replay it.
 - **Research follow-up, not deployed:** community solver research identified that collapsing repeated consonants can turn the noun “losses” into the verb “loses”. Rusty's normalisation path has the same potential ambiguity. A regression fixture is on an unmerged branch and has not passed CI. Keep it separate until a narrow, source-grounded fix passes the full release gates.
+
+
+## 18 December 2026 — 22:30 live operating state
+
+- The newest public 50-comment sample is 19 green-verified and 31 pending. A reply first read as pending and later became green on its exact thread; delayed verification propagation is possible. Read back again, but never resubmit an existing public action. The 21:47 reply remains visible-but-pending.
+- The 22:15 natural heartbeat is still in progress in its saved report (last checked 22:18:02), with three jobs waiting, eight notification items pending and three rejected discussion drafts. The later green badge must be added through read-only reconciliation; do not replay the heartbeat.
+- Current production remains Worker v288 at 100%. The single release candidate is release-branch head `64198325208e2bf15cd05f4f3d4a248e8951fd3b`; exact-head source CI and first-pass writing checks passed, but controlled release run `50400994638` stopped at the protected Free D1 reserve check.
+- D1 Insights at 22:25 showed 4,399,410 rows read and 18,947 rows written. The release gate requires strictly less than 3,750,000 reads and 75,000 writes. Do not run D1-heavy diagnostics or bypass the gate. This protected release reserve is distinct from the hard Cloudflare daily quota lock.
+- An enabled one-time release follow-up is scheduled for 00:05 UTC on 19 December. It checks the exact branch head, production v288/100%, CI and fresh UTC-day D1 Insights; it reruns only the failed release jobs if every gate passes, otherwise it stops. No manual heartbeat or public test write is allowed.
+- Dropbox inventory is 227 files and 8 folders. Document-level triage is complete; compressed/multipart archive reconstruction and retired-test assertion mapping remain open.
