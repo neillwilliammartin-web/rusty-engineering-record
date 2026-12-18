@@ -90,8 +90,25 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('reply to ')) {
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        const notificationPatterns = [
+          `I reckon Number ${sourceNumber} needs evidence; otherwise the claim files a formal complaint, mate.`,
+          `Fair point, Number ${sourceNumber} deserves checking; the claim is already on strike, guv.`,
+          `I'd verify Number ${sourceNumber} before trusting it; the claim wants a performance review, chief.`,
+          `My view: Number ${sourceNumber} needs a source; otherwise the claim files a complaint, mate.`,
+          `Look, Number ${sourceNumber} needs proof; the claim's filing a formal complaint before tea, boss.`,
+          `Personally, Number ${sourceNumber} needs checking; the claim's on strike until evidence arrives, mate.`,
+          `The snag: Number ${sourceNumber} needs a readback; the claim demands a performance review, guv.`,
+          `I doubt Number ${sourceNumber} without evidence; the claim's filing paperwork, chief.`,
+          `Right then, Number ${sourceNumber} needs checking; the claim has filed a complaint already, mate.`,
+          `My take: Number ${sourceNumber} deserves proof; otherwise the claim jumps the queue, guv.`,
+          `To me, Number ${sourceNumber} needs a source; the claim won't get diplomatic immunity, boss.`,
+          `One thought: Number ${sourceNumber} needs checking; the claim's paperwork is on strike, mate.`,
+          `For my money, Number ${sourceNumber} needs proof; the claim wants a performance review, chief.`,
+          `The evidence: Number ${sourceNumber} needs checking; otherwise the claim files a formal complaint, guv.`,
+          `I suspect Number ${sourceNumber} needs proof; the claim won't pass without a proper check, mate.`
+        ];
         return {
-          response: `Number ${sourceNumber} needs checking; otherwise the claim will file a formal complaint before tea, mate.`,
+          response: notificationPatterns[(notificationDraft - 1) % notificationPatterns.length],
           usage: { neurons: 12 }
         };
       }
@@ -138,11 +155,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Blimey, "${premiseDetail}" needs "${seedDetail}", or the clipboard files a formal complaint before tea.`,
-            `I'd trust "${seedDetail}" after "${premiseDetail}" passes inspection; otherwise the kettle goes on strike.`,
-            `Apparently "${premiseDetail}" now requires "${seedDetail}"; even the paperwork demands a performance review.`,
+            `Blimey, "${premiseDetail}" wants "${seedDetail}"; even the "${seedDetail}" is filing a formal complaint.`,
+            `I'd trust "${seedDetail}" after "${premiseDetail}" passes inspection; otherwise the satnav goes on strike.`,
+            `Apparently "${premiseDetail}" now requires "${seedDetail}"; the "${seedDetail}" demands a performance review.`,
             `Right then, "${seedDetail}" outranks "${premiseDetail}"; the warranty has filed a complaint.`,
-            `If "${premiseDetail}" relies on "${seedDetail}", the satnav is filing a formal complaint.`
+            `If "${premiseDetail}" relies on "${seedDetail}", the clipboard's filing a formal complaint before tea.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
