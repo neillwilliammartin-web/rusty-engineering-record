@@ -117,7 +117,7 @@ function sourceAlignedComment(input, variation = 0) {
     `My verdict: "${first}" is on strike; where's the evidence for "${second}"?`,
     `That "${first}" needs legal counsel; otherwise who confirms "${second}" before tea?`,
     `The trouble is "${first}"; file a formal complaint unless "${second}" gets checked, mate.`,
-    `Could "${first}" explain itself; who checked "${second}" before the next shift?`,
+    `Could "${first}" face a performance review; who checked "${second}" before the next shift?`,
     `No messing, "${first}" has gone on strike; who owns the fix for "${second}"?`,
     `One thing: "${first}" needs a performance review; who signs off "${second}" before tea?`
   ];
