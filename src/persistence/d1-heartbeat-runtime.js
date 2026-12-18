@@ -13,8 +13,11 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
-function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
+function publicActionDescription({ confirmed, visibleUnverified, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
+  if (visibleUnverified) {
+    return `Rusty found the ${actionName} visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.`;
+  }
   if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
     return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
   }
@@ -597,6 +600,10 @@ export function createD1HeartbeatRuntime({
 
       if (result.job && result.resolution) {
         const confirmed = result.resolution?.state === 'visible';
+        const verificationRequiredForAction = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+          .includes(result.job.kind);
+        const visibleUnverified = result.publicReadback === 'visible-unverified' &&
+          verificationRequiredForAction && result.publicVerificationStatus !== 'verified';
         const actionName = ({
           post: 'post',
           'ordinary-comment': 'comment',
@@ -608,16 +615,18 @@ export function createD1HeartbeatRuntime({
           id: `${runId}:public-action`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
-          type: confirmed ? 'public-action-confirmed'
-            : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
+          type: visibleUnverified ? 'public-action-held'
+            : confirmed ? 'public-action-confirmed'
+              : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
           description: publicActionDescription({
-            confirmed, actionName, publicWrites: result.publicWrites,
+            confirmed, visibleUnverified, actionName, publicWrites: result.publicWrites,
             job: result.job, resolution: result.resolution
           }),
           details: {
             workerRunId: runId, wakeSlot: input.wakeSlot ?? null, actionId: result.job.id, jobId: result.job.id,
             actionKind: result.job.kind,
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
+            visible: result.publicReadbackEvidence?.visible === true,
             resolution: result.resolution?.state ?? 'unknown',
             ...(typeof result.job?.reason === 'string' ? { holdReason: result.job.reason } : {}),
             ...(typeof result.resolution?.reason === 'string' ? { resolutionReason: result.resolution.reason } : {}),
@@ -625,7 +634,8 @@ export function createD1HeartbeatRuntime({
               ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
             ...(typeof result.platformRejectionReason === 'string' && result.platformRejectionReason
               ? { platformRejectionReason: result.platformRejectionReason } : {}),
-            ...(typeof result.verificationRequired === 'boolean' ? { verificationRequired: result.verificationRequired } : {}),
+            ...(typeof result.verificationRequired === 'boolean'
+              ? { verificationRequired: result.verificationRequired || visibleUnverified } : {}),
             ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
             ...(typeof result.publicVerificationStatus === 'string' ? { publicVerificationStatus: result.publicVerificationStatus } : {}),
             ...(result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback)
