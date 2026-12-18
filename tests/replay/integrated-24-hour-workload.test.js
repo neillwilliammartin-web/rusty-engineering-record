@@ -110,11 +110,14 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             /Retry the missed original post slot/i.test(userText)) {
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
-          const fixtureInput = {
-            messages: [{ role: 'user', content: JSON.stringify(lastApprovedPostPrompt) }]
-          };
+          const approvedSource = JSON.parse(approvedSourceText);
+          const stopwords = new Set(['that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'the', 'and', 'for', 'before']);
+          const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
+          const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
+          const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
+          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).slice(-2).join(' ');
           return {
-            response: makePremiseAlignedPost(fixtureInput, postDraft),
+            response: `Check the ${premiseDetail} first; otherwise, the ${seedDetail} files a formal complaint before tea.`,
             usage: { neurons: 12 }
           };
         }
