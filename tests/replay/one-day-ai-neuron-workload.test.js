@@ -104,7 +104,8 @@ function quotedAnchors(anchors) {
 
 function sourceAlignedPost(input) {
   const anchors = sourceAnchors(input);
-  return `The ${anchors[0]} ${anchors[1] ?? anchors[0]} filed a formal complaint; check it before tea, mate.`;
+  const second = anchors[1] ?? anchors[0];
+  return `The ${anchors[0]} ${second} filed a formal complaint; otherwise, check ${second} before tea, mate.`;
 }
 
 function sourceAlignedComment(input, variation = 0) {
