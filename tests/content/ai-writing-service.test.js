@@ -1952,7 +1952,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /useful consequence for the reader/i);
-  assert.match(prompt, /Vary opening/i);
+  assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful consequence for the reader/i);
