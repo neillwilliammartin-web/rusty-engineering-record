@@ -1485,11 +1485,15 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
   if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
-  if (!hasExplicitScalarPlusCue(raw)) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
+  // Accept a literal plus located between the two separately measured force
+  // units even when OCR has fragmented the number words before those units.
+  const plusBetweenOperands = [...raw.matchAll(/\+/gu)].some(match =>
+    match.index > firstUnit.index + firstUnit[0].length && match.index < secondUnit.index);
+  if (!hasExplicitScalarPlusCue(raw) && !plusBetweenOperands) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
