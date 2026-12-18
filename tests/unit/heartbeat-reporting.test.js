@@ -33,8 +33,10 @@ test('report gives a plain-English result with counts, pending work, allowance a
     problems: [], resourceUsage: { aiNeurons: { used: 120, remaining: 880, pending: 0, uncertain: 0 } }
   });
   assert.equal(report.counts.workerRuns, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
@@ -766,7 +768,8 @@ test('a visible comment with an unresolved challenge is visible but not verified
     })]
   });
   assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsVisible, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 1);
@@ -775,7 +778,7 @@ test('a visible comment with an unresolved challenge is visible but not verified
 });
 
 
-test('a failed challenge does not fail the heartbeat when another comment is visibly confirmed', () => {
+test('a failed challenge fails the heartbeat even when another comment is publicly visible', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-challenge-and-comment',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -803,7 +806,9 @@ test('a failed challenge does not fail the heartbeat when another comment is vis
       })
     ]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.commentsVisible, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
 });
 
 
