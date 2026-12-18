@@ -181,6 +181,88 @@ test('community executor passes submission verification into readback and persis
 });
 
 
+test('readback-only recovery keeps a visible but unverified discussion reply held', async () => {
+  const now = '2026-12-18T19:00:00.000Z';
+  const job = createJob({
+    id: 'thread-visible-unverified-recovery',
+    idempotencyKey: 'thread-visible-unverified-recovery-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'recover a visible reply whose badge is pending',
+    kind: 'thread-participation',
+    sourceId: 'post-123',
+    payload: {
+      threadId: 'post-123',
+      commentText: 'A useful contribution.',
+      communityReservationKey: 'community-reservation-1'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload;
+  const updatedJobs = [];
+  const outcomes = [];
+  let uncertainCalls = 0;
+  let settleCalls = 0;
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async getPublicActionIntent(id) {
+      return { id, idempotencyKey: job.idempotencyKey, kind: job.kind, sourceId: job.sourceId, payload: publicPayload };
+    },
+    async getPublicOutcome() {
+      return {
+        transportOutcome: 'accepted',
+        submissionEvidence: {
+          accepted: true, verificationRequired: true,
+          verificationStatus: 'quarantined', verified: false,
+          remoteId: 'comment-123'
+        }
+      };
+    },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction() { throw new Error('an existing reservation must be reused'); },
+    async getCommunityActionReservation() {
+      return { idempotencyKey: 'community-reservation-1', status: 'reserved' };
+    },
+    async getBudgetSnapshot() { return { committed: 1 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1 } } }; },
+    async markCommunityActionUncertain() { uncertainCalls += 1; return true; },
+    async settleCommunityAction() { settleCalls += 1; return true; },
+    async releaseCommunityAction() { return true; }
+  };
+  const communityActions = {
+    async submit() { submitCalls += 1; throw new Error('readback-only recovery must never submit'); },
+    async readback() {
+      readbackCalls += 1;
+      return {
+        available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'pending', remoteId: 'comment-123',
+        evidence: 'public-comment-visible-but-green-verification-not-confirmed'
+      };
+    }
+  };
+
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], readbackOnly: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(uncertainCalls, 1);
+  assert.equal(settleCalls, 0);
+  assert.equal(outcomes.length, 1);
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
 test('community executor propagates nested D1 exhaustion before any public action', async () => {
   const now = '2026-12-15T18:15:00.000Z';
   const job = createJob({
