@@ -186,12 +186,15 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       let criticPayload = {};
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
+      const serialized = JSON.stringify(input ?? {});
+      const sourceIndex = notificationSourceTexts.findIndex(source => serialized.includes(source));
 
-      if (!isCritic && (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply'))) {
+      // Route only prompts carrying one of the exact notification-source
+      // fixtures. Generic "reply to" wording appears in ordinary comments
+      // too, while production notification prompts do not expose a stable
+      // notification-kind marker to this isolated AI adapter.
+      if (!isCritic && sourceIndex >= 0) {
         notificationDraft += 1;
-        const serialized = JSON.stringify(input ?? {});
-        const sourceIndex = notificationSourceTexts.findIndex(source => serialized.includes(source));
         const resolvedSourceIndex = sourceIndex >= 0 ? sourceIndex : Math.max(0, (notificationDraft - 1) % notificationSourceTexts.length);
         const sourceAttempt = (notificationDraftAttemptsBySource.get(resolvedSourceIndex) ?? 0) + 1;
         notificationDraftAttemptsBySource.set(resolvedSourceIndex, sourceAttempt);
