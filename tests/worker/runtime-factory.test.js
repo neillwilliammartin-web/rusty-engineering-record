@@ -1875,7 +1875,7 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'joined conversations and RSS retain two optional requests');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, 2,
-    'one fresh discussion read has its own reserve, independent of RSS');
+    'two fresh discussion reads have their own reserve, independent of RSS');
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -1937,7 +1937,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 12);
+  assert.equal(sent.length, 11);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
     name: 'research-optional', limit: 2, used: 2, remaining: 0
   });
