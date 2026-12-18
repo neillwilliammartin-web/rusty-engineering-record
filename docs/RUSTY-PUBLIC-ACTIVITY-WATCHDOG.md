@@ -6,12 +6,12 @@ This is a separate, independent public-readback monitor. The existing Cron wake 
 
 ## Schedule and heartbeat reporting
 
-The workflow takes six read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC.
+The workflow takes six scheduled read-only snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC. It also performs one additional public read after each scheduled Cron watchdog run completes.
 
 - :00 and :30 are pre-heartbeat checks for the next :15/:45 slot. They also provide a later follow-up readback of the preceding heartbeat.
 - :15 and :45 are boundary checks for the heartbeat just becoming due. They are not proof that the new heartbeat has finished.
 - :20 and :50 are the primary post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts.
-- At a :15 report, use the :50 readback for the preceding :45 heartbeat (falling back to the :00 snapshot only if the :50 run is delayed or unavailable). At a :45 report, use the :20 readback for the preceding :15 heartbeat (falling back to the :30 snapshot only if the :20 run is delayed or unavailable). Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
+- At a :15 report, use the latest available readback after the preceding :45 heartbeat, preferring :50 and then a later :00 or Cron-triggered snapshot. At a :45 report, use the latest available readback after the preceding :15 heartbeat, preferring :20 and then a later :30 or Cron-triggered snapshot. Label the heartbeat due at the current boundary as pending/in progress until its own :20/:50 post-slot readback and execution evidence are available.
 - If a report is requested after the heartbeat has had time to run, use the newest available :20/:50 or later readback for that slot.
 - GitHub Actions can delay scheduled runs. Always use the actual checkedAt timestamp, not the cron schedule minute. If the relevant readback is delayed, stale or unavailable, say so plainly; never present cached data as fresh.
 
