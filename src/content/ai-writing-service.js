@@ -1147,7 +1147,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
         })).filter(item => item.category),
-      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 2 : 3)
+      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 180)).filter(Boolean),
       successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
@@ -1211,7 +1211,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)).filter(Boolean)
+        ? rawBrief.writingFeedbackRules.slice(0, inputLimit <= 1_500 ? 2 : 3).map(item => briefText(item, inputLimit <= 1_500 ? 80 : 110)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -1227,7 +1227,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : Math.min(620, Math.max(620, Math.floor((inputLimit - 800) * 0.36)))
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 900
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1236,10 +1236,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
-            repairAttempt > 0 ? 260 : 72,
+            compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 420) :
+              repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
-        feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 110) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
         compactHistory: compactNotificationPrompt,
