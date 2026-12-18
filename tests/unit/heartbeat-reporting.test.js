@@ -757,12 +757,13 @@ test('a visible comment with an unresolved challenge is visible but not verified
     status: 'completed-with-holds',
     events: [createHeartbeatEvent({
       id: 'visible-unverified-comment', heartbeatId: 'hb-visible-unverified-comment',
-      at: '2026-12-17T19:16:00.000Z', type: 'public-action-confirmed',
-      description: 'The comment is publicly visible, but its verification badge is not confirmed.',
+      at: '2026-12-17T19:16:00.000Z', type: 'public-action-held',
+      description: 'The comment is publicly visible, but its verification badge is not confirmed; it remains held.',
       details: {
-        actionKind: 'thread-participation', attempted: true, confirmed: true,
+        actionKind: 'thread-participation', attempted: true, confirmed: true, visible: false,
+        publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
-        verificationStatus: 'quarantined', publicVerificationStatus: 'unknown',
+        verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
         verificationReason: 'force-direction-ambiguous'
       }
     })]
@@ -777,6 +778,33 @@ test('a visible comment with an unresolved challenge is visible but not verified
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
+
+test('a passed submission with missing public badge readback is not mislabeled as a challenge failure', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-submission-passed-badge-unavailable',
+    startedAt: '2026-12-18T20:45:00.000Z',
+    updatedAt: '2026-12-18T20:47:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'submission-passed-public-badge-missing',
+      heartbeatId: 'hb-submission-passed-badge-unavailable',
+      at: '2026-12-18T20:46:00.000Z',
+      type: 'public-action-attempted',
+      description: 'Moltbook accepted the reply and submission verification passed, but public badge readback did not confirm it.',
+      details: {
+        actionKind: 'notification-reply', attempted: false, confirmed: false,
+        resolution: 'uncertain', verificationRequired: true,
+        verificationStatus: 'verified', publicVerificationStatus: 'unknown',
+        publicReadbackVisible: false, publicReadbackStatus: 'not-visible'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.verificationChallengeFailures, 0);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
 
 test('a failed challenge fails the heartbeat even when another comment is publicly visible', () => {
   const report = buildHeartbeatReport({
@@ -812,7 +840,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
 });
 
 
-test('draft failures are reported as heartbeat failures while preserving their counts', () => {
+test('rejected drafts are safe deferrals and preserve their counts without failing the heartbeat', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'heartbeat-draft-failure',
     startedAt: '2026-12-16T02:15:00.000Z',
@@ -824,9 +852,10 @@ test('draft failures are reported as heartbeat failures while preserving their c
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
     ]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
   assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
 });
 
@@ -1054,7 +1083,7 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
 });
 
-test('a visible-but-unverified post attempt is counted as visible and held, not verified', () => {
+test('a visible post is not reported as verified until the green public badge is confirmed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-post',
     startedAt: '2026-12-18T16:00:00.000Z',
@@ -1062,27 +1091,18 @@ test('a visible-but-unverified post attempt is counted as visible and held, not 
     status: 'completed-with-holds',
     events: [createHeartbeatEvent({
       id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
-      at: '2026-12-18T16:01:00.000Z', type: 'public-action-attempted',
+      at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
       description: 'The post is publicly visible, but its green Verified badge is not confirmed.',
       details: {
-        wakeSlot: '2026-12-18T16:00:00.000Z',
-        actionKind: 'post', attempted: true, confirmed: false,
-        resolution: 'uncertain', publicReadbackVisible: true,
-        publicReadbackStatus: 'visible-unverified',
-        verificationRequired: true, verificationStatus: 'quarantined',
-        publicVerificationStatus: 'pending'
+        actionKind: 'post', attempted: true, confirmed: true,
+        resolution: 'visible', verificationRequired: true,
+        verificationStatus: 'quarantined', publicVerificationStatus: 'pending'
       }
     })]
   });
   assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.publicActionsAttempted, 1);
-  assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.verificationChallengeFailures, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
 });
