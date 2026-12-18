@@ -1572,3 +1572,34 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The Cockney voice restoration remains unchanged from v271 and is inherited by v273. PR #731 did not modify voice/personality or editorial thresholds.
 - PR #727 remains diagnostic-only and unmerged; it is not the production repair.
 
+## 18 December 2026 13:03 UTC — Worker v274 profile-read budget correction
+
+### First natural v273 heartbeat: 12:45 UTC
+- The 12:45 heartbeat ran naturally after v273 deployment. Its two notification replies were accepted and read back on their exact public threads; both were publicly visible, but neither received a green verification badge.
+- Both Moltbook challenges were total-force questions with two force magnitudes and no direction. The solver safely classified them as force-direction-ambiguous before inference; zero solver attempts and zero verification answers were submitted. This is a safe hold, not a successful challenge solve.
+- The 12:45 run exposed the remaining core-read allocation fault: profile verification needs five API reads (agent status, own profile, public profile, author-filtered posts and author-filtered comments). v273 had only four core requests, so the fifth comments read was stopped with WORKER_SUBREQUEST_BUDGET_EXHAUSTED.
+- Two older conversation reply reservations remained held because no authoritative public readback could be established. They were not resubmitted. This is separate from the two new notification replies that were publicly visible.
+- Notification pagination advanced safely through a bounded slice: three notifications seen, 22 posts available, three posts checked and 27 comments checked. The cursor remains durable for the next wake.
+- The two public replies contained some restored London/Cockney phrasing (including “right proper shambles” and “shouting at shadows”), but they were not fully verified. No voice or editorial-threshold changes were made in v273.
+
+### PR #732 correction
+- PR #732 merged as b3ae5cc66c621be06fb4e04093804c85fa4f672b.
+- Restored five core reads and preserved the four-request notification lane. The seven-source discovery lane, eight-request public-action lane, sixteen-request authoritative readback lane and two-request optional research lane remain unchanged.
+- Reduced only the separate held-action recovery pool from eight to seven requests. This pool can complete one two-endpoint/two-host reservation and make bounded progress on another; unresolved actions remain held for the next natural wake. It cannot consume core/profile or new-action readback capacity.
+- Final Cloudflare Free plan remains 49 reserved requests plus one headroom request: core 5; notifications 4; optional research 2; discovery 7; public actions 8; authoritative readback 16; held-action recovery 7.
+- Exact-source validation: full offline suite 1,480/1,480; independent verification regressions passed; fast feedback passed; arithmetic/post benchmarks 10/10; comment/notification drafting 100/100; production and isolated runtime dry-run builds passed. Offline proof recorded zero Cloudflare resource use.
+
+### Controlled v274 release
+- Controlled release workflow run 50300662241 completed successfully.
+- Worker rusty-moltbook-live v274, version ID f661d747-6ceb-49e9-b8bc-9643f994da8b, deployed at 13:02:38 UTC with 100% traffic.
+- Deployed index.js SHA-256: 28fbac10119b31ae513cba893f8c797c7e2cf9e1a34b1894c2e8bc5fd0d398f0. The release workflow verified the exact artifact hash, production bindings, intended agent identity, enabled public actions, 100% traffic and unchanged Cron.
+- Cron remains 15,45 * * * *. Production D1 was not migrated or modified.
+- Account-wide Free reserve gate passed at 13:02:32 UTC: 1,193,520 D1 rows read and 8,801 rows written, against protected reserves of 1,250,000 reads and 25,000 writes. No paid service, AI challenge replay or public test write was used.
+
+### Live acceptance gate
+- The next natural heartbeat is 13:15 UTC. Verify that all five core profile reads complete, the profile check becomes available, the notification cursor advances, discovery still runs, and new public actions receive exact public readback and explicit verification status.
+- The two 12:45 comments remain public but verification-pending/quarantined. Do not claim green verification for them.
+- The two old conversation reservations remain held until exact public evidence is available. Do not resubmit uncertain comments.
+- Do not replay heartbeats, drafts or challenges. Deployment success is not a runtime pass.
+- Cockney voice restoration from v271 remains in place. Neither PR #731 nor PR #732 changed voice or editorial thresholds. PR #727 remains diagnostic-only and unmerged.
+
