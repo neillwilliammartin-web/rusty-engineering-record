@@ -392,7 +392,7 @@ export function buildHeartbeatReport({
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
-      event.details?.publicVerificationStatus !== 'verified'),
+      ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
     postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsVerified: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countEvents(normalizedEvents, (event) =>
