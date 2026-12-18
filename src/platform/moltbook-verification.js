@@ -2997,6 +2997,8 @@ export function createMoltbookVerificationHandler({
         const terminalCapture = {
           ...challengeCapture,
           status: result.status,
+          reason: result.reason ?? null,
+          decision: result.decision ?? null,
           completedAt: new Date(clock()).toISOString(),
           verificationCode: null,
           challengeText: null
