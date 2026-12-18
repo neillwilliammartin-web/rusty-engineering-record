@@ -560,6 +560,7 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
     updatedAt: '2026-12-09T14:00:00.000Z',
     finishedAt: null,
     problems: [],
+    stillWaiting: ['notification-reply (job saved-reply) is still waiting to be processed.'],
     whatHappened: 'Some work was waiting safely.'
   };
   const store = repository(initial, [oldReport]);
@@ -597,6 +598,8 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
   assert.equal(received.isContinuation, false);
   assert.notEqual(received.logicalHeartbeatId, oldHeartbeat.id);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
+  assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).stillWaiting,
+    ['notification-reply (job saved-reply) is still waiting to be processed.']);
   assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
     ['logical-heartbeat-slot-window-ended']);
   assert.equal(store.events.some(event => event.type === 'logical-heartbeat-slot-window-ended'), true, JSON.stringify(store.events));
