@@ -3434,3 +3434,25 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'queued' && job.reason === 'scheduled-post-provider-recovery-ready'), true, 'the second eligible recovery remains queued for a later bounded step');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
+
+test('an unreadable saved public intent is held safely instead of risking a duplicate public write', async () => {
+  const now = '2026-12-18T02:00:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('unreadable-intent-comment', 'ordinary-comment', 2, now);
+  let reads = 0;
+  h.storage.getPublicActionIntent = async () => {
+    reads += 1;
+    throw new Error('temporary intent read failure');
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'unreadable-intent-must-fail-closed',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.ok(reads >= 1, 'the durable intent check must be attempted');
+});
