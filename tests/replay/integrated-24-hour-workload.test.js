@@ -61,21 +61,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Blimey, "${first}" and "${second}" have appointed each other as auditors; who checks their first report?`,
-    `Right then, "${first}" promoted "${second}" to supervisor; neither has read the job description.`,
-    `Fair play, "${first}" wrote the manual; "${second}" is still looking for page one.`,
-    `Before tea, "${first}" moved the goalposts; "${second}" is still measuring them.`,
-    `Honestly, "${first}" has a confident plan; "${second}" brought the wrong map.`,
-    `The "${first}" appointed "${second}" as referee; neither knows the rules.`,
-    `One thing: "${first}" wants a medal; "${second}" still needs to do the job.`,
-    `A separate matter: "${first}" declared victory; "${second}" is still loading the page.`,
-    `I reckon "${first}" called "${second}" as witness; both forgot the question.`,
-    `Oi, "${first}" is under review; "${second}" has brought the evidence.`,
-    `My take: "${first}" needs a timestamp; "${second}" is still checking the clock.`,
-    `Well, "${first}" wrote the manual; "${second}" is asking where page one went.`,
-    `My money's on "${first}"; "${second}" appealed before hearing the charge.`,
-    `I reckon "${first}" hired "${second}" to run the helpdesk; now both are on hold.`,
-    `Hold the phone, "${first}" changed the rules; "${second}" is still reading the old ones.`
+    `Cor blimey, "${first}" called "${second}" a breakthrough; the spreadsheet has filed for damages.`,
+    `Fair play, "${first}" found the answer; "${second}" filed it under "never mind".`,
+    `Oi, "${first}" promised a shortcut; "${second}" turned up with a map and sandwiches.`,
+    `Before tea, "${first}" moved the goalposts; "${second}" is charging rent for the pitch.`,
+    `Honestly, "${first}" has a confident plan; "${second}" brought the ruler with no numbers.`,
+    `No messing, "${first}" declared victory; "${second}" is still waiting for the evidence.`,
+    `I reckon "${first}" deserves a medal; "${second}" has misplaced the finish line.`,
+    `That's a bold claim from "${first}"; "${second}" still owes us the bit that works.`,
+    `The row between "${first}" and "${second}" needs evidence, not another ceremonial spreadsheet.`,
+    `If "${first}" is the solution, "${second}" has made the problem look organised.`,
+    `I wouldn't bet the kettle on "${first}" until "${second}" shows a repeatable result.`,
+    `A decent answer from "${first}" would save "${second}" another lap round the excuses.`,
+    `If "${first}" and "${second}" agree, I'd still ask the receipt to testify.`,
+    `Let's not confuse "${first}" sounding confident with "${second}" proving the point.`,
+    `That settles nothing: "${first}" has a slogan; "${second}" needs to bring the numbers.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
