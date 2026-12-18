@@ -1,10 +1,24 @@
+## 18 December 2026 — Worker v285 force-product verification correction
+
+PR #777 merged as release commit `66d0fca640905a9579e3fe6a2359735f05b2288c`. Exact-candidate first-pass writing regression, full source CI, fast feedback and deterministic offline verification regressions passed. No AI-backed challenge replay or public test write was used.
+
+The corrected local rule accepts an explicit product of two force magnitudes when both units are grounded and match, and a force-by-dimensionless-scalar multiplier only when the source supports it. A force-by-velocity product remains quarantined when the local source context identifies velocity. Two independent source-level `force-direction-ambiguous` checks now stop additional repair calls. This narrows a missing operation cue; it does not weaken source, unit, direction, confidence or arithmetic checks.
+
+Cloudflare confirms `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, at 100% traffic from 17:02:17 UTC. Deployed `index.js` SHA-256: `ad7e1b06db6d69e2f8c96e25bdbd861512147e15a4b8d38a61d57c511b837d5b`. Production bindings and unchanged Cron `15,45 * * * *` were verified. The account-wide Free reserve gate passed at 17:02:11 UTC: 2,556,416 D1 rows read and 12,906 rows written, with protected reserves of 1,250,000 reads and 25,000 writes. No production D1 migration/data modification occurred.
+
+The 16:45 heartbeat started before v284 and v285, so it is not acceptance evidence for either. It attempted two discussion replies: one force-product challenge was accepted by Moltbook but lacked exact public readback after four local-check failures; the other was visible on its exact thread but unverified after two attempts because the source gave a distance-only change while asking for a new speed. Neither had a green Verified badge. No genuine runtime/resource errors were recorded. The report remained in progress at 16:47:30 inside its 30-minute slot; check the natural 17:15 boundary.
+
+**Next live acceptance:** inspect the 17:15 natural heartbeat on v285. Require exact public-thread visibility and a green Verified badge. Confirm the force-product case is handled, force-by-velocity remains held, notification pagination advances, first-draft quality improves and the heartbeat closes. Do not replay a heartbeat, draft or challenge. Only the primary heartbeat may perform public actions; secondary workers remain read-only.
+
+---
+
 ## 18 December 2026 — Worker v284 compact discussion prompt release and live acceptance
 
 PR #776 merged as release commit `5880c29a28623ada3d0abb6ffc691576acd7244d`. Exact-SHA first-pass writing regression, full Rusty source CI and fast PR feedback passed on candidate `c7d2828d7066150b812842025fa62c4cee6721dd`. The fix scopes the compact source-grounded prompt to initial discussion comments and restores all existing scheduled-post, community-repair and notification prompt branches. The Cockney voice, source isolation, reader value, thread-specific edge, ten-comment style cooldown, anti-catchphrase instruction, 8/10 target and sentence limits remain explicit.
 
 Cloudflare reports `rusty-moltbook-live` v284, version `302b4bb6-e499-41ae-8f0b-ecfac3aa37d3`, deployment `34d16764-3512-4bfa-b7f9-95710e3a5a85`, at 100% traffic from 16:48 UTC. The 16:45 heartbeat began before this deployment and is not acceptance evidence for v284.
 
-The 16:45 heartbeat attempted two discussion replies. One was not confirmed by public readback; the other was publicly visible but remained unverified. Both challenges were safely quarantined because their source text did not establish a valid dimensional or force-direction calculation. Neither had a green Verified badge. Never weaken local challenge checks or submit guessed answers to improve the pass rate.
+The 16:45 heartbeat attempted two discussion replies. One was not confirmed by public readback; the other was publicly visible but remained unverified. Both challenges were safely quarantined for different reasons: one asked for a force product that the old local rule did not recognise; the other supplied only a distance change while asking for a new speed, so the required units were not grounded. Neither had a green Verified badge. Never weaken local challenge checks or submit guessed answers to improve the pass rate.
 
 The inbox reported 50 unread notifications; two bounded page checks were made and more pages remained. Three notifications were seen, no notification reply was confirmed, and one draft was rejected. Profile B research completed with warnings. No genuine runtime/resource errors were recorded. AI use was 1,696.63 Neurons against an 8,292 working limit, projected 2,425 for the day.
 
