@@ -950,7 +950,8 @@ function safeSourceContext(value, maxChars) {
       }
     } catch { /* Non-JSON source remains ordinary prose below. */ }
   }
-  if (maxChars <= 24) return clean.slice(-maxChars);
+  if (maxChars <= 0) return '';
+  if (maxChars <= 24) return clean.slice(0, maxChars);
   const marker = ' … ';
   const available = Math.max(0, maxChars - marker.length);
   const head = Math.ceil(available * 0.58);
@@ -1229,17 +1230,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         brief.writingFeedbackRules = retainedWritingFeedbackRules;
       }
       if (compactScheduledPostPrompt && Array.isArray(writingBrief?.recentHistory)) {
-        brief.recentHistory = selectRecentWritingHistory(writingBrief.recentHistory, inputLimit <= 5_000 ? 4 : 10).map(item => ({
-          text: briefText(item?.text, 42),
-          category: briefText(item?.category ?? item?.topicKey, 18),
-          premise: briefText(item?.premise, 40),
-          angleKey: briefText(item?.angleKey, 22),
-          jokeMechanism: briefText(item?.jokeMechanism, 22),
-          openingPattern: briefText(item?.openingPattern, 26),
-          structureKey: briefText(item?.structureKey ?? item?.structure, 20),
-          openingKey: briefText(item?.openingKey, 20),
-          topics: briefStrings(item?.topics, 2, 16),
-          vocabularyTags: briefStrings(item?.vocabularyTags, 2, 16)
+        brief.recentHistory = selectRecentWritingHistory(writingBrief.recentHistory, 3).map(item => ({
+          text: briefText(item?.text, 28),
+          category: briefText(item?.category ?? item?.topicKey, 14),
+          premise: briefText(item?.premise, 28),
+          angleKey: briefText(item?.angleKey, 16),
+          jokeMechanism: briefText(item?.jokeMechanism, 16),
+          openingPattern: briefText(item?.openingPattern, 18),
+          structureKey: briefText(item?.structureKey ?? item?.structure, 16),
+          openingKey: briefText(item?.openingKey, 16),
+          topics: briefStrings(item?.topics, 1, 12),
+          vocabularyTags: briefStrings(item?.vocabularyTags, 1, 12)
         }));
       }
       if (compactDiscussionPrompt) {
