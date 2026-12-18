@@ -516,3 +516,12 @@ test('reusable writing examples require lane-specific public listing evidence an
   assert.equal(replies.every(item => item.threadListed === true && item.profileListed === false), true);
 });
 
+test('premise-alignment failure remains a repair lesson even when failedCategories omits it', () => {
+  const reasons = buildEditorialLessonReasons({
+    scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
+    total: 10,
+    failedCategories: [],
+    premiseAlignment: { required: true, passed: false, matchedTokens: [], score: 0 }
+  });
+  assert.ok(reasons.includes('editorial-premise-alignment-below-minimum'));
+});
