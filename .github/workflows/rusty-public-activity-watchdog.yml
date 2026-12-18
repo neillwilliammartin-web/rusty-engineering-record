@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   offline-tests:
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
