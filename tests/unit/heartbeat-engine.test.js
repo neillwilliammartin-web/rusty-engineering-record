@@ -784,7 +784,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.match(writingInput.writingBrief.instruction, /20–60 words across 1–3 sentences/u);
   assert.match(writingInput.writingBrief.instruction, /include a distinctive detail naturally/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /premise-specific comic turn/u);
+  assert.match(writingInput.writingBrief.instruction, /specific comic payoff/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
