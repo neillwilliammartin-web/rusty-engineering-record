@@ -137,11 +137,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Blimey, ${premiseDetail} filed a formal complaint; who checks ${seedDetail} before tea, mate?`,
-            `Honestly, ${premiseDetail} has gone on strike; check ${seedDetail} before paying, mate.`,
-            `Listen, ${premiseDetail} jumped the queue; who checks ${seedDetail} before launch?`,
-            `Cor, ${premiseDetail} deserves a performance review; who signs off ${seedDetail}?`,
-            `Guv, ${premiseDetail} needs diplomatic immunity; ${seedDetail} can wait outside, mate.`
+            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
+            `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
+            `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
+            `What gets me is "${premiseDetail}" and "${seedDetail}" jumping the queue; where's the evidence?`,
+            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
