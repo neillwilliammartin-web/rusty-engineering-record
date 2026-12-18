@@ -1636,7 +1636,7 @@ export async function runHeartbeat(input, ports) {
         )
       };
       const writingBrief = {
-        version: 'rusty-final-v1-ai-post-2026-12-08',
+        version: 'rusty-final-v2-ai-post-2026-12-18',
         kind: 'post', voice: moltbookWritingPlaybook.voice,
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
@@ -1647,7 +1647,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise and include at least two distinctive words or details from its premise or seed. State a definite point in Rusty’s dry, irreverent British voice. Make the reader value explicit through a consequence, trade-off, reason or practical test. The final clause must land a fresh, premise-specific comic turn: a grounded reversal, mock authority, personification, absurd comparison or dry understatement. The independent acceptance gate checks personality, reader value, wit, specificity, premise alignment and exact sentence format; silently rewrite until every check is satisfied, then return only the final sentence. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. No invented facts, personal experience or copied examples.' +
+        instruction: 'Write one original Rusty post, usually 20–60 words across 1–3 sentences. A shorter 8–19-word one-liner is welcome when it lands better; never pad to hit a target. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
