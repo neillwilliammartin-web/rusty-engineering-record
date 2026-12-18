@@ -1015,7 +1015,7 @@ The owner confirmed the secret was configured and PR #678 was squash-merged into
 - Initial implementation makes one unauthenticated GET to the public agent profile endpoint and reads recent posts/comments if both are exposed. It sends no Moltbook credentials and makes no writes.
 - The anonymous endpoint and exact response schema are not yet proven live. The first scheduled run after merge must verify that it returns HTTP success and both recent activity fields. A 401/403, 404, 429, timeout or schema mismatch is an endpoint/readback warning or failure, never proof that Rusty did not publish.
 - Each item retains full returned text, ID, author, public URL where supplied, source-created timestamp, observed timestamp, explicit verification status where supplied, parent/community fields and available counters.
-- A compact history checkpoint is bounded to 500 records and 14-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; only scheduled runs may contact Moltbook.
+- A compact history checkpoint is bounded to 500 records and one-day GitHub artifact retention. PR/manual workflow runs are offline-fixture-only; only scheduled runs may contact Moltbook.
 - Public timestamp proximity cannot prove which heartbeat caused an item. Without an internal action-intent receipt, the watchdog must not claim per-action causation or recommend a resend.
 - **Not yet complete:** exact-head offline CI, first live anonymous GET/schema confirmation, and verification of the scheduled artifact restore/save path. No production Worker, D1, KV, Workers AI or Moltbook write allowance has been used.
 
@@ -1044,7 +1044,7 @@ When a heartbeat report is requested, use the :20/:50 scheduled post-slot readba
 - Failure reports now retain HTTP status, response time, rate-limit/reset and Retry-After evidence. Reports also include actual workflow URL, start/end/duration, exact observation window, records/pages, profile changes and retained daily totals.
 - Edited posts/comments retain up to three previous full text versions in the bounded checkpoint.
 - Artifact checkpoint retention is one day to protect storage. If the preceding scheduled run failed, was delayed, or its artifact is missing, the next report marks history as unavailable instead of pretending continuity.
-- PR #680 remains draft and unmerged. The public profile endpoint and actual anonymous response schema have not yet been confirmed live; first scheduled GET after merge remains the final runtime gate.
+- PR #680 was merged to main as commit `469a70b12696bbb84bc134bf936f7683bc4478b9`. The scheduled workflow is active; the first scheduled anonymous GET and artifact restore/save are still pending. Keep issue #679 open until both recent posts and recent comments are verified in the public response and a checkpoint is saved.
 
 
 ### Validation update — 18 December 2026
