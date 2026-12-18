@@ -321,6 +321,9 @@ function normalizeEvidence(value) {
       .replace(/multipl+i+e{2,}d/gu, 'multiplied')
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
+      // Moltbook OCR can render "thirty" as "threety"; normalise only
+      // this exact number-word error so source-grounded evidence still matches.
+      .replace(/threety/gu, 'thirty')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.

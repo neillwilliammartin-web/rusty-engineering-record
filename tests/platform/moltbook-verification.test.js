@@ -3606,3 +3606,42 @@ test('stops after two independent grounded parses identify the same mixed-unit s
   assert.equal(saved.at(-1)?.challengeReliabilityClass, 'safe-quarantine');
   assert.equal(saved.at(-1)?.challengeSloEligible, false);
 });
+
+
+test('accepts source-grounded thirty-three evidence when Moltbook OCR spells thirty as threety', async () => {
+  const challengeText = "DuRiNg] a] doMiNaNcE- fIgHt, lO.oBstErS^ um lOoobsssster ClAwS scRaP^, ThE/ fiRsT lO.bStEr' s ClAw ApPlIiEs- tWeNtY fIiV/e NoOtOnS~ aNd{ tHe/ oThEr- clAw }aDdS tHrEeTy- tHrEe NooToNs|, WhAt'S< tHe/ ToTaL^ fOrCe>?";
+  const interpretation = {
+    operandA: 25, operandB: 33, operator: '+', confidence: 0.99,
+    aE: 'twenty five', bE: 'thirty three',
+    opE: 'adds', qE: "What's the total force?"
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-threety-ocr-regression',
+    clock: () => Date.parse('2026-12-18T15:47:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_threety_ocr',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T15:52:00.000Z'
+    } }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '58.00');
+  assert.equal(saved.at(-1).challengeSloPass, true);
+});
