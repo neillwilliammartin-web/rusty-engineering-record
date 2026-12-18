@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.max_tokens, 128);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 256);
+    assert.equal(input.max_completion_tokens, 128);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -447,7 +447,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 256,
+    outputTokenLimit: 128,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -498,7 +498,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle files a formal complaint, so the calendar schedules tea breaks before meetings.', usage: { neurons: 11 } }
+    { response: 'The kettle has appointed itself treasurer, so tea bags now need expense approval before the next brew.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -509,7 +509,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.criticReview, undefined, 'ordinary editorial repairs do not invoke the optional high-value critic lane');
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle files a formal complaint/u);
+  assert.match(result.text, /kettle has appointed itself treasurer/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -733,7 +733,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: "The kettle has filed a formal complaint because the calendar keeps stealing tea breaks.",
+        response: "The office kettle has appointed itself treasurer; tea bags now need expense approval for unpaid break duty.",
         usage: { neurons: 14 }
       };
     } },
@@ -770,7 +770,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The kettle filed a formal complaint, so the newest hire gets tea breaks back.', usage: { neurons: 10 } }
+    { response: 'The kettle has appointed itself treasurer, so the newest hire can claim tea-break expenses.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -784,8 +784,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
       rules: ['Use the approved premise and do not invent evidence.']
     },
     subject: 'The office keeps leaving kettle duty to the newest employee.',
-    context: 'The kettle has filed a formal complaint about unpaid tea breaks.',
-    sourceText: 'The kettle has filed a formal complaint about unpaid tea breaks.'
+    context: 'The office kettle has appointed itself treasurer over unpaid tea breaks.',
+    sourceText: 'The office kettle has appointed itself treasurer over unpaid tea breaks.'
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
@@ -950,7 +950,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_completion_tokens, 256);
+  assert.equal(request.max_completion_tokens, 128);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -1006,7 +1006,7 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [128, 128, 128]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25, terminal punctuation/u);
@@ -1121,16 +1121,16 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard; avoid blocked terms/i
-      : /obey recentStyleGuard for style patterns only/i);
+      : /obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
+      assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
-      : /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
+      : /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice: sharp, funny/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1152,13 +1152,13 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /obey recentStyleGuard for style patterns only/i
+      ? /obey recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
-      assert.match(firstPrompt, /useful reader consequence/i);
-      assert.match(firstPrompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+      assert.match(firstPrompt, /useful consequence for the reader/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1210,21 +1210,22 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
-  assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /scorer-recognised edge cue/i);
+  assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
+  assert.match(prompt, /Avoid because\/which-means explanations/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
-  assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /Do not use 'I do not buy' as a stock catchphrase/i);
+  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
+  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
 
@@ -1697,7 +1698,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_completion_tokens, 128);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1729,8 +1730,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 128);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1764,7 +1765,7 @@ test('comment QA permits at most two bounded repair attempts', async () => {
 });
 
 
-test('notification replies repair one output-limited response with a larger bounded token budget', async () => {
+test('notification replies repair one output-limited response within the same bounded token budget', async () => {
   const repo = repository();
   const inputs = [];
   const outputs = [
@@ -1787,8 +1788,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 320);
+  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 128);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
@@ -1942,23 +1943,24 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
+  assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
-  assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
+  assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
-  assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /Vary the opening/i);
-  assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.match(prompt, /as if\/as though, formal complaint, on strike/i);
-  assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
+  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /Vary (?:the )?opening/i);
+  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
+  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One 8–18-word sentence, max 25, with punctuation/i);
@@ -2021,7 +2023,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
+  assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
@@ -2060,8 +2062,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 384);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 320);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 128);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
@@ -2162,7 +2164,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /recognisable Cockney London (?:voice|phrasing)/u);
+        assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);

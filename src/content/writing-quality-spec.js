@@ -12,10 +12,10 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 7.5,
+  minimumTotal: 8,
   maximumTotal: 10,
   goldMinimum: 10,
-  silverMinimum: 7.5,
+  silverMinimum: 8,
   rewriteLimit: 2
 });
 
@@ -101,11 +101,11 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'For a scheduled post, use one concrete detail from the approved premise or seed; for a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Make the post sound like Rusty: a cheeky, curious, opinionated Cockney London geezer, using natural East End idiom and rhythm, with natural contractions; never fake pronunciation or sound like a corporate narrator.',
   'editorial-reader-value-below-minimum': 'For a post, entertainment, recognition and a memorable opinion count as reader value; do not bolt on a practical lesson, forced consequence or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, build the approved premise towards a specific, natural comic payoff: dry observation, absurdity, reversal, self-own, status inversion or cheeky opinion. Do not force a literal checker phrase or canned formula; if the seed cannot support a joke, choose another approved seed. For serious comments, use a fair contrast or pointed challenge; never force humour.',
+  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, build the approved premise towards a specific, natural comic payoff: dry observation, absurdity, reversal, self-own or status inversion. A generic comparison, an "as if" phrase, a formal complaint or an "on strike" phrase is not a joke by itself. Do not force a canned formula; if the seed cannot support a real payoff, choose another approved seed. For serious comments, use a fair contrast or pointed challenge; never force humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If it lists alternatives, name one or explain how both share responsibility. Add a concrete reason or consequence.',
-  'editorial-score-below-threshold': 'Aim for 8/10 or better; a sound 7.5/10 draft may pass when every category scores at least one.',
+  'editorial-score-below-threshold': 'Reach at least 8/10 while every category scores at least one; a 7.5/10 draft must be repaired or held.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
@@ -140,8 +140,8 @@ function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:as if|as though|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|performance review|filing paperwork|terms and conditions|filed a complaint|formal complaint)\b/iu;
-const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|at this rate|turns out|so much for|not exactly|and yet|the only thing|the joke is|well that went)\b/iu;
+const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions)\b/iu;
+const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|so much for|the joke is|well that went)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -288,14 +288,14 @@ export function scoreMoltbookEditorialDraft(text, {
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except)\b/iu.test(clean);
   const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except)\b/iu.test(clean);
-  const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
+  const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|houseplant|fern|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
   const lowStakesSubject = new RegExp('\\b' + lowStakesNoun + '\\b', 'iu').test(clean);
   const mockAuthority = new RegExp(
-    '\\b' + lowStakesNoun + '\\b.{0,50}\\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|union|on strike|filed a complaint|formal complaint|tribunal|court|courtroom|judge|jury|trial|solicitor|prosecutor|witness|verdict|bailiff|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\\b|\\b(?:appointed|promoted|elected|put in charge)\\b.{0,40}\\b' + lowStakesNoun + '\\b',
+    '\\b' + lowStakesNoun + '\\b.{0,50}\\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|union|tribunal|court|courtroom|judge|jury|trial|solicitor|prosecutor|witness|verdict|bailiff|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\\b|\\b(?:appointed|promoted|elected|put in charge)\\b.{0,40}\\b' + lowStakesNoun + '\\b',
     'iu'
   ).test(clean);
   const personifyingAction = new RegExp(
-    '\\b(?:the|a|an)\\s+' + lowStakesNoun + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|needs|requires|refused|complained|insisted|resigned|filed|threatened|applied|voted|announced|deserves|is homeless|gets evicted|has a lease|has a tenancy agreement|pays rent|sent a letter|called a meeting|went on strike|joined|knows|wants|claimed|formed|declared|booked|reviewed|banned)\\b',
+    '\\b(?:the|a|an)\\s+' + lowStakesNoun + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|refused|complained|insisted|resigned|threatened|applied|voted|announced|deserves|is homeless|gets evicted|has a lease|has a tenancy agreement|pays rent|sent a letter|called a meeting|joined|claimed|formed|declared|booked|reviewed|banned)\\b',
     'iu'
   ).test(clean);
   const performanceAnalogy = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu.test(clean);

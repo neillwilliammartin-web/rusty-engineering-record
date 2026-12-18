@@ -22,12 +22,15 @@ test('exhausting verification-check AI allowance does not stop notification writ
     AI: { async run() { return { response: 'That memory note needs its source timestamp, mate; otherwise nobody can tell which version is current.', usage: { neurons: 18.25 } }; } }
   }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); }, enforceEditorialScore: false });
 
+  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
+  const verificationAllowance = verificationBudget.dailyLimit;
+  assert.ok(verificationAllowance > 0);
   const verificationReservation = await runtime.repository.reserveUsage(
-    'aiVerificationChecks', 2_370, 'verification-budget-exhaustion-seed', now
+    'aiVerificationChecks', verificationAllowance, 'verification-budget-exhaustion-seed', now
   );
   assert.equal(verificationReservation.ok, true);
-  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 2_370, { usageSource: 'measured' });
-  assert.equal(settledVerification.actual, 2_370);
+  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, verificationAllowance, { usageSource: 'measured' });
+  assert.equal(settledVerification.actual, verificationAllowance);
 
   const notificationDraft = await runtime.writing.draftComment({
     kind: 'comment',
@@ -76,10 +79,10 @@ test('exhausting verification-check AI allowance does not stop notification writ
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
   ).first();
   const mode = JSON.parse(modeRow.payload_json);
-  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
+  const verificationBudgetAfterRun = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
   const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
 
-  assert.equal(verificationBudget.status, 'exhausted', JSON.stringify(verificationBudget));
+  assert.equal(verificationBudgetAfterRun.status, 'exhausted', JSON.stringify(verificationBudgetAfterRun));
   assert.equal(notificationBudget.status, 'available');
   assert.equal(savedJob.state, 'completed', 'ordinary comments must remain eligible');
   assert.equal(platformWrites.length, 1);

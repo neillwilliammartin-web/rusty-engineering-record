@@ -482,6 +482,13 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     },
     transportOutcome: previousOutcome.transportOutcome,
     publicReadback,
+    verificationRequired: previousOutcome.submissionEvidence?.verificationRequired === true,
+    verificationStatus: typeof previousOutcome.submissionEvidence?.verificationStatus === 'string'
+      ? previousOutcome.submissionEvidence.verificationStatus : 'unknown',
+    publicVerificationStatus: typeof readback?.verificationStatus === 'string'
+      ? readback.verificationStatus : 'unknown',
+    verificationReason: typeof previousOutcome.submissionEvidence?.verificationReason === 'string'
+      ? previousOutcome.submissionEvidence.verificationReason : null,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
@@ -1647,7 +1654,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post, usually 20–60 words across 1–3 sentences. A shorter 8–19-word one-liner is welcome when it lands better; never pad to hit a target. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
+        instruction: 'Write one original Rusty post, usually 20–60 words across 1–3 sentences. A shorter 8–19-word one-liner is welcome when it lands better; never pad to hit a target. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Generic "as if" comparisons, formal complaints and "on strike" wording are weak shortcuts, not punchlines. Use a premise-specific surprise or status inversion; if no real payoff fits, choose another approved seed or hold the draft. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
@@ -2362,6 +2369,7 @@ export async function runHeartbeat(input, ports) {
     verificationRequired: submissionResult?.verificationRequired === true,
     ...(typeof submissionResult?.verificationStatus === 'string'
       ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,

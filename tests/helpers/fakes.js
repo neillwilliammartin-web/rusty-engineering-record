@@ -171,27 +171,27 @@ export function makePremiseAlignedPost(input, variation = 0) {
     ? Math.abs(Math.floor(Number(variation)))
     : String(variation ?? '').length;
   const productReview = [
-    'I reckon the ' + premiseDetail + ' earns five stars; ' + seedDetail + ' is hiding in the terms and conditions, mate.',
-    'Fair play, the ' + premiseDetail + ' gets five stars; ' + seedDetail + ' has filed a formal complaint, mate.'
+    'The ' + lowStakeWord + ' appointed itself manager; ' + seedDetail + ' is hiding in the terms and conditions, mate.',
+    'Fair play, the ' + lowStakeWord + ' promoted itself to manager; ' + seedDetail + ' now needs a permit, mate.'
   ];
   const ruleOfThree = [
-    'Blimey, the ' + premiseDetail + ' filed paperwork for ' + seedDetail + '; the forms have gone on strike, mate.',
-    'I checked the ' + premiseDetail + '; ' + seedDetail + ' now needs a form for its formal complaint, mate.'
+    'The ' + lowStakeWord + ' appointed itself treasurer; even ' + seedDetail + ' needs expense approval, mate.',
+    'The ' + lowStakeWord + ' put itself in charge; ' + premiseDetail + ' now needs a reference before ' + seedDetail + ' gets a say, mate.'
   ];
   const statusReversal = [
-    'Fair play, the ' + premiseDetail + ' promoted ' + seedDetail + '; the hobbies filed a formal complaint, mate.',
-    'I reckon the ' + premiseDetail + ' put ' + seedDetail + ' in charge; the hobbies are now on strike, mate.'
+    'Fair play, the ' + lowStakeWord + ' promoted itself to manager; ' + seedDetail + ' now needs a reference, mate.',
+    'The ' + lowStakeWord + ' appointed itself chair; ' + seedDetail + ' has to ask permission before doing its job, mate.'
   ];
   const absurdComparison = [
-    'Cor, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
-    'Blimey, the ' + premiseDetail + ' outranked the household; ' + seedDetail + ' retired before tea, mate.'
+    'Cor, the ' + lowStakeWord + ' appointed itself manager; ' + seedDetail + ' now needs diplomatic immunity, mate.',
+    'Blimey, the ' + lowStakeWord + ' put itself in charge; ' + seedDetail + ' is hiding in the terms and conditions, mate.'
   ];
   const defaultFormats = [
-    'I reckon the ' + premiseDetail + ' filed a formal complaint; ' + seedDetail + ' has gone on strike, mate.',
-    'Blimey, the ' + premiseDetail + ' jumped the queue; ' + seedDetail + ' now needs diplomatic immunity, mate.',
-    'Fair play, the ' + premiseDetail + ' is on strike; ' + seedDetail + ' has filed a formal complaint, mate.',
-    'Cor, the ' + premiseDetail + ' retired before tea; ' + seedDetail + ' now chairs the inquiry, mate.',
-    'I checked the ' + premiseDetail + '; ' + seedDetail + ' is hiding in the terms and conditions, mate.'
+    'The ' + lowStakeWord + ' appointed itself manager; ' + seedDetail + ' now needs a reference before it gets a say, mate.',
+    'Fair play, the ' + lowStakeWord + ' promoted itself to manager; ' + seedDetail + ' now needs a permit, mate.',
+    'The ' + lowStakeWord + ' appointed itself treasurer; even ' + seedDetail + ' needs expense approval, mate.',
+    'The ' + lowStakeWord + ' put itself in charge; ' + premiseDetail + ' now needs a reference before ' + seedDetail + ' gets a say, mate.',
+    'Cor, the ' + lowStakeWord + ' appointed itself chair; ' + seedDetail + ' is hiding in the terms and conditions, mate.'
   ];
   if (mechanism.includes('mock product review')) return productReview[index % productReview.length];
   if (mechanism.includes('rule-of-three')) return ruleOfThree[index % ruleOfThree.length];

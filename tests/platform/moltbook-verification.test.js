@@ -3685,3 +3685,282 @@ test('explicit product of two force magnitudes does not require vector direction
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
   assert.equal(saved.at(-1).challengeSloPass, true);
 });
+
+test('verification handles reported OCR number noise without inventing numbers', async () => {
+  const cases = [
+    {
+      id: 'shirty-thirty',
+      text: 'A lobster swims at shirty metres per second and gains seven metres per second. What is the new speed?',
+      answer: '37.00',
+      parse: {
+        operandA: 30, operandB: 7, operator: '+', confidence: 1,
+        aE: 'shirty metres per second', bE: 'seven metres per second',
+        opE: 'gains', qE: 'What is the new speed?'
+      }
+    },
+    {
+      id: 'phantom-word-noise',
+      text: 'A lobster swims at twenty metres per second; the words twould and cite notons are painted on its shell; it gains seven metres per second. What is the new speed?',
+      answer: '27.00',
+      parse: {
+        operandA: 20, operandB: 7, operator: '+', confidence: 1,
+        aE: 'twenty metres per second', bE: 'seven metres per second',
+        opE: 'gains', qE: 'What is the new speed?'
+      }
+    },
+    {
+      id: 'antenna-phone-substring-decoys',
+      text: 'A lobster has antennae and a telephone; it carries twenty metres of rope plus seven metres of rope. What is the total length?',
+      answer: '27.00',
+      parse: {
+        operandA: 20, operandB: 7, operator: '+', confidence: 1,
+        aE: 'twenty metres of rope', bE: 'seven metres of rope',
+        opE: 'plus', qE: 'What is the total length?'
+      }
+    },
+    {
+      id: 'split-twenty-five',
+      text: 'A lobster swims at tW/eN tY-five metres per second and gains seven metres per second. What is the new speed?',
+      answer: '32.00',
+      parse: {
+        operandA: 25, operandB: 7, operator: '+', confidence: 1,
+        aE: 'tW/eN tY-five metres per second', bE: 'seven metres per second',
+        opE: 'gains', qE: 'What is the new speed?'
+      }
+    }
+  ];
+
+  for (const fixture of cases) {
+    const passes = [];
+    const submissions = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'offline-number-noise-' + fixture.id,
+      clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+      solveChallenge: async (_text, context) => {
+        passes.push(context.pass);
+        return fixture.parse;
+      },
+      saveAttempt: async () => true,
+      fetchImpl: async (_url, options) => {
+        submissions.push(JSON.parse(options.body));
+        return response({ success: true });
+      }
+    });
+    const result = await handler({
+      success: true,
+      data: { verification: {
+        verification_code: 'moltbook_verify_' + fixture.id,
+        challenge_text: fixture.text,
+        expires_at: '2026-12-18T17:10:00.000Z'
+      } }
+    }, { actionId: fixture.id, kind: 'thread-participation' });
+
+    assert.equal(result.status, 'verified', fixture.id + ': ' + JSON.stringify(result.verificationAttempts));
+    assert.deepEqual(passes, [1, 2]);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].answer, fixture.answer);
+    assert.equal(submissions[0].verification_code, 'moltbook_verify_' + fixture.id);
+  }
+});
+
+test('factor-of multipliers are recognised for force while unsupported word fragments are rejected', async () => {
+  const challengeText = 'A lobster claw exerts five newtons; apply a factor of four to that force. What is the total force?';
+  const interpretation = {
+    operandA: 5, operandB: 4, operator: '*', confidence: 1,
+    aE: 'five newtons', bE: 'four', opE: 'factor of four',
+    qE: 'What is the total force?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-factor-of',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => interpretation,
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_force_factor_of',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'force-factor-of', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '20.00');
+
+  for (const [id, text, badEvidence, wrongValue] of [
+    ['twould-is-not-two', 'A lobster swims at twenty metres per second; twould appears on its shell; it gains seven metres per second. What is the new speed?', 'twould', 2],
+    ['citenotons-is-not-ten', 'A lobster swims at twenty metres per second; cite notons appears on its shell; it gains seven metres per second. What is the new speed?', 'cite notons', 10]
+  ]) {
+    const rejectedSubmissions = [];
+    const bad = createMoltbookVerificationHandler({
+      apiKey: 'offline-phantom-number-' + id,
+      clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+      solveChallenge: async () => ({
+        operandA: 20, operandB: wrongValue, operator: '+', confidence: 1,
+        aE: 'twenty metres per second', bE: badEvidence,
+        opE: 'gains', qE: 'What is the new speed?'
+      }),
+      saveAttempt: async () => true,
+      fetchImpl: async (_url, options) => {
+        rejectedSubmissions.push(JSON.parse(options.body));
+        return response({ success: true });
+      }
+    });
+    const rejected = await bad({
+      success: true,
+      data: { verification: {
+        verification_code: 'moltbook_verify_' + id,
+        challenge_text: text,
+        expires_at: '2026-12-18T17:10:00.000Z'
+      } }
+    }, { actionId: id, kind: 'thread-participation' });
+    assert.notEqual(rejected.status, 'verified', id + ' must not be accepted');
+    assert.equal(rejectedSubmissions.length, 0, id + ' must not reach Moltbook');
+  }
+});
+
+test('force multiplied by velocity is accepted only as a source-grounded power calculation and preserves decimal operands', async () => {
+  const challengeText = 'A lobster claw exerts twenty three newtons in the same direction as its motion and swims at two point five meters per second. What is the power?';
+  const interpretation = {
+    operandA: 23, operandB: 2.5, operator: '*', confidence: 1,
+    aE: 'twenty three newtons', bE: 'two point five meters per second',
+    opE: 'power', qE: 'What is the power?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-power',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_force_velocity_power',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'force-velocity-power', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '57.50');
+
+  const wrongDecimalSubmissions = [];
+  const wrongDecimal = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-wrong-decimal',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({ ...interpretation, operandB: 5 }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      wrongDecimalSubmissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const wrongDecimalResult = await wrongDecimal({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_wrong_decimal',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'wrong-decimal', kind: 'thread-participation' });
+  assert.notEqual(wrongDecimalResult.status, 'verified');
+  assert.equal(wrongDecimalSubmissions.length, 0, '2.5 must never be silently parsed as 5');
+
+  const forceResultSubmissions = [];
+  const forceResult = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-velocity-not-force-total',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({
+      ...interpretation,
+      opE: 'product',
+      qE: 'What is the total force?'
+    }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      forceResultSubmissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const forceResultOutcome = await forceResult({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_not_force_total',
+      challenge_text: challengeText + ' What is the total force?',
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'not-force-total', kind: 'thread-participation' });
+  assert.notEqual(forceResultOutcome.status, 'verified');
+  assert.equal(forceResultSubmissions.length, 0, 'force and velocity cannot be treated as a force resultant');
+
+  for (const [actionId, text] of [
+    ['force-velocity-direction-missing', 'A lobster claw exerts twenty three newtons and swims at two point five meters per second. What is the power?'],
+    ['force-velocity-direction-opposed', 'A lobster claw exerts twenty three newtons opposite to the direction of motion at two point five meters per second. What is the power?']
+  ]) {
+    const rejectedSubmissions = [];
+    const guarded = createMoltbookVerificationHandler({
+      apiKey: 'offline-' + actionId,
+      clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+      solveChallenge: async () => interpretation,
+      saveAttempt: async () => true,
+      fetchImpl: async (_url, options) => {
+        rejectedSubmissions.push(JSON.parse(options.body));
+        return response({ success: true });
+      }
+    });
+    const rejected = await guarded({
+      success: true,
+      data: { verification: {
+        verification_code: 'moltbook_verify_' + actionId,
+        challenge_text: text,
+        expires_at: '2026-12-18T17:10:00.000Z'
+      } }
+    }, { actionId, kind: 'thread-participation' });
+    assert.notEqual(rejected.status, 'verified', actionId);
+    const expectedDirectionFailure = actionId.includes('opposed') ? 'force-velocity-direction-opposed' : 'force-velocity-direction-unknown';
+    assert.ok(rejected.verificationAttempts.every(attempt => attempt.localCheckFailures.includes(expectedDirectionFailure)), actionId + ' must retain the exact direction hold');
+    assert.equal(rejectedSubmissions.length, 0, actionId + ' must not guess the force direction');
+  }
+});
+
+test('shirty is accepted as OCR for thirty only when a measurement unit follows', async () => {
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-shirty-adjective',
+    clock: () => Date.parse('2026-12-18T17:05:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 30, operandB: 7, operator: '+', confidence: 1,
+      aE: 'shirty', bE: 'seven metres per second',
+      opE: 'gains', qE: 'What is the new speed?'
+    }),
+    saveAttempt: async () => true,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_shirty_adjective',
+      challenge_text: 'A lobster is shirty after missing the train; it swims at twenty metres per second and gains seven metres per second. What is the new speed?',
+      expires_at: '2026-12-18T17:10:00.000Z'
+    } }
+  }, { actionId: 'shirty-adjective', kind: 'thread-participation' });
+  assert.notEqual(result.status, 'verified');
+  assert.equal(submissions.length, 0, 'an ordinary adjective must not become an invented thirty');
+});

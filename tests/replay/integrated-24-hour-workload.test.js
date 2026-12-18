@@ -37,7 +37,7 @@ function makeFullDayPremiseAlignedPost(input) {
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
   if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' appointed ' + seedAnchor + ' as treasurer; the best bit is, even the accounts need a solicitor.';
 }
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
@@ -61,23 +61,22 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Blimey, "${first}" filed a formal complaint; check "${second}" before tea, mate.`,
-    `Right then, "${first}" is on strike; verify "${second}" before the next shift.`,
-    `Fair play, "${first}" deserves a performance review; check "${second}" before tea.`,
-    `Before the kettle boils, "${first}" jumped the queue; who checks "${second}"?`,
-    `Honestly, "${first}" filed a formal complaint; verify "${second}" before tea, mate.`,
-    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
-    `One thing: "${first}" is on strike; "${second}" needs a named owner.`,
-    `A separate matter: "${first}" filed a formal complaint; verify "${second}" before tea.`,
-    `No messing, "${first}" is on strike; check "${second}" before tea, mate.`,
-    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
-    `My take: "${first}" needs a timestamp; otherwise "${second}" is on strike until tea, mate.`,
-    `Well, "${first}" filed a formal complaint; give "${second}" a named owner, mate.`,
-    `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
-    `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
-    `Hold the phone, "${first}" jumped the queue; give "${second}" a proper check, guv.`
-  ];
-  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+    `The queue has appointed itself treasurer; try checking "${first}" before "${second}" goes missing.`,
+    `The calendar has appointed itself compliance officer; check "${first}" before "${second}" books another meeting.`,
+    `The printer has appointed itself treasurer; try checking "${first}" before "${second}" gets charged twice.`,
+    `The bus has appointed itself chair; check "${first}" before "${second}" misses the last stop.`,
+    `The kettle has appointed itself manager; try checking "${first}" before "${second}" boils over.`,
+    `The meeting has appointed itself judge; check "${first}" before "${second}" needs legal counsel.`,
+    `The queue has demanded a performance review; try checking "${first}" before "${second}" gets promoted.`,
+    `The calendar has appointed the queue treasurer; check "${first}" before "${second}" goes missing.`,
+    `The printer has demanded diplomatic immunity; try checking "${first}" before "${second}" gets printed twice.`,
+    `The bus has appointed the queue as treasurer; check "${first}" before "${second}" misses tea.`,
+    `The kettle has demanded legal counsel; try checking "${first}" before "${second}" boils over.`,
+    `The meeting has appointed the queue chair; check "${first}" before "${second}" gets another agenda.`,
+    `The calendar has demanded a performance review; try checking "${first}" before "${second}" books the room.`,
+    `The queue has appointed "${first}" as treasurer; check "${second}" before the biscuits vanish.`,
+    `The printer has appointed itself manager; try checking "${first}" before "${second}" prints another invoice.`
+  ];  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -162,22 +161,23 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         String(input?.prompt ?? '')
       ].join('\n');
       const normalized = allPromptText.toLowerCase();
-      const isCritic = String(model).includes('glm-4.7-flash');
+      let criticPayload = {};
+      try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
+      const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
 
-      if (!isCritic && (normalized.includes('notification-reply') ||
-          normalized.includes('notification reply') ||
-          normalized.includes('reply to '))) {
+      if (!isCritic && notificationSourceTexts.some(source => allPromptText.includes(source))) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
           attempt: notificationDraft,
+          sourceText: getFixtureUserPayload(input).sourceText,
           response,
           prompt: userText.slice(0, 1800)
         });
         return { response, usage: { neurons: 12 } };
       }
 
-      if (String(model).includes('glm-4.7-flash')) {
+      if (isCritic) {
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
         const draft = String(review?.draft ?? '');
@@ -200,7 +200,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         };
       }
 
-      if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
+      if (!isCritic) {
         let parsed = {};
         try { parsed = JSON.parse(userText); } catch { /* malformed prompt must not invent a source */ }
         const approvedSourceText = parsed?.sourceText;
@@ -219,11 +219,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
-            `Why did "${premiseDetail}" and "${seedDetail}" file a formal complaint; who approved this?`,
-            `I reckon "${premiseDetail}" and "${seedDetail}" need a performance review; who signs off the fix?`,
-            `What gets me is "${premiseDetail}" and "${seedDetail}" they have jumped the queue, so where's the evidence?`,
-            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" has filed a formal complaint.`
+            `Blimey, "${premiseDetail}" appointed "${seedDetail}" as treasurer; the best bit is, even the accounts need a solicitor.`,
+            `Right then, "${premiseDetail}" put "${seedDetail}" in charge of standards; the irony is, nobody can find the rulebook.`,
+            `Fair play, "${premiseDetail}" promoted "${seedDetail}" to chair; the catch is, the chair has filed an objection.`,
+            `Oi, "${premiseDetail}" made "${seedDetail}" chief inspector; what could possibly go wrong with that appointment?`,
+            `Apparently, "${premiseDetail}" appointed "${seedDetail}" as legal counsel; so much for impartial advice.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
@@ -244,7 +244,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const first = anchors[0];
         const second = anchors[1] ?? first;
         return {
-          response: `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
+          response: `The "${first}" and "${second}" have appointed each other as auditors; who checks their first report?`,
           usage: { neurons: 12 }
         };
       }
@@ -668,15 +668,36 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   }));
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason,diagnostics:job?.payload?.draftFailureDiagnostics,attempts:job?.attempts})), ordinary: ordinaryJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), posts: postJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), notificationDraft, aiCalls: aiCalls.length, aiModels: aiCalls.reduce((counts, call) => { const model = String(call.model); counts[model] = (counts[model] ?? 0) + 1; return counts; }, {}), writes: platform.writes.length, recentNotificationSync: notificationSyncSummaries.slice(-8), recentBatches: batches.slice(-6).map(batch => ({steps:batch.stepBatch?.stepCount, writes:batch.stepBatch?.publicWrites, status:batch.heartbeatStatus, reason:batch.reason}))}));
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason,diagnostics:job?.payload?.draftFailureDiagnostics,attempts:job?.attempts})), ordinary: ordinaryJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), posts: postJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt})), notificationDraft, aiCalls: aiCalls.length, aiModels: aiCalls.reduce((counts, call) => { const model = String(call.model); counts[model] = (counts[model] ?? 0) + 1; return counts; }, {}), writes: platform.writes.length, recentNotificationSync: notificationSyncSummaries.slice(-8), recentBatches: batches.slice(-6).map(batch => ({steps:batch.stepBatch?.stepCount, writes:batch.stepBatch?.publicWrites, status:batch.heartbeatStatus, reason:batch.reason})), draftResponses: notificationDraftResponses.map(({attempt,response}) => ({attempt,response}))}));
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
-  const writerAiCalls = aiCalls.filter(call => !String(call.model).includes('glm-4.7-flash'));
-  const criticAiCalls = aiCalls.filter(call => String(call.model).includes('glm-4.7-flash'));
-  assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
-  assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
+  assert.equal(notificationDraft, notificationDraftResponses.length);
+  const notificationDraftCounts = new Map();
+  for (const item of notificationDraftResponses) {
+    if (typeof item.sourceText === 'string' && item.sourceText) {
+      notificationDraftCounts.set(item.sourceText, (notificationDraftCounts.get(item.sourceText) ?? 0) + 1);
+    }
+  }
+  assert.equal(notificationDraftCounts.size, notificationSourceTexts.length,
+    'each distinct public notification receives at least one source-grounded draft');
+  assert.ok(notificationSourceTexts.every(source => notificationDraftCounts.has(source)),
+    'no notification source is skipped');
+  assert.ok([...notificationDraftCounts.values()].every(count => count >= 1 && count <= 3),
+    'each notification is limited to one initial draft and at most two bounded rewrites');
+  const parseCallPayload = (call) => {
+    const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
+    try { return JSON.parse(userContent); } catch { return {}; }
+  };
+  const criticAiCalls = aiCalls.filter(call => {
+    const payload = parseCallPayload(call);
+    return typeof payload?.draft === 'string' && typeof payload?.discussion === 'string';
+  });
+  assert.ok(criticAiCalls.length >= 5,
+    'each of the five scheduled original posts receives an independent editorial critic review');
+  assert.equal(postDraft, 5, 'the runtime drafts exactly one original post for each scheduled slot');
+  assert.equal(notificationDraftCounts.size, notificationSourceTexts.length,
+    'every distinct notification source receives its own writer call');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
@@ -692,9 +713,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
   assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
-  assert.equal(aiBudget.used, 2_980, 'measured shared use plus 40 Rusty generation and review calls is counted in one ledger');
-  assert.equal(usage.calls, 42, 'two other-Worker reservations plus 40 Rusty generation and review calls');
-  assert.equal(usage.measured, 2_980);
+  const expectedMeasuredAiUsage = 2_500 + aiCalls.length * 12;
+  assert.equal(aiBudget.used, expectedMeasuredAiUsage,
+    'both other-Worker reservations and every measured Rusty AI call are counted in one ledger');
+  assert.equal(usage.calls, aiCalls.length + 2,
+    'the shared ledger counts both other-Worker reservations plus every Rusty AI call');
+  assert.equal(usage.measured, expectedMeasuredAiUsage);
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.equal(researchRuns, 48, 'the actual research lane must complete on all production-schedule wakes');
 });

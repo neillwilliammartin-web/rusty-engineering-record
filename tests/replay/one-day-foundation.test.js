@@ -54,7 +54,7 @@ test('48-Cron-wake day replay completes five posts, thirty community comments an
   const triggerSummaries = [];
 
   // Exact production wrapper: 48 Cloudflare Cron wakes at :15 and :45.
-  // Each wake can finish up to five saved work steps and enforces the 21-second gap.
+  // Each wake can finish up to two saved work steps and enforces the 21-second gap.
   for (let trigger = 0; trigger < 48; trigger += 1) {
     const triggerMs = start + (15 + trigger * 30) * 60_000;
     const scheduledAt = new Date(triggerMs).toISOString();

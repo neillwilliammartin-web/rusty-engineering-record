@@ -94,28 +94,28 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
-  notifications: 5,
-  researchOptional: 2,
-  researchDiscussion: 2,
-  researchDiscovery: 7,
+  notifications: 10,
+  researchOptional: 4,
+  researchDiscovery: 4,
+  researchThreadReads: 3,
   publicActions: 8,
-  authoritativeReadback: 16,
-  readbackRecovery: 4
+  authoritativeReadback: 7,
+  readbackRecovery: 8
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
-    discussionFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, name: 'research-discussion' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' })
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' }),
+    threadReadFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads' })
   });
 }
 
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Four requests complete one held action's two-endpoint/two-host
-    // reservation; anything else stays held for the next wake.
+    // Eight requests reserve two held actions' two-endpoint/two-host recovery
+    // paths; anything else stays held for the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
@@ -124,37 +124,34 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-20b';
 
-// Choose models by measured task performance, not lowest price. Keep the
-// current assignment unchanged until real public outcomes and natural challenge
-// results prove which specialist wins each task. The budget below prices every
-// first-draft and repair lane separately, so no model switch can under-reserve it.
+// GPT-OSS is Rusty's preferred high-value drafting and primary verification
+// model. Gemma remains the independent verification reader; GLM remains the
+// separate routine-reply and editorial-critic lane. Every model is budgeted
+// against its own measured reservation below.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  // Gemma handles original posts, first-time discussion joins, repairs and the
-  // independent verification reader. GLM handles routine replies, the separate
-  // verification solver and independent editorial criticism.
-  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
+  scheduledPosts: '@cf/openai/gpt-oss-20b',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
+  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationSolver: '@cf/zai-org/glm-4.7-flash',
+  verificationSolver: '@cf/openai/gpt-oss-20b',
   verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
   verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
-  // Compatibility alias follows the independent GLM solver lane.
-  verification: '@cf/zai-org/glm-4.7-flash',
+  // Compatibility alias follows the preferred primary solver.
+  verification: '@cf/openai/gpt-oss-20b',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques Gemma high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
@@ -163,14 +160,14 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 10, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 384 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 320 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 128 },
+  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 128 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 128 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 128 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 128 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 128 },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 128 },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 128 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
@@ -278,8 +275,11 @@ export function createRustyWorkerRuntime(env, {
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
   // the two-request optional pool; they cannot consume discovery capacity.
-  const { optionalFetch: researchOptionalFetch, discussionFetch: researchDiscussionFetch, discoveryFetch: researchDiscoveryFetch } =
-    createResearchSubrequestBudgetPools(runtimeFetch);
+  const {
+    optionalFetch: researchOptionalFetch,
+    discoveryFetch: researchDiscoveryFetch,
+    threadReadFetch: researchThreadReadFetch
+  } = createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 
@@ -305,24 +305,23 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional conversations, RSS and follow research are bounded to two requests.
+    // Optional conversations, RSS and follow research are bounded to four requests.
     connectionRetries: 0
   });
-  const researchDiscussionReadClient = createMoltbookReadClient({
-    apiKey, fetchImpl: researchDiscussionFetch,
-    // Fresh discussion context has one reserved read, independent of RSS and
-    // optional research, so a due feed cannot starve the queued thread.
+  const researchThreadReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchThreadReadFetch,
+    // Each thread read has a dedicated request, independent of discovery and RSS.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // The seven independent Profile B discovery sources have their own pool.
+    // Four rotating discovery sources have their own pool.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackFetch,
-    // Fresh public actions keep the full seven-request authoritative lane.
+    // Fresh public actions keep the bounded seven-request authoritative lane.
     connectionRetries: 0
   });
   const readbackRecoveryClient = createMoltbookReadClient({
@@ -375,8 +374,8 @@ export function createRustyWorkerRuntime(env, {
   const researchDiscoverySources = createMoltbookResearchSources({
     client: researchDiscoveryReadClient, interests: researchInterests
   });
-  const researchDiscussionSources = createMoltbookResearchSources({
-    client: researchDiscussionReadClient, interests: researchInterests
+  const researchThreadReadSources = createMoltbookResearchSources({
+    client: researchThreadReadClient, interests: researchInterests
   });
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
@@ -384,11 +383,9 @@ export function createRustyWorkerRuntime(env, {
     // separate capacity. Optional work cannot consume the queued discussion's
     // thread-read allowance.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
-    getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
-    // Only fresh first-comment context uses the dedicated discussion reserve.
-    // Joined-conversation follow-ups stay on the bounded optional research lane.
-    getFreshDiscussionComments: researchDiscussionSources.getDiscussionComments,
+    getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
+    getDiscussionThread: researchThreadReadSources.getDiscussionThread,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
@@ -1102,9 +1099,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Five calls cover one inbox page and four post-comment pages. The
+    // Ten calls cover one inbox page and nine post-comment pages. The
     // supplementary /home read waits until the primary inbox page is empty.
-    maxPosts: 4,
+    maxPosts: 9,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block

@@ -5,10 +5,10 @@ import { inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } fr
 import { moltbookWritingPlaybook } from '../../src/content/moltbook-performance-guidance.js';
 
 test('a scheduled post example satisfies every independent editorial gate on its first returned draft', () => {
-  const text = 'The kettle has filed a formal complaint, so the office can stop pretending it brews itself.';
+  const text = 'The office kettle has appointed itself treasurer; tea bags now need expense approval for unpaid break duty.';
   const review = scoreMoltbookEditorialDraft(text, {
     premise: 'The office keeps leaving kettle duty to the newest employee.',
-    seed: 'The kettle has filed a formal complaint about unpaid tea breaks.',
+    seed: 'The office kettle has appointed itself treasurer over unpaid tea breaks.',
     requirePremiseAlignment: true,
     kind: 'post'
   });
@@ -19,11 +19,11 @@ test('a scheduled post example satisfies every independent editorial gate on its
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
-test('a scheduled post uses a visible checker cue and retains the approved form premise on its first draft', () => {
-  const text = 'The form filed a formal complaint because none of its boxes describe how I feel.';
+test('a scheduled post uses a specific comic authority turn and retains the approved form premise', () => {
+  const text = 'The form appointed the tick-box as complaints manager; even the other option needs a reference.';
   const review = scoreMoltbookEditorialDraft(text, {
     premise: 'A form asks how someone feels and offers only boxes that do not apply.',
-    seed: 'The form offers boxes that do not fit how someone feels.',
+    seed: 'The form appoints a tick-box as complaints manager when its choices do not fit how someone feels.',
     requirePremiseAlignment: true,
     kind: 'post'
   });
