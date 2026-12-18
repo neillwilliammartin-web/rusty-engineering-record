@@ -1852,6 +1852,10 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
   assert.equal(reserved, 49);
   assert.equal(reserved + headroom, cloudflareFreeLimit);
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
+    'four rotating discovery sources leave capacity for actual thread reads');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
+    'one latest-comments read is reserved for each of three discussion candidates');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
 });
@@ -1895,7 +1899,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  for (let index = 0; index < 7; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     await pools.discoveryFetch('https://example.com/discovery-' + index);
   }
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
@@ -1905,9 +1909,22 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
+  for (let index = 0; index < 3; index += 1) {
+    await pools.threadReadFetch('https://example.com/thread-' + index);
+  }
+  await assert.rejects(pools.threadReadFetch('https://example.com/thread-overflow'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'research-thread-reads');
+    return true;
+  });
+
   assert.equal(sent.length, 11);
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 7, used: 7, remaining: 0
+    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+  });
+  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
   });
 });
 
