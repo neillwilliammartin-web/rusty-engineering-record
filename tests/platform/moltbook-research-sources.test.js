@@ -165,6 +165,32 @@ test('research adapter requires the complete read-only client contract', () => {
 });
 
 
+test('fresh discovery snapshots let thread inspection spend only one comments request', async () => {
+  const calls = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost(id) { calls.push('post:' + id); return { post: { id } }; },
+    async getPostComments(id) {
+      calls.push('comments:' + id);
+      return { comments: [{ id: 'latest', content: 'A current reply.', created_at: '2026-12-18T02:00:00Z' }] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const post = {
+    id: 'fresh-thread', title: 'A fresh discussion snapshot',
+    summary: 'The current post body from the discovery feed.',
+    authorId: 'human-author', authorName: 'Human'
+  };
+  const result = await sources.getDiscussionThread('fresh-thread', { post });
+  assert.equal(result.available, true);
+  assert.equal(result.post, post);
+  assert.deepEqual(calls, ['comments:fresh-thread']);
+});
+
+
 test('joined discussion snapshots use embedded post comments when the comments endpoint is unavailable', async () => {
   const client = {
     async getPosts() { return { posts: [] }; },
