@@ -1487,6 +1487,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         kind: 'recommendation'
       };
     }
+    if (compactScheduledPostPrompt) {
+      // The approved premise and seed are mandatory user-message evidence.
+      // Bound the system-side creative brief first so it cannot consume the
+      // entire reserved input and leave no room for the source card.
+      // This projection deliberately preserves one verified example and the
+      // comedian-technique cue while shrinking history and optional garnish.
+      const postBriefLimit = Math.min(1_600, Math.max(360, Math.floor(inputLimit * 0.24)));
+      compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
+        instructionLimit: 120,
+        feedbackLimit: 40,
+        feedbackItems: 2,
+        preserveFeedback: true,
+        preserveHistory: true,
+        compactHistory: true,
+        compactScheduledPostPrompt: true
+      });
+    }
     // The compact discussion writer builds its own brief from the caller's
     // source, so attach the derived rolling cooldown after that projection.
     if (recentCommentStyleGuard?.window && (compactDiscussionPrompt || compactNotificationPrompt)) {
