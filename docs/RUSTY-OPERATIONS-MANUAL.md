@@ -2342,3 +2342,26 @@ The 18:15 heartbeat remains an older in-progress report in D1; it must not be si
 - Cron remains `15,45 * * * *`; production D1 and AI bindings are unchanged. No D1 migration was applied.
 - Full offline verification, 45-case regression, first-pass writing, exact-SHA proof, reproducible production build and isolated D1/KV build passed.
 - Next live acceptance point: the 19:15 UTC natural heartbeat. Confirm the force/velocity preflight holds ambiguous wording before AI and that public badge readback remains explicit.
+
+
+## Historical Dropbox archive — safe use and known gaps (18 December 2026)
+
+- The archive inventory contains 235 entries: 227 files and 8 folders. All 227 file contents have been fetched and triaged at document level.
+- Encoded Base64/gzip source archives were identified but not all reassembled or decompressed. Any archive labelled INCOMPLETE, INVALID, superseded or DO NOT USE is not a recovery source. A Paper manifest or filename is not proof of restorable bytes.
+- Old V1 rebuild instructions that prohibit GitHub are superseded by the owner's later Cloudflare + GitHub decision. Use the current production release branch and deployed Worker as the source of truth.
+- Retired Worker source and tests are historical evidence only. Do not redeploy or copy retired code into the live Worker. Preserve connected retired Workers and their D1/KV/DO resources.
+
+### Historical tests that must remain preserved
+The 12 December retired-worker crosswalk identifies unique cases not yet proven equivalent in the current source:
+- 1,000+ notification snapshot preservation and explicit overflow reporting.
+- Per-lane acknowledgements, sibling blocking, read-all failure recovery and notification-cleaner retry/terminal states.
+- AI usage accounting's 1,000-record scan and save-failure edge cases.
+- Exact public post-status regression for visible-but-unverified publication.
+- Assertion-by-assertion reconciliation of old verification-control/isolated tests and lease/cursor race cases.
+
+Do not delete the old test workers or declare these cases superseded until each unique assertion is mapped to a named current test or deliberately retired with a documented reason.
+
+### Backup cautions
+- The archived production D1 export completed at Cloudflare but its temporary signed SQL download was not retained as a durable backup. A complete integrity-checked production D1 backup remains outstanding.
+- Some 8-part D1 export files are explicitly invalid, incomplete or superseded; the Cloudflare-managed _cf_KV table is excluded. Never restore partial/scratch backup data over Live Rusty.
+- Two large KV namespace exports and a Durable Object export remain historical backup gaps. This review made no D1, KV or Durable Object changes.
