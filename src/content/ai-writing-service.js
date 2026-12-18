@@ -1651,7 +1651,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       cleanSource = safeSourceContext(sourceText, sourceBudget);
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
-    if (compactScheduledPostPrompt && !cleanSource) {
+    if (compactScheduledPostPrompt && typeof sourceText === 'string' && sourceText.trim() && !cleanSource) {
       throw new Error('approved-post-source-does-not-fit-reserved-input');
     }
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
