@@ -1017,7 +1017,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
-  assert.match(requests[0].messages[0].content, /One complete 8–18-word sentence \(max 25\)/u);
+  assert.match(requests[0].messages[0].content, /One 8–18-word sentence, max 25/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the point/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25/u);
   assert.equal(result.accepted, false);
@@ -1110,7 +1110,7 @@ for (const scenario of [
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /direct reply.*Rusty’s dry Cockney London voice/i
+      ? /Reply in Rusty’s dry Cockney London voice/i
       : /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1771,7 +1771,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry Cockney London voice/);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /practical value/i);
+  assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
@@ -2324,9 +2324,9 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /contrast \(but\/however\/instead\/whereas\/yet\)/i);
-  assert.match(prompt, /practical value/i);
-  assert.match(prompt, /one exact thread detail/i);
+  assert.match(prompt, /clear contrast/i);
+  assert.match(prompt, /practical reader-value cue/i);
+  assert.match(prompt, /distinctive noun and verb/i);
   assert.match(prompt, /serious or technical topics/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
