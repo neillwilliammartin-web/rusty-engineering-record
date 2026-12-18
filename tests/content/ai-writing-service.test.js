@@ -2730,6 +2730,9 @@ test('compact initial-discussion repair reaches inference with exact source insi
   assert.equal(calls.length, result.repairAttempts + 1,
     'each bounded repair attempt must reach the AI rather than throwing before inference');
   assert.deepEqual(calls[0].model, '@cf/openai/gpt-oss-20b');
+  const firstPayload = JSON.parse(calls[0].input.messages[1].content);
+  assert.ok(firstPayload.sourceText.includes('malloc') && firstPayload.sourceText.includes('arraylist'),
+    'the first draft must retain the source details that its repair will need');
   for (const repairCall of calls.slice(1)) {
     assert.equal(repairCall.model, '@cf/google/gemma-4-26b-a4b-it');
     const repairSystem = repairCall.input.messages[0].content;
