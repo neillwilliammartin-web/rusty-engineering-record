@@ -464,8 +464,11 @@ export function buildHeartbeatReport({
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
+  // Draft rejection is a safe no-write decision, not a failed public action.
+  // Keep both rejection counters visible in the report, but fail only on runtime,
+  // resource, verification, or public-readback failures.
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    counts.errors > 0 || counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
+    counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
     counts.verificationChallengeFailures > 0;
