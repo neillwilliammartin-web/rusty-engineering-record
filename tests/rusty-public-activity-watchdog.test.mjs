@@ -288,3 +288,38 @@ test('nested Moltbook post objects provide IDs for exact public thread readback'
   assert.equal(report.comments[0].verificationStatus, 'verified');
   assert.equal(report.verificationSummary.verified, 1);
 });
+
+test('bounded public thread readbacks rotate fairly instead of repeating the newest ten', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 2 }, (_, index) => ({
+    id: 'rotating-comment-' + index, content: 'A public comment ' + index,
+    post_id: 'rotating-post-' + index, created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    author: { name: 'rustybollocks' }
+  }));
+  const fetchImpl = async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
+    if (match) {
+      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
+      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
+    }
+    throw new Error('Unexpected URL ' + url);
+  };
+  const firstRun = await runPublicWatchdog({ now: new Date(NOW), fetchImpl });
+  const firstSkipped = firstRun.comments.filter(item => item.threadReadbackStatus === 'skipped_limit').map(item => item.metadata.postId);
+  assert.equal(firstSkipped.length, 2);
+  assert.equal(firstRun.threadReadbacks.length, MAX_THREAD_READBACKS_PER_RUN);
+
+  const secondRun = await runPublicWatchdog({
+    now: new Date(Date.parse(NOW) + 30 * 60_000),
+    previousState: firstRun.nextState,
+    fetchImpl
+  });
+  const secondChecked = new Set(secondRun.threadReadbacks.map(item => item.postId));
+  for (const postId of firstSkipped) assert.ok(secondChecked.has(postId), 'previously skipped thread must be selected next');
+  for (const item of secondRun.comments.filter(item => firstSkipped.includes(item.metadata.postId))) {
+    assert.equal(item.threadReadbackStatus, 'visible');
+    assert.equal(item.verificationStatus, 'verified');
+  }
+});
+
