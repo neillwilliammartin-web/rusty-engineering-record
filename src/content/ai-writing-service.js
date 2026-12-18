@@ -1482,11 +1482,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? briefLimit <= 2_000
           ? {
-              instruction: briefText(brief.instruction, 420),
+              instruction: briefText(brief.instruction, 220),
               // At the 1,800-character notification limit, source text outranks
               // optional research, vocabulary, inspiration and example payloads.
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 110)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 180)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 120) } : {}),
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
@@ -1710,7 +1710,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 900, {
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 700, {
         instructionLimit: inputLimit <= 1_500 ? 72 : 220,
         feedbackLimit: inputLimit <= 1_500 ? 80 : 180,
         feedbackItems: inputLimit <= 1_500 ? 2 : 3,
