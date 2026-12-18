@@ -3828,7 +3828,7 @@ test('solves live OCR force-times-velocity wording when the question explicitly 
   assert.equal(result.status, 'verified');
   assert.equal(result.verified, true);
   // The submitted answer is asserted in fetchImpl; the public result intentionally omits it.
-  assert.equal(result.verificationAttemptCount, 1);
+  assert.equal(result.verificationAttemptCount, 2, 'both independent interpretations must be recorded before the single submission');
   assert.equal(result.answerSubmissionAttempted, true);
   assert.equal(solverCalls, 2, 'both independent parses must agree before submission');
   assert.equal(submissions, 1, 'the one-use code is submitted exactly once');
