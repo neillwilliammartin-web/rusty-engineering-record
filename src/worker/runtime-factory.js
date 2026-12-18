@@ -94,28 +94,28 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
-  notifications: 5,
-  researchOptional: 2,
-  researchDiscussion: 2,
-  researchDiscovery: 7,
+  notifications: 10,
+  researchOptional: 4,
+  researchDiscovery: 4,
+  researchThreadReads: 3,
   publicActions: 8,
-  authoritativeReadback: 16,
-  readbackRecovery: 4
+  authoritativeReadback: 7,
+  readbackRecovery: 8
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
-    discussionFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, name: 'research-discussion' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' })
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' }),
+    threadReadFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads' })
   });
 }
 
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Four requests complete one held action's two-endpoint/two-host
-    // reservation; anything else stays held for the next wake.
+    // Eight requests reserve two held actions' two-endpoint/two-host recovery
+    // paths; anything else stays held for the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
@@ -278,8 +278,11 @@ export function createRustyWorkerRuntime(env, {
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
   // the two-request optional pool; they cannot consume discovery capacity.
-  const { optionalFetch: researchOptionalFetch, discussionFetch: researchDiscussionFetch, discoveryFetch: researchDiscoveryFetch } =
-    createResearchSubrequestBudgetPools(runtimeFetch);
+  const {
+    optionalFetch: researchOptionalFetch,
+    discoveryFetch: researchDiscoveryFetch,
+    threadReadFetch: researchThreadReadFetch
+  } = createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 
@@ -305,24 +308,23 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional conversations, RSS and follow research are bounded to two requests.
+    // Optional conversations, RSS and follow research are bounded to four requests.
     connectionRetries: 0
   });
-  const researchDiscussionReadClient = createMoltbookReadClient({
-    apiKey, fetchImpl: researchDiscussionFetch,
-    // Fresh discussion context has one reserved read, independent of RSS and
-    // optional research, so a due feed cannot starve the queued thread.
+  const researchThreadReadClient = createMoltbookReadClient({
+    apiKey, fetchImpl: researchThreadReadFetch,
+    // Each thread read has a dedicated request, independent of discovery and RSS.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // The seven independent Profile B discovery sources have their own pool.
+    // Four rotating discovery sources have their own pool.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
     apiKey, fetchImpl: readbackFetch,
-    // Fresh public actions keep the full seven-request authoritative lane.
+    // Fresh public actions keep the bounded seven-request authoritative lane.
     connectionRetries: 0
   });
   const readbackRecoveryClient = createMoltbookReadClient({
@@ -375,8 +377,8 @@ export function createRustyWorkerRuntime(env, {
   const researchDiscoverySources = createMoltbookResearchSources({
     client: researchDiscoveryReadClient, interests: researchInterests
   });
-  const researchDiscussionSources = createMoltbookResearchSources({
-    client: researchDiscussionReadClient, interests: researchInterests
+  const researchThreadReadSources = createMoltbookResearchSources({
+    client: researchThreadReadClient, interests: researchInterests
   });
   const researchSources = {
     ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
@@ -384,11 +386,9 @@ export function createRustyWorkerRuntime(env, {
     // separate capacity. Optional work cannot consume the queued discussion's
     // thread-read allowance.
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
-    getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
-    // Only fresh first-comment context uses the dedicated discussion reserve.
-    // Joined-conversation follow-ups stay on the bounded optional research lane.
-    getFreshDiscussionComments: researchDiscussionSources.getDiscussionComments,
+    getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
+    getDiscussionThread: researchThreadReadSources.getDiscussionThread,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
