@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
@@ -131,4 +132,28 @@ test('items outside the recent profile window are retained historically, not dec
   const old = { id: 'old-1', type: 'comment', contentHash: 'same', firstSeenAt: NOW, lastSeenAt: NOW };
   const result = mergeHistory([], { items: [old] }, '2026-12-18T00:45:00.000Z');
   assert.equal(result.items[0].currentlyVisible, false); assert.equal(result.changes[0].type, 'not_in_latest_profile_window');
+});
+
+
+test('live public reads are limited to schedule and scheduled Cron completion', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /workflow_run:\s*\n\s+workflows:\s*\["Rusty independent Cron wake watchdog"\]/);
+  assert.match(workflow, /branches:\s*\[main\]/);
+  assert.match(workflow, /if: \$\{\{ github\.event_name == 'schedule' \|\| \(github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'\) \}\}/);
+  assert.match(workflow, /if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch' \}\}/);
+  assert.match(workflow, /\.event == "schedule" or \.event == "workflow_run"/);
+  assert.doesNotMatch(workflow, /MOLTBOOK_API_KEY|Authorization:/i);
+});
+
+test('summary identifies the Cron watchdog run that triggered the public readback', () => {
+  const summary = formatSummary({
+    status: 'passed',
+    checkedAt: NOW,
+    endpoint: { method: 'GET', url: PROFILE_ENDPOINT, authenticated: false, httpStatus: 200,
+      responseMs: 12, recordsReceived: 0, pagesRequested: 1, rateLimit: {} },
+    workflow: { url: 'https://github.com/example/repo/actions/runs/900',
+      triggeringRun: { id: '800', conclusion: 'success', url: 'https://github.com/example/repo/actions/runs/800' } }
+  });
+  assert.match(summary, /Triggered after Cron watchdog/);
+  assert.match(summary, /actions\/runs\/800/);
 });
