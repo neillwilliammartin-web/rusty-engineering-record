@@ -142,6 +142,22 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
     updatedAt: oldHeartbeat.startedAt, finishedAt: null, problems: [], whatHappened: 'Work remains queued.'
   };
   const store = repository(initial, [oldReport]);
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':unverified-reply',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-07T15:30:00.000Z',
+    type: 'public-action-attempted',
+    description: 'A notification reply was attempted but public readback was unavailable.',
+    details: { attempted: true, actionKind: 'notification-reply', resolution: 'unavailable' }
+  });
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':draft-failure',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-07T15:30:01.000Z',
+    type: 'research-profile-completed',
+    description: 'Research completed with one initial draft rejected by the unchanged quality gate.',
+    details: { profile: 'a', initialCommentsDraftFailures: 1 }
+  });
   let seen;
   const due = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T15:45:00.000Z', runId: 'worker-current',
@@ -158,9 +174,14 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(seen.commentConfirmedThisWake, undefined);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
-  assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
-  assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
-    ['logical-heartbeat-slot-window-ended']);
+  const closedReport = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
+  assert.equal(closedReport.status, 'completed-with-holds');
+  assert.equal(closedReport.outcome, 'FAIL',
+    'slot-boundary closure must derive final PASS/FAIL from saved events');
+  assert.equal(closedReport.counts.publicActionsAttempted, 1);
+  assert.equal(closedReport.counts.publicActionsConfirmed, 0);
+  assert.equal(closedReport.counts.initialCommentsDraftFailures, 1);
+  assert.deepEqual(closedReport.problems, ['logical-heartbeat-slot-window-ended']);
   assert.equal(store.state.activeLogicalHeartbeat, null);
 });
 
@@ -500,6 +521,22 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
     whatHappened: 'Some work was waiting safely.'
   };
   const store = repository(initial, [oldReport]);
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':unverified-reply',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-09T14:00:00.000Z',
+    type: 'public-action-attempted',
+    description: 'A notification reply was attempted but public readback was unavailable.',
+    details: { attempted: true, actionKind: 'notification-reply', resolution: 'unavailable' }
+  });
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':draft-failure',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-09T14:00:01.000Z',
+    type: 'research-profile-completed',
+    description: 'Research completed with one initial draft rejected by the unchanged quality gate.',
+    details: { profile: 'a', initialCommentsDraftFailures: 1 }
+  });
   let received;
 
   const result = await runScheduledHeartbeatStep({
