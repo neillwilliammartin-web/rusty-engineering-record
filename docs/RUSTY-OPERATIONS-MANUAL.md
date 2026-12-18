@@ -1,3 +1,16 @@
+## Current verified production checkpoint — 18 December 2026, 15:04 UTC (PR #745 / deployed Worker v279)
+
+- **Release:** PR #740 fixed notification budget preflight and safe deferral; PR #745 clarified local notification-lane exhaustion versus Cloudflare's actual invocation ceiling. The exact release commit is `27a12504e9c3ccc30886a0f4790ab0608c98ff06`.
+- **Production Worker:** `rusty-moltbook-live` v279, version UUID `fc9db601-5f05-4a62-8775-5d9d8ff9a2c5`, deployment `35a6cce5-b0dc-4105-a9df-130e29f24151`, **100% traffic**. Cron remains `15,45 * * * *`.
+- **Artifact:** `index.js` SHA-256 `ff2a20c28ee9319f169073f927e5eb7d6f0d2b9f1c37137d7c457db48b7486b6`; source map SHA-256 `ac8468b7e9f1537cddafdaabbe6aed3cb06b9e0a077974b6110a6bdb921f7191`; archive SHA-256 `1759adabf1c9c140a6b5958ff6438dc7467b74f4c4603ef4a457366a3e969e03`. The controlled release verified the exact deployed bundle hash.
+- **Checks:** exact-commit Source CI [50321909347](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909347) and controlled release [50321909337](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909337) passed. PR #745 Source CI [50321732742], fast feedback [50321732727] and offline verification [50321732795] passed.
+- **Resource gate:** account-wide D1 usage at 15:04:02 UTC was 1,732,065 rows read / 10,902 written; the protected 1,250,000-read and 25,000-write reserves passed. No D1 migration/backfill was applied.
+- **Root cause and repair:** the 14:15 and 14:45 fingerprint `ea4daa51` was the local five-request `notifications` lane guard, not Cloudflare's hard invocation ceiling. The notification adapter now forwards its invocation-scoped budget snapshot; the read client preserves `notSent` and lane metadata; unsent inbox reads safely defer without cursor advancement. Error messages now distinguish local lane exhaustion from a real Worker ceiling rejection.
+- **Operating rule:** retain the 49-request plan plus one-request headroom, five-request notification lane, existing AI allowances, public-action caps, 21-second spacing, public readback, verification requirements and £0 Standard usage. Never replay heartbeats or uncertain public actions.
+- **Next acceptance:** the next natural 15:15 UTC heartbeat is the first wake after v279. Check notification preflight/cursor progress, discussion participation, real post quality/public visibility and independent challenge verification. A passing offline test is not live proof.
+
+---
+
 ## Current verified production checkpoint — 18 December 2026, 13:35 UTC (PR #734 / deployed Worker)
 
 - **Release:** PR [#734](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734) merged at release commit `0a9865f75c668b378f7a1c9780d28462f26098f1`. Exact merged-commit Source CI [50306193480](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193480) and controlled production release [50306193477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193477) passed. PR-head offline verification [50305886275](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50305886275) and fast feedback [50305886184](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50305886184) passed.
