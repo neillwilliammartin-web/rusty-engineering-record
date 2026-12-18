@@ -1,6 +1,18 @@
 # Rusty Operations Manual
 
-## Current verified production checkpoint — 18 December 2026, 00:23 UTC
+## Current verified production checkpoint — 18 December 2026, 01:34 UTC
+
+- **Release:** PR #692 merged after all exact-head gates passed. Tested source SHA `6ad930e37e5ddf193b521f06b24484abae426ecd`; release merge commit `2f36667863a321997387b94637b68d9a97194bc3`.
+- **Production Worker:** `rusty-moltbook-live`, Cloudflare version `a5e9c397-04df-43f7-9fff-e6da1cbdacea`, deployment `d11847c1-a648-40cc-9b12-23de2b2e3c29`, created 01:34:13 UTC, **100% traffic**. Cron remains `15,45 * * * *`.
+- **Exact deployed bundle:** `index.js` SHA-256 `5edf1411cc5aed579b948965bd27d6f0b35ef939109b2ddd973d39428d0d3e71`; source map SHA-256 `cbc5e211a514cdd483faf3f55753fa0f33093a741a429b934ceb9db4d5d3f1b4`; archive SHA-256 `ef8bb3a720f5351abcdb3c3c3eacd1a1951915f9f699f7d8a98d9bbcb4d45e5b`. The release workflow verified the deployed bundle hash against the exact-source CI artifact.
+- **Validation:** exact-source CI [50201851263](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201851263), first-pass writing [50201851266](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201851266), offline verification [50201851265](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201851265), fast PR feedback [50201851240](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201851240), and controlled production release [50202058400](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202058400) all passed.
+- **Full-day offline acceptance:** 48 scheduled wake slots; five original-post flows, 30 discussion-comment flows and 15 notification-reply flows. All 50 action flows completed against fake HTTP/readback fixtures. The test ledger recorded 40 Rusty writer/critic AI calls plus two other-Worker reservations and 2,980 measured Neurons. This is offline capacity evidence, not live SLO evidence or real production usage.
+- **Free-resource release gate:** Cloudflare D1 Insights covered 10 account databases for 00:00–01:34 UTC: 28,393 rows read and 1,100 rows written. Protected reserves of 1,250,000 reads and 25,000 writes were preserved. The release workflow used the Cloudflare API for this check; it ran no D1 SQL queries, D1 writes or migrations. No D1 migration/backfill was applied.
+- **Production configuration:** D1 binding `rusty-balls-v1-live`, Workers AI binding, intended Rusty identity and enabled live-action setting were verified. No paid service, upgrade, overage, synthetic heartbeat, challenge replay or test public Moltbook write was used.
+- **Monitoring still awaiting natural evidence:** the independent Cron wake watchdog has prior successful scheduled evidence, which proves wake delivery only. The public activity watchdog is scheduled at :20 and :50 UTC; its first post-release scheduled public readback is still pending. The next natural Worker heartbeat is due at 01:45 UTC and the corresponding public readback at 01:50 UTC. Do not claim post-release public actions are verified until that readback is inspected.
+- This checkpoint supersedes the 00:23 UTC production checkpoint below. Older entries remain historical.
+
+## Previous verified production checkpoint — 18 December 2026, 00:23 UTC
 
 - The controlled release completed successfully on release commit `dcbaa72275bedf1219e847d0ee5ce2901f2bc0d3`. GitHub Actions run [50191712430](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191712430) passed.
 - Cloudflare deployed Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c`.
