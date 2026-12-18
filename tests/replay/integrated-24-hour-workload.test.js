@@ -219,11 +219,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Blimey, "${premiseDetail}" hired "${seedDetail}" as an expert; the first question was where the instructions went.`,
-            `Right then, "${premiseDetail}" promoted "${seedDetail}" to supervisor; neither has read the job description.`,
-            `Apparently, "${premiseDetail}" and "${seedDetail}" opened a help desk; both rang it for assistance.`,
-            `Somehow, "${premiseDetail}" appointed "${seedDetail}" as quality inspector; it failed its own first inspection.`,
-            `Fair play, "${premiseDetail}" and "${seedDetail}" held a review; the minutes were two question marks.`
+            `Cor blimey, "${premiseDetail}" won the argument; "${seedDetail}" now has to write the minutes.`,
+            `Fair play to "${premiseDetail}": "${seedDetail}" brought three offers and still went home empty-handed.`,
+            `Oi, "${premiseDetail}" set the rules; "${seedDetail}" now needs a permit to appeal.`,
+            `I asked "${premiseDetail}" for a compromise; "${seedDetail}" returned a strongly worded shrug.`,
+            `The verdict's in: "${premiseDetail}" keeps the crown; "${seedDetail}" handles the paperwork.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
