@@ -61,8 +61,8 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
     `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`,
     `Perhaps "${first}" deserves a fair hearing, as if "${second}" were the judge.`,
-    `The "${first}" filed a complaint; who can verify "${second}" before tea?`,
-    `Right, "${first}" jumped the queue; "${second}" needs a proper check, mate.`
+    `Before tea, "${first}" filed a complaint; who can verify "${second}" before sign-off?`,
+    `Mind you, "${first}" jumped the queue; "${second}" needs a proper check, mate.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
