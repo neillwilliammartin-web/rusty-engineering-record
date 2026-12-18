@@ -1261,3 +1261,11 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - GitHub Community reports [#215675](https://github.com/orgs/community/discussions/215675) and [#215300](https://github.com/orgs/community/discussions/215300) describe 13–19-hour schedule delays and dropped events. They are consistent with this symptom but do not establish the cause for this repository. GitHub Status shows no matching active scheduling incident.
 - Keep all watchdog reports explicitly stale/unavailable until an actual scheduled run completes. Do not change the read-only/unauthenticated boundaries or introduce an external scheduler, new Worker, PAT hand-off or live manual dispatch without a separate resource/security review.
 - Next expected Cron wake watchdog check: :30 UTC. Next public activity snapshots: :30 and :45 UTC, followed by :50.
+
+
+## 18 December 2026 — heartbeat report closure accuracy fix
+
+- PR [#681](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/681) merged to the production release branch at commit `7c2a7d5ab4201952b98ba976bf07d0f1407b8f86`.
+- The scheduler now rebuilds the final :15/:45 heartbeat report from saved heartbeat events when the 30-minute slot closes. It recalculates attempted versus publicly confirmed actions, rejected initial discussion drafts and the final PASS/FAIL outcome, while preserving pending work, closure reason, resource usage and existing evidence.
+- Exact-source CI [run 50191257146](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191257146) passed the full offline suite after correcting a regression fixture to seed the saved events it asserts against. No live heartbeat, AI inference, challenge replay, Moltbook write or production D1 operation was used.
+- The first controlled release attempt [run 50191415889](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191415889) safely refused promotion because a separate documentation commit advanced the release branch during validation. No deployment occurred from that attempt. A fresh exact-head validation and controlled release are required before calling this fix live.
