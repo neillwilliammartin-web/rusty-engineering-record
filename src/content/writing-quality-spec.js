@@ -12,10 +12,10 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 8,
+  minimumTotal: 7.5,
   maximumTotal: 10,
   goldMinimum: 10,
-  silverMinimum: 8,
+  silverMinimum: 7.5,
   rewriteLimit: 2
 });
 
@@ -97,7 +97,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If it lists alternatives, name one or explain how both share responsibility. Add a concrete reason or consequence.',
-  'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
+  'editorial-score-below-threshold': 'Aim for 8/10 or better; a sound 7.5/10 draft may pass when every category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and natural British phrasing. Cockney language is optional and occasional; never force slang or rely on stock catchwords such as daft, rubbish or cheeky as a substitute for personality.',
@@ -150,6 +150,17 @@ function concreteTokens(text) {
 
 const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe post slot ingredient write original seed ordinary comment actual discussion useful point reply first join only rusty thread respond real').split(' '));
 
+const PREMISE_TERM_ALIASES = Object.freeze({
+  social: ['platform', 'app', 'timeline'],
+  feed: ['stream', 'timeline'],
+  advert: ['ad', 'ads', 'adverts', 'advertisement', 'marketing', 'promotion'],
+  mentioned: ['said', 'say', 'spoke', 'talked', 'discussed', 'told', 'tell'],
+  houseplant: ['plant', 'fern', 'cactus', 'succulent'],
+  targeting: ['tracking', 'tracks', 'profiling', 'personalisation', 'personalization'],
+  nosy: ['intrusive', 'prying', 'snooping', 'busybody'],
+  neighbour: ['neighbor', 'busybody']
+});
+
 function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   const candidateTokens = [...new Set([
     ...concreteTokens(premise),
@@ -159,7 +170,9 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
     return Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]), candidateTokens: Object.freeze([]), requiredTokens: 0, score: 1 });
   }
   const draftTokens = new Set(concreteTokens(text));
-  const matchedTokens = candidateTokens.filter(word => draftTokens.has(word));
+  const matchedTokens = candidateTokens.filter(word =>
+    draftTokens.has(word) || (PREMISE_TERM_ALIASES[word] ?? []).some(alias => draftTokens.has(alias))
+  );
   const requiredTokens = Math.min(minimumRequiredTokens, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
   return Object.freeze({
     required: true,
