@@ -1354,3 +1354,15 @@ When a heartbeat report is requested, inspect the newest scheduled public-watchd
 - Edited posts/comments retain up to three previous full text versions in the bounded checkpoint.
 - Artifact checkpoint retention is one day to protect storage. If the preceding scheduled run failed, was delayed, or its artifact is missing, the next report marks history as unavailable instead of pretending continuity.
 - PR #680 remains draft and unmerged. The public profile endpoint and actual anonymous response schema have not yet been confirmed live; first scheduled GET after merge remains the final runtime gate.
+
+
+### Validation update — 18 December 2026
+
+- Exact tested code head: `58eaadccf6d1c45f6d03959e5bcbbbf3538f91d9`.
+- Dedicated public-watchdog offline suite passed **15/15** tests on GitHub Actions run [50188218874](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188218874). The live collection job was correctly skipped on the pull request.
+- Existing Rusty source-CI workflow passed on the same exact head in run [50188218870](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188218870). The repository baseline has no npm lockfile, so its broader application test/build stages were skipped; workflow YAML and branch-definition checks passed.
+- The candidate captures full public post/comment text, IDs, URLs where supplied, source-created and observed UTC timestamps, author/parent/community metadata, available counters and explicit verification status. Edited text versions are retained (last three prior versions).
+- It reports profile changes, last public activity, daily totals from retained observations, scheduled post-slot visibility at 09:00/12:00/14:00/18:00/21:00 Europe/London, cautious :15/:45 time-window grouping, endpoint timing/rate-limit diagnostics, workflow run links and errors RST-PUB-001 through RST-PUB-005.
+- Scheduled collection is one unauthenticated GET every 15 minutes (:00/:15/:30/:45 UTC), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
+- PR/manual runs are offline-only; only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
+- **Remaining launch check:** anonymous profile endpoint access and its exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
