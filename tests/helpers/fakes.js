@@ -160,19 +160,31 @@ export function makePremiseAlignedPost(input, variation = 0) {
     : String(variation ?? '').length;
   const productReview = [
     'Five stars for the ' + premiseDetail + '; ' + seedDetail + ' is the only acceptable destination, and terms and conditions apply.',
-    'The ' + premiseDetail + ' earns five stars; ' + seedDetail + ' is buried in the terms and conditions.'
+    'The ' + premiseDetail + ' review is pending until ' + seedDetail + ' passes inspection; customer service is a kettle with a clipboard.',
+    'I give ' + premiseDetail + ' one star for hiding ' + seedDetail + '; the appeals department has gone home.',
+    'Would recommend ' + premiseDetail + ' only if ' + seedDetail + ' comes with a written warranty and a decent biscuit.',
+    'The ' + premiseDetail + ' has been recalled after ' + seedDetail + '; even the toaster has requested a refund.'
   ];
   const ruleOfThree = [
     'The ' + premiseDetail + ' started filing paperwork for a ' + seedDetail + ' to find the ' + seedDetail + '; staff need one too.',
-    'The ' + premiseDetail + ' is filing paperwork for a ' + seedDetail + '; the form now needs a form to explain it.'
+    'The ' + premiseDetail + ' is filing paperwork for a ' + seedDetail + '; the form now needs a form to explain it.',
+    'The ' + premiseDetail + ' now needs a form for ' + seedDetail + '; the form itself has applied for leave.',
+    'First came ' + premiseDetail + ', then ' + seedDetail + ', and finally a committee to explain the paperwork.',
+    'The ' + premiseDetail + ' appointed ' + seedDetail + ' as its deputy; both have misplaced the instructions.'
   ];
   const statusReversal = [
     'The ' + premiseDetail + ' put the ' + seedDetail + ' in charge of the budget; the hobbies are now on strike.',
-    'The ' + premiseDetail + ' promoted the ' + seedDetail + ' to leisure minister; hobbies now require diplomatic immunity.'
+    'The ' + premiseDetail + ' promoted the ' + seedDetail + ' to leisure minister; hobbies now require diplomatic immunity.',
+    'The ' + seedDetail + ' now audits ' + premiseDetail + '; management has asked for a pay rise.',
+    'The ' + premiseDetail + ' reports to ' + seedDetail + '; even the office chair has joined the union.',
+    'The ' + premiseDetail + ' promoted ' + seedDetail + ' above the manager; nobody can find the org chart.'
   ];
   const absurdComparison = [
     'The ' + premiseDetail + ' outranks the household and jumped the queue; check the ' + seedDetail + ' before tea.',
-    'The ' + premiseDetail + ' outranked the household, jumped the queue, and demanded diplomatic immunity from ' + seedDetail + '.'
+    'The ' + premiseDetail + ' outranked the household, jumped the queue, and demanded diplomatic immunity from ' + seedDetail + '.',
+    'The ' + premiseDetail + ' is stronger than the household; ' + seedDetail + ' has filed a noise complaint.',
+    'The ' + seedDetail + ' treats ' + premiseDetail + ' like a royal procession; the kettle demands security.',
+    'The ' + premiseDetail + ' has challenged ' + seedDetail + ' to a duel; the referee is a traffic cone.'
   ];
   const defaultFormats = [
     'The ' + premiseDetail + ' has appointed the ' + lowStakeWord + ' as judge; ' + seedDetail + ' deserves a fair hearing.',
