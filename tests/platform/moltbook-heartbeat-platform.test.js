@@ -71,8 +71,9 @@ function readClient(overrides = {}) {
           verification_status: 'pending', created_at: '2026-12-08T21:20:00.000Z' }
       ]
     } }; },
+    async getPublicAgentProfile(name) { return this.getAgentProfile(name); },
     async getPublicAgentProfilePage(name) {
-      const profile = await this.getAgentProfile(name);
+      const profile = await this.getPublicAgentProfile(name);
       const root = profile?.data ?? profile;
       return { html: renderPublicProfilePage(name, root?.recentPosts ?? []) };
     },
@@ -81,13 +82,17 @@ function readClient(overrides = {}) {
       const root = profile?.data ?? profile;
       return { success: true, data: { posts: root?.recentPosts } };
     },
+    async getPublicPosts(options) { return this.getPosts(options); },
     async getAgentComments(name) {
       const profile = await this.getAgentProfile(name);
       const root = profile?.data ?? profile;
       return { success: true, data: { comments: root?.recentComments } };
     },
+    async getPublicAgentComments(name, options) { return this.getAgentComments(name, options); },
     async getPost() { return { success: true, data: { post: null } }; },
+    async getPublicPost(id) { return this.getPost(id); },
     async getPostComments() { return { success: true, data: { comments: [] } }; },
+    async getPublicPostComments(id, options) { return this.getPostComments(id, options); },
     ...overrides
   };
 }
@@ -381,7 +386,7 @@ test('post readback falls back to the exact unauthenticated public post when aut
   assert.equal(result.profileListed, false);
   assert.equal(result.renderedListed, null);
   assert.equal(result.profileReadbackSource, 'public-profile-unavailable');
-  assert.equal(result.readbackSource, 'public-individual-post-api-fallback');
+  assert.equal(result.readbackSource, 'anonymous-public-individual-post-api');
   assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
@@ -406,8 +411,8 @@ test('post readback only confirms exact content, Rusty author and matching time'
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
     renderedVerificationStatus: 'verified', profileListed: true, renderedListed: true,
-    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
-    readbackSource: 'authenticated-individual-post-api',
+    profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    readbackSource: 'anonymous-public-individual-post-api',
     evidence: 'individual-post-public-profile-list-and-rendered-card-confirmed'
   });
 });
@@ -437,7 +442,7 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.remoteId, 'reply-99');
   assert.equal(result.threadListed, true,
     'the exact comment was found in the saved target thread');
-  assert.equal(result.readbackSource, 'authenticated-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
@@ -492,7 +497,7 @@ test('comment readback falls back to the unauthenticated public thread endpoint 
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.remoteId, 'comment-public');
-  assert.equal(result.readbackSource, 'public-thread-comments-fallback');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
 test('comment readback accepts the recentComments shape from the authenticated thread endpoint', async () => {
@@ -523,7 +528,7 @@ test('comment readback accepts the recentComments shape from the authenticated t
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
-  assert.equal(result.readbackSource, 'authenticated-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
 test('comment readback accepts nested agent.recentComments from the unauthenticated public fallback', async () => {
@@ -556,7 +561,7 @@ test('comment readback accepts nested agent.recentComments from the unauthentica
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'public-thread-comments-fallback');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
 });
 
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
@@ -792,7 +797,7 @@ test('app-shell fallback verifies an exact post only when the author-filtered pu
   assert.equal(result.verified, true);
   assert.equal(result.profileListed, true);
   assert.equal(result.renderedListed, null);
-  assert.equal(result.profileReadbackSource, 'public-profile-api-only-fallback');
+  assert.equal(result.profileReadbackSource, 'anonymous-public-profile-api-only');
   assert.equal(result.evidence, 'individual-post-and-public-profile-api-list-confirmed');
 });
 
@@ -862,8 +867,8 @@ test('post readback confirms an exact direct-link post when the public profile l
   assert.equal(result.verificationStatus, 'unknown');
   assert.equal(result.profileListed, false);
   assert.equal(result.renderedListed, false);
-  assert.equal(result.profileReadbackSource, 'rendered-public-profile-posts-tab-and-api');
-  assert.equal(result.readbackSource, 'authenticated-individual-post-api');
+  assert.equal(result.profileReadbackSource, 'anonymous-rendered-public-profile-posts-tab-and-api');
+  assert.equal(result.readbackSource, 'anonymous-public-individual-post-api');
   assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
@@ -915,7 +920,7 @@ test('a no-challenge submission hint cannot override pending public comment veri
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
 });
 
 test('post readback confirms owner visibility while retaining a pending challenge status', async () => {
@@ -1041,7 +1046,7 @@ test('pending individual comment is visible but not verified', async () => {
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'reply-pending');
-  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
 });
 
 
@@ -1283,12 +1288,12 @@ test('public profile snapshots bound repeated feed content without losing identi
   const result = await platform.checkPublicProfile();
   assert.equal(result.available, true);
   assert.equal(result.publicFeed.recentPosts, 15);
-  assert.equal(result.publicFeed.recentComments, 10);
+  assert.equal(result.publicFeed.recentComments, 12);
   assert.equal(result.publicFeed.postsReturnedByApiProfile, 15);
   assert.equal(result.publicFeed.postsReturnedByRenderedProfile, 15);
   assert.equal(result.publicFeed.commentsReturnedByProfile, 12);
   assert.equal(result.publicFeed.postsSnapshotLimited, false);
-  assert.equal(result.publicFeed.commentsSnapshotLimited, true);
+  assert.equal(result.publicFeed.commentsSnapshotLimited, false);
   assert.equal(result.publicFeed.posts[0].id, 'post-0');
   assert.equal(result.publicFeed.posts[0].text.length, 4_000);
   assert.equal(result.publicFeed.posts[0].textTruncated, true);
@@ -1317,7 +1322,7 @@ test('public profile health check reads the visitor-rendered Posts tab as well a
   assert.equal(result.available, true);
   assert.equal(result.profile.name, 'rustybollocks');
   assert.equal(result.profile.id, 'rusty-1');
-  assert.equal(result.publicFeed.source, 'rendered-public-profile-posts-tab-and-api');
+  assert.equal(result.publicFeed.source, 'anonymous-rendered-public-profile-posts-tab-and-api');
   assert.equal(result.publicFeed.postsReturnedByApiProfile, 1);
   assert.equal(result.publicFeed.postsReturnedByRenderedProfile, 1);
   assert.deepEqual(result.publicFeed.postsNotListedOnRenderedProfile, []);
@@ -1350,7 +1355,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   });
   const health = await platform.checkPublicProfile();
   assert.equal(health.available, true);
-  assert.equal(health.publicFeed.source, 'public-profile-api-posts-and-comments');
+  assert.equal(health.publicFeed.source, 'anonymous-public-profile-api-posts-and-comments');
   assert.equal(health.publicFeed.posts[0].publiclyListed, true);
   assert.equal(health.publicFeed.posts[0].profileListedAndVerified, true);
   assert.equal(health.publicFeed.postsReturnedByRenderedProfile, null);
@@ -1367,7 +1372,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(readback.evidence, 'individual-post-and-public-profile-api-list-confirmed');
   assert.equal(readback.profileListed, true);
   assert.equal(readback.renderedListed, null);
-  assert.equal(readback.profileReadbackSource, 'public-profile-api-only-fallback');
+  assert.equal(readback.profileReadbackSource, 'anonymous-public-profile-api-only');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
@@ -1460,7 +1465,7 @@ test('comment readback uses accepted submission time rather than the stale origi
   assert.equal(result.verified, false);
   assert.equal(result.remoteId, 'comment-current-submission');
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
 });
 
 
