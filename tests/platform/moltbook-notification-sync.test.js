@@ -144,7 +144,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-one');
   assert.deepEqual(visited, ['post-one', 'post-one']);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-one'), { cursor: null, processedCommentIds: [], retry: false });
+  assert.equal(await repository.getNotificationCommentPageState('post-one'), null);
 
   const third = await sync.sync();
   assert.equal(third.postsChecked, 1);
@@ -190,7 +190,7 @@ test('oldest durable read retry is interleaved after two normal posts within the
   assert.equal(result.postsChecked, 3);
   assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two']);
   assert.equal(result.retryPostsPrioritized, 1);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-two'), { cursor: null, processedCommentIds: [], retry: false });
+  assert.equal(await repository.getNotificationCommentPageState('post-two'), null);
   assert.equal(cursor, 'post-seven');
 });
 
@@ -1701,7 +1701,7 @@ test('durable comment-read retries are scanned even after their notification pag
   assert.deepEqual(readPosts, ['post-retry-after-page-advance']);
   assert.equal(result.postsChecked, 1);
   assert.equal(result.commentPagesRemaining, false);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-retry-after-page-advance'), { cursor: null, processedCommentIds: [], retry: false });
+  assert.equal(await repository.getNotificationCommentPageState('post-retry-after-page-advance'), null);
 });
 
 test('a held notification retry that becomes due during inbox reads is eligible in the same wake', async () => {
@@ -2286,7 +2286,7 @@ test('interleaves the oldest durable comment-read retry after one normal post in
   assert.deepEqual(visited, ['normal-post-0', 'failed-post']);
   assert.equal(result.postsChecked, 2);
   assert.equal(result.retryPostsPrioritized, 1);
-  assert.deepEqual(await repository.getNotificationCommentPageState('failed-post'), { cursor: null, processedCommentIds: [], retry: false });
+  assert.equal(await repository.getNotificationCommentPageState('failed-post'), null);
 });
 
 test('an unavailable durable retry queue preserves the scan cursor and blocks comment reads', async () => {
