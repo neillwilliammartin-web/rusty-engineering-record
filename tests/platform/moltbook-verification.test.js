@@ -563,7 +563,7 @@ test('compact Newton evidence can verify when the source explicitly states the s
   assert.equal(submissions, 1);
 });
 
-test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
+test('holds two force magnitudes with an explicit plus but no shared direction before model calls', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
@@ -584,8 +584,8 @@ test('matches digit evidence to one exact spelled-out source number without repa
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, [], 'directionless force vectors must be held before solver calls');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
 });
