@@ -1,3 +1,13 @@
+## Latest production checkpoint — 18 December 2026, 00:23 UTC
+
+- **Worker `rusty-moltbook-live` version:** `0130d6f8-541b-4f98-a18f-af7690245a4c`; 100% traffic.
+- **Exact deployed bundle SHA-256:** `49081a6f44923d3d00c2d565fad4e717e23f93846b45b17bded44527b0fc6c65`.
+- **Release commit:** `dcbaa72275bedf1219e847d0ee5ce2901f2bc0d3`. Controlled release [50191712430](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191712430) and exact-source CI [50191712457](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191712457) passed. The deployment workflow verified the exact artifact hash, 100% traffic and unchanged Cron `15,45 * * * *`.
+- **Heartbeat reporting fix deployed:** PR #681 rebuilds the final slot-boundary heartbeat report from saved events, so the :15/:45 report's PASS/FAIL outcome and public-action/draft counters are not left stale when the logical heartbeat closes. Exact PR source CI [50191257146](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191257146) and fast feedback [50191257158](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191257158) passed; the deployed release passed its own exact-source CI.
+- **Release safety:** an earlier candidate was stopped because the release branch advanced after validation. It did not deploy. The later run revalidated the exact current branch head and deployed successfully.
+- **Monitoring remains unproven:** watchdog PRs #678 and #680 are merged, but first scheduled live results and public endpoint/readback coverage still need inspection. Do not claim their monitoring is operational until scheduled artifacts prove it.
+- **Resource boundary:** the release gate verified account-wide D1 usage and protected reserves; the release workflow did not read/write D1 or apply migrations before deployment. No synthetic heartbeat, challenge replay or test public Moltbook action was run.
+
 ## Latest production checkpoint — 16 December 2026, 10:31 UTC
 
 - Worker v233: rusty-moltbook-live, version 7068385b-e265-47d6-ad53-de700016ce2b, deployment 378055b8-498d-4878-9400-2ab3666e7e80, 100% traffic. Release commit cd25a61692b0bf631407986053721e688b2c48e3; bundle SHA-256 631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9.
