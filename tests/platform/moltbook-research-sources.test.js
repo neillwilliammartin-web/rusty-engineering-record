@@ -165,6 +165,32 @@ test('research adapter requires the complete read-only client contract', () => {
 });
 
 
+test('fresh discovery snapshots let thread inspection spend only one comments request', async () => {
+  const calls = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPost(id) { calls.push('post:' + id); return { post: { id } }; },
+    async getPostComments(id) {
+      calls.push('comments:' + id);
+      return { comments: [{ id: 'latest', content: 'A current reply.', created_at: '2026-12-18T02:00:00Z' }] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const post = {
+    id: 'fresh-thread', title: 'A fresh discussion snapshot',
+    summary: 'The current post body from the discovery feed.',
+    authorId: 'human-author', authorName: 'Human'
+  };
+  const result = await sources.getDiscussionThread('fresh-thread', { post });
+  assert.equal(result.available, true);
+  assert.equal(result.post, post);
+  assert.deepEqual(calls, ['comments:fresh-thread']);
+});
+
+
 test('joined discussion snapshots use embedded post comments when the comments endpoint is unavailable', async () => {
   const client = {
     async getPosts() { return { posts: [] }; },
@@ -258,7 +284,7 @@ test('joined discussion snapshots preserve nested replies and defer older cursor
 });
 
 
-test('discussion discovery rotates broad topics and all six agent-improvement themes within the two-search budget', async () => {
+test('discussion discovery rotates four sources and covers broad, specialist and community lanes across natural wakes', async () => {
   const searches = [];
   const communityCalls = [];
   const client = {
@@ -275,25 +301,24 @@ test('discussion discovery rotates broad topics and all six agent-improvement th
     client,
     interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
   });
-  for (let window = 0; window < 6; window += 1) {
-    const now = new Date(Date.parse('2026-12-14T10:00:00.000Z') + window * 15 * 60_000).toISOString();
+  for (let cycle = 0; cycle < 24; cycle += 1) {
+    const now = new Date(Date.parse('2026-12-14T16:00:00.000Z') + cycle * 30 * 60_000).toISOString();
     const before = searches.length;
     await sources.listDiscussions({ limit: 50, now });
-    const windowSearches = searches.slice(before);
-    assert.equal(windowSearches.length, 2);
-    assert.ok(windowSearches.some(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)));
+    assert.equal(searches.length - before, cycle % 2 === 0 ? 1 : 0);
   }
-  assert.ok(searches.some(query => /self-improvement|capability gaps/u.test(query)));
-  assert.ok(searches.some(query => /memory continuity|context loss/u.test(query)));
-  assert.ok(searches.some(query => /multi-agent collaboration|independent critique/u.test(query)));
-  assert.ok(searches.some(query => /agent reliability recovery|rollback retry/u.test(query)));
-  assert.ok(searches.some(query => /prompt injection|supply chain security/u.test(query)));
-  assert.ok(searches.some(query => /confidence calibration|real outcomes/u.test(query)));
+  assert.equal(searches.length, 12);
   assert.equal(communityCalls.length, 12);
-  for (let index = 0; index < communityCalls.length; index += 2) {
+  assert.ok(searches.some(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)));
+  const specialistQueries = searches.filter(query =>
+    /self-improvement|memory continuity|multi-agent collaboration|agent reliability recovery|confidence calibration|prompt injection/iu.test(query));
+  assert.equal(specialistQueries.length, 6);
+  assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
+  assert.ok(specialistQueries.some(query => /agent reliability recovery/u.test(query)));
+  assert.ok(specialistQueries.some(query => /prompt injection/u.test(query)));
+  for (let index = 0; index < communityCalls.length - 1; index += 1) {
     assert.notEqual(communityCalls[index], communityCalls[index + 1]);
   }
-  assert.notDeepEqual(communityCalls.slice(0, 2), communityCalls.slice(2, 4));
 });
 
 test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
@@ -323,13 +348,13 @@ test('broad human-interest searches retain fresh posts outside configured techni
     async getPostPerformance(postId) { return { postId }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'automation'] });
-  const results = await sources.listDiscussions({ limit: 20, now: '2026-12-15T02:15:00.000Z' });
+  const results = await sources.listDiscussions({ limit: 20, now: '2026-12-15T06:15:00.000Z' });
   const result = results.find(item => item.id === 'bakery-price-story');
   assert.ok(result, 'a deliberate broad human-interest search result must survive source filtering');
   assert.equal(result.broadDiscovery, true);
   assert.deepEqual(result.tags, []);
   assert.equal(result.submolt, 'todayilearned');
-  assert.equal(calls.filter(call => call.kind === 'search').length, 2);
+  assert.equal(calls.filter(call => call.kind === 'search').length, 1);
 });
 
 test('discussion discovery samples rotating non-general communities and preserves forum identity', async () => {
@@ -355,19 +380,19 @@ test('discussion discovery samples rotating non-general communities and preserve
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
   const first = await sources.listDiscussions({ limit: 20, now });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.ok(calls.every(name => name !== 'general' && name !== 'announcements'));
-  assert.equal(new Set(first.map(item => item.submolt)).size, 2);
+  assert.equal(new Set(first.map(item => item.submolt)).size, 1);
   assert.deepEqual(new Set(first.map(item => item.submolt)), new Set(calls));
 
   const firstPair = [...calls];
   calls.length = 0;
   const next = await sources.listDiscussions({
-    limit: 20, now: new Date(Date.parse(now) + 15 * 60_000).toISOString()
+    limit: 20, now: new Date(Date.parse(now) + 60 * 60_000).toISOString()
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.notDeepEqual(calls, firstPair);
-  assert.equal(new Set(next.map(item => item.submolt)).size, 2);
+  assert.equal(new Set(next.map(item => item.submolt)).size, 1);
 });
 
 test('discussion discovery reserves rotated community posts and restores missing forum metadata', async () => {
@@ -401,8 +426,8 @@ test('discussion discovery reserves rotated community posts and restores missing
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'pets'] });
   const items = await sources.listDiscussions({ limit: 50, now });
   const communityItems = items.filter(item => item.id.startsWith('community-'));
-  assert.equal(communityItems.length, 2);
-  assert.equal(new Set(communityItems.map(item => item.submolt)).size, 2);
+  assert.equal(communityItems.length, 1);
+  assert.equal(new Set(communityItems.map(item => item.submolt)).size, 1);
   assert.deepEqual(new Set(communityItems.map(item => item.submolt)), new Set(communityCalls));
 });
 
@@ -415,11 +440,11 @@ test('discussion discovery exposes safe diagnostics when every Moltbook source f
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
-  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-16T13:45:00.000Z' });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-14T16:00:00.000Z' });
   assert.deepEqual(discussions, []);
   assert.equal(discussions.diagnostics.eligibleDiscussionCount, 0);
   assert.equal(discussions.diagnostics.sourcePostCount, 0);
-  assert.equal(discussions.diagnostics.sources.length, 7);
+  assert.equal(discussions.diagnostics.sources.length, 4);
   assert.ok(discussions.diagnostics.sources.every(source => source.status === 'unavailable'));
   assert.ok(discussions.diagnostics.sources.some(source => source.errorCode === 'CONNECTION_FAILED'));
   assert.ok(discussions.diagnostics.sources.some(source => source.errorCode === 'HTTP_503'));
@@ -442,9 +467,9 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agent', 'cloud'] });
-  const items = await sources.listDiscussions({ limit: 5 });
+  const items = await sources.listDiscussions({ limit: 5, now: '2026-12-14T22:30:00.000Z' });
   assert.deepEqual(calls.filter(call => !call.submolt).map(({ sort, limit }) => ({ sort, limit })), [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }, { sort: 'rising', limit: 5 }]);
-  assert.equal(calls.filter(call => call.submolt).length, 2);
+  assert.equal(calls.filter(call => call.submolt).length, 1);
   assert.deepEqual(items.map(item => item.id), ['new-ai', 'hot-ai']);
   assert.equal(items[0].authorName, 'Maker');
 });
@@ -463,9 +488,9 @@ test('discussion discovery matches relevant AI and developer terms without requi
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'technology'] });
-  const discussions = await sources.listDiscussions({ limit: 10 });
+  const discussions = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:30:00.000Z' });
   assert.deepEqual(calls.filter(call => !call.submolt).map(call => call.sort), ['new', 'hot', 'rising']);
-  assert.equal(calls.filter(call => call.submolt).length, 2);
+  assert.equal(calls.filter(call => call.submolt).length, 1);
   assert.equal(discussions.length, 1);
   assert.deepEqual(discussions[0].tags, ['AI agents', 'technology']);
 });
@@ -495,7 +520,7 @@ test('discussion discovery merges semantic search results with new and hot feeds
     async getPostPerformance(postId) { return { postId }; }
   });
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'automation'] });
-  const results = await sources.listDiscussions({ limit: 20 });
+  const results = await sources.listDiscussions({ limit: 20, now: '2026-12-14T16:00:00.000Z' });
   assert.equal(calls.length > 0, true);
   assert.equal(calls[0].options.type, 'posts');
   assert.equal(results.filter(item => item.id === 'new-1').length, 1);
@@ -544,13 +569,12 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
   const found = await sources.listDiscussions({ limit: 20, now });
-  assert.equal(communityCalls.length, 2);
+  assert.equal(communityCalls.length, 1);
 
   const byId = new Map(found.map(item => [item.id, item]));
   assert.equal(byId.get(sharedPost.id)?.submolt, communityCalls[0],
     'a filtered-feed copy must enrich a duplicate first seen globally');
   assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
-  assert.equal(byId.get('community-only-' + communityCalls[1])?.submolt, communityCalls[1]);
   assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
     'global/search-only results must remain unlabelled rather than guessed');
 });
@@ -615,13 +639,13 @@ test('discussion and community scans use public feed fallbacks after transient 5
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-15T14:15:00.000Z' });
-  assert.equal(authenticatedCalls.length, 5);
-  assert.equal(publicCalls.length, 5);
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:30:00.000Z' });
+  assert.equal(authenticatedCalls.length, 4);
+  assert.equal(publicCalls.length, 4);
   assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
   assert.ok(publicCalls.slice(3).every(call => typeof call.submolt === 'string'));
-  assert.equal(candidates.length, 5);
-  assert.equal(candidates.filter(candidate => candidate.submolt).length, 2);
+  assert.equal(candidates.length, 4);
+  assert.equal(candidates.filter(candidate => candidate.submolt).length, 1);
 });
 
 test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
@@ -648,7 +672,7 @@ test('profile reads fall back to the public API only after transient authenticat
 
 
 
-test('discussion discovery rotates a dedicated agent self-improvement search every research cycle', async () => {
+test('agent self-improvement search rotates across scheduled search cycles', async () => {
   const queries = [];
   const client = {
     async getPosts() { return { posts: [] }; },
@@ -658,43 +682,14 @@ test('discussion discovery rotates a dedicated agent self-improvement search eve
     async getPostPerformance(postId) { return { postId }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
-  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:00:00.000Z' });
-  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:15:00.000Z' });
-  await sources.listDiscussions({ limit: 20, now: '2026-12-16T08:30:00.000Z' });
+  for (let cycle = 0; cycle < 24; cycle += 1) {
+    await sources.listDiscussions({
+      limit: 20,
+      now: new Date(Date.parse('2026-12-16T08:00:00.000Z') + cycle * 30 * 60_000).toISOString()
+    });
+  }
   const specialistQueries = queries.filter(query =>
-    /self-improvement|memory continuity|multi-agent collaboration|recovery rollback|confidence calibration|prompt injection/iu.test(query));
-  assert.equal(specialistQueries.length, 3);
-  assert.notEqual(specialistQueries[0], specialistQueries[1]);
-  assert.notEqual(specialistQueries[1], specialistQueries[2]);
-  assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
-});
-
-
-test('new discussion context reads comments in one request without a second post-detail fetch', async () => {
-  const calls = [];
-  const client = {
-    async getPosts() { return { posts: [] }; },
-    async getFollowingOverview() { return {}; },
-    async getAgentProfile(name) { return { agent: { name } }; },
-    async getPostPerformance(postId) { return { postId }; },
-    async getPost() {
-      calls.push('post-detail');
-      throw new Error('discovery already supplied the post body');
-    },
-    async getPostComments(postId, options) {
-      calls.push({ postId, options });
-      return { data: { post_id: postId, comments: [
-        { id: 'newest', content: 'Newest reply.', created_at: '2026-12-18T03:00:00Z' },
-        { id: 'older', content: 'Earlier reply.', created_at: '2026-12-18T02:00:00Z' }
-      ], has_more: false } };
-    }
-  };
-  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionComments('thread-one-call');
-  assert.equal(snapshot.available, true);
-  assert.equal(snapshot.complete, true);
-  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['older', 'newest']);
-  assert.deepEqual(calls, [{
-    postId: 'thread-one-call',
-    options: { sort: 'new', limit: 100 }
-  }]);
+    /self-improvement|memory continuity|multi-agent collaboration|agent reliability recovery|confidence calibration|prompt injection/iu.test(query));
+  assert.equal(specialistQueries.length, 6);
+  assert.equal(new Set(specialistQueries).size, 6);
 });
