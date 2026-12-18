@@ -1250,3 +1250,61 @@ The public activity watchdog has its own scheduled readback at `:20` and `:50` e
 - Historical solver evidence distinguishes a scalar total of two separately measured claw forces from a directionless net-force calculation. v287's preflight held both. A v288 hotfix is under test for the narrow two-claw scalar-total case, with a negative net-force regression; it has not been deployed.
 - Historical notification-cleaner, readback-lock-repair and shared-ack prototypes are explicitly invalid/superseded. Do not copy or deploy them.
 - **Backup blocker:** the live production D1 SQL export is not durably stored and integrity-verified. Time Travel is a recovery point, not an independent backup; the restore-scratch database is not a full production backup. Do not delete the 22 connected retired Workers or shared resources until D1, KV and Durable Object backups are verified and dependency retirement plans exist.
+
+
+## Current production and acceptance state — 18 December 2026, 18:59 UTC
+
+This section supersedes the earlier “96 files fetched” archive count and the provisional 18:48 heartbeat summary below.
+
+### Live Worker
+
+- Live production remains **v287**, version ID 71a8a9e9-b95e-413d-9d64-8c345020afae, deployment 63b24174-7a15-466a-aa22-543e03b58522, at 100% traffic.
+- Exact deployed index.js SHA-256: 4e21bd1649e5a45b533665407888be01469181974518a11167974bcb3565f683.
+- Production bindings and Cron 15,45 * * * * were verified. No D1 migration was applied.
+
+### Heartbeat reporting
+
+- The old 18:15 heartbeat report was correctly closed by v287 at 18:45:48 UTC: status completed-with-holds, outcome FAIL, with finishedAt, waiting list, counts and resource snapshot retained. It was not manually backfilled.
+- The natural 18:45 heartbeat remains in progress until its 19:15 UTC slot close. At the latest read, two worker steps had completed and the report showed:
+  - 2 public actions attempted and publicly visible.
+  - 0 verified; 2 visible-but-unverified.
+  - 2 challenge failures safely quarantined.
+  - 18 notifications seen; one notification reply attempted and acknowledged.
+  - One notification page plus continuation; 115 notification comments checked.
+  - Two initial discussion drafts rejected; no runtime errors or resource warnings.
+  - Five unresolved items in the saved waiting list.
+  - 1,999.48 AI Neurons used against the 8,301 working limit, with 6,301.52 remaining.
+- Do not call the 18:45 heartbeat PASS or FAIL until the natural 19:15 close-out.
+
+### Public badge evidence
+
+- A rendered public thread readback confirms comment 61119522-6523-4063-906c-44744bf46d54 on thread d96a2c74-26ff-44ca-b352-592f794b53f5 displays the green **Verified** badge.
+- Original post e970a86a-a221-4e9f-b453-ebe341c04e5b is publicly visible but remains pending, without a green badge.
+- New v287 comments 8ad79bdf-afbd-49f9-9113-5058ebfd86bf and 8f5f9ce8-e959-488b-b531-debeaee2f496 are publicly visible but pending, without green badges. They are not verified successes.
+- The 8ad79 reply's force-times-velocity challenge had four local/model checks, but no answer was submitted. The 8f5f comment's 45 N and 23 N total-force challenge omitted direction; v287 held it before any solver call. Both holds were safe; neither should be resent or guessed.
+
+### Writing quality
+
+- The notification reply's initial draft scored 7/10 and was rejected; its bounded repair scored 8/10 and was accepted.
+- The new discussion comment scored 9/10 and passed first review.
+- Two other initial discussion drafts were rejected and not published. Do not equate CI's 100/100 benchmark with a guarantee that every live first draft passes.
+
+### Historical Dropbox review
+
+- All 227 file entries in /Rusty Agent Files have now been fetched and their full extracted text scanned for verification, OCR, public badge/readback, heartbeat/reporting, notifications, resources, writing and deployment evidence. The recursive listing contains 235 entries total: 227 files plus eight folders.
+- Paper docs contains only the generic Dropbox welcome page. Project-Mirror's Raw-Experiments and Exports-and-Backups folders are empty. No /RustyBollocks-Moltbook folder exists.
+- The separate old 235 ZIP/checksum Vercel Drive archive is not present as bytes in this Dropbox folder. Do not conflate its checksum count with the 227 Dropbox files.
+- Historical source snapshots are recovery/reference evidence only. Incomplete or truncated archives are not valid backups. No old source, database schema, prompts or retired Worker code was copied into production. Historical D1 exports cannot include Cloudflare-managed _cf_KV; a D1 export is not a complete KV backup.
+
+### Moltbook verification research
+
+- Official skill.md frontmatter is 1.12.0 while skill.json is 1.11.0. The official guide describes a five-minute verification window and warns that ten consecutive failures can suspend an account.
+- Forum postmortems warn against trusting decoy numbers or injected arithmetic symbols; parse the actual source operands and operation, then independently validate. The reviewed third-party pickmemory/moltbook-verification-solver is too unsafe (first-two-number addition/default zero/direct submission) and was not installed.
+- m/skills and m/agentskills posts offered design guidance about explicit input/output contracts, review/QA, evidence and fail-closed behaviour. No third-party skill package was installed.
+
+### Follow-up candidate v288 — not deployed
+
+- PR #798, “Quarantine unitless force-velocity challenge wording before AI”, latest head a8d947df0adc91e9c834cbff138fa624bad4bda7.
+- Exact-head CI passed: 1,517/1,517 source tests; 184/184 offline verification tests; 607/607 verification regression checks including RVF-001 to RVF-045; 95/95 writing tests; first-pass benchmarks 10/10 arithmetic, 100/100 comments, 10/10 posts and 100/100 notification replies. Production and isolated Wrangler dry-runs passed; no Cloudflare resources or public writes were used in CI.
+- The patch detects a numeric velocity magnitude even when OCR punctuation splits words, and holds force × velocity without direction before spending AI. It does not treat a bare decoy mention of velocity as a numeric second operand.
+- v288 is not merged or deployed. Keep v287 at 100% until the 18:45 heartbeat closes, then run the controlled release workflow on the exact candidate head. The controlled workflow must independently verify the exact artifact, free-tier reserve, production bindings, 100% traffic, unchanged Cron and live bundle hash. Do not bypass that workflow.
