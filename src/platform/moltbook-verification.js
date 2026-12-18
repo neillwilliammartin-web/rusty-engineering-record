@@ -1929,25 +1929,28 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
   const sourceForceUnits = unitSignature(challengeText);
-  const forceProductContext = evidence => {
-    const source = normalizeEvidence(challengeText);
-    const phrase = normalizeEvidence(evidence);
-    const start = phrase ? source.indexOf(phrase) : -1;
-    return start < 0 ? '' : source.slice(Math.max(0, start - 20), Math.min(source.length, start + phrase.length + 20));
+  const forceProductHasOtherDimensionBetweenOperands = () => {
+    const sourceText = normalizeEvidence(challengeText);
+    const operandAPhrase = normalizeEvidence(rawEvidence.operandA);
+    const operandBPhrase = normalizeEvidence(rawEvidence.operandB);
+    if (!operandAPhrase || !operandBPhrase) return true;
+    const operandAStart = sourceText.indexOf(operandAPhrase);
+    const operandBStart = sourceText.indexOf(operandBPhrase);
+    if (operandAStart < 0 || operandBStart < 0 || operandAStart === operandBStart) return true;
+    const between = operandAStart < operandBStart
+      ? sourceText.slice(operandAStart + operandAPhrase.length, operandBStart)
+      : sourceText.slice(operandBStart + operandBPhrase.length, operandAStart);
+    return /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u.test(between);
   };
-  const forceProductHasOtherDimensionCue = evidence =>
-    /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u
-      .test(forceProductContext(evidence));
   const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
     forceProductOperandAUnit === forceProductOperandBUnit &&
     forceProductOperandAUnit === sourceForceUnits &&
-    !forceProductHasOtherDimensionCue(rawEvidence.operandA) &&
-    !forceProductHasOtherDimensionCue(rawEvidence.operandB);
+    !forceProductHasOtherDimensionBetweenOperands();
   const forceProductUsesScalarMultiplier =
     ((forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) &&
-      !forceProductHasOtherDimensionCue(rawEvidence.operandB)) ||
+      !forceProductHasOtherDimensionBetweenOperands()) ||
     ((forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit) &&
-      !forceProductHasOtherDimensionCue(rawEvidence.operandA));
+      !forceProductHasOtherDimensionBetweenOperands());
   const forceProductOperation = operationCueMatches(
     /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
     rawEvidence.operation + ' ' + challengeText
