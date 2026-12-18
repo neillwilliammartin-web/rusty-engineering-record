@@ -92,7 +92,9 @@ test('daily AI budget prices each specialist lane using its own assigned model',
 
 test('production model assignments use GPT-OSS for high-value drafts and primary verification with an independent reader', () => {
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/openai/gpt-oss-20b');
