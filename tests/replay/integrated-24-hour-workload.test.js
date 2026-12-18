@@ -120,6 +120,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const writeTimes = [];
   const fetchPaths = [];
   let postDraft = 0;
+  const postDraftResponses = [];
   let notificationDraft = 0;
   const notificationDraftResponses = [];
   const notificationDraftAttemptsBySource = new Map();
@@ -275,10 +276,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
             `Oi, "${premiseDetail}" made "${seedDetail}" chief inspector; what could possibly go wrong with that appointment?`,
             `Apparently, "${premiseDetail}" appointed "${seedDetail}" as legal counsel; so much for impartial advice.`
           ];
-          return {
-            response: postPatterns[(postDraft - 1) % postPatterns.length],
-            usage: { neurons: 12 }
-          };
+          const response = postPatterns[(postDraft - 1) % postPatterns.length];
+          postDraftResponses.push(response);
+          return { response, usage: { neurons: 12 } };
         }
         let source = approvedSourceText;
         try {
@@ -751,7 +751,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(new Set(firstPassNotificationDrafts.map(item => item.sourceIndex)).size, 15,
     'each notification must receive one distinct first-pass draft');
   assert.equal(postDraft + firstPassNotificationDrafts.length, 20, 'all twenty public drafts must be first-pass');
-  assert.equal(criticAiCalls.length, 20, 'each of the twenty first-pass drafts receives one independent quality review');
+  const firstPassDraftTexts = new Set([...postDraftResponses, ...firstPassNotificationDrafts.map(item => item.response)]);
+  const firstPassCriticCalls = criticAiCalls.filter(call => firstPassDraftTexts.has(parseCallPayload(call).draft));
+  assert.equal(firstPassCriticCalls.length, 20, 'each first-pass public draft receives one independent quality review');
+  assert.equal(new Set(firstPassCriticCalls.map(call => parseCallPayload(call).draft)).size, 20,
+    'each first-pass draft receives a distinct independent review');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
