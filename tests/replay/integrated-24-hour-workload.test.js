@@ -27,17 +27,25 @@ function getFixtureUserPayload(input) {
   }
 }
 
-function makeFullDayPremiseAlignedPost(input) {
+function makeFullDayPremiseAlignedPost(input, variation = 0) {
   const payload = getFixtureUserPayload(input);
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
-  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
+  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
   if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' appointed ' + seedAnchor + ' as treasurer; the best bit is, even the accounts need a solicitor.';
+  const subject = premiseAnchors.slice(0, 2).join(' ');
+  const patterns = [
+    `Blimey, "${subject}" appointed "${seedAnchor}" as treasurer; the best bit is, people still need a job description and a rulebook.`,
+    `Right then, "${subject}" put "${seedAnchor}" in charge of standards; the irony is, people writing the rules still need a job description.`,
+    `Fair play, "${subject}" promoted "${seedAnchor}" to chair; the catch is, people cannot explain the job or find the rulebook.`,
+    `Oi, "${subject}" made "${seedAnchor}" chief inspector; what could possibly go wrong when people need a map to find the job and rulebook?`,
+    `Apparently, "${subject}" appointed "${seedAnchor}" as legal counsel; so much for impartial advice when people still need the job and rulebook explained.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
@@ -54,7 +62,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     return value;
   }).join(' ');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
-  const anchorsIn = value => [...new Set((value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [])
+  const anchorsIn = value => [...new Set((value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
   const questionPart = source.split(';').at(-1) ?? source;
@@ -65,21 +73,21 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1];
   const patterns = [
-    `I reckon ${first} matters, but who checks ${second} before the wrong person gets blamed?`,
-    `The ${first} needs a second look, mate; otherwise ${second} gets blamed for no reason.`,
-    `I wouldn't trust ${first} alone; who checks ${second} before calling the job finished?`,
-    `I reckon ${first} is the clue, but who checks ${second} before signing off?`,
-    `The ${first} looks tidy, but who checks ${second} when the figures disagree?`,
-    `I reckon ${first} matters, but who checks ${second} before the job gets marked complete?`,
-    `That ${first} deserves a second look, mate; otherwise ${second} gets blamed without evidence.`,
-    `I wouldn't trust ${first} alone, but who checks ${second} before anyone signs it off?`,
-    `The ${first} is one clue, but who checks ${second} when the record says otherwise?`,
-    `I reckon ${first} needs checking, but who checks ${second} before the next shift takes over?`,
-    `That ${first} needs a proper check, mate; otherwise ${second} becomes another excuse.`,
-    `I reckon ${first} matters, but who checks ${second} when the numbers refuse to agree?`,
-    `The ${first} might be right, but who checks ${second} before calling the job sorted?`,
-    `I wouldn't trust ${first} alone, but who checks ${second} before the final sign-off?`,
-    `The ${first} looks fine, but who checks ${second} before the next shift signs off?`
+    `I reckon "${first}" matters, but people should check "${second}" because the problem needs evidence.`,
+    `I don't buy "${first}" alone, mate; people need a proper reason for "${second}", because the job still depends on it.`,
+    `I'm not convinced "${first}" settles it, but people need to check "${second}" because the result matters.`,
+    `I wouldn't trust "${first}" on its own; the team should check the work on "${second}" instead of guessing.`,
+    `I reckon "${first}" sounds tidy, but the customer still needs a result showing "${second}" works.`,
+    `I don't buy "${first}" as the answer, but people need to compare "${second}" with the actual result.`,
+    `I wouldn't sign off "${first}" yet, but the next job depends on checking the work on "${second}".`,
+    `I'm not convinced "${first}" proves anything, but people should check "${second}" before the team calls it finished.`,
+    `I reckon "${first}" is useful, but the plan needs "${second}" checked against the result.`,
+    `I don't buy "${first}" without context; people doing the work should check "${second}" first.`,
+    `I wouldn't blame "${first}" yet; the customer deserves a result, but "${second}" still needs checking.`,
+    `I'm not convinced "${first}" tells the whole story, but people can check "${second}" against the job record.`,
+    `I reckon "${first}" is only half the answer; the team should check "${second}" because the result matters.`,
+    `I don't buy "${first}" as proof, mate; people should check "${second}" before the next job starts.`,
+    `I wouldn't call "${first}" finished, but the work still needs "${second}" checked; otherwise the result is guesswork.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
@@ -687,11 +695,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     const payload = parseCallPayload(call);
     return typeof payload?.draft === 'string' && typeof payload?.discussion === 'string';
   });
-  const writerAiCalls = aiCalls.filter(call => {
-    const purpose = parseCallPayload(call)?.purpose;
-    return purpose === 'scheduled-post' || purpose === 'notification-reply';
-  });
-  assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
+  assert.equal(postDraft, 5, 'all five scheduled posts must pass their first writer call');
+  assert.equal(notificationDraft, 15, 'all fifteen notification replies must pass their first writer call');
+  assert.equal(postDraft + notificationDraft, 20, 'all twenty public drafts must be first-pass');
   assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
