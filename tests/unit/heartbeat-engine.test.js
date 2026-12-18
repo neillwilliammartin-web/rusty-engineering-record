@@ -10,7 +10,7 @@ function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
-    payload: { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
+    payload: { text: ['ordinary-comment', 'notification-reply'].includes(kind) ? `A useful source-grounded comment with a clear next step for ${id}.` : `text for ${id}` }, scheduledAt, createdAt: now
   });
 }
 
