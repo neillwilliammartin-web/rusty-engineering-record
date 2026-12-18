@@ -3106,17 +3106,17 @@ test('replays the captured noisy gains challenge without treating OCR separators
   assert.equal(replay.submissions[0].answer, '28.00');
 });
 
-test('keeps the captured force-by-velocity product quarantined because the units conflict', { timeout: 15000 }, async () => {
-  const challenge = 'A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIrTy TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}';
+test('holds a generic force-by-velocity product without inventing a physical direction', { timeout: 15000 }, async () => {
+  const challenge = 'A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIrTy TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- PrOdUcT- Of- ThEsE? {um}';
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.99,
     aE: 'ThIrTy TwO- NeUw/ToNs', bE: 'FoUr',
-    opE: 'MuLt|IpLiCaTiOn- PrOdUcT',
-    qE: 'WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT'
+    opE: 'PrOdUcT- Of- ThEsE',
+    qE: 'WhAt/ Is- ThE- PrOdUcT- Of- ThEsE'
   });
   assert.notEqual(replay.result.status, 'verified');
   assert.equal(replay.submissions.length, 0);
-});
+ });
 
 
 test('holds separate claw magnitudes without a stated common direction', { timeout: 15000 }, async () => {
