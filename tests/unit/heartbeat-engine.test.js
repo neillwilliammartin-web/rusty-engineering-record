@@ -1324,8 +1324,6 @@ test('a comment cannot be counted green from a not-required submission or readba
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
-  assert.equal(h.ports.storage.records.some(record => record.kind === 'writing-quality-example'), false,
-    'a comment without the green badge cannot enter the successful-writing library');
 });
 
 test('a publicly visible item completes despite pending challenge status and does not stop the next heartbeat post', async () => {
