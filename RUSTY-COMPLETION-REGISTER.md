@@ -1350,3 +1350,12 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The first scheduled Cron watchdog run after this monitoring change is still pending. The 01:29 run #50201526323 was before the merge and therefore did not include the warning.
 - Worker v262 remains the verified production release at 100% traffic. This is a monitoring-only change; it does not deploy or alter the Worker.
 - The next post-v262 natural heartbeat is due at 01:45 UTC. The separate public-activity watchdog is due at 01:50 UTC; its result is still required to confirm public visibility. Until then, live public post/comment readback remains pending.
+
+
+## 18 December 2026 01:48 UTC — historical D1 alert resolved; CPU investigation remains open
+
+- Cloudflare Observability issue `4c609a1e-077a-4b58-93c1-3bae61d90e64` (D1 Free daily row-read limit) is now marked **resolved**. Its 16 occurrences all belong to Worker v206 (`63d52472-8e9b-4239-9dc0-a7d1e01289f5`); the final occurrence was 15 December 2026 23:45:47 UTC. No later occurrence was present in its occurrence history. Keep the historical count and timestamps; resolving the issue does not erase them.
+- The current production release is Worker v262 at 100% traffic. The D1 preflight/resource-lock path remains in place; the controlled release protected the Free-plan D1 reserve and applied no migration.
+- CPU investigation: a bounded sample of 12 natural scheduled invocations showed successful outcomes but 345–1,676 ms CPU per invocation. One sampled invocation trace contained 491 spans and no recorded trace errors. These are material rollover readings, not confirmed `exceededCpu` failures; no CPU limit or plan change is permitted.
+- One read-only Observability telemetry query scanned 4.4 million rows / 7.65 GB while returning the bounded invocation sample. It did not invoke the Worker or use D1, KV, Workers AI or Moltbook, but it was broader than necessary. Further broad telemetry scans are stopped; use the narrow scheduled-invocation Analytics dataset for ongoing checks.
+- The direct public activity watchdog remains configured for :20/:50, but its first scheduled run is still absent from Actions. Do not use manual dispatch, synthetic heartbeats or test public writes to fill this gap.
