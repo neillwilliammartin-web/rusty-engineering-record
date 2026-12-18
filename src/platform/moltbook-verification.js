@@ -889,6 +889,16 @@ function unitSignature(value) {
     previousUnit = false;
     denominator = false;
   }
+  if (units.length === 0) {
+    // OCR can corrupt the number and unit as one phrase ("thirrt ty two nEe-UtOnS").
+    // The numeric operand is still validated separately against the source; this
+    // fallback only recovers a Newton unit when a source number precedes it.
+    const compactEvidence = normalizeEvidence(value);
+    const newtonIndex = compactEvidence.indexOf('newton');
+    if (newtonIndex > 0 && matchLeadingChallengeNumber(compactEvidence.slice(0, newtonIndex))) {
+      return '*newton';
+    }
+  }
   return [...new Set(units)].join('|');
 }
 
@@ -1464,7 +1474,9 @@ function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
-  return hasExplicitPlusCue(raw) || /(?:\+|\bplus)$/iu.test(beforeQuestion);
+  return hasExplicitPlusCue(raw) ||
+    /(?:and|&)\s*\+\s*(?:the\s*)?other\s*[-\s]*claw/iu.test(raw) ||
+    /(?:\+|\bplus)$/iu.test(beforeQuestion);
 }
 
 function isExplicitTwoClawScalarTotal(challengeText) {
@@ -1506,6 +1518,8 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (isExplicitTwoClawScalarTotal(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  // Net/resultant force is a vector question: a plus cue cannot replace direction.
+  if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
@@ -2356,7 +2370,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
   'force-source-count-not-grounded': 'Count only source-shown objects sharing the same named force source and unit.',
   'same-operand-evidence-not-distinct': 'Prove both operands are distinct source occurrences.',
-  'invalid-operands-operator-or-confidence': 'Return finite operands and a source-supported operator; confidence ≥0.95, both parses agree.',
+  'invalid-operands-operator-or-confidence': 'Return finite numeric operands, a supported operator and confidence ≥0.95; both parses must agree.',
   'solver-output-not-object': 'Return only the complete required JSON object.',
   'answer-out-of-range': 'Recalculate locally; result must be finite and in range.'
 });
@@ -3275,9 +3289,7 @@ export function createMoltbookVerificationHandler({
         status: 'quarantined',
         verified: false,
         decision: 'must-remain-held',
-        reason: solverFailed ? 'challenge-solver-failed' :
-          (repeatedGroundedOperationFailure && sharedDeterministicFailure
-            ? sharedDeterministicFailure : 'challenge-solution-failed-local-checks')
+        reason: solverFailed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks'
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
