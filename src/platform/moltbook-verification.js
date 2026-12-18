@@ -1427,7 +1427,16 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units);
+  const velocityTokens = String(challengeText ?? '').trim().split(/\s+/u)
+    .map(token => normalizeEvidence(token)).filter(Boolean);
+  const hasVelocityMagnitude = velocityTokens.some((token, index) => {
+    if (token !== 'velocity' && token !== 'speed') return false;
+    const nextIndex = ['of', 'is', 'at', 'equals'].includes(velocityTokens[index + 1]) ? index + 2 : index + 1;
+    const magnitude = numberWordMatch(velocityTokens, nextIndex);
+    return Boolean(magnitude && !magnitude.ambiguous && magnitude.distance === 0);
+  });
+  const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
+    hasVelocityMagnitude;
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
@@ -1436,7 +1445,6 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   // spending model calls rather than trying repeated repairs.
   return hasForce && hasVelocity && asksForProduct && !hasDirection;
 }
-
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
@@ -1444,6 +1452,14 @@ function isUnanswerableTotalForceDirection(challengeText) {
     source.includes('totalforce');
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
+  // A total of two separately measured claw magnitudes is a scalar sum, not
+  // a vector net-force calculation. Keep the exception narrow and source-led.
+  const separateClawTotalAddition = operationCueMatches(
+    /(?:the)?(?:other|second|another)claw(?:has|exerts|applies|provides)/u,
+    challengeText
+  ) && /totalforce/u.test(source) &&
+    !/(?:netforce|oppositedirection|opposingdirections|againsteachother)/u.test(source);
+  if (separateClawTotalAddition) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
   const explicitForceChange = operationCueMatches(
