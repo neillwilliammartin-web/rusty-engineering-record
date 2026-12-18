@@ -372,7 +372,7 @@ export function buildHeartbeatReport({
   // For posts and comments, internal submission success is not enough:
   // only a public readback carrying the platform's Verified badge counts.
   const verificationConfirmed = (event) =>
-    (event.details?.publicVerificationStatus ?? event.details?.verificationStatus) === 'verified';
+    event.details?.publicVerificationStatus === 'verified';
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
   const confirmed = (event) => publicVisible(event) &&
