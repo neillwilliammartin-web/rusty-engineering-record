@@ -1957,7 +1957,7 @@ test('legacy rejected discussion drafts are quarantined instead of replayed into
   assert.equal(result.initialCommentsSkipped, 0);
 });
 
-test('a transient provider failure skips that thread for the day and tries the next relevant discussion', async t => {
+test('a transient provider failure defers one candidate to the next natural wake and tries the next relevant discussion', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   let draftCalls = 0;
@@ -1990,15 +1990,16 @@ test('a transient provider failure skips that thread for the day and tries the n
   assert.equal(draftCalls, 2);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(failed.status, 'ai-skipped');
-  assert.equal(failed.nextAttemptAt, null);
-  assert.equal(failed.skipUntil, '2026-12-12T10:00:00.000Z');
+  assert.equal(failed.status, 'ai-deferred');
+  assert.equal(failed.nextAttemptAt, '2026-12-11T10:30:00.000Z');
+  assert.equal(failed.skipUntil, null);
+  assert.equal(failed.terminalSkip, false);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'provider-fallback-thread');
 });
 
 
-test('transient AI provider errors get one bounded retry and then become terminal', async t => {
+test('transient AI provider errors retry at the next natural wake once and then become terminal', async t => {
   const { repository } = await temporaryRepository(t);
   let draftCalls = 0;
   const researchRepository = { ...repository, async saveJob() { throw new Error('a failed draft must not queue'); } };
@@ -2033,11 +2034,11 @@ test('transient AI provider errors get one bounded retry and then become termina
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(draftCalls, 1);
   assert.equal(first.initialCommentsQueued, 0);
-  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.status, 'ai-deferred');
   assert.equal(candidate.draftAttemptCount, 1);
   assert.equal(candidate.terminalSkip, false);
-  assert.equal(candidate.nextAttemptAt, null);
-  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
+  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+  assert.equal(candidate.skipUntil, null);
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
@@ -2047,7 +2048,7 @@ test('transient AI provider errors get one bounded retry and then become termina
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 
   await runAutonomousResearchCycle({
-    now: '2026-12-14T08:01:00.000Z',
+    now: '2026-12-13T08:31:00.000Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, repository: researchRepository
   });
@@ -2058,7 +2059,7 @@ test('transient AI provider errors get one bounded retry and then become termina
   assert.equal(candidate.skipUntil, null);
 
   await runAutonomousResearchCycle({
-    now: '2026-12-14T08:30:00.000Z',
+    now: '2026-12-13T08:45:00.000Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, repository: researchRepository
   });
