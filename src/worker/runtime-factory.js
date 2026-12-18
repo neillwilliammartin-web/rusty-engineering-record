@@ -346,7 +346,7 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, readbackRetryDelayMs: 4_000 })
     : null;
 
   const researchInterests = Object.freeze([
