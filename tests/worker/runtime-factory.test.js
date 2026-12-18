@@ -1864,11 +1864,13 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
   assert.equal(reserved, 49);
   assert.equal(reserved + headroom, cloudflareFreeLimit);
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
+    'the public profile check requires status, own profile, public profile, posts and comments reads');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
     'one post plus three bounded comment readbacks have protected capacity');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 4,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 3,
     'notification pagination remains resumable but cannot starve higher-priority public readback');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'optional research cannot consume the public-action reserve');
