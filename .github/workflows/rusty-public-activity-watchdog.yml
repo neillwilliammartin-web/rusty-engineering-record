@@ -52,7 +52,7 @@ jobs:
           echo "run_id=" >> "$GITHUB_OUTPUT"
           echo "run_status=lookup_failed" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=lookup_failed" >> "$GITHUB_OUTPUT"
-          if ! runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
+          if ! runs_json="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
             echo "::warning::Could not read previous scheduled watchdog runs; checkpoint carry-forward will be skipped."
             exit 0
           fi
@@ -124,7 +124,7 @@ jobs:
           echo "run_id=" >> "$GITHUB_OUTPUT"
           echo "run_status=lookup_failed" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=lookup_failed" >> "$GITHUB_OUTPUT"
-          if ! runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
+          if ! runs_json="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
             echo "::warning::Could not read previous scheduled watchdog runs; current public read will continue with incomplete history."
             exit 0
           fi
