@@ -2353,6 +2353,53 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
 });
 
 
+test('notification editorial repair fits the reserved input and preserves its failed-category lessons', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'Thanks for sharing, that is certainly something worth considering.', usage: { neurons: 8 } },
+    { response: 'I reckon the retry matters, but checking the saved result first prevents duplicate charges.', usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'The retry can charge customers twice',
+    context: 'The author is discussing a payment retry after a timeout.',
+    sourceText: 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: {
+      instruction: 'Answer the exact notification with a clear stance, one exact detail and a useful consequence in Rusty’s natural Cockney voice.',
+      writingFeedbackRules: [
+        'Make the reader consequence explicit and useful.',
+        'Use a fair contrast and a thread-specific dry turn without forcing a gag.'
+      ],
+      recentStyleGuard: {
+        window: 10,
+        avoidTerms: ['matey', 'obviously'],
+        avoidFrames: ['because-led explanation'],
+        avoidOpenings: ['I agree'],
+        avoidInspirationIds: ['card-17']
+      },
+      recentHistory: [{ text: 'A previous line about retrying a payment.', category: 'payments', openingKey: 'I reckon' }]
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.repairDiagnostics ?? result.draftDiagnostics));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
+  assert.equal(inputs.length, 2);
+  const repairSystemPrompt = inputs[1].messages[0].content;
+  const repairUserPrompt = inputs[1].messages[1].content;
+  assert.ok(repairSystemPrompt.length + repairUserPrompt.length <= 1_800,
+    'the repair system prompt and source must fit the reserved input limit');
+  assert.match(repairSystemPrompt, /reader consequence|useful consequence/i);
+  assert.match(repairSystemPrompt, /recentStyleGuard/);
+});
+
 test('compact notification and follow-up prompts preserve source context inside the 1,800-character reservation', async () => {
   for (const scenario of [
     { purpose: 'notification-reply', response: 'That kettle needs a lid; otherwise the tea goes cold before anyone gets a sip.' },
