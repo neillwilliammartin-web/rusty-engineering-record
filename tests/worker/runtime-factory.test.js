@@ -1089,7 +1089,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
-  assert.match(firstCommentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.match(firstCommentPrompt, /Cockney London voice audible|recognisable Cockney London/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);

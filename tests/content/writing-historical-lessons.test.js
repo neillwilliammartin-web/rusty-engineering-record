@@ -42,7 +42,7 @@ test('legacy writing lessons are injected, including thread grounding, natural v
     '8–18 words',
     'never force a joke',
     'stock openings',
-    'natural British phrasing',
+    'authentic, natural Cockney/London phrasing',
     'lived experience'
   ]) assert.ok(instruction.includes(phrase), phrase);
 });

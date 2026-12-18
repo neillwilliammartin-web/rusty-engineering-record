@@ -1104,14 +1104,14 @@ for (const scenario of [
       ? /Obey recentStyleGuard.*inspiration IDs/i
       : /obey recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
-    assert.doesNotMatch(firstPrompt, /Natural cheeky British Cockney/i);
+    assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
+    assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Reply in Rusty’s dry British voice/i
-      : /Write as Rusty in a sharp, cheeky, dry British voice/i);
+      ? /Reply in Rusty’s dry Cockney London voice/i
+      : /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1773,7 +1773,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 320);
-  assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry British voice/);
+  assert.match(inputs[0].messages[0].content, /Reply in Rusty’s dry Cockney London voice/);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
@@ -1821,10 +1821,10 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Rusty.{0,80}natural, dry British voice/iu);
-  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
-  assert.match(prompts[1], /natural, dry British voice/u);
-  assert.match(prompts[1], /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+  assert.match(prompts[1], /Rusty speaks in a recognisable Cockney London voice/iu);
+  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
+  assert.match(prompts[1], /natural East End idiom and rhythm/u);
+  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
 });
 
 
@@ -1842,7 +1842,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'Use Rusty’s dry British voice without forced slang.',
+    'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
     'Reach 8/10 without padding or breaking the sentence limit.'
@@ -1865,6 +1865,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
   assert.match(prompt, /8\/10/i);
+  assert.match(prompt, /Cockney London geezer voice|Cockney London voice/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1883,7 +1884,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     repository: repo, clock, enforceEditorialScore: true
   });
   const lessons = [
-    'Use Rusty’s dry British voice without forced slang.',
+    'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
     'Reach 8/10 without padding or breaking the sentence limit.'
@@ -1925,13 +1926,14 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry British voice/i);
+  assert.match(prompt, /Write as Rusty in a recognisable Cockney London geezer voice|Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
-  assert.match(prompt, /sharp, cheeky, dry British voice/i);
+  assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
+  assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /Vary the opening/i);
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
@@ -1943,7 +1945,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, pair I reckon\/I think\/I do not buy with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
+  assert.match(prompt, /One 8–18-word sentence, max 25, with punctuation/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -2001,7 +2003,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(systemPrompt, /One complete 8–18-word sentence, max 25, with terminal punctuation/i);
+  assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a visible checker-recognised turn when apt/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
@@ -2048,7 +2050,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
   assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
-  assert.match(repairSystem, /If the source does not support a worthwhile reply, return \[SKIP\]/i);
+  assert.match(repairSystem, /If no worthwhile reply fits, return \[SKIP\]/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
   assert.doesNotMatch(repairSystem + repairUser, /I do not buy fixed-fee agents/u,
@@ -2073,7 +2075,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
+  assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm, with natural contractions/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
@@ -2142,12 +2144,12 @@ for (const historical of [
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /every category must score at least one/u);
+      assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /recognisable Cockney London (?:voice|phrasing)/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -2223,9 +2225,9 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
+      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
@@ -2286,10 +2288,10 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
-    assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
-    assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons and respect recentStyleGuard for style patterns only/u);
+    assert.match(repairPrompt, /Make the useful point explicit/u);
+    assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
+    assert.match(repairPrompt, /recognisable Cockney London voice/u);
+    assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
