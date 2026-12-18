@@ -1110,3 +1110,10 @@ The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, 
 - GitHub Community reports [#215675](https://github.com/orgs/community/discussions/215675) and [#215300](https://github.com/orgs/community/discussions/215300) describe 13–19-hour schedule delays and dropped events. They are consistent with this symptom but do not establish the cause for this repository. GitHub Status shows no matching active scheduling incident.
 - Keep all watchdog reports explicitly stale/unavailable until an actual scheduled run completes. Do not change the read-only/unauthenticated boundaries or introduce an external scheduler, new Worker, PAT hand-off or live manual dispatch without a separate resource/security review.
 - Next expected Cron wake watchdog check: :30 UTC. Next public activity snapshots: :30 and :45 UTC, followed by :50.
+
+
+## Final heartbeat report closure — deployed 18 December 2026
+
+At the 30-minute boundary of a logical :15 or :45 heartbeat, Rusty now rebuilds the final report from the saved heartbeat events. The final report recalculates public-action attempts and confirmations, rejected initial discussion drafts, and the PASS/FAIL outcome. It preserves pending work, the slot-closure explanation, resource usage and existing evidence. This prevents an earlier interim PASS or empty counter from surviving when later saved events show an unconfirmed public action or a rejected draft.
+
+The change is deployed in Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c` at 100% traffic. Exact-source CI and the controlled release both passed for the deployed release head. The next natural :15/:45 heartbeat is still required to prove the live report contents; do not use synthetic heartbeats, challenge replays or test public actions. If event history is unavailable, use the safe legacy closure path and never invent counters.
