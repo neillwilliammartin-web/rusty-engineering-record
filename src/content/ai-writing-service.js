@@ -909,7 +909,10 @@ function safeSourceContext(value, maxChars) {
   // Approved post idea cards are JSON evidence, not prose. Truncating their
   // middle corrupts the JSON and can silently detach the premise from its seed.
   // Keep the structured source valid and preserve both essential fields first.
-  if (maxChars >= 40) {
+  // Try structured idea cards even when the first allocation is tiny. Returning
+  // the tail of JSON here corrupts the approved premise; the caller may free
+  // space by trimming optional context and then ask us to compact it again.
+  if (maxChars >= 0) {
     try {
       const parsed = JSON.parse(clean);
       const premise = parsed?.ideaPremise ?? parsed?.premise;
@@ -1598,19 +1601,32 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
     let cleanContext = safeContext(contextForPrompt, Math.floor(availableUserChars * contextShare));
-    let cleanSource = safeSourceContext(sourceText,
-      Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length));
+    let sourceBudget = Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length);
+    let cleanSource = safeSourceContext(sourceText, sourceBudget);
     let userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
-    // JSON escaping can expand quotes and backslashes. Trim context first,
-    // preserving the actual post/comment source text for the model.
+    // JSON escaping can expand quotes and backslashes. Trim optional context
+    // first, then rebuild the source from its original value with the newly
+    // freed capacity. Never progressively truncate an already compacted idea
+    // card: doing so can turn valid premise JSON into an unparseable fragment.
     for (let attempt = 0; attempt < 64 && systemPrompt.length + userPrompt.length > inputLimit; attempt += 1) {
       const overflow = systemPrompt.length + userPrompt.length - inputLimit;
       const trimBy = Math.max(12, overflow + 8);
-      if (cleanContext.length) cleanContext = cleanContext.slice(0, Math.max(0, cleanContext.length - trimBy));
-      else if (cleanSubject.length) cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
-      else if (cleanSource.length) cleanSource = safeSourceContext(cleanSource, Math.max(0, cleanSource.length - trimBy));
-      else break;
+      if (cleanContext.length) {
+        cleanContext = cleanContext.slice(0, Math.max(0, cleanContext.length - trimBy));
+        sourceBudget = Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length);
+      } else if (cleanSubject.length) {
+        cleanSubject = cleanSubject.slice(0, Math.max(0, cleanSubject.length - trimBy));
+        sourceBudget = Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length);
+      } else if (sourceBudget > 0) {
+        sourceBudget = Math.max(0, sourceBudget - trimBy);
+      } else {
+        break;
+      }
+      cleanSource = safeSourceContext(sourceText, sourceBudget);
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
+    }
+    if (compactScheduledPostPrompt && !cleanSource) {
+      throw new Error('approved-post-source-does-not-fit-reserved-input');
     }
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
     if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
