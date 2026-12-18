@@ -1086,8 +1086,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         // comments-list read builds context; the queued action still performs
         // its own authoritative post + comments read before any public write.
         const threadReadRequestCost = commentsOnlyReader ? 1 : 2;
-        const threadReadBudget = typeof sources.getBudgetSnapshot === 'function'
-          ? sources.getBudgetSnapshot() : null;
+        const threadReadBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+          ? sources.getDiscussionThreadBudgetSnapshot()
+          : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < threadReadRequestCost) {
           summary.warnings.push('discussion-thread-read-deferred-to-preserve-due-rss-and-lower-priority-work');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
