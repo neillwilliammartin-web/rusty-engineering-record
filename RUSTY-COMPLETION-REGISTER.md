@@ -1341,9 +1341,9 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 
 ## Report-time freshness
 
-PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. The live public read is restricted to scheduled runs at :00, :15, :30 and :45 UTC.
+Pull-request runs remain offline-fixture-only. Scheduled runs at :00, :15, :30 and :45 UTC and explicit workflow_dispatch report refreshes each make one unauthenticated public GET.
 
-When a heartbeat report is requested, inspect the newest scheduled public-watchdog report and use its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
+When a heartbeat report is requested, use a fresh workflow_dispatch public read after the heartbeat has completed, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
 
 
 ### Validation update — 18 December 2026
@@ -1366,3 +1366,10 @@ When a heartbeat report is requested, inspect the newest scheduled public-watchd
 - Scheduled collection is one unauthenticated GET every 15 minutes (:00/:15/:30/:45 UTC), eight-second timeout, no retry. The checkpoint is bounded to 500 items and artifacts retained for one day.
 - PR/manual runs are offline-only; only scheduled events can contact Moltbook. No Rusty production Cloudflare, D1, KV, Workers AI or Worker allowance, and no Moltbook write, has been used.
 - **Remaining launch check:** anonymous profile endpoint access and its exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
+
+
+## Fresh readback when a heartbeat report is requested
+
+A report request at :15 or :45 must not rely on the boundary-time scheduled run alone: that run may start before Rusty has finished the heartbeat. Once the heartbeat has completed (or when the user asks for a fresh public check), trigger **Run workflow** for this workflow on the default branch. The `workflow_dispatch` path performs exactly one unauthenticated public GET, restores the last successful scheduled/on-demand checkpoint, and publishes a fresh timestamped report. It does not wake Rusty or use any production Cloudflare, D1, KV, Workers AI or Moltbook write allowance. Pull-request runs remain fixture-only.
+
+If a report is requested before the heartbeat has finished, report the internal state as still running/unknown and do not label the boundary-time public snapshot as post-heartbeat evidence. The report must include its actual `checkedAt`, previous checkpoint timestamp, HTTP status, history status, coverage and workflow run link. The connected GitHub tools available to this assistant are read-only for workflow triggering; if a manual dispatch cannot be started here, the latest scheduled report must be labelled stale/unavailable until the user starts the workflow from GitHub Actions.
