@@ -2547,7 +2547,7 @@ test('each failed verification interpretation is durably taught before its repai
     kind: 'post'
   });
 
-  assert.equal(result.status, 'verified');
+  assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(result.failureLearningRecordsSaved, 1);
   assert.equal(result.failureLearningSaveFailures, 0);
   assert.equal(firstFailurePersistedBeforeRepair, true,
