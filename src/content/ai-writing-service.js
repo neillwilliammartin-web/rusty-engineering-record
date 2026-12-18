@@ -1556,6 +1556,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
+    }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
         ? `Perform one bounded private research-council stage. Stage role: ${purpose}. ${purpose === 'research-scout'
