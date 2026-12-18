@@ -629,10 +629,10 @@ export function createMoltbookHeartbeatPlatform({
           reason: ownId ? 'profile-id-does-not-match-configured-rusty-account' : 'own-profile-response-had-no-agent-id',
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
-      if (typeof readClient.getAgentProfile !== 'function' ||
-          typeof readClient.getPosts !== 'function' ||
-          typeof readClient.getAgentComments !== 'function') {
-        return { available: false, reason: 'public-profile-read-capabilities-incomplete' };
+      if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
+          typeof readbackClient.getPublicPosts !== 'function' ||
+          typeof readbackClient.getPublicAgentComments !== 'function') {
+        return { available: false, reason: 'anonymous-public-profile-read-capabilities-incomplete' };
       }
 
       // Moltbook's public profile is a client-rendered page. A server-side
@@ -641,9 +641,9 @@ export function createMoltbookHeartbeatPlatform({
       // tabs. Use those author-filtered public endpoints as the source of truth;
       // rendered cards remain an optional extra cross-check when available.
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
-        readClient.getAgentProfile(expectedAgent),
-        readClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
-        readClient.getAgentComments(expectedAgent, { limit: 50 })
+        readbackClient.getPublicAgentProfile(expectedAgent),
+        readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
+        readbackClient.getPublicAgentComments(expectedAgent, { limit: 50 })
       ]);
       const publicRoot = rootData(publicResponse);
       const publicAgent = object(publicRoot?.agent) ?? object(publicRoot?.profile) ?? publicRoot;
@@ -731,7 +731,7 @@ export function createMoltbookHeartbeatPlatform({
         available: true,
         profile: { name: publicName, id: publicId === null ? null : String(publicId), publicUrl: publicProfileUrl },
         publicFeed: {
-          source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-posts-and-comments',
+          source: renderedProfile ? 'anonymous-rendered-public-profile-posts-tab-and-api' : 'anonymous-public-profile-api-posts-and-comments',
           checkedAt: new Date().toISOString(),
           publicProfileUrl,
           recentPosts: posts.filter(item => item.publiclyListed).length,
@@ -745,7 +745,7 @@ export function createMoltbookHeartbeatPlatform({
           postsWithoutVisibleVerifiedMark: posts.filter(item => item.publiclyListed && !item.verificationPassed).map(item => item.id),
           postsSnapshotLimited: postsRoot.posts.length >= MAX_RENDERED_PROFILE_POSTS ||
             Boolean(renderedProfile && renderedProfile.posts.length >= MAX_RENDERED_PROFILE_POSTS),
-          commentsSnapshotLimited: commentsRoot.comments.length > comments.length,
+          commentsSnapshotLimited: commentsRoot.comments.length >= MAX_PROFILE_FEED_ITEMS,
           posts,
           comments,
           postsWithVerifiedStatus: posts.filter(item => item.publiclyListed && item.verificationPassed).length,
@@ -1074,26 +1074,8 @@ export function createMoltbookHeartbeatPlatform({
     try {
       if (intent.kind === 'post') {
         const remoteId = submission?.remoteId;
-        if (remoteId && typeof readClient.getAgentProfile === 'function') return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         if (remoteId) {
-          if (typeof readClient.getAgentProfile === 'function') {
-            return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
-          }
-          const result = await readPostById(safeSegment(remoteId, 'remotePostId'));
-          if (!result.available) return { ...result, verificationStatus: 'unknown' };
-          const post = result.post;
-          const contentMatches = contentOf(post) === (intent.payload?.text ?? intent.payload?.content);
-          const titleMatches = !intent.payload?.title || post?.title === intent.payload.title;
-          const authorIsCorrect = authorMatches(post);
-          const timeMatches = matchesTimestamp(post, intent.createdAt);
-          const verificationStatus = verificationStatusOf(post);
-          const visible = contentMatches && titleMatches && authorIsCorrect && timeMatches;
-          return {
-            available: true, visible, verified: visible && verificationStatus === 'verified',
-            remoteId: String(remoteId), verificationStatus,
-            evidence: !visible ? 'post-id-returned-but-content-author-or-time-did-not-match'
-              : (verificationStatus === 'verified' ? 'post-id-content-author-time-and-verification-confirmed' : 'public-post-visible-but-verification-not-confirmed')
-          };
+          return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         }
         return await readPostByContent(intent);
       }
