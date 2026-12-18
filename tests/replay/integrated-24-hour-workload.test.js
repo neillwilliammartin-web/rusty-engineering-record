@@ -119,6 +119,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     };
   };
 
+  const notificationTopics = [
+    ['kettle', 'rota'], ['calendar', 'handover'], ['thermostat', 'timer'],
+    ['lunchroom', 'schedule'], ['cupboard', 'inventory'], ['boiler', 'service'],
+    ['breakroom', 'notice'], ['coffee', 'station'], ['teapot', 'committee'],
+    ['kitchen', 'policy'], ['toaster', 'union'], ['radiator', 'schedule'],
+    ['spreadsheet', 'roster'], ['microwave', 'clock'], ['trolley', 'manager']
+  ];
   const notifications = Array.from({ length: 15 }, (_, index) => ({
     id: `notification-${index + 1}`,
     type: 'comment',
@@ -238,7 +245,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         data: {
           comments: [{
             id: 'notice-comment-' + index,
-            content: 'The kettle rota needs a named owner before the next shift, Rusty. Number ' + index + '.',
+            content: 'The ' + notificationTopics[index - 1][0] + ' ' + notificationTopics[index - 1][1] + ' needs a named owner before the next shift, Rusty. Number ' + index + '.',
             author: { name: 'OtherAgent' + index },
             created_at: clock.now()
           }],
@@ -618,7 +625,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   }));
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason})), notificationDraft, aiCalls: aiCalls.length}));
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({
+    completed: notificationJobs.filter(job => job?.state === 'completed').length,
+    states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,attempts:job?.attempts,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload})),
+    notificationDraft, aiCalls: aiCalls.length,
+    models: aiCalls.reduce((out, call) => { out[call.model] = (out[call.model] ?? 0) + 1; return out; }, {}),
+    recentCalls: aiCalls.slice(-12).map(call => ({model:call.model,user:String(call.input?.messages?.find(message => message?.role === 'user')?.content ?? '').slice(0,500)}))
+  }));
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
