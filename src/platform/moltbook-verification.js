@@ -1922,7 +1922,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) ||
       symbolSupportsOperator) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  const forceProductCue = operationCueMatches(/product(?:of)?/u, rawEvidence.operation + ' ' + challengeText);
   const forceProductOperandAUnit = unitSignature(rawEvidence.operandA) ||
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) ||
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA);
@@ -1944,13 +1943,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     forceProductOperandAUnit === sourceForceUnits &&
     !forceProductHasOtherDimensionCue(rawEvidence.operandA) &&
     !forceProductHasOtherDimensionCue(rawEvidence.operandB);
-  const forceProductScalarContextIsDimensionless = evidence =>
-    !forceProductHasOtherDimensionCue(evidence);
-  const forceProductUsesScalarMultiplier =
-    (forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit &&
-      forceProductScalarContextIsDimensionless(rawEvidence.operandB)) ||
-    (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit &&
-      forceProductScalarContextIsDimensionless(rawEvidence.operandA));
   const forceProductOperation = operationCueMatches(
     /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
     rawEvidence.operation + ' ' + challengeText
