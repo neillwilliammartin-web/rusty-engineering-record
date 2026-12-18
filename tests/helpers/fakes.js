@@ -37,8 +37,8 @@ export function createFakePlatform() {
       return {
         accepted: true,
         actionId: action.id,
-        verificationRequired: false,
-        verificationStatus: 'not-required',
+        verificationRequired: true,
+        verificationStatus: 'verified',
         verified: true,
         published: true
       };
@@ -49,7 +49,7 @@ export function createFakePlatform() {
         available: true,
         visible,
         verified: visible,
-        verificationStatus: visible ? 'not-required' : 'unknown',
+        verificationStatus: visible ? 'verified' : 'unknown',
         actionId,
         ...(visible ? { remoteId: actionId } : {})
       };
