@@ -1239,7 +1239,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 280 : 520 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? 80 : compactDiscussionPrompt ? (repairAttempt > 0 ? 45 : 60) : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
@@ -1282,7 +1282,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
-          instruction: briefText(brief.instruction, tightDiscussionRepair ? 220 : 300),
+          instruction: briefText(brief.instruction, 300),
           rules: briefStrings(brief.rules, tightDiscussionBrief ? 1 : 2,
             tightDiscussionRepair ? 48 : tightDiscussionBrief ? 60 : 80),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
@@ -1786,7 +1786,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const minimumUserPromptChars = compactNotificationPrompt || compactDiscussionPrompt ? 200 : 64;
+    const minimumUserPromptChars = compactNotificationPrompt || (compactDiscussionPrompt && repairAttempt > 0) ? 200 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
       throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
     }
