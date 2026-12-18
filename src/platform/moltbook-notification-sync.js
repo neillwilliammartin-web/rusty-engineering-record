@@ -69,6 +69,11 @@ function commentText(comment) {
   return comment?.content ?? comment?.text ?? null;
 }
 
+function isDeletedComment(comment) {
+  return comment?.is_deleted === true || comment?.isDeleted === true ||
+    Boolean(comment?.deleted_at ?? comment?.deletedAt);
+}
+
 function commentId(comment) {
   const id = comment?.id ?? comment?.comment_id ?? null;
   return typeof id === 'string' && id.trim() ? id.trim() : null;
@@ -163,7 +168,7 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
     checkedMs - receivedMs > MAX_NOTIFICATION_REPLY_AGE_MS;
 }
 
-async function expireNotificationReplyWork(repository, notification, checkedAt) {
+async function expireNotificationReplyWork(repository, notification, checkedAt, expiryReason = 'notification-older-than-72-hours') {
   if (!notification || notification.acknowledgedAt || notification.expiredAt) {
     return { expired: false, replyJobExpired: false, replyJobId: null };
   }
@@ -193,7 +198,7 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
       payload: {
         ...(replyJob.payload ?? {}),
         expiredAt: checkedAt,
-        expiryReason: 'notification-older-than-72-hours'
+        expiryReason
       }
     });
     replyJobExpired = true;
@@ -204,7 +209,7 @@ async function expireNotificationReplyWork(repository, notification, checkedAt) 
   const saved = await repository.expireNotification(
     notification.id,
     checkedAt,
-    'notification-older-than-72-hours'
+    expiryReason
   );
   return { expired: Boolean(saved?.expiredAt), replyJobExpired, replyJobId: replyJobExpired ? replyJob.id : null };
 }
@@ -776,6 +781,7 @@ export function createMoltbookNotificationSynchronizer({
         draftAttempts: 0,
         expiredNotifications,
         expiredReplyJobs,
+        deletedCommentNotificationsSkipped: 0,
         draftLimitReached: false,
         postsRemainingInPage: false,
         postScanBlocked: false,
@@ -1250,7 +1256,35 @@ export function createMoltbookNotificationSynchronizer({
         const targetCommentCount = Math.max(postNotifiedCommentIds.size, homeReportedCount);
         const flattenedComments = [...flattenComments(comments)];
         summary.commentsChecked += flattenedComments.length;
-        const eligibleComments = flattenedComments.map(comment => ({
+        const deletedCommentIds = new Set(flattenedComments
+          .filter(isDeletedComment)
+          .map(commentId)
+          .filter(Boolean));
+        const savedDeletedNotifications = pendingNotificationRecords.filter(saved =>
+          saved?.postId === currentPostId && deletedCommentIds.has(saved?.commentId)
+        );
+        const deletedNotifiedIds = new Set([
+          ...[...deletedCommentIds].filter(id => postNotifiedCommentIds.has(id)),
+          ...savedDeletedNotifications.map(saved => saved.commentId)
+        ]);
+        summary.deletedCommentNotificationsSkipped += deletedNotifiedIds.size;
+        for (const saved of savedDeletedNotifications) {
+          try {
+            const expiry = await expireNotificationReplyWork(
+              repository, saved, checkedAt, 'source-comment-deleted'
+            );
+            if (expiry.expired) summary.expiredNotifications += 1;
+            if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+              expiredReplyJobIds.add(expiry.replyJobId);
+              summary.expiredReplyJobs += 1;
+            }
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.warnings.push('A saved notification for a deleted source comment could not be durably expired; it remains held and will not be drafted in this wake.');
+          }
+          expiredPendingNotificationIds.add(saved.id);
+        }
+        const eligibleComments = flattenedComments.filter(comment => !isDeletedComment(comment)).map(comment => ({
           comment,
           id: commentId(comment),
           author: authorName(comment),
@@ -1266,7 +1300,7 @@ export function createMoltbookNotificationSynchronizer({
           const author = typeof saved.authorName === 'string' ? saved.authorName.trim() : '';
           const content = typeof saved.content === 'string' ? saved.content.trim() : '';
           const receivedAt = iso(saved.receivedAt);
-          if (!id || !author || author === agentName || !content || !receivedAt) continue;
+          if (!id || deletedCommentIds.has(id) || !author || author === agentName || !content || !receivedAt) continue;
           if (!eligibleById.has(id)) eligibleById.set(id, {
             comment: { id, content, author: { name: author }, created_at: receivedAt },
             id, author, content, receivedAt
