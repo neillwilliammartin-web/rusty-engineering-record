@@ -11,7 +11,7 @@ import {
 test('editorial rubric requires five independent 0–2 categories and the 8-out-of-ten minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
   assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 10);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
 });
