@@ -512,12 +512,12 @@ function fitCompactWritingBrief(value, maxChars, {
   // Scheduled posts and first discussion replies retain one relevant current
   // RSS cue; optional garnish yields before source evidence and anti-repetition.
   if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
-  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
-      !(compactNotificationPrompt || compactDiscussionPrompt) && !keepPostComedyTechnique) delete compact.inspiration;
-  if (JSON.stringify(compact).length > maxChars && !(compactNotificationPrompt || compactDiscussionPrompt)) delete compact.cockneyVocabulary;
+      (compactNotificationPrompt || !(compactDiscussionPrompt || keepPostComedyTechnique))) delete compact.inspiration;
+  if (JSON.stringify(compact).length > maxChars && (compactNotificationPrompt || !compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
-    const historyLimit = compactDiscussionPrompt
+    const historyLimit = compactNotificationPrompt ? 1 : compactDiscussionPrompt
       ? (maxChars <= 300 ? 1 : maxChars <= 700 ? 2 : maxChars <= 900 ? 3 : 4)
       : (maxChars <= 300 ? 1 : maxChars <= 400 ? 2 : maxChars <= 600 ? 3 : 4);
     compact.recentHistory = compact.recentHistory.slice(0, historyLimit).map(item => ({
@@ -545,7 +545,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
-  if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars && compact.inspiration?.length && !compactDiscussionPrompt && !keepPostComedyTechnique) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
@@ -623,11 +623,11 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
-    if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
+    if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
   }
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
     compact.recentHistory = preserveHistory
-      ? compact.recentHistory.slice(0, 4).map(item => ({
+      ? compact.recentHistory.slice(0, compactNotificationPrompt ? 1 : 4).map(item => ({
           text: briefText(item.text, 48),
           category: briefText(item.category, 16),
           jokeMechanism: briefText(item.jokeMechanism, 16),
@@ -655,62 +655,12 @@ function fitCompactWritingBrief(value, maxChars, {
       guidance: briefText(technique.guidance, 44)
     }] : [];
   }
-  // On notification lanes the verified craft example and one learned lesson
-  // are protected. Strip optional garnish and cooldown detail before allowing
-  // the example to disappear from the model prompt.
+  // Verified examples are optional craft references. Keep the live task,
+  // complete editorial guidance, current research cue and style guard ahead
+  // of examples when the notification's protected prompt budget is tight.
   if (compactNotificationPrompt && compact.successfulExamples?.length &&
       JSON.stringify(compact).length > maxChars) {
-    // Keep the small set of ingredients the notification route actually uses:
-    // one verified craft example, one fresh research cue, the selected comedy
-    // technique and a minimal ten-comment cooldown. Drop raw history first.
-    compact.voice = [];
-    compact.rules = [];
-    compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
-      ? compact.recentHistory.slice(0, 4).map(item => ({
-          text: briefText(item.text, 48),
-          category: briefText(item.category, 16),
-          jokeMechanism: briefText(item.jokeMechanism, 16),
-          openingKey: briefText(item.openingKey, 16)
-        }))
-      : [];
-    compact.instruction = briefText(source.instruction, 28);
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 28);
-    compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
-      contentType: item.contentType,
-      tier: item.tier,
-      publicationConfirmed: true,
-      verificationStatus: item.verificationStatus,
-      threadListed: true,
-      readbackSource: item.readbackSource,
-      text: briefText(item.text, 36),
-      instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.'
-    }));
-    compact.research = compact.research?.slice(0, 1).map(item => ({
-      title: briefText(item.title, 32), summary: briefText(item.summary, 18)
-    })) ?? [];
-    compact.inspiration = compact.inspiration?.slice(0, 1).map(item => ({
-      kind: briefText(item.kind, 20), guidance: briefText(item.guidance, 18)
-    })) ?? [];
-    compact.cockneyVocabulary = compact.cockneyVocabulary?.slice(0, 1).map(item => ({
-      phrase: briefText(item.phrase, 12), meaning: briefText(item.meaning, 14)
-    })) ?? [];
-    compact.ideaPromptPool = compact.ideaPromptPool?.slice(0, 1).map(item => ({
-      category: briefText(item.category, 12)
-    })) ?? [];
-    if (compact.recentStyleGuard) {
-      compact.recentStyleGuard = {
-        window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
-      };
-    }
-  }
-  // Optional craft references never displace the task's required source text.
-  // For the other compact routes, remove the example only as a last resort.
-  if (JSON.stringify(compact).length > maxChars && !compactNotificationPrompt && !compactDiscussionPrompt) {
-    delete compact.successfulExamples;
+    compact.successfulExamples = [];
   }
   if (JSON.stringify(compact).length > maxChars && keepPostComedyTechnique) delete compact.inspiration;
   return compact;
