@@ -619,6 +619,30 @@ test('adds two separately measured claw forces only for an explicit scalar total
   assert.equal(submissions, 1);
 });
 
+test('keeps directionless net-force wording held even when an explicit plus cue is present', async () => {
+  const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons + what is the net force?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-net-force-plus-hold',
+    clock: () => Date.parse('2026-12-18T19:45:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return {
+      operandA: 25, operandB: 35, operator: '+', confidence: 0.99,
+      aE: '25 newtons', bE: '35 newtons', opE: '+', qE: 'what is the net force'
+    }; },
+    fetchImpl: async () => { submissions += 1; throw new Error('directionless net force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_net_force_plus_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:55:00.000Z'
+  } } }, { actionId: 'net-force-plus-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
 test('keeps the same two-claw wording held when no explicit addition cue is present', async () => {
   const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons. What is the total force?';
   let solverCalls = 0;
