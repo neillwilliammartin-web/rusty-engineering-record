@@ -1368,8 +1368,10 @@ When a heartbeat report is requested, use a fresh workflow_dispatch public read 
 - **Remaining launch check:** anonymous profile endpoint access and its exact response schema have not yet been live-confirmed. The first scheduled run after merge must verify HTTP access and both recentPosts and recentComments. Any endpoint/auth/schema failure must be reported as a watchdog problem, not as Rusty failing to publish.
 
 
-## Fresh readback when a heartbeat report is requested
+## Report-time freshness
 
-A report request at :15 or :45 must not rely on the boundary-time scheduled run alone: that run may start before Rusty has finished the heartbeat. Once the heartbeat has completed (or when the user asks for a fresh public check), trigger **Run workflow** for this workflow on the default branch. The `workflow_dispatch` path performs exactly one unauthenticated public GET, restores the last successful scheduled/on-demand checkpoint, and publishes a fresh timestamped report. It does not wake Rusty or use any production Cloudflare, D1, KV, Workers AI or Moltbook write allowance. Pull-request runs remain fixture-only.
+PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. Live public reads happen only on scheduled runs at :00, :15, :30 and :45 UTC.
 
-If a report is requested before the heartbeat has finished, report the internal state as still running/unknown and do not label the boundary-time public snapshot as post-heartbeat evidence. The report must include its actual `checkedAt`, previous checkpoint timestamp, HTTP status, history status, coverage and workflow run link. The connected GitHub tools available to this assistant are read-only for workflow triggering; if a manual dispatch cannot be started here, the latest scheduled report must be labelled stale/unavailable until the user starts the workflow from GitHub Actions.
+For a report requested at :15 or :45, first report the immediately preceding heartbeat: the :00 or :30 scheduled check is its post-slot public readback. The :15/:45 check is a boundary/pre-check for the heartbeat that is just becoming due; it is not proof that this new heartbeat has finished or that its actions are publicly visible. Once that heartbeat has completed, its public activity is reconciled by the following :30 or :00 check.
+
+Always use the actual report `checkedAt`, HTTP status, history status and coverage window. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the latest relevant post-slot readback is stale, delayed or unavailable, say so plainly and do not present old data as fresh. Do not start a live manual workflow dispatch; manual runs are offline-only.
