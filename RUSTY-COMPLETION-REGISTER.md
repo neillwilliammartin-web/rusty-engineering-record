@@ -1790,3 +1790,37 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Continue distinguishing public visibility from explicit green Verified status. The pending original post and pending reply remain held; do not count them as verified or resubmit them.
 - The 18:45 heartbeat report is still in progress until its normal close. Confirm its final report at the next scheduled close and preserve the visible/pending distinction.
 - Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders). Content was fetched/triaged for 92 of 227 files; 135 file contents remain uninspected, and several encoded/compressed backup blobs still need proper decoding. Dropbox rate limiting interrupted the review; do not mark it complete.
+
+
+## 18 December 2026 — Historical Dropbox archive content review
+
+### Inventory and content triage
+- Recursive inventory: 235 entries (227 files, 8 folders). All 227 file contents have now been fetched and triaged at document level; the earlier rate-limit interruption cleared.
+- The relevant operating references were read in full: the old failure/lessons register, old Rusty reference digest, V1 rebuild rules, retired-worker test crosswalk and Cloudflare storage-retention audit.
+- Many source archives are multi-part Base64/gzip payloads. They were identified and triaged but not all reconstructed/decompressed byte-for-byte. Several captures explicitly say INCOMPLETE, INVALID or DO NOT USE; these must never be treated as restorable source or a deployment candidate.
+- The old V1 rebuild rules say not to use GitHub; that instruction is historical and superseded by the owner's later explicit Cloudflare + GitHub decision. The current GitHub release branch and deployed Cloudflare Worker remain the source of truth.
+- Old source copies and retired-worker test Workers remain historical references only. Do not reactivate or copy their code into production. The connected retired Workers and their resource bindings remain quarantined.
+
+### Useful historical verification lessons confirmed
+- Moltbook write-challenge solving and independent public readback are separate jobs. API acceptance does not prove public visibility; public visibility does not prove the green Verified badge.
+- A visible pending item must remain visible-but-unverified. A correct safety refusal, a wrong answer, an expired challenge, a request never sent, and an unclear transport result are distinct outcomes.
+- Ambiguous force direction must be quarantined; one-use challenges must not be guessed, brute-forced or replayed.
+- Old OCR tests contain useful patterns for inserted characters, split number words and distorted Newton spellings. The current verification parser and 45-case regression cover the main archived challenge family; the live v288 OCR regression now covers the newly observed unitless velocity wording.
+
+### Retired test crosswalk — remaining unique coverage
+The 12 December crosswalk found strong overlap for the old verification-control and isolated tests, pagination, leases and stale-writer fencing. It also records unique or only partially mapped cases that must remain preserved until assertion-level reconciliation:
+1. Notification snapshot caps (300/50), explicit overflow reporting and preservation of 1,000+ items. The current notification tests cover bounded paging/backlog continuation but do not prove the complete 1,000-item preservation case.
+2. Per-lane notification acknowledgements, sibling blocking, read-all failure recovery and cleaner retry/terminal states. The current notification-sync path does not expose the old read-all/ack operation; treat this as legacy behavior to reconcile, not permission to reintroduce it blindly.
+3. AI usage accounting's 1,000-record scan and save-failure edges. Current D1 tests cover reservations, interrupted settlement and recovery, but exact assertion-level equivalence remains to be proved.
+4. The old public post-status source regression for preserving a visible-but-unverified status. The v287/v288 public readback/reporting path now distinguishes these states live; retain the old test until a named current regression is mapped.
+5. The old lease/cursor race cases are strongly covered by current D1 runtime tests, but remain preserved until each unique assertion is mapped.
+
+### Backup and resource cautions
+- The 12 December storage audit says the production D1 export completed at Cloudflare but its temporary signed SQL download was not saved as a durable Dropbox backup. A complete integrity-checked production D1 backup remains outstanding.
+- Several D1 SQL backup parts are explicitly superseded, incomplete or invalid. The 8-part export excludes Cloudflare-managed `_cf_KV`; do not restore any part or scratch database over Live Rusty.
+- The storage audit also records pending exports for two large KV namespaces and one unretained Durable Object export. No D1, KV or Durable Object restoration/deletion was performed during this review.
+- Preserve all connected retired Workers and shared resources. No retired Worker, D1 database, KV namespace or Durable Object was changed in this review.
+
+### Review status
+- Document-level file fetch/triage is complete for all 227 files.
+- Byte-level reconstruction of the encoded retired-source archives and assertion-by-assertion retirement-test reconciliation remain open. Keep the relevant old source and tests quarantined until those specific checks are completed; do not claim the entire archive is byte-restorable.
