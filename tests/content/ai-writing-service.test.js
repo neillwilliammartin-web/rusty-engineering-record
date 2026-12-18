@@ -2065,7 +2065,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /a clear stance and a useful consequence/u);
   assert.match(readerValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
@@ -2076,7 +2076,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
-  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /a clear stance and a useful consequence/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
@@ -2148,7 +2148,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /a clear stance and a useful consequence/u);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
@@ -2224,7 +2224,7 @@ for (const historical of [
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /Make the useful point explicit/u);
+      assert.match(repairPrompt, /a clear stance and a useful consequence/u);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
