@@ -1220,9 +1220,14 @@ export async function runHeartbeat(input, ports) {
       candidate,
       index,
       priority: effectivePriority(candidate),
+      // A fresh inbox reply remains behind joined-thread participation;
+      // once aged into priority 2 it naturally moves ahead of that lane.
+      kindOrder: candidate.kind === 'thread-participation' ? 0 :
+        candidate.kind === 'notification-reply' ? 1 : 0,
       scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
     })).sort((a, b) =>
-      a.priority - b.priority || a.scheduledAt - b.scheduledAt || a.index - b.index
+      a.priority - b.priority || a.kindOrder - b.kindOrder ||
+      a.scheduledAt - b.scheduledAt || a.index - b.index
     )[0]?.candidate ?? null;
   };
   const refreshOpenJobs = async () => {
