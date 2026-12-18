@@ -2347,7 +2347,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /clear contrast/i);
   assert.match(prompt, /practical (?:reader-value cue|value)/i);
   assert.match(prompt, /distinctive noun and verb/i);
-  assert.match(prompt, /serious: fair challenge, no forced gag/i);
+  assert.match(prompt, /On serious or technical topics, make a fair challenge, not a gag/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
