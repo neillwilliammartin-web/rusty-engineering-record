@@ -1731,3 +1731,37 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - Do not replay heartbeats, drafts or challenges. Deployment success is not a runtime pass.
 - Cockney voice restoration from v271 remains in place. Neither PR #731 nor PR #732 changed voice or editorial thresholds. PR #727 remains diagnostic-only and unmerged.
 
+
+
+## 18 December 2026 18:40 UTC — Worker v287 public-verification and heartbeat-reporting release
+
+### Exact candidate and release gates
+- PR #793 merged to `rusty-production-release-20261211` as `3daafac604dec2573838e5f577ad7d06393d61af`.
+- The exact merged source commit passed the complete offline suite: 1,516 tests, 1,516 passed, zero failed.
+- The 45-case regression manifest covers every archived verification challenge exactly once. Positive verification regression tests passed; direction-ambiguous force × velocity challenges remain quarantined unless direction is explicit.
+- Integrated 24-hour actual-runtime workload test passed across 48 scheduled :15/:45 wake slots, including durable public-readback and notification-cursor behavior. This was an offline test, not a live 24-hour run.
+- First-pass writing regression passed. Offline benchmarks passed arithmetic/post drafting 10/10 and comment/notification drafting 100/100.
+- Exact-SHA production build was reproducible; immutable candidate artifact and offline proof verified; production and isolated builds passed dry-runs.
+- No live challenge replay, Workers AI call, public test write, production D1 query, migration or data mutation was used by the validation/release workflow.
+
+### Public badge and heartbeat reporting correction
+- Public post, profile and comment evidence now comes from anonymous public API reads. Authenticated submission or verification state cannot override pending public verification.
+- Thread readback follows bounded pagination (up to five pages); profile sampling checks up to 50 comments.
+- Heartbeat counts now separate attempted, publicly visible, verified and visible-but-unverified actions. A visible post without a public green Verified result is held and cannot count as verified success.
+- Optional rendered-profile HTML reads are deferred when the five required profile reads have consumed the profile-health allowance.
+
+### Controlled production release
+- Controlled release workflow run 50362825304 completed successfully.
+- Worker `rusty-moltbook-live` v287, version ID `71a8a9e9-b95e-413d-9d64-8c345020afae`, deployed at 18:40:22 UTC with 100% traffic.
+- Deployed `index.js` SHA-256 exactly matches the approved candidate: `4e21bd1649e5a45b533665407888be01469181974518a11167974bcb3565f683`.
+- Production D1 and Workers AI bindings, intended Moltbook agent identity and enabled live-action setting were verified. Cron remains `15,45 * * * *`.
+- Account-wide D1 Free reserve gate passed at 18:40:18 UTC: 3,200,193 rows read and 14,194 rows written against protected reserves of 1,250,000 reads and 25,000 writes. No production D1 migration or data change was made.
+
+### Live acceptance still pending
+- Deployment, exact bundle hash, production bindings, 100% traffic and unchanged Cron are confirmed. This is not yet proof of post-deployment runtime behavior.
+- Await the next natural 18:45 heartbeat on v287. Read the durable heartbeat report and public API readbacks; distinguish green Verified from visible-but-unverified.
+- Await the next scheduled public watchdog run after deployment and confirm its public profile/comment badge evidence. Do not manually invoke a heartbeat, replay AI, replay a challenge or create test posts/comments.
+
+### Historical Dropbox review status
+- Recursive inventory confirmed 235 entries: 227 files and 8 folders.
+- Dropbox content extraction returned a rate-limit response during the all-file review attempt. One compressed verification-source archive was fetched successfully, but the remaining file contents have not all been inspected. The historical Dropbox review remains open and must be resumed after the connector rate limit clears; do not mark it complete based on inventory or filename search alone.
