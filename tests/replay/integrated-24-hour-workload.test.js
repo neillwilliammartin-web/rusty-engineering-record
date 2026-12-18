@@ -738,7 +738,9 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       fetchPaths: fetchPaths.filter(path => path.includes('/notifications') || path.includes('/comments')).slice(-40)
     }));
   const parseCallPayload = (call) => {
-    const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
+    const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content ??
+      call.input?.user ?? call.input?.prompt ??
+      (typeof call.input === 'string' ? call.input : null);
     try { return JSON.parse(userContent); } catch { return {}; }
   };
   const criticAiCalls = aiCalls.filter(call => {
