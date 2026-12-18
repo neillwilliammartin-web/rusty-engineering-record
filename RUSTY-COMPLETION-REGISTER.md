@@ -1,3 +1,14 @@
+## 18 December 2026 03:22 UTC — PR #709 deployed as Worker v265; diagnostic logger corrected
+
+- **Fix:** PR [#709](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/709) merged at release commit `ae1d73cf133a1dc1137f9dbbf4ffdb0067cb4481`. The research-profile logger now reads the nested heartbeat result returned by the scheduler and emits its safe reason/count fields whenever Profile A or B is attempted.
+- **Production Worker:** `rusty-moltbook-live`, version **v265**, version UUID `68a68c4f-2387-4922-a1b9-fd7b2a183b9d`, deployment `cc9a6885-c600-4a9c-ba22-74f1c88a8d2b`, 100% traffic. Cron remains `15,45 * * * *`.
+- **Exact deployed artifact:** `index.js` SHA-256 `64b0d271dfce0ccb61d15c33f26adbd8dba09532c5e273cf3c3b4925792287a0`; source map SHA-256 `2ee8174afdc136929e2ad68c685b86211ab62236da0242585fc4539a023fa34e`. Controlled release [50216440733](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50216440733) verified the exact CI artifact, bindings, 100% traffic and unchanged Cron. Source CI [50216440751](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50216440751) passed.
+- **No behavioural change:** this release fixes logging only. It does not change AI prompts, quality thresholds, budgets, comment limits, verification, posting, or D1 access. The first v265 research diagnostic will be the next natural 03:45 heartbeat.
+- **CPU remains unresolved:** the only post-v264 measurement so far is the 03:15:47 v264 wake at 373.449 ms CPU (37.3 times the Free Cron 10 ms limit). v265 contains no CPU optimisation, so no CPU improvement is claimed. The exact v264 bundle was imported offline in Node for a startup-only profile (125.91 ms sampled); that is not a production heartbeat profile and does not explain the 373.449 ms live CPU figure. No synthetic heartbeat was run.
+- **Public readback schedule:** PR #706 is merged and the new public activity workflow is active, but no :20 scheduled run had appeared by 03:25 UTC. The separate :00 Cron watchdog's 03:00 scheduled run was created at 03:09:29 UTC, showing a 9 minute 29 second GitHub schedule delay. Continue watching for the delayed :20 run before concluding the new workflow is broken. The 03:20 readback remains unverified.
+
+---
+
 ## 18 December 2026 03:18 UTC — First post-v264 heartbeat: still no public write; CPU remains over Free limit
 
 - Natural scheduled invocation at `03:15:47 UTC`, Worker version **v264**, script version UUID `f42bf910-1b38-49b7-a6bf-f4e5f3c375ac`.
