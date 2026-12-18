@@ -1474,9 +1474,9 @@ function hasExplicitPlusCue(value) {
 
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
-  const questionStart = raw.search(/\\b(?:what|how|calculate|find|work)\\b/iu);
+  const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
-  return hasExplicitPlusCue(raw) || /(?:\\+|\\bplus)$/iu.test(beforeQuestion);
+  return hasExplicitPlusCue(raw) || /(?:\+|\bplus)$/iu.test(beforeQuestion);
 }
 
 function isExplicitTwoClawScalarTotal(challengeText) {
@@ -1512,7 +1512,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
+  const explicitForceChange = hasExplicitScalarPlusCue(challengeText) || operationCueMatches(
     /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
@@ -2347,22 +2347,22 @@ function summarizePlatformFeedback(body, statusCode) {
 }
 
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
-  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
-  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
-  'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
-  'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
-  'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
-  'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
-  'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Narrow exception: two claw magnitudes may be added only with an explicit other-claw reference, a plus cue and a scalar total-force question; net/resultant force still needs direction.',
-  'force-velocity-direction-unknown': 'Force multiplied by velocity is directional power: require explicit direction of force relative to motion; if the source does not establish it, hold and do not submit.',
-  'force-velocity-direction-opposed': 'The source says force opposes motion. Do not submit a positive power product or guess a sign; hold unless the challenge explicitly defines the signed convention.',
-  'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
-  'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
-  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
-  'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
-  'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
+  'operand-or-question-evidence-not-grounded': 'Quote full source numbers, units/count nouns and exact question; never infer words.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each to its exact source phrase and unit.',
+  'unit-evidence-mismatch': 'Only a unitless speed change may inherit speed units; never convert distance into speed.',
+  'operand-dimensions-conflict': 'Reject mixed physical dimensions, even if the arithmetic looks plausible.',
+  'multiple-or-conflicting-operation-cues': 'Use one complete operation cue; ignore OCR coincidences and hold conflicts.',
+  'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
+  'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
+  'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
+  'force-direction-ambiguous': 'Force vectors need direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
+  'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
+  'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
+  'force-source-count-not-grounded': 'Count only source-shown objects sharing the same named force source and unit.',
+  'same-operand-evidence-not-distinct': 'Prove both operands are distinct source occurrences.',
+  'invalid-operands-operator-or-confidence': 'Return finite operands and a source-supported operator; confidence ≥0.95, both parses agree.',
+  'solver-output-not-object': 'Return only the complete required JSON object.',
+  'answer-out-of-range': 'Recalculate locally; result must be finite and in range.'
 });
 
 export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
@@ -2693,7 +2693,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Rule: Force direction explicit; otherwise hold.',
       'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: explicit other-claw plus scalar-total may sum; net force still needs direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
@@ -3279,7 +3278,9 @@ export function createMoltbookVerificationHandler({
         status: 'quarantined',
         verified: false,
         decision: 'must-remain-held',
-        reason: solverFailed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks'
+        reason: solverFailed ? 'challenge-solver-failed' :
+          (repeatedGroundedOperationFailure && sharedDeterministicFailure
+            ? sharedDeterministicFailure : 'challenge-solution-failed-local-checks')
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
