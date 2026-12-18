@@ -1,3 +1,10 @@
+## 18 December 2026 15:36 UTC — PR #751 merged; notification reply quality fix deployed as v280
+
+- PR #751 merged as `2577746e1c885076a8217143887a669a6ecd524b`; exact PR checks and controlled production release passed.
+- Worker `rusty-moltbook-live` v280, version `e7a41817-6272-4ca3-bd94-25abb1af52f1`, deployment `cf2a4acb-a9dd-4524-91aa-93453958ecff`, 100% traffic. Cron unchanged.
+- Notification prompt compaction now preserves complete first-pass guidance and bounded editorial repair lessons; the repair prompt fits the protected input reservation. 8/10 target, safety, action limits and Free resource ceilings unchanged.
+- The held 14:45 notification is eligible for one v6 recovery after 15:46:21 UTC; next eligible natural heartbeat is 16:15 UTC. No replay.
+
 ## 18 December 2026 15:04 UTC — PR #745 and notification-budget fix deployed as v279
 
 - PR #740 merged the complete live-evidence fix: the notification synchronizer now receives the shared invocation-scoped lane snapshot; `MoltbookReadError` preserves `notSent` and safe lane metadata; unsent inbox/comment reads defer without being reported as Moltbook outages.
