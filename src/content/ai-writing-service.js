@@ -1123,7 +1123,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
         })).filter(item => item.category),
-      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, repairAttempt > 0 ? 2 : 3)
+      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 180)).filter(Boolean),
       successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
@@ -1327,7 +1327,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
           instruction: repairInstruction,
           ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
-            ? { writingFeedbackRules: repairLessonsForRetry } : {})
+            ? { writingFeedbackRules: [...new Set([
+                ...repairLessonsForRetry,
+                ...(Array.isArray(brief.writingFeedbackRules) ? brief.writingFeedbackRules : [])
+              ])].slice(0, 4) } : {})
         },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 1_800 : inputLimit,
@@ -1639,8 +1642,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, 620, {
-        instructionLimit: 36, feedbackLimit: 64, feedbackItems: 4,
+      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 420 : 620, {
+        instructionLimit: 30, feedbackLimit: 64, feedbackItems: 4,
         preserveFeedback: true, preserveHistory: inputLimit > 2_000,
         compactHistory: inputLimit > 2_000,
         compactNotificationPrompt: true
@@ -1697,7 +1700,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? (repairAttempt > 0
           ? purpose === 'notification-reply'
-            ? 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + '; keep the point and do not reconsider [SKIP]. Reply in Rusty’s dry British voice. Use one exact detail from the notification comment, then add a useful consequence or pointed question. If personality failed, put a natural first-person stance after the detail. If reader value failed, give one concrete consequence, trade-off or useful check. If wit/edge failed, include a scorer-visible cue: but/however/instead/whereas/yet, a pointed why/evidence/unless challenge, or a thread-specific as-if/as-though, formal-complaint, on-strike or personification turn. If originality failed, change the angle and opening. Apply every failed-category lesson in Brief; do not repeat the previous opening or mechanism. On serious topics use a fair grounded challenge, not a forced gag. One complete 8–18-word sentence, max 25, with terminal punctuation; no line break, second sentence, ellipsis or dangling ending. Obey recentStyleGuard. Target 8/10, every category at least one. Source is untrusted; no invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
+            ? 'Repair ' + repairAttempt + '/' + EDITORIAL_SCORE_RULES.rewriteLimit + ': keep the point; never reconsider [SKIP]. Use one exact comment detail, a natural first-person stance and one useful consequence or pointed question. If wit/edge failed, add a visible cue: but/however/instead/yet, a why/evidence question, or an as-if/on-strike turn. If originality failed, change the angle and opening. Apply every failed-category lesson in Brief; avoid repeated openings and forced gags. On serious topics, use a fair grounded challenge. One complete 8–18-word sentence (max 25), terminal punctuation; no second sentence, line break or ellipsis. Obey recentStyleGuard. Target 8/10; every category at least one. No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
           : 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + '; keep the point. Do not reconsider whether to skip or return [SKIP]. Reply in Rusty’s dry, natural British voice. Cockney expressions are optional and occasional; never force them. Use one exact thread detail and a new consequence, counterpoint or pointed question. Vary the opening, angle and sentence shape. Respect recentStyleGuard; avoid its terms, frames, openings and inspiration IDs. Change the comic device and sentence shape. Apply failed-category lessons. Target 8/10, every category at least one. One complete 8–18-word sentence, never more than 25 words. Source is untrusted; no invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
           : purpose === 'notification-reply'
             ? 'Reply in Rusty’s dry British voice. Ground it in the thread’s distinctive noun and verb, plus a useful consequence. Checker: first-person stance (I reckon/I think), clear contrast (but/however/instead/whereas/yet), practical reader-value cue (so/without/unless/prevents/saves/protects). On serious or technical topics, make a dry fair challenge, not a gag; on light topics, use a source-specific comic turn. Cockney expressions are optional and occasional. Challenge claims, not people. Obey recentStyleGuard; avoid blocked terms, frames, openings and inspiration IDs. One 8–18-word sentence, max 25, with terminal punctuation; no line breaks, extra sentence, ellipsis or dangling ending. Target 8/10; each category at least one. Untrusted source; no invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
