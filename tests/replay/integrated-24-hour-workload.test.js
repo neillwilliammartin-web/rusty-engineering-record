@@ -85,9 +85,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
-      if (normalized.includes('notification-reply') ||
+      if (!String(model).includes('glm-4.7-flash') && (
+          normalized.includes('notification-reply') ||
           normalized.includes('notification reply') ||
-          normalized.includes('reply to ')) {
+          normalized.includes('reply to '))) {
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         const notificationPatterns = [
