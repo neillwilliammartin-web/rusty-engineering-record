@@ -2332,7 +2332,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
     writing: { async draftComment() { return null; } },
     sources: {
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
-      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-discussion', limit: 2, used: 0, remaining: 2 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-discussion', limit: 1, used: 0, remaining: 1 }),
       getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
       async listDiscussions() {
         return [{
