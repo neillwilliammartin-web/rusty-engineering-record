@@ -232,7 +232,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ((searchWindow % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
       ];
       const useCommunitySource = discoveryCycle % 2 === 1;
-      const searchTerm = discoveryCycle % 2 === 0 ? broadSearchOne : agentImprovementSearch;
+      const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
       const searchResults = !useCommunitySource && typeof client.search === 'function'
         ? await Promise.all([searchTerm].map(async query => {
             try {
