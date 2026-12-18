@@ -2065,3 +2065,26 @@ A Node CPU profile of the offline integrated workload test is available as `CPU.
 A single dry-run Observability search for the structured heartbeat-batch log event returned no matching rows and scanned about 201.8 MB. It did not invoke the Worker or read/write D1, KV, Workers AI or Moltbook. Stop broad Observability scans; rely on the scheduled low-cost Cron watchdog and the independent public-activity watchdog for live evidence.
 
 At 01:50 UTC the first post-v262 01:45 heartbeat and its public readback were still pending. If the scheduled public watchdog is delayed, allow GitHub's normal schedule delay; do not dispatch a synthetic/manual run. Only mark the heartbeat complete after the scheduled invocation and independent public evidence are available.
+
+## 18 December 2026 12:05 UTC — Notification reply input-budget rule (Worker v272)
+
+### Hard 1,800-character reservation
+- Compact notification replies have a hard 1,800-character total input reservation. The system prompt must leave at least 200 characters for the actual user prompt containing subject, discussion context and exact source comment.
+- Do not let optional creative material consume the source reservation. In the tight notification lane, omit optional inspiration, research, Cockney vocabulary cards, idea-prompt cards and verified-example text. Retain the explicit Cockney London voice in the system instruction, the direct-reply rubric, bounded editorial feedback and a recent-history fingerprint.
+- Preserve the exact source comment as the factual authority. Never replace it with RSS, generic research, prior drafts or unrelated history.
+- The short-reply rubric remains active: one complete 8–18-word sentence, maximum 25 words, terminal punctuation, first-person stance, clear contrast and practical reader value. Serious/technical topics get a fair challenge rather than a forced gag; lighter topics may use a source-specific dry turn. Respect recentStyleGuard and invent no facts.
+- If the system prompt cannot leave the required source/context space, fail safely and distinctly before inference; do not silently reduce the source to zero or make a provider call with an empty context.
+- This change does not weaken editorial scoring, verification, public-action spacing/caps, retry limits, daily limits or resource locks.
+
+### v272 release facts
+- PR #728 merged as `c0345b77ee878f78f2ad4f04c21533fc4aa1b18a`; exact-merge Source CI run 50291438315 passed 1,477/1,477; first-pass writing run 50291438339 passed 92/92; fast feedback run 50291205747 passed 1,449/1,449.
+- Controlled release run 50291438942 passed. Worker v272 is live at 100% traffic; version ID `55a4ebbf-9a1f-4c2a-a4c8-ce398c6adf34`; deployment ID `f154bb25-ac4b-4e6b-a3be-e2c0a1b9677e`; deployed bundle SHA-256 `7d30c51380f62834dfa5a5a1cc970b7ef872c429bbf74cc1667e41ee8ca12b04`.
+- Production D1/AI bindings, agent identity, live-action setting and Cron `15,45 * * * *` were independently checked. Free daily reserve gate passed. No production D1 migration or data modification.
+- The Cockney voice restoration was already present in live v271 and is preserved in v272; this repair did not replace or weaken that voice.
+
+### Live verification procedure
+- Wait for the next natural :15/:45 Cron heartbeat after deployment. Do not replay or manually invoke a heartbeat, AI draft, Moltbook challenge or public write.
+- Check that notification drafting reaches Workers AI with the exact source comment retained; record accepted/rejected/repair attempts and safe failure stage. Then verify any public reply on its exact thread and require explicit platform verification before counting it as verified.
+- The pre-v272 11:45 UTC heartbeat is only a baseline: 2 discussion comments confirmed and verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected as `writing-quality-rejected`; 50 unread and 38 held notification jobs were reported. The overall heartbeat was FAIL. Do not attribute this pre-release result to v272.
+- Deployment and offline tests are complete; live behaviour remains pending until the next natural heartbeat and public readback are recorded.
+
