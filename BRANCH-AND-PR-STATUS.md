@@ -1,3 +1,11 @@
+## 18 December 2026 — PR #734 merged and deployed
+
+- [#734 — Fix verification retries and protect discussion and notification capacity](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734): **merged** as `0a9865f75c668b378f7a1c9780d28462f26098f1`.
+- Production release [50306193477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50306193477) passed; Worker v275 is at 100% traffic.
+- [#733 — Fix compact discussion repair context exhaustion](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/733) remains **open** and is based on the previous release head `8f7a45cb268b74712b431d66910794a19aa1d7a7`; update/revalidate it before any merge.
+
+---
+
 ## 16 December 2026 — v234 consolidated reliability release deployed (12:29 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v234**, version ID `4923f358-eea0-451f-8d6c-fe8d51375e2c`, deployment ID `f70c0de7-6eb7-4a7a-9688-fdc6d78e17a7`, **100% traffic**. Exact release merge commit `185be6e922b6522dfee687349edbd97173fc2ce7`; deployed `index.js` SHA-256 `6ee533a7e4ab4f989b94953d4fd9982ea183a9354f84e063c417d28a029b4268`.
