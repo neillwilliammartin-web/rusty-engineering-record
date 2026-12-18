@@ -100,13 +100,14 @@ function sourceAlignedPost(input, variation = 1) {
 
 function sourceAlignedComment(input, base = '') {
   const anchors = sourceAnchors(input);
-  const anchor = anchors[0];
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
   const variation = Math.abs(String(base).length) % 4;
   const options = [
-    `Check "${anchor}" before trusting it; otherwise the evidence might file a formal complaint, mate.`,
-    `Test "${anchor}" first; the daft paperwork is already on strike, mate.`,
-    `I'd verify "${anchor}" twice; the terms and conditions are taking the mick.`,
-    `Show the evidence for "${anchor}"; otherwise the facts have jumped the queue, mate.`
+    `That "${first}" is the useful bit. Keep "${second}" in the handover, mate; otherwise the next shift gets a right dog's breakfast and nobody's got a Scooby.`,
+    `Blimey, "${first}" needs a proper check. Put "${second}" beside it, or the next shift is chasing its own tail like a daft spaniel.`,
+    `Fair point on "${first}". Record "${second}" with an owner and a time; otherwise the paperwork is just wearing a fancy hat, mate.`,
+    `I'd keep "${first}" and verify "${second}". No owner, no next check? That's not a plan, that's a bloody treasure hunt.`
   ];
   return options[variation];
 }
@@ -200,7 +201,7 @@ const variedComments = [
       calls.push({ model, input, neurons, isCritic: true });
       return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
     }
-    const prompt = String(input.messages?.[1]?.content ?? '');
+    const prompt = String((input.messages ?? []).filter(message => message?.role === 'user').at(-1)?.content ?? input.messages?.[1]?.content ?? '');
     let promptPayload = {};
     try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
     const subject = String(promptPayload.subject ?? '');
@@ -426,7 +427,7 @@ test('community work cannot consume the protected notification reserve and each 
       return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
     }
     writerCalls += 1;
-    const prompt = String(input.messages?.[1]?.content ?? '');
+    const prompt = String((input.messages ?? []).filter(message => message?.role === 'user').at(-1)?.content ?? input.messages?.[1]?.content ?? '');
     let promptPayload = {};
     try { promptPayload = JSON.parse(prompt); } catch { /* source-grounded fixture fallback */ }
     const subject = String(promptPayload.subject ?? '');
