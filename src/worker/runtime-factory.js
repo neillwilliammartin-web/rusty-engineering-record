@@ -345,7 +345,7 @@ export function createRustyWorkerRuntime(env, {
     });
     return records.find(record =>
       record.actionId === actionId &&
-      ['captured', 'unresolved', 'reconciliation-required'].includes(record.status) &&
+      record.status === 'captured' &&
       typeof record.verificationCode === 'string' && record.verificationCode &&
       typeof record.challengeText === 'string' && record.challengeText
     ) ?? null;
