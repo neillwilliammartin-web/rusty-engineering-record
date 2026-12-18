@@ -554,9 +554,14 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
   assert.equal(result.logicalHeartbeatClosed, true);
   assert.equal(received.isContinuation, false);
   assert.notEqual(received.logicalHeartbeatId, oldHeartbeat.id);
-  assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
-  assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
-    ['logical-heartbeat-slot-window-ended']);
+  const closedReport = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
+  assert.equal(closedReport.status, 'completed-with-holds');
+  assert.equal(closedReport.outcome, 'FAIL',
+    'slot-boundary closure must derive final PASS/FAIL from saved events');
+  assert.equal(closedReport.counts.publicActionsAttempted, 1);
+  assert.equal(closedReport.counts.publicActionsConfirmed, 0);
+  assert.equal(closedReport.counts.initialCommentsDraftFailures, 1);
+  assert.deepEqual(closedReport.problems, ['logical-heartbeat-slot-window-ended']);
   assert.equal(store.events.some(event => event.type === 'logical-heartbeat-slot-window-ended'), true, JSON.stringify(store.events));
   assert.equal(store.state.activeLogicalHeartbeat, null);
 });
