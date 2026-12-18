@@ -700,7 +700,13 @@ test('original posts, discussion replies, notifications and follows run in the r
   assert.equal(calls.submits.length, 0);
   h.clock.advanceBy(21_000);
   result = await runHeartbeat({ runId: 'priority-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
-  assert.equal(result.job.id, 'priority-thread');
+  assert.equal(result.job.id, 'priority-thread', JSON.stringify({
+    now: h.clock.now(),
+    lastPublicWriteAt: h.heartbeatState.lastPublicWriteAt,
+    commentActions: commentActionsUsed(h.heartbeatState, 'priority-2'),
+    jobs: (await ports.storage.listOpenJobs(20)).map(({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }) =>
+      ({ id, kind, priority, state, createdAt, scheduledAt, nextAttemptAt, reason }))
+  }));
   assert.equal(calls.submits.length, 1);
   h.clock.advanceBy(60_000);
   result = await runHeartbeat({ runId: 'priority-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
