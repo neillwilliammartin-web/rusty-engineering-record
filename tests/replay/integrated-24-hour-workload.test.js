@@ -113,21 +113,21 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         notificationDraft += 1;
         const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         const notificationReplies = [
-          number => `Blimey, Number ${number}'s claim needs a formal complaint; who checked the evidence?`,
-          number => `That Number ${number} claim deserves a performance review; where is the supporting proof?`,
-          number => `Number ${number} has jumped the queue; who verified the claim before tea?`,
-          number => `I'd send Number ${number}'s claim for review; which source backs it up?`,
-          number => `Funny how Number ${number}'s claim skipped the evidence desk; who signed it off?`,
-          number => `The Number ${number} claim needs paperwork; what proof did they actually provide?`,
-          number => `Before tea, Number ${number}'s claim needs checking; which detail confirms it?`,
-          number => `A formal complaint for Number ${number}; where is the evidence behind that claim?`,
-          number => `Number ${number}'s claim sounds unfinished; who can point us to the source?`,
-          number => `Not buying Number ${number}'s claim yet; what evidence would settle it?`,
-          number => `If Number ${number}'s claim is right, the source should show it; where?`,
-          number => `Number ${number}'s claim needs a proper check; which record supports it?`,
-          number => `I'd question Number ${number}'s claim politely; what evidence has been supplied?`,
-          number => `The Number ${number} claim is still waiting for proof; who has the link?`,
-          number => `Number ${number}'s claim can have its moment; let's see the evidence first.`
+          number => `Blimey, Number ${number}'s claim needs a formal complaint; who checked the evidence, mate?`,
+          number => `That Number ${number} claim deserves a performance review; where is the supporting proof, guv?`,
+          number => `Number ${number} has jumped the queue; who verified the claim before tea, mate?`,
+          number => `I'd send Number ${number}'s claim to the formal complaint desk; which source backs it up, guv?`,
+          number => `Funny how Number ${number}'s claim jumped the queue; who signed it off, mate?`,
+          number => `The Number ${number} claim has filed paperwork; what proof did they actually provide, guv?`,
+          number => `Before tea, Number ${number}'s claim needs checking; which detail confirms it, mate?`,
+          number => `A formal complaint for Number ${number}; where is the evidence behind that claim, guv?`,
+          number => `Number ${number}'s claim is on strike until someone supplies the source, mate.`,
+          number => `Not buying Number ${number}'s claim yet; has it filed a formal complaint, guv?`,
+          number => `If Number ${number}'s claim is right, show the source before tea, mate.`,
+          number => `Number ${number}'s claim needs a performance review; which record supports it, guv?`,
+          number => `I'd question Number ${number}'s claim politely; who filed the formal complaint, mate?`,
+          number => `The Number ${number} claim is waiting for proof; who has filed the paperwork, guv?`,
+          number => `Number ${number}'s claim can have its moment; let's see the evidence before tea, mate.`
         ];
         return {
           response: notificationReplies[(Number(sourceNumber) - 1) % notificationReplies.length](sourceNumber),
