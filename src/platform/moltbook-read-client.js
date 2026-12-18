@@ -139,6 +139,17 @@ function isWorkerSubrequestLimitError(error) {
     /too many subrequests(?: by single worker invocation)?/iu.test(message);
 }
 
+function workerSubrequestLimitReadMessage(error, resource) {
+  // The local lane guard sets notSent before fetch; a real Worker ceiling
+  // rejection is distinct and must never be reported as a safe preflight hold.
+  if (error?.notSent === true) {
+    const lane = typeof error?.budgetName === 'string' && error.budgetName.trim()
+      ? error.budgetName.trim() : 'external';
+    return 'The protected ' + lane + ' subrequest lane is exhausted; the ' + resource + ' read is deferred.';
+  }
+  return 'Cloudflare rejected the request at the Worker invocation subrequest ceiling; the ' + resource + ' read is deferred.';
+}
+
 export class MoltbookReadError extends Error {
   constructor(message, {
     status = null,
@@ -262,7 +273,7 @@ export function createMoltbookReadClient({
         break;
       } catch (error) {
         if (isWorkerSubrequestLimitError(error)) {
-          throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the read is deferred to a later wake.', {
+          throw new MoltbookReadError(workerSubrequestLimitReadMessage(error, 'Moltbook API'), {
             code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
             failureCategory: 'worker_resource_limit',
             endpoint: url.pathname,
@@ -393,7 +404,7 @@ export function createMoltbookReadClient({
         break;
       } catch (error) {
         if (isWorkerSubrequestLimitError(error)) {
-          throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the public post read is deferred.', {
+          throw new MoltbookReadError(workerSubrequestLimitReadMessage(error, 'public post'), {
             code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
             failureCategory: 'worker_resource_limit',
             endpoint: postUrl.pathname,
@@ -461,7 +472,7 @@ export function createMoltbookReadClient({
       });
     } catch (error) {
       if (isWorkerSubrequestLimitError(error)) {
-        throw new MoltbookReadError('Cloudflare Worker external subrequest budget was exhausted; the public profile read is deferred.', {
+        throw new MoltbookReadError(workerSubrequestLimitReadMessage(error, 'public profile'), {
           code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
           failureCategory: 'worker_resource_limit',
           endpoint: profileUrl.pathname,

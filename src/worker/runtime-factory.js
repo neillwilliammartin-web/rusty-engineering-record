@@ -71,7 +71,7 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
   let used = 0;
   const budgetedFetch = async (...args) => {
     if (used >= limit) {
-      const error = new Error('Cloudflare Worker external subrequest budget exhausted (' + budgetName + ').');
+      const error = new Error('Protected external subrequest lane exhausted (' + budgetName + ').');
       error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
       error.notSent = true;
       error.budgetName = budgetName;
@@ -1093,8 +1093,6 @@ function actionableWritingLessonReasons(reasons, contentType) {
     getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options),
     // The synchronizer must see the same invocation-scoped lane counter as
     // the wrapped client so it can defer before a spent request is attempted.
-    // Do not remove this pass-through: without it, a later worker step can
-    // mistake a safely exhausted five-request lane for an inbox outage.
     getBudgetSnapshot: () => notificationReadClient.getBudgetSnapshot()
   });
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({

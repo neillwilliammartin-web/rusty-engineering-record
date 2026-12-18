@@ -1892,6 +1892,7 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
     assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'unit-test');
+    assert.match(error.message, /Protected external subrequest lane exhausted \(unit-test\)/u);
     assert.equal(error.budgetLimit, 1);
     assert.equal(error.budgetUsed, 1);
     return true;
