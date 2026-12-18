@@ -1441,6 +1441,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 openingKey: briefText(item?.openingKey, 24)
               }))
             }
+        : compactScheduledPostPrompt && briefLimit <= 2_000
+          ? {
+              kind: 'post',
+              instruction: briefText(brief.instruction, 120),
+              rules: briefStrings(brief.rules, 2, 60),
+              writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 150)
+            }
+        : compactScheduledPostPrompt && repairAttempt > 0
+          ? {
+              kind: 'post',
+              instruction: briefText(brief.instruction, 420),
+              repairInstruction: briefText(brief.repairInstruction, 320),
+              rules: briefStrings(brief.rules, 2, 72),
+              writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 220)
+            }
         : compactDiscussionPrompt
           ? {
               kind: 'comment',
@@ -1450,32 +1465,49 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
-            instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
-            voice: Array.isArray(compactBriefSource.voice) ? compactBriefSource.voice.slice(0, briefLimit <= 1500 ? 1 : 2).map(value => String(value).slice(0, briefLimit <= 1500 ? 60 : 90)) : [],
-            rules: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.rules) ? compactBriefSource.rules.slice(0, 3).map(value => String(value).slice(0, 100)) : [],
-            inspiration: inspirationItems.slice(0, 1).map(compactItem),
-            research: researchItems.slice(0, 1).map(compactItem),
-            cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary) ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
+            instruction: compactScheduledPostPrompt
+              ? briefText(brief.instruction, inputLimit <= 5_000 ? 420 : 500)
+              : typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
+            voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1).map(value => briefText(value, 72)) : [],
+            rules: briefStrings(brief.rules, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 2 : 4) : 3, compactScheduledPostPrompt ? 72 : 100),
+            inspiration: repairAttempt > 0 && compactScheduledPostPrompt ? [] : inspirationItems.slice(0, 1).map(item => ({
+              kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 100)
+            })),
+            research: repairAttempt > 0 && compactScheduledPostPrompt ? [] : researchItems.slice(0, compactScheduledPostPrompt ? 2 : 1).map(item => ({
+              title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
+            })).filter(item => item.title || item.summary),
+            cockneyVocabulary: repairAttempt > 0 && compactScheduledPostPrompt ? [] : Array.isArray(compactBriefSource.cockneyVocabulary) ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
             ideaPromptPool: compactScheduledPostPrompt
-              ? (briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.ideaPromptPool)
+              ? (briefLimit <= 2_000 || repairAttempt > 0 ? [] : Array.isArray(compactBriefSource.ideaPromptPool)
                 ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [])
               : Array.isArray(compactBriefSource.ideaPromptPool)
                 ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({
                     category: briefText(item?.category, 18),
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
-            writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
-            recentHistory: Array.isArray(compactBriefSource.recentHistory)
-              ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
-                  createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, 100),
-                  category: briefText(item?.category ?? item?.topicKey, 18),
-                  premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
-                  angleKey: briefText(item?.angleKey, 24), jokeMechanism: briefText(item?.jokeMechanism, 24),
-                  openingPattern: briefText(item?.openingPattern, 32),
-                  structureKey: briefText(item?.structureKey ?? item?.structure, 20),
-                  openingKey: briefText(item?.openingKey, 20),
-                  topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
-                })) : []
+            successfulExamples: repairAttempt > 0 && compactScheduledPostPrompt ? [] :
+              compactVerifiedWritingExamples(brief.successfulExamples, 1, inputLimit <= 2_000 ? 72 : 120)
+                .map(item => ({ contentType: item.contentType, tier: item.tier, publicationConfirmed: true,
+                  verificationStatus: item.verificationStatus, profileListed: item.profileListed,
+                  renderedListed: item.renderedListed, profileReadbackSource: item.profileReadbackSource,
+                  text: briefText(item.text, inputLimit <= 2_000 ? 72 : 120),
+                  instruction: 'Verified public example; study craft only. Never copy.' })),
+            writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
+              ? brief.writingFeedbackRules.slice(0, compactScheduledPostPrompt ? 4 : 3)
+                .map(value => briefText(value, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 150 : 220) : 110)) : [],
+            recentHistory: compactScheduledPostPrompt && (inputLimit <= 2_000 || repairAttempt > 0) ? [] :
+              Array.isArray(compactBriefSource.recentHistory)
+                ? selectRecentWritingHistory(compactBriefSource.recentHistory,
+                    kind === 'post' ? (inputLimit <= 5_000 ? 4 : 10) : 4).map(item => ({
+                    createdAt: briefText(item?.createdAt, 32), text: briefText(item?.text, inputLimit <= 5_000 ? 54 : 100),
+                    category: briefText(item?.category ?? item?.topicKey, 24),
+                    premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
+                    angleKey: briefText(item?.angleKey, 24), jokeMechanism: briefText(item?.jokeMechanism, 24),
+                    openingPattern: briefText(item?.openingPattern, 32),
+                    structureKey: briefText(item?.structureKey ?? item?.structure, 20),
+                    openingKey: briefText(item?.openingKey, 20),
+                    topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
+                  })) : []
           };
     if (purpose.startsWith('research-')) {
       // The three-stage research council has a protected 2,048-character
