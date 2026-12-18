@@ -2590,5 +2590,5 @@ test('independent critic reviews a weak first discussion draft before local reje
   const criticPayload = JSON.parse(calls[1].input.messages[1].content);
   assert.equal(criticPayload.localReview.passed, false,
     'the critic receives the failed deterministic score rather than being skipped');
-  assert.match(calls[2].input.messages[1].content, /personality|witAndEdge|readerValue/u);
+  assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
 });
