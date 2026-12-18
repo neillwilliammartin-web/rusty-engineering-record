@@ -563,7 +563,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
   assert.equal(submissions, 0);
 });
 
-test('matches numeric evidence to a spelled-out source value but keeps an incomplete force product held', async () => {
+test('quarantines a force-times-velocity product without direction before spending solver calls', async () => {
   const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
   const interpretation = {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
@@ -584,9 +584,10 @@ test('matches numeric evidence to a spelled-out source value but keeps an incomp
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
   assert.equal(result.status, 'quarantined');
-  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.deepEqual(passes, []);
+  assert.equal(result.verificationAttemptCount, 0);
   assert.equal(submissions, 0);
-  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
 });
 
 test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
