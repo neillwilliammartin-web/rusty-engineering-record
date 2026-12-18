@@ -99,11 +99,29 @@ function sourceAlignedPost(input) {
   return `The ${anchors[0]} ${anchors[1] ?? anchors[0]} filed a formal complaint; check it before tea, mate.`;
 }
 
-function sourceAlignedComment(input) {
+function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  return `Fair play, check "${first}" and "${second}" first; otherwise, "${second}" files a formal complaint before tea, mate.`;
+  const options = [
+    `"${first}" needs a formal complaint; who checks "${second}" before tea, mate?`,
+    `Blimey, "${first}" has gone on strike; who owns "${second}" before the next shift?`,
+    `Right then, "${first}" deserves a performance review; who signs off "${second}"?`,
+    `Fair play, "${first}" jumped the queue; where's the check on "${second}"?`,
+    `I reckon "${first}" needs a formal complaint; otherwise who can confirm "${second}"?`,
+    `Honestly, "${first}" is on strike; who checks "${second}" before calling it sorted?`,
+    `Look, "${first}" needs legal counsel; who can confirm "${second}" before tea?`,
+    `A quick check: "${first}" has filed a formal complaint; who owns "${second}"?`,
+    `Now, "${first}" deserves a performance review; otherwise who signs off "${second}"?`,
+    `Here's the snag: "${first}" jumped the queue; who checks "${second}" before tea?`,
+    `My verdict: "${first}" is on strike; where's the evidence for "${second}"?`,
+    `That "${first}" needs legal counsel; otherwise who confirms "${second}" before tea?`,
+    `The trouble is "${first}"; file a formal complaint unless "${second}" gets checked, mate.`,
+    `Could "${first}" explain itself; who checked "${second}" before the next shift?`,
+    `No messing, "${first}" has gone on strike; who owns the fix for "${second}"?`,
+    `One thing: "${first}" needs a performance review; who signs off "${second}" before tea?`
+  ];
+  return options[Math.abs(variation) % options.length];
 }
 
 function measuredNeurons(input, model) {
