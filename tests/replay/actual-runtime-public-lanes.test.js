@@ -22,7 +22,7 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
     AI: { async run() { return { response: 'A fully formed isolated draft with a clear point and proper punctuation.', usage: { neurons: 12 } }; } }
   };
   const platformWrites = [];
-  runtime.ports.platform = {
+  const platform = {
     async checkPublicProfile() {
       return { available: true, profileName: 'rustybollocks', publicRecentPostsCount: 0, publicRecentCommentsCount: 0 };
     },
