@@ -1451,24 +1451,25 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
+  const hasNumber = tokens => {
+    for (let index = 0; index < tokens.length; index += 1) {
+      if (matchLeadingChallengeNumber(normalizeEvidence(tokens.slice(index).join(' ')))) return true;
+    }
+    return false;
+  };
   const symbolPattern = /\\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
-    const left = verifyReadNumbers(verifyTokens(normalizeVerificationChallenge(raw.slice(0, match.index))));
-    const right = verifyReadNumberAt(verifyTokens(normalizeVerificationChallenge(raw.slice(match.index + 1))), 0);
-    if (left.length > 0 && right) return true;
+    const left = normalizeCueTokens(raw.slice(0, match.index));
+    const right = normalizeCueTokens(raw.slice(match.index + 1));
+    if (hasNumber(left) && hasNumber(right)) return true;
   }
   const tokens = normalizeCueTokens(raw);
   for (let index = 0; index < tokens.length; index += 1) {
     if (tokens[index] !== 'plus') continue;
-    if (verifyReadNumberAt(tokens, index + 1)) return true;
+    if (hasNumber(tokens.slice(index + 1, index + 6))) return true;
   }
   return false;
-}
-
-function hasExplicitPlusCue(challengeText) {
-  const raw = String(challengeText ?? '');
-  return /\\bplus\\b/iu.test(raw) || /(?:^|\\s)\\+(?=\\s|$)/u.test(raw);
 }
 
 function isExplicitTwoClawScalarTotal(challengeText) {
