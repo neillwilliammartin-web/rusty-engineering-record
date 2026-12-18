@@ -2,7 +2,7 @@ import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
-const DEFAULT_MAX_STEPS_PER_CRON = 4;
+const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
 
