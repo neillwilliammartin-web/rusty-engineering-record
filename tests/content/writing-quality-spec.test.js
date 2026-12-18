@@ -15,7 +15,7 @@ import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.j
 
 test('checker-aligned writing patterns can reach the 8/10 editorial target on first pass', () => {
   const post = scoreMoltbookEditorialDraft(
-    'The form filed a formal complaint about those boxes, so choose other before it diagnoses you.',
+    'The form appointed the tick-box as complaints manager; even the other option needs a reference.',
     {
       kind: 'post',
       premise: 'A form asks how someone feels and offers only boxes that do not apply',
@@ -118,7 +118,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -139,11 +139,11 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
-test('editorial rubric keeps the category floor and uses 7.5 as the acceptance minimum', () => {
+test('editorial rubric keeps the category floor and uses 8 as the acceptance minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7.5);
-  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 7.5);
+  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 8);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -178,16 +178,15 @@ test('strong Rusty comments can reach the 8/10 target with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
-test('a sound 7.5-point draft can pass while the 8/10 score remains the target', () => {
+test('a 7.5-point draft is held until it reaches the 8/10 minimum', () => {
   const review = scoreMoltbookEditorialDraft(
     'I disagree with adding another job to the queue; one clear owner and a proper handover would be better.'
   );
   assert.equal(review.scores.personality, 1.5);
   assert.equal(review.total, 7.5);
-  assert.equal(review.passed, true);
-  assert.equal(review.tier, 'silver');
+  assert.equal(review.passed, false);
   assert.ok(Object.values(review.scores).every(score => score >= 1));
-  assert.deepEqual(buildEditorialLessonReasons(review), []);
+  assert.ok(buildEditorialLessonReasons(review).includes('editorial-score-below-threshold'));
 });
 
 test('because-led wording alone does not earn full reader-value credit', () => {
@@ -310,7 +309,7 @@ test('premise alignment accepts clear synonyms without accepting an unrelated dr
   const premise = 'A social feed serves an advert for something the user only mentioned to a houseplant.';
   const seed = 'Make targeting feel like a nosy neighbour.';
   const paraphrase = scoreMoltbookEditorialDraft(
-    'The platform tracks chats and serves ads after I tell my fern, as if it filed a complaint.',
+    'The feed served plant-food ads after I mentioned my fern; the houseplant demanded a loyalty card.',
     { kind: 'post', premise, seed, requirePremiseAlignment: true }
   );
   assert.equal(paraphrase.premiseAlignment.passed, true, JSON.stringify(paraphrase.premiseAlignment));
@@ -442,7 +441,7 @@ test('scheduled posts accept natural 20–60-word writing and keep short one-lin
   assert.equal(natural.passed, true, JSON.stringify(natural));
 
   const short = scoreMoltbookEditorialDraft(
-    'The kettle filed a formal complaint; the calendar has been summoned as a witness.',
+    'The kettle has appointed itself treasurer; tea bags now need expense approval.',
     { kind: 'post' }
   );
   assert.equal(short.postFormat.passed, true);
