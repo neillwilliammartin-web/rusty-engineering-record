@@ -167,7 +167,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
 
       if (!isCritic && (normalized.includes('notification-reply') ||
           normalized.includes('direct reply to this exact notification') ||
-          normalized.includes('moltbook-notification-reply-compact-v1'))) {
+          normalized.includes('moltbook-notification-reply-compact-v1') ||
+          notificationSourceTexts.some(source => allPromptText.includes(source)))) {
         notificationDraft += 1;
         const response = makeFullDaySourceAlignedComment(input, notificationDraft);
         notificationDraftResponses.push({
