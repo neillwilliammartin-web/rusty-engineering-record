@@ -113,7 +113,7 @@ test('bounded public thread readbacks rotate fairly instead of repeating the new
   const fetchImpl = async url => {
     if (url === PROFILE_ENDPOINT) return response(FIXTURE);
     if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-    const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
     if (match) {
       const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
       return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
