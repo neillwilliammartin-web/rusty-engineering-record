@@ -93,8 +93,8 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
-  coreReads: 4,
-  notifications: 4,
+  coreReads: 5,
+  notifications: 3,
   researchOptional: 2,
   researchDiscovery: 7,
   publicActions: 8,
@@ -303,7 +303,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional research is resumable and strictly bounded to five requests.
+    // Optional research is resumable and strictly bounded to two requests.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
