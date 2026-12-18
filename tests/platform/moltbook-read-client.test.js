@@ -806,6 +806,7 @@ test('Worker subrequest exhaustion is not retried or sent to the bare host', asy
     assert.equal(error.fallbackHostTried, false);
     assert.equal(error.retryAttempts, 0);
     assert.equal(error.notSent, false, 'a real Worker ceiling error is not the local preflight guard');
+    assert.match(error.message, /Cloudflare rejected the request at the Worker invocation subrequest ceiling/u);
     return true;
   });
   assert.equal(calls, 1, 'a hard invocation limit must not trigger futile retries');
@@ -828,6 +829,7 @@ test('read client preserves the local budget guard notSent marker and lane detai
     assert.equal(error.budgetName, 'notifications');
     assert.equal(error.budgetLimit, 5);
     assert.equal(error.budgetUsed, 5);
+    assert.match(error.message, /protected notifications subrequest lane is exhausted/u);
     return true;
   });
 });
