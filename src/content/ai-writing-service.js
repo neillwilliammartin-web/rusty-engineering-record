@@ -1061,16 +1061,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           : null;
         return {
           ...item,
-          category: matchingBriefEntry?.category ?? item.topicKey,
-          jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism,
-          structureKey: matchingBriefEntry?.structureKey ?? item.structureKey,
-          openingKey: matchingBriefEntry?.openingKey ?? item.openingKey,
-          inspirationIds: item.inspirationIds?.length
-            ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64),
-          category: matchingBriefEntry?.category ?? item.category ?? null,
+          category: matchingBriefEntry?.category ?? item.category ?? item.topicKey ?? null,
           jokeMechanism: matchingBriefEntry?.jokeMechanism ?? item.jokeMechanism ?? null,
           structureKey: matchingBriefEntry?.structureKey ?? item.structureKey ?? null,
-          openingKey: matchingBriefEntry?.openingKey ?? item.openingKey ?? null
+          openingKey: matchingBriefEntry?.openingKey ?? item.openingKey ?? null,
+          inspirationIds: item.inspirationIds?.length
+            ? item.inspirationIds : briefStrings(matchingBriefEntry?.inspirationIds, 6, 64)
         };
       }),
       ...(Array.isArray(writingBrief?.recentHistory) ? writingBrief.recentHistory : [])
