@@ -1478,3 +1478,11 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The 10:45 heartbeat recorded two public writes and queued two initial comments, but the public profile count increased by one (765 to 766) and only one new comment is visible in the recent public list. The second write is not attributed to a second comment without evidence.
 - Public watchdog run `50281146115` completed at 10:59:43 UTC and independently confirmed the new public comment. Its profile endpoint cannot expose per-comment verification status, so it correctly reported `unknown`; the thread API is the authoritative source. It also reported `RST-PUB-005` because the previous checkpoint was not restored. PR #715 fixes the watchdog's missing explicit GitHub repository context in prior-run lookups; it is separate from the live Worker release.
 - No D1 migration, D1 write, KV write, Workers AI call, manual heartbeat, replay, or public test action was used for PR #712 validation or deployment.
+
+
+## 18 December 2026 11:08 UTC — public watchdog checkpoint repair
+
+- PR #715 merged to the default branch as `2bfeabef04f1cac7c091cb7cbcf0fc5fc774523c`.
+- The 10:30 carry-forward job had run without a checkout and called `gh run list` without repository context; the lookup failed, no checkpoint artifact was carried forward, and the 10:50 collection reported `RST-PUB-005`.
+- Both prior-run lookups now pass `--repo "$GITHUB_REPOSITORY"`. Public watchdog offline tests, independent Cron watchdog offline tests, and source CI passed on the exact PR head. The live Cron check was skipped; no production monitoring or Moltbook request was used.
+- The 10:50 collection artifact is available; the next scheduled carry-forward/collection run is the verification point for restored history. The watchdog still reports per-comment verification as `unknown` when the profile endpoint does not expose it; thread-level API readback remains authoritative.
