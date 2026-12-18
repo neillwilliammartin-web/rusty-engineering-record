@@ -1933,9 +1933,20 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
     forceProductOperandAUnit === forceProductOperandBUnit &&
     forceProductOperandAUnit === sourceForceUnits;
+  const forceProductContext = evidence => {
+    const source = normalizeEvidence(challengeText);
+    const phrase = normalizeEvidence(evidence);
+    const start = phrase ? source.indexOf(phrase) : -1;
+    return start < 0 ? '' : source.slice(Math.max(0, start - 36), Math.min(source.length, start + phrase.length + 36));
+  };
+  const forceProductScalarContextIsDimensionless = evidence =>
+    !containsNoisyTerm(forceProductContext(evidence),
+      ['speed', 'velocity', 'mass', 'distance', 'acceleration', 'energy', 'power', 'pressure', 'temperature', 'charge', 'current']);
   const forceProductUsesScalarMultiplier =
-    (forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) ||
-    (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit);
+    (forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit &&
+      forceProductScalarContextIsDimensionless(rawEvidence.operandB)) ||
+    (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit &&
+      forceProductScalarContextIsDimensionless(rawEvidence.operandA));
   const explicitForceScale = value.operator === '*' &&
     (countedForceScaleEvidence ||
       (operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
