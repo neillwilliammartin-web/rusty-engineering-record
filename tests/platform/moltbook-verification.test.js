@@ -3559,7 +3559,7 @@ test('persists the one-time challenge response before two independent parses and
     clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
     saveChallenge: async record => {
       captures.push(record);
-      events.push(record.status === 'captured' ? 'capture' : 'complete');
+      events.push(record.status === 'captured' ? 'capture' : record.status === 'submitting' ? 'submitting' : 'complete');
       return true;
     },
     solveChallenge: async (_text, context) => {
@@ -3587,9 +3587,11 @@ test('persists the one-time challenge response before two independent parses and
   assert.equal(captures[0].verificationCode, 'moltbook_verify_capture_before_solve');
   assert.equal(captures[0].challengeText, challengeText);
   assert.equal(captures[0].status, 'captured');
-  assert.equal(captures[1].verificationCode, null);
-  assert.equal(captures[1].challengeText, null);
-  assert.equal(captures[1].status, 'verified');
+  assert.equal(captures[1].verificationCode, 'moltbook_verify_capture_before_solve');
+  assert.equal(captures[1].status, 'submitting');
+  assert.equal(captures[2].verificationCode, null);
+  assert.equal(captures[2].challengeText, null);
+  assert.equal(captures[2].status, 'verified');
 });
 
 test('does not solve or submit when the one-time challenge response cannot be persisted', async () => {
