@@ -2288,10 +2288,10 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /Use one precise detail from the thread, one clear stance and one useful implication or consequence/u);
+    assert.match(repairPrompt, /Use one exact thread detail, a clear stance and a useful consequence/u);
     assert.match(repairPrompt, /thread-specific comic turn visible|clear thread-specific comic turn/iu);
     assert.match(repairPrompt, /natural, dry Cockney London voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons and respect recentStyleGuard for style patterns only/u);
+    assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
