@@ -2369,7 +2369,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
   'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
   'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
-  'force-direction-ambiguous': 'Force vectors need direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
   'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
   'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
   'force-source-count-not-grounded': 'Count only source-shown objects sharing the same named force source and unit.',
