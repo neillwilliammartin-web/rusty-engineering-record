@@ -3709,6 +3709,16 @@ test('verification handles reported OCR number noise without inventing numbers',
       }
     },
     {
+      id: 'antenna-phone-substring-decoys',
+      text: 'A lobster has antennae and a telephone; it carries twenty metres of rope plus seven metres of rope. What is the total length?',
+      answer: '27.00',
+      parse: {
+        operandA: 20, operandB: 7, operator: '+', confidence: 1,
+        aE: 'twenty metres of rope', bE: 'seven metres of rope',
+        opE: 'plus', qE: 'What is the total length?'
+      }
+    },
+    {
       id: 'split-twenty-five',
       text: 'A lobster swims at tW/eN tY-five metres per second and gains seven metres per second. What is the new speed?',
       answer: '32.00',
