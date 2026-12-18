@@ -1329,6 +1329,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
             ? { writingFeedbackRules: [...new Set([
                 ...repairLessonsForRetry,
+                ...(Array.isArray(writingBrief?.writingFeedbackRules) ? writingBrief.writingFeedbackRules : []),
                 ...(Array.isArray(brief.writingFeedbackRules) ? brief.writingFeedbackRules : [])
               ])].slice(0, 4) } : {})
         },
