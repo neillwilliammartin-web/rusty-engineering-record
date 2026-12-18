@@ -64,6 +64,52 @@ test('accepted and challenge-verified public writes are not held by unavailable 
 });
 
 
+test('readback-only recovery returns public verification status separately from submission status', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true, status: 201, remoteId: 'recovered-verified-comment',
+      verificationRequired: true, verificationStatus: 'verified', verified: true,
+      submittedAt: now, actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    if (readbacks === 1) return {
+      available: false, visible: false, verified: false, verificationStatus: 'unknown',
+      evidence: 'temporary-readback-unavailable'
+    };
+    return {
+      available: true, visible: true, verified: true, verificationStatus: 'verified',
+      remoteId: 'recovered-verified-comment', evidence: 'public-badge-confirmed'
+    };
+  };
+  const jobs = [job('recovered-verified-comment', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'recovered-verified-comment-first', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.job.state, 'deferred');
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  jobs[0] = first.job;
+  const second = await engine.runHeartbeat({
+    runId: 'recovered-verified-comment-second', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(second.verificationRequired, true);
+  assert.equal(second.verificationStatus, 'verified');
+  assert.equal(second.publicVerificationStatus, 'verified');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(submissions, 1, 'readback recovery must never resubmit the public action');
+});
+
 test('visible comments complete for the owner while visible posts await challenge verification', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
