@@ -1090,7 +1090,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // reserve; the notifications endpoint remains the source of truth.
   const notificationSyncReadClient = Object.freeze({
     getNotifications: input => notificationReadClient.getNotifications(input),
-    getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options)
+    getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options),
+    // The synchronizer preflights every inbox/comment read against the
+    // protected notification lane. Preserve the underlying snapshot through
+    // this adapter; otherwise each worker step can attempt another request
+    // after the five-request lane is already exhausted.
+    getBudgetSnapshot: () => notificationReadClient.getBudgetSnapshot()
   });
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({
     readClient: notificationSyncReadClient,
