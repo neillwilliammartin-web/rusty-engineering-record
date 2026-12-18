@@ -1274,7 +1274,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (compactDiscussionPrompt) {
         // The ten-item style guard carries the full cooldown. Discussion content
         // comes only from the current thread; history and research never enter the brief.
-        const tightDiscussionBrief = true;
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
@@ -1290,7 +1289,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 40),
             avoidCategories: briefStrings(guard.avoidCategories, 1, 18),
             avoidMechanisms: briefStrings(guard.avoidMechanisms, 1, 18)
-          } : {})
+          } } : {})
         };
       }
     }
