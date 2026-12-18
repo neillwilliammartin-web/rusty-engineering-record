@@ -1057,6 +1057,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         };
         await repository.saveResearchRecord(candidateRecord);
         if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        // A discussion inspection needs a bounded pair of public reads (post
+        // plus comments). Never start it unless both fit in the optional pool;
+        // otherwise leave the candidate saved for the next natural profile wake
+        // and allow the due RSS cursor to be handled below.
+        const threadReadBudget = typeof sources.getBudgetSnapshot === 'function'
+          ? sources.getBudgetSnapshot() : null;
+        if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < 2) {
+          summary.warnings.push('discussion-thread-read-deferred-to-preserve-due-rss-and-lower-priority-work');
+          summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
+          continue;
+        }
         try {
           const snapshot = await sources.getDiscussionThread(item.id);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
