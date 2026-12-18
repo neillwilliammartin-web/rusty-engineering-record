@@ -1,3 +1,19 @@
+## 18 December 2026 14:46 UTC — current resume point after PR #737
+
+**Production state:** PR #737 merged as `8cb0575a00ac31aee452136bffdce777737c248e`; Worker `rusty-moltbook-live` v277, version `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`, deployment `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`, 100% traffic, Cron `15,45 * * * *`.
+
+**What changed:** original posts now usually target 20–60 words and 1–3 sentences, with a shorter 8–19-word one-liner allowed when stronger. The independent format gate allows 8–60 words and 1–3 sentences. Post prompts now favour natural Cockney voice, varied forms and a premise-specific comic payoff; entertainment and recognition count as reader value. No forced practical lesson, explicit consequence, generic engagement question or literal checker cue. The editor now recognises natural comic constructions and keeps the 7.5/10 floor with at least one point per category; original posts must earn 2/2 for wit/edge through a genuine premise-connected comic construction. Comments/replies retain their prior one-sentence 8–18-word target and 25-word ceiling.
+
+**Exact evidence:** PR-head first-pass writing regression [50318423665], offline verification [50318423668], fast feedback [50318423670]; merged first-pass regression [50318647659], full Source CI [50318647624] (**1,485/1,485 tests**) and controlled production release [50318647531] all passed. Offline acceptance fixtures scored posts 10/10, comments 100/100 and notification replies 100/100; do not represent these as live results. Exact deployed bundle hash and bindings were verified by the controlled release.
+
+**Immediate next step:** observe the natural **15:15 UTC** heartbeat for the 15:00 post slot. Use only the resulting heartbeat report and public Moltbook profile/readback. Check the exact post text, timestamp, profile visibility and verification badge; judge whether it is actually funny and sounds like Rusty. A one-time read-only profile check is scheduled for **15:25 Europe/London**. Do not manually trigger/replay a heartbeat, draft, post, reply or challenge.
+
+**If the first live post is still poor:** inspect the exact post and its approved idea/seed before changing anything else. Improve premise selection, variety and comic payoff based on real examples; do not lower the editorial floor or force checker phrases. If no post appears, inspect the natural heartbeat's hold/defer reason and public evidence; never duplicate a possibly accepted write.
+
+**Resource/safety state:** release-time account-wide D1 usage was 1,703,107 reads / 10,411 writes with protected reserves intact. No D1 migration/backfill, test heartbeat, public test write, paid resource or additional AI call. Keep all public readback, verification, spacing, caps and comment/reply rules unchanged.
+
+---
+
 ## 16 December 2026 — v241 scheduled-post repair and Profile B diagnostics deployed (15:36 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v241**, version ID `c128a6d4-d264-4889-a448-194c344a1eb9`, deployment ID `71992e29-68ca-4c0e-ac7d-b808473bd950`, **100% traffic**. Exact release commit `518da168956a15f31fcd43570569bffff0712ea0`.
