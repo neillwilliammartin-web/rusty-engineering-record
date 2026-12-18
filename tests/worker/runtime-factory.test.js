@@ -1868,16 +1868,18 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(reserved + headroom, cloudflareFreeLimit);
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
     'the public profile check requires status, own profile, public profile, posts and comments reads');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 4,
-    'held-action recovery can complete one two-endpoint/two-host reservation per wake');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
-    'one post plus three bounded comment readbacks have protected capacity');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 5,
-    'one inbox page plus four post-comment pages have a protected notification lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
-    'joined conversations and RSS retain two optional requests');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, 2,
-    'two fresh discussion reads have their own reserve, independent of RSS');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
+    'two held actions can use both endpoints and the alternate-host fallback');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 7,
+    'three fresh public actions retain one authoritative read per endpoint plus headroom');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 10,
+    'one inbox page plus nine post-comment pages can clear a multi-page backlog');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
+    'optional conversations and RSS have a bounded four-request lane');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
+    'three global feeds and one rotating source have a dedicated discovery lane');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
+    'three fresh thread comment reads have their own reserve, independent of RSS');
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -1910,7 +1912,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return { ok: true };
   });
 
-  for (let index = 0; index < 2; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1920,17 +1922,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  for (let index = 0; index < 2; index += 1) {
-    await pools.discussionFetch('https://example.com/discussion-' + index);
-  }
-  await assert.rejects(pools.discussionFetch('https://example.com/discussion-overflow'), error => {
-    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
-    assert.equal(error.budgetName, 'research-discussion');
-    return true;
-  });
-
-  for (let index = 0; index < 7; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     await pools.discoveryFetch('https://example.com/discovery-' + index);
   }
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
@@ -1940,15 +1932,25 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
+  for (let index = 0; index < 3; index += 1) {
+    await pools.threadReadFetch('https://example.com/thread-' + index);
+  }
+  await assert.rejects(pools.threadReadFetch('https://example.com/thread-overflow'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'research-thread-reads');
+    return true;
+  });
+
   assert.equal(sent.length, 11);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
-    name: 'research-optional', limit: 2, used: 2, remaining: 0
-  });
-  assert.deepEqual(pools.discussionFetch.getBudgetSnapshot(), {
-    name: 'research-discussion', limit: 2, used: 2, remaining: 0
+    name: 'research-optional', limit: 4, used: 4, remaining: 0
   });
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 7, used: 7, remaining: 0
+    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+  });
+  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
   });
 });
 
@@ -1960,9 +1962,11 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return { ok: true };
   });
 
-  for (const endpoint of ['thread', 'profile']) {
-    await pools.recoveryFetch('https://example.com/' + endpoint + '-primary');
-    await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback');
+  for (let job = 0; job < 2; job += 1) {
+    for (const endpoint of ['thread', 'profile']) {
+      await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-' + job);
+      await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-' + job);
+    }
   }
   await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
@@ -1971,26 +1975,26 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return true;
   });
 
-  for (let index = 0; index < 16; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 20);
+  assert.equal(sent.length, 15);
   assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
-    name: 'readback-recovery', limit: 4, used: 4, remaining: 0
+    name: 'readback-recovery', limit: 8, used: 8, remaining: 0
   });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
-    name: 'authoritative-readback', limit: 16, used: 16, remaining: 0
+    name: 'authoritative-readback', limit: 7, used: 7, remaining: 0
   });
 });
 
 
-test('notification adapter exposes the shared five-request lane across heartbeat steps', async () => {
+test('notification adapter exposes the shared ten-request lane across heartbeat steps', async () => {
   const calls = [];
   const fetchImpl = async input => {
     const url = new URL(String(input));
     calls.push(url.pathname);
     const payload = url.pathname === '/api/v1/notifications'
-      ? { success: true, notifications: Array.from({ length: 4 }, (_, index) => ({
+      ? { success: true, notifications: Array.from({ length: 9 }, (_, index) => ({
           id: 'notification-budget-' + index,
           post_id: 'post-budget-' + index,
           comment_id: 'comment-budget-' + index
@@ -2010,15 +2014,15 @@ test('notification adapter exposes the shared five-request lane across heartbeat
 
   const first = await runtime.ports.notifications.sync({ now: '2026-12-18T14:45:00.000Z' });
   assert.equal(first.notificationPagesRead, 1);
-  assert.equal(first.postsChecked, 4);
-  assert.equal(calls.length, 5, 'one inbox page and four comment pages consume the protected lane');
+  assert.equal(first.postsChecked, 9);
+  assert.equal(calls.length, 10, 'one inbox page and nine comment pages consume the protected lane');
 
   const second = await runtime.ports.notifications.sync({ now: '2026-12-18T14:48:00.000Z' });
   assert.equal(second.notificationInboxReadFailed, false);
   assert.equal(second.notificationInboxReadDeferredForBudget, true);
   assert.equal(second.postsChecked, 0);
   assert.equal(second.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
-  assert.equal(calls.length, 5, 'the next heartbeat step must defer before another fetch is attempted');
+  assert.equal(calls.length, 10, 'the next heartbeat step must defer before another fetch is attempted');
 });
 
 test('runtime outcome telemetry records both bounded repair attempts instead of clamping to one', async () => {
