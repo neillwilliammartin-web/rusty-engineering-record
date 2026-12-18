@@ -110,6 +110,18 @@ test('due job listing includes held public-readback recovery jobs but not unrela
     reason: 'public-readback-confirmed-verification-pending',
     nextAttemptAt: null
   });
+  const visibleUnverifiedHeld = createJob({
+    ...job('held-visible-unverified', 'notification-reply'),
+    state: 'held',
+    reason: 'comment-visible-verification-pending',
+    nextAttemptAt: null
+  });
+  const legacyVisibleUnverifiedHeld = createJob({
+    ...job('held-legacy-visible-unverified', 'thread-participation'),
+    state: 'held',
+    reason: 'public-readback-confirmed-verification-pending',
+    nextAttemptAt: null
+  });
   const unrelatedHeld = createJob({
     ...job('held-content-rejected', 'notification-reply'),
     state: 'held',
