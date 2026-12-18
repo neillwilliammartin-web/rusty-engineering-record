@@ -65,8 +65,8 @@ Each error includes the observed evidence and a safe next step. An unavailable e
 - One public GET per scheduled run; strict eight-second timeout; no retries.
 - Bounded parsing and history (100 items per content type per response; 500 checkpoint records).
 - Artifact retention: one day; each run's readable Actions summary remains available under the repository's normal workflow-log retention.
-- PR and manual workflow runs execute offline fixtures only; the live read is restricted to the scheduled event.
-- The schedule runs at :00, :15, :30 and :45 UTC. Manual report requests must use the newest scheduled report and its actual checkedAt timestamp. Do not dispatch a live GET manually; if the latest observation is stale or unavailable, say so rather than presenting it as current.
+- Pull-request runs execute offline fixtures only. Scheduled runs and an explicitly user-triggered workflow_dispatch perform one unauthenticated public GET.
+- The schedule runs at :00, :15, :30 and :45 UTC. For an accurate report requested at :15 or :45, use a workflow_dispatch refresh after the heartbeat has completed; do not treat the boundary-time run as post-heartbeat evidence.
 - No paid services, larger runners, database, browser service, secrets, or production instrumentation.
 - The report must state its coverage limits and list blind spots: private inbox, unpublished drafts, model reasoning, internal holds and exact AI consumption.
 
@@ -76,9 +76,9 @@ The initial implementation is on a feature branch and is not yet merged or activ
 
 ## Report-time freshness
 
-PR and manual workflow runs remain offline-fixture-only. They must never contact Moltbook. The live public read is restricted to scheduled runs at :00, :15, :30 and :45 UTC.
+Pull-request runs remain offline-fixture-only. Scheduled runs at :00, :15, :30 and :45 UTC and explicit workflow_dispatch report refreshes each make one unauthenticated public GET.
 
-When a heartbeat report is requested, inspect the newest scheduled public-watchdog report and use its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
+When a heartbeat report is requested, use a fresh workflow_dispatch public read after the heartbeat has completed, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks refresh public evidence at the heartbeat boundary; the :00/:30 checks provide the post-slot readback. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
 
 
 ### Validation update — 18 December 2026
@@ -89,3 +89,10 @@ When a heartbeat report is requested, inspect the newest scheduled public-watchd
 - Edited posts/comments retain up to three previous full text versions in the bounded checkpoint.
 - Artifact checkpoint retention is one day to protect storage. If the preceding scheduled run failed, was delayed, or its artifact is missing, the next report marks history as unavailable instead of pretending continuity.
 - PR #680 remains draft and unmerged. The public profile endpoint and actual anonymous response schema have not yet been confirmed live; first scheduled GET after merge remains the final runtime gate.
+
+
+## Fresh readback when a heartbeat report is requested
+
+A report request at :15 or :45 must not rely on the boundary-time scheduled run alone: that run may start before Rusty has finished the heartbeat. Once the heartbeat has completed (or when the user asks for a fresh public check), trigger **Run workflow** for this workflow on the default branch. The `workflow_dispatch` path performs exactly one unauthenticated public GET, restores the last successful scheduled/on-demand checkpoint, and publishes a fresh timestamped report. It does not wake Rusty or use any production Cloudflare, D1, KV, Workers AI or Moltbook write allowance. Pull-request runs remain fixture-only.
+
+If a report is requested before the heartbeat has finished, report the internal state as still running/unknown and do not label the boundary-time public snapshot as post-heartbeat evidence. The report must include its actual `checkedAt`, previous checkpoint timestamp, HTTP status, history status, coverage and workflow run link. The connected GitHub tools available to this assistant are read-only for workflow triggering; if a manual dispatch cannot be started here, the latest scheduled report must be labelled stale/unavailable until the user starts the workflow from GitHub Actions.
