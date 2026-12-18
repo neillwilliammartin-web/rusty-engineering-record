@@ -141,7 +141,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userMessages = (input?.messages ?? []).filter(message => message?.role === 'user');
       const userMessage = userMessages.at(-1);
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
-      const normalized = userText.toLowerCase();
+      // The notification purpose marker lives in the system prompt; the user
+      // payload carries the actual thread evidence. Inspect both, but parse
+      // only the user payload when building the reply.
+      const allPromptText = (input?.messages ?? [])
+        .map(message => String(message?.content ?? '')).join('\n') + '\n' +
+        String(input?.system ?? '');
+      const normalized = allPromptText.toLowerCase();
 
       if (normalized.includes('moltbook-notification-reply-compact-v1')) {
         notificationDraft += 1;
