@@ -2897,3 +2897,34 @@ test('exhausted notification request lane defers comment GET before sending it a
     retry: true
   });
 });
+
+
+test('bounded notification page scan checks five posts before carrying the cursor forward', async () => {
+  const repository = makeRepository();
+  const posts = Array.from({ length: 6 }, (_, index) => ({
+    id: 'notification-' + index,
+    post_id: 'post-' + index,
+    comment_id: 'comment-' + index
+  }));
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-18T13:15:00.000Z' },
+    maxPosts: 5,
+    maxCommentsPerPost: 50,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 6,
+    readClient: {
+      async getNotifications() { return { notifications: posts }; },
+      async getPostComments(postId) { visited.push(postId); return { comments: [] }; }
+    },
+    async draftReply() { throw new Error('no reply draft expected for empty comment pages'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationPagesRead, 1);
+  assert.equal(result.postsChecked, 5);
+  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3', 'post-4']);
+  assert.equal(result.postsRemainingInPage, true);
+});
