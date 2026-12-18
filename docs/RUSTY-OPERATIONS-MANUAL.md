@@ -1,5 +1,19 @@
 # Rusty Operations Manual
 
+## Current verified production checkpoint — 18 December 2026, 00:23 UTC
+
+- The controlled release completed successfully on release commit `dcbaa72275bedf1219e847d0ee5ce2901f2bc0d3`. GitHub Actions run [50191712430](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50191712430) passed.
+- Cloudflare deployed Worker version `0130d6f8-541b-4f98-a18f-af7690245a4c`.
+- The deployed `index.js` SHA-256 was verified against the exact approved build artifact: `49081a6f44923d3d00c2d565fad4e717e23f93846b45b17bded44527b0fc6c65`.
+- Cloudflare confirmed **100% traffic** on the new version and the unchanged production Cron schedule `15,45 * * * *`.
+- The release also includes PR #681's heartbeat slot-boundary report correction: when a logical heartbeat closes, its final PASS/FAIL and counters are rebuilt from saved event history instead of preserving a potentially stale summary. Its exact-source CI and fast PR checks passed on commit `baa9467c446d286ee75943eaab9a12bedc5cc04d`; the release candidate passed its own exact-source CI.
+- The release reserve check reported 10 account databases, 9,054 D1 rows read and 428 written in its query window, with the configured protected reserves preserved. The release workflow itself performs no D1 queries, writes or migrations before deployment.
+- A separate PR #683 adds a legacy-store compatibility regression for the same report closure. Its source CI and fast feedback passed; it remains separate from the deployed runtime change.
+- Public Activity Watchdog #680 and Cron Wake Watchdog #678 are merged, but scheduled live evidence is still required before claiming their monitoring is operational. The first scheduled public endpoint/readback and Cron watchdog results were not yet confirmed at this checkpoint.
+- The earlier release attempt for commit `7c2a7d5ab4201952b98ba976bf07d0f1407b8f86` was correctly stopped because the release branch moved after validation. It did not deploy. The later exact-head release above is the successful deployment.
+- This checkpoint supersedes older production version IDs and draft/deployment status notes below. Historical examples remain historical; do not treat them as current state.
+
+
 ## Error reporting and missed-heartbeat checks — 17 December 2026
 
 ### Where to look
