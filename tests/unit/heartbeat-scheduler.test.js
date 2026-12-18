@@ -142,6 +142,22 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
     updatedAt: oldHeartbeat.startedAt, finishedAt: null, problems: [], whatHappened: 'Work remains queued.'
   };
   const store = repository(initial, [oldReport]);
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':unverified-reply',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-07T15:30:00.000Z',
+    type: 'public-action-attempted',
+    description: 'A notification reply was attempted but public readback was unavailable.',
+    details: { attempted: true, actionKind: 'notification-reply', resolution: 'unavailable' }
+  });
+  await store.recordHeartbeatEvent({
+    id: oldHeartbeat.id + ':draft-failure',
+    heartbeatId: oldHeartbeat.id,
+    at: '2026-12-07T15:30:01.000Z',
+    type: 'research-profile-completed',
+    description: 'Research completed with one initial draft rejected by the unchanged quality gate.',
+    details: { profile: 'a', initialCommentsDraftFailures: 1 }
+  });
   let seen;
   const due = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T15:45:00.000Z', runId: 'worker-current',
