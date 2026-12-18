@@ -3917,7 +3917,7 @@ test('accepts source-grounded thirty-three evidence when Moltbook OCR spells thi
   assert.equal(saved.at(-1).challengeSloPass, true);
 });
 
-test('explicit product of two force magnitudes does not require vector direction', async () => {
+test('quarantines the disputed two-claw strikes-back frame when product is only in the question', async () => {
   const challengeText = 'A lobster claw snaps with force twenty three newtons; another lobster strikes back with claw force seven newtons. What is the product?';
   const interpretation = {
     operandA: 23, operandB: 7, operator: '*', confidence: 1,
@@ -3928,7 +3928,7 @@ test('explicit product of two force magnitudes does not require vector direction
   const submissions = [];
   const saved = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-explicit-force-product',
+    apiKey: 'offline-disputed-story-question-operation',
     clock: () => Date.parse('2026-12-18T16:45:00.000Z'),
     saveAttempt: async record => { saved.push(record); return true; },
     solveChallenge: async (_text, context) => {
@@ -3943,18 +3943,17 @@ test('explicit product of two force magnitudes does not require vector direction
   const result = await handler({
     success: true,
     data: { verification: {
-      verification_code: 'moltbook_verify_explicit_force_product',
+      verification_code: 'moltbook_verify_disputed_two_claw_product',
       challenge_text: challengeText,
       expires_at: '2026-12-18T16:50:00.000Z'
     } }
-  }, { actionId: 'explicit-force-product', kind: 'thread-participation' });
+  }, { actionId: 'disputed-two-claw-product', kind: 'thread-participation' });
 
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
-  assert.equal(submissions.length, 1);
-  assert.equal(submissions[0].answer, '161.00');
-  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions.length, 0, 'an ambiguous one-shot challenge must never be guessed');
+  assert.ok(passes.length >= 1);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
 test('verification handles reported OCR number noise without inventing numbers', async () => {

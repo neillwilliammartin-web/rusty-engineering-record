@@ -1423,6 +1423,20 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function hasUnresolvedTwoActorForceProductConflict(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const question = normalizeEvidence(deriveQuestionEvidence(challengeText) ?? '');
+  if (physicalDimension(challengeText) !== 'force' || !question.includes('product')) return false;
+  // Recent independent Moltbook reports describe the same two-claw "strikes
+  // back" frame with "product" in the trailing question, where 161 was rejected
+  // and 30 was accepted. The question word is therefore not sufficient proof
+  // of multiplication for this disputed story frame. Hold it rather than guess.
+  const twoActorStrikeBack = /(?:another|second)(?:lobster|claw)strikesback/u.test(source);
+  const forceOperands = [...source.matchAll(/newtons?/gu)].length >= 2;
+  const explicitNarrativeMultiplier = /(?:multipliedby|multiplyby|factorof|times)(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)/u.test(source);
+  return twoActorStrikeBack && forceOperands && !explicitNarrativeMultiplier;
+}
+
 function hasExplicitConjunctionOperatorBetweenTwoNewtonOperands(value) {
   const raw = String(value ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
@@ -1879,6 +1893,9 @@ function deriveGroundedEvidence(value, challengeText) {
 
 function checkedSolution(value, challengeText, diagnostics = null) {
   const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (hasUnresolvedTwoActorForceProductConflict(challengeText)) {
+    return fail('story-question-operation-conflict');
+  }
   if (physicalDimension(challengeText) === 'force' && hasMismatchedCountedForceSource(challengeText)) {
     return fail('force-source-count-not-grounded');
   }
@@ -2392,6 +2409,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
   'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
   'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
+  'story-question-operation-conflict': 'A disputed two-actor force story conflicts with a trailing product question; do not infer the operator from the question word alone. Hold without submission.',
   'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
   'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
   'force-source-count-not-grounded': 'Count only source-shown objects sharing the same named force source and unit.',
@@ -2949,6 +2967,7 @@ export function createMoltbookVerificationHandler({
       const verificationAttempts = attempts.map(item => item);
       const safeAmbiguityReasons = new Set([
         'force-direction-ambiguous',
+        'story-question-operation-conflict',
         'multiple-or-conflicting-operation-cues',
         'operand-dimensions-conflict'
       ]);
@@ -2963,6 +2982,7 @@ export function createMoltbookVerificationHandler({
       const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
         (result.reason === 'operand-dimensions-conflict' ||
           result.reason === 'force-direction-ambiguous' ||
+          result.reason === 'story-question-operation-conflict' ||
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
@@ -3259,7 +3279,7 @@ export function createMoltbookVerificationHandler({
     // Repeating an identical source-grounded failure cannot repair a missing
     // operation cue. Keep correction available when the source contains a
     // clear cue the model may have misread.
-    const deterministicFailures = new Set(['force-direction-ambiguous', 'operation-evidence-not-recognised']);
+    const deterministicFailures = new Set(['force-direction-ambiguous', 'story-question-operation-conflict', 'operation-evidence-not-recognised']);
     const firstDeterministicFailures = (attempts[0]?.localCheckFailures ?? [])
       .filter(failure => deterministicFailures.has(failure)).sort();
     const secondDeterministicFailures = (attempts[1]?.localCheckFailures ?? [])
