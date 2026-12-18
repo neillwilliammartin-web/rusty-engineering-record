@@ -386,7 +386,6 @@ export function createRustyWorkerRuntime(env, {
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchDiscussionSources.getBudgetSnapshot(),
     getDiscussionComments: researchDiscussionSources.getDiscussionComments,
-    getDiscussionThread: researchDiscussionSources.getDiscussionThread,
     listDiscussions: researchDiscoverySources.listDiscussions,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
