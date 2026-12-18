@@ -3931,6 +3931,8 @@ test('force multiplied by velocity is accepted only as a source-grounded power c
       } }
     }, { actionId, kind: 'thread-participation' });
     assert.notEqual(rejected.status, 'verified', actionId);
+    const expectedDirectionFailure = actionId.includes('opposed') ? 'force-velocity-direction-opposed' : 'force-velocity-direction-unknown';
+    assert.ok(rejected.verificationAttempts.every(attempt => attempt.localCheckFailures.includes(expectedDirectionFailure)), actionId + ' must retain the exact direction hold');
     assert.equal(rejectedSubmissions.length, 0, actionId + ' must not guess the force direction');
   }
 });
