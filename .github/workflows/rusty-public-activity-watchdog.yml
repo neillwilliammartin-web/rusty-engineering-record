@@ -2,7 +2,7 @@ name: Rusty public activity watchdog
 
 on:
   schedule:
-    - cron: '0,20,30,50 * * * *'
+    - cron: '20,50 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -54,7 +54,7 @@ jobs:
             echo "::warning::Could not read previous scheduled watchdog runs; current public read will continue with incomplete history."
             exit 0
           fi
-          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select((.event == "workflow_run" or .event == "schedule") and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
+          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
             echo "::warning::Could not parse previous scheduled watchdog run data; current public read will continue with incomplete history."
             exit 0
           fi
@@ -92,10 +92,8 @@ jobs:
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
           RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
-          RUSTY_WATCHDOG_RUN_EVENT: ${{ github.event_name }}
-          RUSTY_WATCHDOG_RUN_CREATED_AT: ${{ github.run_started_at }}
         run: |
-          echo "Triggered by its own scheduled public-readback checkpoint: ${{ github.run_id }}"
+          echo "Scheduled public activity readback at ${{ github.run_id }} (${{ github.event.schedule }})"
           node scripts/rusty-public-activity-watchdog.mjs
       - name: Save compact observation history
         if: ${{ always() && hashFiles('state/next-state.json') != '' }}
