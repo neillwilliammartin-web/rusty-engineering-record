@@ -2139,3 +2139,174 @@ test('research follow-planning propagates nested D1 daily read exhaustion to the
     caught => caught === error
   );
 });
+
+
+test('Profile A checks three fresh discussions and still spends its fourth optional read on due RSS', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const queued = [];
+  const repository = { ...baseRepository, async saveJob(job) { queued.push(job); return job; } };
+  let remaining = 4;
+  let threadReads = 0;
+  let feedReads = 0;
+  const discussions = Array.from({ length: 3 }, (_, index) => ({
+    id: 'one-call-thread-' + index,
+    title: 'A practical agent reliability discussion ' + index,
+    summary: 'A detailed discussion about agents recovering from failed tools, keeping useful context and avoiding repeated work.',
+    content: 'Agents need to recover from failed tools while preserving the useful context and the next action.',
+    tags: ['AI', 'agents'],
+    activityScore: 9 - index,
+    createdAt: '2026-12-18T02:05:00.000Z',
+    commentCount: 0,
+    authorId: 'human-' + index,
+    authorName: 'HumanAgent' + index,
+    url: 'https://www.moltbook.com/post/one-call-thread-' + index
+  }));
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-18T02:15:00.000Z',
+    workProfile: 'a',
+    settings: {
+      interests: ['AI', 'agents'],
+      maxInitialCommentsPerCycle: 3,
+      maxInitialDraftAttemptsPerCycle: 3,
+      maxCommentReplyAttemptsPerDay: 45,
+      feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true,
+          selfChecked: true,
+          text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
+          editorialReview: { passed: true, total: 9 },
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
+            neurons: 12, reservationId: 'one-call-test-reservation', usageVerified: true }
+        };
+      }
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 4 - remaining, remaining }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      async listDiscussions() { return discussions; },
+      async getDiscussionComments(id) {
+        assert.ok(discussions.some(item => item.id === id));
+        threadReads += 1;
+        remaining -= 1;
+        return { available: true, comments: [], complete: true };
+      },
+      async readFeed({ id }) {
+        assert.equal(id, 'arxiv-cs-ai');
+        feedReads += 1;
+        remaining -= 1;
+        return [];
+      },
+      async listAgents() { return []; },
+      async getFollowingOverview() { return { observedAgentNames: [] }; },
+      async getAgentProfile() { return { available: true, posts: [] }; }
+    },
+    repository
+  });
+  assert.equal(threadReads, 3);
+  assert.equal(feedReads, 1);
+  assert.equal(result.initialThreadsChecked, 3);
+  assert.equal(result.initialCommentsQueued, 3);
+  assert.equal(queued.length, 3);
+  assert.equal(result.feedScans[0]?.status, 'checked');
+  assert.equal(remaining, 0);
+});
+
+test('a thrown draft pipeline error is recorded safely and retried at the next natural wake', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const repository = { ...baseRepository, async saveJob() { throw new Error('no public job should be queued'); } };
+  const now = '2026-12-18T02:15:00.000Z';
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'a',
+    settings: { interests: ['AI'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
+    writing: {
+      async draftComment() {
+        throw Object.assign(new Error('private provider detail must not be stored'), { code: 'TEMP_PIPELINE' });
+      }
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
+      async listDiscussions() {
+        return [{
+          id: 'pipeline-failure-thread', title: 'A detailed agent recovery discussion',
+          summary: 'A detailed discussion about agents recovering from failed tools and preserving context between steps.',
+          content: 'Agents should recover from failed tools without losing the original task context.',
+          tags: ['AI'], activityScore: 9, createdAt: now, commentCount: 0,
+          authorId: 'human', authorName: 'HumanAgent'
+        }];
+      },
+      async getDiscussionComments() { return { available: true, comments: [], complete: true }; }
+    },
+    repository
+  });
+  const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
+    .find(item => item.subjectId === 'pipeline-failure-thread');
+  assert.equal(result.initialCommentsDraftFailures, 1);
+  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.terminalSkip, false);
+  assert.equal(candidate.lastDraftFailureReason, 'draft-pipeline-failed');
+  assert.equal(candidate.nextAttemptAt, '2026-12-18T02:45:00.000Z');
+  assert.equal(candidate.skipUntil, null);
+  assert.equal(candidate.lastDraftResponseDiagnostics.failureClass, 'pipeline-error');
+  assert.equal(candidate.lastDraftResponseDiagnostics.pipelineErrorCode, 'TEMP_PIPELINE');
+  assert.equal(JSON.stringify(candidate).includes('private provider detail'), false);
+});
+
+test('legacy ai-request-failed candidates bypass the old 24-hour cooldown for one safe retry', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const queued = [];
+  const repository = { ...baseRepository, async saveJob(job) { queued.push(job); return job; } };
+  const now = '2026-12-18T02:45:00.000Z';
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:legacy-ai-request-failed',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'legacy-ai-request-failed',
+    title: 'A useful agent recovery discussion',
+    status: 'ai-skipped',
+    lastDraftReason: 'ai-request-failed',
+    terminalSkip: false,
+    draftAttemptCount: 1,
+    draftQaAttemptCount: 0,
+    skipUntil: '2026-12-19T02:15:00.000Z',
+    createdAt: '2026-12-18T02:15:00.000Z'
+  });
+  let writerCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'a',
+    settings: { interests: ['AI'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
+    writing: {
+      async draftComment() {
+        writerCalls += 1;
+        return {
+          accepted: true, selfChecked: true,
+          text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
+          editorialReview: { passed: true, total: 9 },
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
+            neurons: 12, reservationId: 'legacy-retry-reservation', usageVerified: true }
+        };
+      }
+    },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
+      async listDiscussions() {
+        return [{
+          id: 'legacy-ai-request-failed', title: 'A useful agent recovery discussion',
+          summary: 'A detailed discussion about agents recovering from failed tools and preserving task context.',
+          content: 'Agents should recover from failed tools without losing the original task context.',
+          tags: ['AI'], activityScore: 9, createdAt: now, commentCount: 0,
+          authorId: 'human', authorName: 'HumanAgent'
+        }];
+      },
+      async getDiscussionComments() { return { available: true, comments: [], complete: true }; }
+    },
+    repository
+  });
+  assert.equal(writerCalls, 1);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(queued.length, 1);
+});
