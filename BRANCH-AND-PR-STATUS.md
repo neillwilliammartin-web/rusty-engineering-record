@@ -1,3 +1,14 @@
+## 18 December 2026 15:04 UTC — PR #745 and notification-budget fix deployed as v279
+
+- PR #740 merged the complete live-evidence fix: the notification synchronizer now receives the shared invocation-scoped lane snapshot; `MoltbookReadError` preserves `notSent` and safe lane metadata; unsent inbox/comment reads defer without being reported as Moltbook outages.
+- PR #745 merged the diagnostic follow-up: local protected-lane exhaustion and genuine Cloudflare invocation-ceiling rejection now have distinct error messages.
+- PR #742 closed unmerged as superseded by PR #740. PRs #743 and #744 were documentation-only and did not deploy Worker code.
+- Final release commit: `27a12504e9c3ccc30886a0f4790ab0608c98ff06`. Exact Source CI [50321909347](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909347) passed 1,488/1,488; controlled production release [50321909337](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909337) passed.
+- Production: Worker v279, version `fc9db601-5f05-4a62-8775-5d9d8ff9a2c5`, deployment `35a6cce5-b0dc-4105-a9df-130e29f24151`, 100% traffic; Cron unchanged at `15,45 * * * *`. Exact `index.js` SHA-256 `ff2a20c28ee9319f169073f927e5eb7d6f0d2b9f1c37137d7c457db48b7486b6`.
+- Next: natural 15:15 UTC heartbeat only. No manual heartbeat or challenge replay.
+
+---
+
 ## 18 December 2026 14:46 UTC — PR #737 merged; original-post comedy release verified
 
 - **PR:** [#737 Restore natural comedy in Rusty's original posts](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as release commit `8cb0575a00ac31aee452136bffdce777737c248e`.
