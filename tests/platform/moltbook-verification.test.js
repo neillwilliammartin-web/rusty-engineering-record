@@ -744,7 +744,7 @@ test('accepts an explicit arithmetic multiplication product of force and velocit
   } } });
   assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(result.verified, true);
-  assert.equal(result.answer, '128.00');
+  // The submitted answer is asserted in fetchImpl; the public result intentionally omits it.
   assert.deepEqual(passes, [1, 2]);
   assert.equal(result.verificationAttemptCount, 1);
   assert.equal(submissions, 1);
