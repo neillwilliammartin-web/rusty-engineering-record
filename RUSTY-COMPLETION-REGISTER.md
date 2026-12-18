@@ -1765,3 +1765,28 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 ### Historical Dropbox review status
 - Recursive inventory confirmed 235 entries: 227 files and 8 folders.
 - Dropbox content extraction returned a rate-limit response during the all-file review attempt. One compressed verification-source archive was fetched successfully, but the remaining file contents have not all been inspected. The historical Dropbox review remains open and must be resumed after the connector rate limit clears; do not mark it complete based on inventory or filename search alone.
+
+
+## 18 December 2026 18:59 UTC — Worker v288 force/velocity OCR preflight
+
+### Live evidence and correction
+- The first v287 natural heartbeat at 18:45 recorded a public notification reply as visible but verification-pending. The event included `publicReadbackVisible=true`, `publicReadbackStatus=visible-unverified` and `publicVerificationStatus=pending`.
+- Its live heartbeat totals correctly recorded one public-visible action, zero confirmed actions and one visible-but-unverified comment. This confirms the new reporting distinction is working on a post-deployment event. The 18:45 heartbeat report remains open until its normal slot close; do not rewrite it manually.
+- The same live challenge wording showed that OCR can state force plus a numeric velocity magnitude and ask for a product without supplying direction or a speed unit. The old preflight only recognised a velocity unit signature, so the solver spent four AI parses before local checks held it. No answer was submitted.
+- The related 18:16 original post remains public but verification-pending and absent from the sampled profile list; it is not a green-badge success. The separate two-claw total-force challenge remains safely quarantined with zero solver attempts because direction is absent.
+
+### v288 correction and release evidence
+- PR #798 merged to `rusty-production-release-20261211` as `c07cc89636b598a59e7318238c41036fda9b7ed0`.
+- Added a deterministic OCR-aware preflight that requires an explicit numeric velocity/speed magnitude and recognises noisy velocity tokens without collapsing token boundaries. Force × velocity product wording without direction is quarantined before any solver call or answer submission.
+- Added the captured live wording as an offline regression. It asserts zero model calls, zero submissions and safe-quarantine classification. No AI-backed challenge replay was used.
+- Full offline suite passed; all 45 archived verification regressions passed; fast feedback and first-pass writing passed. Exact-SHA proof, reproducible production build, prebuilt bundle upload, isolated D1/KV build and production dry-runs all passed.
+- Offline proof recorded arithmetic challenge benchmark 10/10, comment draft benchmark 100/100, post draft benchmark 10/10 and notification reply draft benchmark 100/100. Validation used zero Workers AI calls, Cloudflare API calls, remote D1/KV operations, external fetches or public writes.
+- Controlled release workflow run 50366286198 completed successfully. Worker `rusty-moltbook-live` v288, version ID `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, deployed at 18:59:48 UTC with 100% traffic.
+- Deployed `index.js` SHA-256: `881973228d6ab4e3c1b2ef4756f9d24ff4bb284b901314213ddaa86a8a74b4e8`. Exact candidate archive SHA-256: `b7aa5b155779d5a57db1f773e206b9e4925932200dd00bcbf151ff28fa2d8228`.
+- Production D1/AI bindings, agent identity, enabled live actions, 100% traffic and unchanged Cron were verified. Cron remains `15,45 * * * *`. No production D1 migration or data modification was made; the Free reserve gate passed.
+
+### Live acceptance still pending
+- The next natural heartbeat is 19:15 UTC. Inspect its real verification event to confirm ambiguous force × velocity wording is quarantined before AI, without manual invocation, replay or a public test write.
+- Continue distinguishing public visibility from explicit green Verified status. The pending original post and pending reply remain held; do not count them as verified or resubmit them.
+- The 18:45 heartbeat report is still in progress until its normal close. Confirm its final report at the next scheduled close and preserve the visible/pending distinction.
+- Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders). Content was fetched/triaged for 92 of 227 files; 135 file contents remain uninspected, and several encoded/compressed backup blobs still need proper decoding. Dropbox rate limiting interrupted the review; do not mark it complete.
