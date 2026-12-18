@@ -58,7 +58,9 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
     : matchedIndex >= 0 ? matchedIndex
       : Math.max(0, Math.trunc(Number(variation) || 1) - 1) % Math.max(1, sourceTexts.length);
   const exactThreadSource = sourceTexts[sourceIndex] ?? '';
-  const [bodyPart = exactThreadSource, questionPart = ''] = exactThreadSource.split(';');
+  const suppliedSourceText = typeof payload.sourceText === 'string' && payload.sourceText.trim()
+    ? payload.sourceText : exactThreadSource;
+  const [bodyPart = suppliedSourceText, questionPart = ''] = suppliedSourceText.split(';');
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with check checks verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[A-Za-z0-9]+/g) ?? [])
     .map(token => token.toLowerCase())
@@ -90,8 +92,8 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
     : [];
   const reviewOptions = {
     recentTexts,
-    premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? '') + ' ' + String(payload.sourceText || exactThreadSource),
-    seed: String(payload.sourceText || exactThreadSource),
+    premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? '') + ' ' + suppliedSourceText,
+    seed: suppliedSourceText,
     requirePremiseAlignment: true,
     kind: 'comment'
   };
