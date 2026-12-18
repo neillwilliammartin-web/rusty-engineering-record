@@ -1629,8 +1629,15 @@ export async function runHeartbeat(input, ports) {
         // their safe type/code without falsely blaming Gemma.
         const pipelineErrorName = typeof error?.name === 'string' && /^[a-z][a-z0-9]{0,31}$/iu.test(error.name)
           ? error.name.toLowerCase() : null;
+        const safePipelineCodes = [
+          ['approved-post-source-does-not-fit-reserved-input', 'approved-post-source-does-not-fit-reserved-input'],
+          ['writing-context-exceeds-reserved-input-limit', 'writing-context-exceeds-reserved-input-limit'],
+          ['real discussion or subject context is required', 'writing-context-empty']
+        ];
+        const safeMessageCode = safePipelineCodes.find(([message]) =>
+          typeof error?.message === 'string' && error.message.includes(message))?.[1] ?? null;
         const pipelineErrorCode = typeof error?.code === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(error.code)
-          ? error.code.toLowerCase() : null;
+          ? error.code.toLowerCase() : safeMessageCode;
         const failureStage = error?.stage === 'usage-settlement' ? 'usage-settlement' : 'writing-pipeline';
         generated = {
           accepted: false,
