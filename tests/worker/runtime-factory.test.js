@@ -1866,9 +1866,9 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(reserved + headroom, cloudflareFreeLimit);
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
     'the public profile check requires status, own profile, public profile, posts and comments reads');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 7,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 15,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
     'one post plus three bounded comment readbacks have protected capacity');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 4,
     'notification pagination remains resumable but cannot starve higher-priority public readback');
@@ -1942,11 +1942,14 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return { ok: true };
   });
 
-  for (let reservation = 0; reservation < 2; reservation += 1) {
+  for (let reservation = 0; reservation < 1; reservation += 1) {
     for (const endpoint of ['thread', 'profile']) {
       await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-' + reservation);
       await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-' + reservation);
     }
+  }
+  for (let index = 0; index < 3; index += 1) {
+    await pools.recoveryFetch('https://example.com/recovery-follow-up-' + index);
   }
   await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
@@ -1958,9 +1961,9 @@ test('held-action recovery cannot consume immediate public readback capacity', a
   for (let index = 0; index < 16; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 24);
+  assert.equal(sent.length, 23);
   assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
-    name: 'readback-recovery', limit: 8, used: 8, remaining: 0
+    name: 'readback-recovery', limit: 7, used: 7, remaining: 0
   });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
     name: 'authoritative-readback', limit: 16, used: 16, remaining: 0
