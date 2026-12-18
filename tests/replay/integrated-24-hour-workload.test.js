@@ -676,7 +676,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const writerAiCalls = aiCalls.filter(call => !String(call.model).includes('glm-4.7-flash'));
   const criticAiCalls = aiCalls.filter(call => String(call.model).includes('glm-4.7-flash'));
   assert.equal(writerAiCalls.length, 20, 'five post and fifteen notification writer calls must be first-pass');
-  assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
+  assert.equal(criticAiCalls.length, 15, 'the five posts and ten first discussion joins use the protected fifteen-review daily allowance');
 
   assert.equal(await finalRuntime.repository.getNotificationPageCursor(), null,
     'the notification cursor must be cleared only after both pages are fully processed');
@@ -692,9 +692,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
   assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
-  assert.equal(aiBudget.used, 2_740, 'measured shared use plus 20 Rusty calls is counted in one ledger');
-  assert.equal(usage.calls, 22, 'two other-Worker reservations plus 20 Rusty AI calls');
-  assert.equal(usage.measured, 2_740);
+  assert.equal(aiBudget.used, 2_920, 'shared use plus twenty writer and fifteen critic calls is counted in one ledger');
+  assert.equal(usage.calls, 37, 'two other-Worker reservations plus twenty writer and fifteen critic calls');
+  assert.equal(usage.measured, 2_920);
+  assert.equal(usage.purposes['writing-critiques']?.calls, 15, 'independent critiques are separately attributed');
+  assert.equal(usage.purposes['writing-critiques']?.used, 180, 'all fifteen measured critic calls count against the shared Neuron ceiling');
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.equal(researchRuns, 48, 'the actual research lane must complete on all production-schedule wakes');
 });
