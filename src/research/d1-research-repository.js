@@ -1,6 +1,11 @@
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
+function compareResearchRecords(a, b) {
+  return String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
+    String(b.id).localeCompare(String(a.id));
+}
+
 function decode(row) {
   if (!row) return null;
   try { return JSON.parse(row.payload_json); } catch { throw new Error('research-record-json-is-invalid'); }
@@ -26,11 +31,18 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const movedOlder = wasPresent &&
         String(record.createdAt ?? '').localeCompare(String(previous.createdAt ?? '')) < 0;
       const records = cached.records.filter(item => item.id !== record.id);
-      if (matches) records.push(structuredClone(record));
-      records.sort((a, b) =>
-        String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
-        String(b.id).localeCompare(String(a.id))
-      );
+      if (matches) {
+        const nextRecord = structuredClone(record);
+        let low = 0;
+        let high = records.length;
+        while (low < high) {
+          const middle = (low + high) >>> 1;
+          if (compareResearchRecords(records[middle], nextRecord) <= 0) low = middle + 1;
+          else high = middle;
+        }
+        records.splice(low, 0, nextRecord);
+      }
+      const overflowed = records.length > cached.limit;
       const bounded = records.slice(0, cached.limit);
       // An incomplete top-N view cannot know which unseen older row should
       // replace a cached row that leaves the filter or moves behind its cutoff.
@@ -38,7 +50,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         recordCache.delete(key);
         continue;
       }
-      recordCache.set(key, { ...cached, records: bounded });
+      recordCache.set(key, { ...cached, complete: cached.complete && !overflowed, records: bounded });
     }
   };
   return Object.freeze({
