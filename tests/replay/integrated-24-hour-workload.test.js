@@ -626,7 +626,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   }));
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason})), notificationDraft, aiCalls: aiCalls.length}));
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete: ' + JSON.stringify({
+    completed: notificationJobs.filter(job => job?.state === 'completed').length,
+    states: notificationJobs.map(job => ({ id: job?.id, state: job?.state, priority: job?.priority, reason: job?.reason, nextAttemptAt: job?.nextAttemptAt, payload: job?.payload?.draftFailureReason })),
+    openJobs: (await finalRuntime.repository.listOpenJobs(100)).map(job => ({ id: job.id, kind: job.kind, priority: job.priority, state: job.state, reason: job.reason, nextAttemptAt: job.nextAttemptAt })),
+    notificationDraft, aiCalls: aiCalls.length
+  }));
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
