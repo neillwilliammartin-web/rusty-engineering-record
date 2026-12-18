@@ -132,13 +132,13 @@ const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-20b';
 // against its own measured reservation below.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   scheduledPosts: '@cf/openai/gpt-oss-20b',
-  scheduledPostRepairs: '@cf/openai/gpt-oss-20b',
+  scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionComments: '@cf/openai/gpt-oss-20b',
-  initialDiscussionCommentRepairs: '@cf/openai/gpt-oss-20b',
+  initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
