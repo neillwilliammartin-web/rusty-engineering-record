@@ -2,7 +2,7 @@ import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
-const DEFAULT_MAX_STEPS_PER_CRON = 2;
+const DEFAULT_MAX_STEPS_PER_CRON = 4;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
 
@@ -191,6 +191,49 @@ function isTerminalStep(result) {
   // Keep the bounded Cron batch moving so independent jobs get another chance.
   return ['completed', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
     ['completed', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
+}
+
+function safeStepReasonCode(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  return value.trim().split(':', 1)[0].replace(/[^a-z0-9_-]/giu, '-').slice(0, 64);
+}
+
+function summariseScheduledStep(step, index) {
+  const research = step?.research && typeof step.research === 'object' ? step.research : null;
+  const diagnostics = research?.discussionSourceDiagnostics && typeof research.discussionSourceDiagnostics === 'object'
+    ? research.discussionSourceDiagnostics : null;
+  const sources = Array.isArray(diagnostics?.sources) ? diagnostics.sources : [];
+  const warnings = Array.isArray(research?.warnings) ? research.warnings : [];
+  const notification = step?.notificationSync && typeof step.notificationSync === 'object'
+    ? step.notificationSync : null;
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  return {
+    step: index + 1,
+    status: step?.heartbeatReport?.status ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
+    action: step?.action ?? null,
+    reasonCode: safeStepReasonCode(step?.reason ?? step?.heartbeatReport?.reason),
+    jobKind: step?.job?.kind ?? step?.jobKind ?? null,
+    publicWrites: count(step?.publicWrites) ?? 0,
+    ordinaryCommentsSent: count(step?.ordinaryCommentsSent) ?? 0,
+    researchProfileStatus: step?.researchProfileStatus ?? null,
+    research: research ? {
+      discussionsFound: count(research.discussionsFound),
+      sourcePosts: count(diagnostics?.sourcePostCount),
+      eligibleDiscussions: count(diagnostics?.eligibleDiscussionCount),
+      unavailableSources: sources.filter(source => source?.status === 'unavailable').length,
+      threadsChecked: count(research.initialThreadsChecked),
+      commentsQueued: count(research.initialCommentsQueued),
+      commentsSkipped: count(research.initialCommentsSkipped),
+      draftFailures: count(research.initialCommentsDraftFailures),
+      warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
+    } : null,
+    notifications: notification ? {
+      available: notification.available === true,
+      replyJobsCreated: count(notification.replyJobsCreated),
+      replyJobsResumed: count(notification.replyJobsResumed),
+      pendingWork: Array.isArray(step?.pendingNotificationWork) ? step.pendingNotificationWork.length : 0
+    } : null
+  };
 }
 
 export function createScheduledHandler({
@@ -446,7 +489,8 @@ export function createScheduledHandler({
         ran: steps.some((step) => step?.ran === true),
         operationMode: last?.operationMode ?? 'online',
         status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
-        reason: last?.reason ?? null,
+        reason: safeStepReasonCode(last?.reason),
+        stepSummaries: steps.map(summariseScheduledStep),
         errorName: last?.errorName ?? null,
         errorCode: last?.errorCode ?? null,
         errorDescription: last?.errorDescription ?? null,
