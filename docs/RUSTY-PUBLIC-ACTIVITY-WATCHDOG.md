@@ -6,11 +6,11 @@ This monitor independently reads Rusty's public Moltbook profile so heartbeat re
 
 ## Trigger and timing
 
-- The monitor has **no separate cron schedule**.
-- It starts automatically when the **Rusty independent Cron wake watchdog** workflow completes on `main`.
-- It performs a live public read only when the parent workflow's original event was `schedule`. Pull-request and manually dispatched runs stay offline-fixture-only.
-- The parent Cron watchdog is scheduled for :00 and :30 UTC. When it completes, this monitor performs one public read. If GitHub delays the parent schedule, the child read is delayed too; the report records the actual read time and the parent run's actual time.
-- At a :15 report, use the newest completed readback after the previous :45 heartbeat (normally triggered by the :00 Cron check). At :45, use the newest completed readback after the previous :15 heartbeat (normally triggered by the :30 Cron check). If the parent was delayed, use the actual timestamps and say the evidence is late. The heartbeat just becoming due at :15/:45 remains pending/in progress until its own later execution and public readback are available.
+- The monitor runs independently at :00, :20, :30 and :50 UTC.
+- The :00 and :30 checks provide boundary snapshots; :20 and :50 are the post-heartbeat public readbacks for the preceding :15 and :45 heartbeat.
+- It does not depend on another GitHub workflow completing first, so a delayed Cron watchdog cannot silently suppress public readback.
+- It performs unauthenticated public GETs only. Pull-request and manual runs use offline fixtures and do not contact Moltbook.
+- The latest successful scheduled checkpoint is restored from a short-lived GitHub Actions artifact. If history cannot be restored, the report marks coverage as incomplete rather than inventing first-seen or deletion history.
 
 ## Public request and safety limits
 
