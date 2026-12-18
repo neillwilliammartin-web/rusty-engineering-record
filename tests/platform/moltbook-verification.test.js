@@ -3718,6 +3718,46 @@ test('explicit product of two force magnitudes does not require vector direction
   assert.equal(saved.at(-1).challengeSloPass, true);
 });
 
+test('accepts the exact live explicit product-of-forces challenge previously held as ambiguous', async () => {
+  const challengeText = 'A] LoObBsStTeEr ] lO^bStEr sWiMmS~ iN/ cUrReNt{ aNd| cLaW sNaPs- WiTh^ fOrCe TwEnTy ThReE NeUtOnS *~ aNoThEr < lOoObBsStTeEr> sTrUkEs\\\\ bAcK, cLaW fOrCe SeVeN NeUtOnS, wHaT iS tHe^ pRoDuCt, uM, hMm?';
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '*', confidence: 1,
+    aE: 'Twenty Three Newtons', bE: 'Seven Newtons',
+    opE: 'product', qE: 'what is the product?'
+  };
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-explicit-force-product',
+    clock: () => Date.parse('2026-12-18T16:46:15.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_live_explicit_force_product',
+      challenge_text: challengeText,
+      expires_at: '2026-12-18T16:51:00.000Z'
+    } }
+  }, { actionId: 'live-explicit-force-product', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '161.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.equal(saved.at(-1).challengeSloPass, true);
+});
+
 test('verification handles reported OCR number noise without inventing numbers', async () => {
   const cases = [
     {
