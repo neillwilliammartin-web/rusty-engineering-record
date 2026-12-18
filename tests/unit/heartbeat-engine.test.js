@@ -316,7 +316,7 @@ test('an unverified inbox never sends an old notification reply but does not blo
     jobs,
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify({ result, events: h.events, writes: h.platform.writes, heartbeatState: h.heartbeatState }));
   assert.equal(result.job.id, 'comment-during-inbox-outage');
   assert.equal(h.events.includes('submit'), true);
   assert.equal(h.events.some(item => item.includes('old-notification-reply')), false);
@@ -1456,7 +1456,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
     heartbeatState: blocked.heartbeatState,
     utcDateCount: 0
   }, blocked.ports);
-  assert.notEqual(held.job?.id, unread.id);
+  assert.notEqual(held.job?.id, unread.id, JSON.stringify({ held, writes: blocked.platform.writes }));
   assert.equal(blocked.platform.writes.length, 0, 'a recorded failed inbox read must still hold notification replies');
 });
 
