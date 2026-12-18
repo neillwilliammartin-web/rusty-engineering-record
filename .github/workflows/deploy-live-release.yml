@@ -2,7 +2,7 @@ name: Rusty controlled production release
 # Production release is automatic only for a push to the dedicated release branch by the authorised owner.
 # Manual dispatch remains available and requires the exact DEPLOY-<SHA> confirmation.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI proof and the account-wide Free reserve gate.
+# Production release requires exact-source CI, first-pass writing regression and the account-wide Free reserve gate.
 
 on:
   push:
@@ -128,42 +128,65 @@ jobs:
             exit 1
           }
           echo "Verified owner-authorized release trigger, exact release SHA, and recovered v98 source tree/build attestation."
-      - name: Wait for successful source CI and download the artifact for this exact commit
+      - name: Wait for successful exact-SHA source CI and first-pass writing regression
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
-          run_id=""
-          status=""
-          conclusion=""
+          source_run_id=""
+          source_status=""
+          source_conclusion=""
+          first_pass_run_id=""
+          first_pass_status=""
+          first_pass_conclusion=""
           for attempt in $(seq 1 90); do
-            runs="$(gh run list --workflow .github/workflows/rusty-source-ci.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
-            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
-            if [[ -n "$matching" ]]; then
-              run_id="$(jq -r '.databaseId' <<< "$matching")"
-              status="$(jq -r '.status' <<< "$matching")"
-              conclusion="$(jq -r '.conclusion // ""' <<< "$matching")"
-              if [[ "$status" == "completed" ]]; then
-                if [[ "$conclusion" != "success" ]]; then
-                  echo "::error::Source CI for the exact release commit completed with conclusion '$conclusion'."
-                  exit 1
-                fi
-                break
+            source_runs="$(gh run list --workflow .github/workflows/rusty-source-ci.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            source_match="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$source_runs")"
+            first_pass_runs="$(gh run list --workflow .github/workflows/first-pass-writing-regression.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            first_pass_match="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$first_pass_runs")"
+
+            if [[ -n "$source_match" ]]; then
+              source_run_id="$(jq -r '.databaseId' <<< "$source_match")"
+              source_status="$(jq -r '.status' <<< "$source_match")"
+              source_conclusion="$(jq -r '.conclusion // ""' <<< "$source_match")"
+              if [[ "$source_status" == "completed" && "$source_conclusion" != "success" ]]; then
+                echo "::error::Source CI for the exact release commit completed with conclusion '$source_conclusion'."
+                exit 1
               fi
+            fi
+
+            if [[ -n "$first_pass_match" ]]; then
+              first_pass_run_id="$(jq -r '.databaseId' <<< "$first_pass_match")"
+              first_pass_status="$(jq -r '.status' <<< "$first_pass_match")"
+              first_pass_conclusion="$(jq -r '.conclusion // ""' <<< "$first_pass_match")"
+              if [[ "$first_pass_status" == "completed" && "$first_pass_conclusion" != "success" ]]; then
+                echo "::error::First-pass writing regression for the exact release commit completed with conclusion '$first_pass_conclusion'."
+                exit 1
+              fi
+            fi
+
+            if [[ "$source_status" == "completed" && "$source_conclusion" == "success" &&
+                  "$first_pass_status" == "completed" && "$first_pass_conclusion" == "success" ]]; then
+              break
             fi
             sleep 10
           done
 
-          if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
-            echo "::error::No successful source CI artifact became available for the exact release commit."
+          if [[ -z "$source_run_id" || "$source_status" != "completed" || "$source_conclusion" != "success" ]]; then
+            echo "::error::No successful source CI run became available for the exact release commit."
+            exit 1
+          fi
+          if [[ -z "$first_pass_run_id" || "$first_pass_status" != "completed" || "$first_pass_conclusion" != "success" ]]; then
+            echo "::error::No successful first-pass writing regression became available for the exact release commit."
             exit 1
           fi
 
-          echo "SOURCE_CI_RUN_ID=$run_id" >> "$GITHUB_ENV"
+          echo "SOURCE_CI_RUN_ID=$source_run_id" >> "$GITHUB_ENV"
+          echo "FIRST_PASS_RUN_ID=$first_pass_run_id" >> "$GITHUB_ENV"
           mkdir -p artifacts/rusty-production-candidate
-          gh run download "$run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
+          gh run download "$source_run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
 
       - name: Verify the exact candidate artifact and extract the immutable bundle
         id: candidate_bundle
