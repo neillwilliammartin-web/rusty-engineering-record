@@ -1483,11 +1483,9 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  // Accept a literal plus located between the two separately measured force
-  // units even when OCR has fragmented the number words before those units.
-  const plusBetweenOperands = [...raw.matchAll(/\+/gu)].some(match =>
-    match.index > firstUnit.index + firstUnit[0].length && match.index < secondUnit.index);
-  if (!hasExplicitScalarPlusCue(raw) && !plusBetweenOperands) return false;
+  // A scalar total may use a binary plus between force operands or a
+  // trailing plus immediately before its total-force question.
+  if (!hasExplicitScalarPlusCue(raw) && !hasExplicitPlusCue(raw)) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
@@ -1506,8 +1504,8 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = hasExplicitScalarPlusCue(challengeText) || operationCueMatches(
-    /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
+  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
+    /(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
   const explicitTorque = operationCueMatches(/forcedistance/u, challengeText) &&
