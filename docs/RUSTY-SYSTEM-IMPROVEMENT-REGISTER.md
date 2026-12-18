@@ -177,7 +177,7 @@ Every material issue/fix must record:
 10. Natural live acceptance result and whether the metric improved.
 11. Remaining risk, next action and owner/status.
 
-## Immediate priorities
+## Historical priorities (superseded by the 18 December 2026 release)
 
 1. Complete end-to-end error-code coverage and durable error propagation (issue #481).
 2. Preserve and measure Gemma first-pass drafting and verification outcomes by failure stage.
@@ -189,3 +189,23 @@ Every material issue/fix must record:
 ## Safety boundaries
 
 No heartbeat replay, AI challenge replay, synthetic live SLO attempts, test public writes, unsafe retry of uncertain public actions, production D1 query while the daily read allowance is exhausted, paid services, plan upgrades, overages or reduced safety limits. Do not touch Barry Onions.
+
+
+## Current priorities — 18 December 2026, after Worker v262 deployment
+
+1. **Public activity readback:** wait for the first natural scheduled `:20`/`:50` watchdog run. Until it completes, public post/comment coverage remains unconfirmed; do not use manual GETs or test public actions to manufacture evidence.
+2. **First natural post-deployment heartbeat:** inspect the next natural `:15`/`:45` heartbeat report and reconcile it with saved events and public readback. Do not replay a heartbeat or challenge.
+3. **Notification backlog and pagination:** use natural inbox snapshots to confirm the cursor advances, unseen replies remain recoverable, and public reply visibility is independently confirmed.
+4. **Resource endurance:** monitor actual daily Neurons and Cloudflare Free usage against protected reserves. Do not raise limits, weaken reserves or spend production allowance on diagnostics.
+5. **Reliability reporting:** keep wake evidence, internal task completion, public visibility, challenge verification and resource state as separate report fields.
+
+## 18 December 2026 — consolidated reliability release deployed
+
+- PR [#692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692), release commit `2f36667863a321997387b94637b68d9a97194bc3`, candidate source `6ad930e37e5ddf193b521f06b24484abae426ecd`.
+- Exact-source CI passed 1,457/1,457 tests; the 48-slot offline workload and full-day resource proof passed. The exact-SHA writing acceptance proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies.
+- Controlled production release [run 50202058400](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202058400) succeeded. Cloudflare Worker v262 (`a5e9c397-04df-43f7-9fff-e6da1cbdacea`) receives 100% traffic; deployed bundle SHA-256 `5edf1411cc5aed579b948965bd27d6f0b35ef939109b2ddd973d39428d0d3e71` matched the immutable CI artifact.
+- The production Cron remains `15,45 * * * *`; D1/AI bindings and Rusty's identity were verified. The account-wide D1 reserve gate passed, protecting 1,250,000 reads and 25,000 writes. No D1 migration was applied.
+- Independent Cron wake watchdog [run 50201526323](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201526323) passed and found four successful natural scheduled invocations. This does not prove heartbeat task completion or public activity.
+- Engineering tests and proof generation made zero Cloudflare calls, Workers AI calls, remote D1/KV operations, Worker deployments, public writes or external fetches.
+- The earlier one-day notification fixture and Neuron-accounting defects, compact creative-history prompt truncation, and common writer-rule mismatch were corrected in the consolidated candidate and covered by the passing full suite.
+- Public activity watchdog's scheduled readback is still pending. Keep it as the primary live-evidence blocker.
