@@ -623,7 +623,7 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
       };
     }
-    if (JSON.stringify(compact).length > maxChars && compact.research?.length) delete compact.research;
+    if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
   }
   if (JSON.stringify(compact).length > maxChars && compact.recentHistory?.length > 1) {
     compact.recentHistory = preserveHistory
