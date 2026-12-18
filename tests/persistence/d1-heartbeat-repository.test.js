@@ -1389,3 +1389,34 @@ test('notification page and post cursors commit as one durable checkpoint across
   assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
   assert.equal((await reopened.getNotificationScanCursor()).postId, null);
 });
+
+
+test('bulk public action state lookup joins saved intents and outcomes for the requested jobs', async () => {
+  const { repository } = fixture();
+  const owner = job('bulk-public-state-owner', 'ordinary-comment', 2);
+  await repository.saveJob(owner);
+  const intent = createPublicActionIntent({
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: 'ordinary-comment',
+    sourceId: 'bulk-public-state-thread',
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  });
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' }
+  });
+
+  const states = await repository.listPublicActionStatesForJobs([owner.id, 'job-without-intent']);
+  assert.equal(states.length, 1);
+  assert.equal(states[0].jobId, owner.id);
+  assert.deepEqual(states[0].intent, intent);
+  assert.equal(states[0].outcome.transportOutcome, 'timeout');
+  assert.equal(states[0].outcome.resolution.state, 'uncertain');
+  assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+});
