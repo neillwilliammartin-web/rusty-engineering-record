@@ -1054,7 +1054,7 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
 });
 
-test('a visible post is not reported as verified until the green public badge is confirmed', () => {
+test('a visible-but-unverified post attempt is counted as visible and held, not verified', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-post',
     startedAt: '2026-12-18T16:00:00.000Z',
@@ -1062,18 +1062,27 @@ test('a visible post is not reported as verified until the green public badge is
     status: 'completed-with-holds',
     events: [createHeartbeatEvent({
       id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
-      at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
+      at: '2026-12-18T16:01:00.000Z', type: 'public-action-attempted',
       description: 'The post is publicly visible, but its green Verified badge is not confirmed.',
       details: {
-        actionKind: 'post', attempted: true, confirmed: true,
-        resolution: 'visible', verificationRequired: true,
-        verificationStatus: 'quarantined', publicVerificationStatus: 'pending'
+        wakeSlot: '2026-12-18T16:00:00.000Z',
+        actionKind: 'post', attempted: true, confirmed: false,
+        resolution: 'uncertain', publicReadbackVisible: true,
+        publicReadbackStatus: 'visible-unverified',
+        verificationRequired: true, verificationStatus: 'quarantined',
+        publicVerificationStatus: 'pending'
       }
     })]
   });
   assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1);
 });
