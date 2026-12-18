@@ -349,11 +349,13 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   });
   let profileResponse, profilePayload;
   const profileStartedMs = Date.now();
+  let profileResponseMs = null;
   try {
     profileResponse = await fetchImpl(PROFILE_ENDPOINT, requestOptions());
     if (profileResponse.status === 429) return failedReport(WATCHDOG_ERRORS.RATE_LIMITED, startedAt, 'Moltbook returned HTTP 429. The watchdog stopped without retrying.', profileResponse, startedMs);
     if (!profileResponse.ok) return failedReport(WATCHDOG_ERRORS.ENDPOINT_UNAVAILABLE, startedAt, 'Moltbook returned HTTP ' + profileResponse.status + '.', profileResponse, startedMs);
     profilePayload = await profileResponse.json();
+    profileResponseMs = Date.now() - profileStartedMs;
   } catch (error) {
     if (error instanceof SyntaxError) return failedReport(WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, startedAt, 'Moltbook returned a response that was not valid JSON.', profileResponse, startedMs);
     const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -369,7 +371,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   };
 
   const errors = [];
-  let commentsResponse = null, commentsStartedMs = Date.now(), commentsEndpointStatus = 'unavailable';
+  let commentsResponse = null, commentsStartedMs = Date.now(), commentsResponseMs = null, commentsEndpointStatus = 'unavailable';
   let commentItems = profileExtracted.comments;
   let commentsFieldExposed = profileExtracted.coverage.commentsFieldExposed;
   let commentsReturned = profileExtracted.coverage.commentsReturned;
@@ -378,6 +380,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   let commentsRateLimited = false;
   try {
     commentsResponse = await fetchImpl(COMMENTS_ENDPOINT, requestOptions());
+    commentsResponseMs = Date.now() - commentsStartedMs;
     if (commentsResponse.status === 429) {
       commentsRateLimited = true;
       commentsEndpointStatus = 'rate_limited';
@@ -464,8 +467,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
-    endpoint: { ...endpointEvidence(profileResponse, profileStartedMs), recordsReceived: extracted.posts.length },
-    commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), recordsReceived: extracted.comments.length },
+    endpoint: { ...endpointEvidence(profileResponse, profileStartedMs), responseMs: profileResponseMs, recordsReceived: extracted.posts.length },
+    commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), responseMs: commentsResponseMs, recordsReceived: extracted.comments.length },
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
     verificationSummary,
