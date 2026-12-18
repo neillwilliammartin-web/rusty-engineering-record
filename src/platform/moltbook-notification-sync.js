@@ -554,12 +554,17 @@ export function createMoltbookNotificationSynchronizer({
             }
           }
         } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-          // Do not abandon durable notification work when the live inbox endpoint
-          // is unavailable. The saved records below remain safe to process; the
-          // inbox cursor is retained so this page is retried on the next wake.
-          notificationInboxReadFailed = true;
-          notificationInboxReadError = {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+            // The local lane refused this GET before fetch. This is safe work
+            // deferral, not evidence that Moltbook or Cloudflare is unavailable.
+            notificationInboxReadDeferredForBudget = true;
+          } else {
+            // Do not abandon durable notification work when the live inbox endpoint
+            // is unavailable. The saved records below remain safe to process; the
+            // inbox cursor is retained so this page is retried on the next wake.
+            notificationInboxReadFailed = true;
+            notificationInboxReadError = {
             code: error?.code ?? error?.name ?? 'unknown',
             retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
               ? error.retryAttempts : null,
@@ -573,8 +578,9 @@ export function createMoltbookNotificationSynchronizer({
             endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
             platformError: typeof error?.platformError === 'string' ? error.platformError : null,
             platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
-            responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
-          };
+              responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+            };
+          }
         }
       }
 
