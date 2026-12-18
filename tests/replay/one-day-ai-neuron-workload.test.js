@@ -136,21 +136,19 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const templates = [
-    `Blimey, "${first}" has filed a formal complaint; otherwise, check "${second}" before tea, mate.`,
-    `Right then, "${first}" is on strike, so "${second}" needs checking before the next shift.`,
-    `Fair play, "${first}" deserves a performance review; otherwise, verify "${second}" before tea.`,
-    `Look, "${first}" jumped the queue, so "${second}" needs a proper check, mate.`,
-    `Honestly, "${first}" needs legal counsel; otherwise, "${second}" gets blamed again.`,
-    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
-    `Here's the snag: "${first}" retired before tea, so check "${second}" before signing off.`,
-    `Could "${first}" face a performance review unless "${second}" gets checked before tea?`,
-    `One thing: "${first}" is on strike; otherwise, "${second}" inherits the same mess.`,
-    `A useful check: "${first}" filed paperwork, so "${second}" needs a named owner.`,
-    `No messing, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
-    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`
+  const openers = ['Blimey', 'Right', 'Fair', 'Look', 'Honestly', 'Listen', 'Cor', 'Guv', 'Mate', 'Well', 'Oi', 'Crikey'];
+  const addresses = ['mate', 'guv', 'sunshine', 'boss', 'chief'];
+  const patterns = [
+    `"${first}" filed a formal complaint; who checks "${second}" before tea?`,
+    `"${first}" is on strike, so check "${second}" before the next shift.`,
+    `"${first}" jumped the queue; who verifies "${second}" before launch?`,
+    `"${first}" deserves a performance review; who signs off "${second}"?`,
+    `"${first}" needs legal counsel; otherwise "${second}" gets blamed again.`
   ];
-  return templates[Math.abs(Number(variation) || 0) % templates.length];
+  const sequence = Math.abs(Number(variation) || 0);
+  const opening = openers[Math.floor(sequence / addresses.length) % openers.length];
+  const address = addresses[sequence % addresses.length];
+  return `${opening} ${address}, ${patterns[sequence % patterns.length]}`;
 }
 
 function measuredNeurons(input, model) {
