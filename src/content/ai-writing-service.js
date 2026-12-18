@@ -1059,8 +1059,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
-    const baseCommentOutputLimit = purpose === 'initial-discussion-comment' ? 384 : 256;
-    const repairedCommentOutputLimit = 320;
+    const baseCommentOutputLimit = purpose === 'initial-discussion-comment' ? 128 : 256;
+    const repairedCommentOutputLimit = purpose === 'initial-discussion-comment' ? 128 : 320;
     const repairedCommunityCommentOutputLimit = 512;
     const outputTokenLimit = kind === 'comment'
       ? Math.min(repairAttempt > 0 && purpose === 'community-comment-repair'
@@ -1290,13 +1290,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // separately through the protected writingFeedbackRules field.
       const outputLimitedDiscussion = compactDiscussionPrompt && failureReason === 'ai-response-output-limited';
       const repairInstruction = outputLimitedDiscussion
-        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP].'
+        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': output one complete 8–18-word sentence, never exceed 25 words; no preamble or second sentence; include one exact thread detail, a clear stance and a useful reader consequence.'
         : failureReason === 'ai-response-output-limited'
           ? 'Complete the selected response; preserve its original point.'
           : compactDiscussionPrompt
-            ? typeof writingBrief?.instruction === 'string'
+            ? (typeof writingBrief?.instruction === 'string'
               ? briefText(writingBrief.instruction, 520)
-              : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
+              : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.') +
+                ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
+                ': one complete 8–18-word sentence, never more than 25 words; no preamble or second sentence; include one exact thread detail, a clear stance and a useful reader consequence; do not invent facts.'
             : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons, 'comment') + ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       let repairContext = cleanContext;
       try {
