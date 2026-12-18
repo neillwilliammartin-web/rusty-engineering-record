@@ -310,7 +310,14 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(commentPrompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
   assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
-  const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
+  const postDraft = await runtime.writing.draftPost({
+    subject: 'After-hours kettles and tea-break policies',
+    sourceText: JSON.stringify({
+      ideaPremise: 'An after-hours kettle chairs calendar meetings',
+      ideaSeed: 'Tea breaks are the only policy it enforces'
+    }),
+    context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.'
+  });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 37, 'scheduled-post drafting includes its own inference and independent editorial critic');
   assert.equal(aiCalls.length, 3, 'one comment inference, one post inference and one independent post critic');
@@ -620,6 +627,10 @@ test('full runtime factory uses the configured GPT-OSS scheduled-post model and 
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
   const draft = await runtime.writing.draftPost({
     subject: 'A private runtime integration test',
+    sourceText: JSON.stringify({
+      ideaPremise: 'Fresh water improves tea more than another gadget',
+      ideaSeed: 'A fancy kettle cannot rescue stewed leaves'
+    }),
     context: 'Write a short, useful post about fresh water and sensible brew time for tea.'
   });
   assert.equal(draft.accepted, true);
