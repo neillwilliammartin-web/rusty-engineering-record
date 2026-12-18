@@ -208,7 +208,7 @@ function scoreQuestionAlignment(text, seed) {
   });
   const draftTokens = new Set(concreteTokens(text));
   const questionTokens = concreteTokens(question);
-  const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\\?$/iu);
+  const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
   if (optionsMatch) {
     const options = optionsMatch.slice(1, 4).map(option => option.replace(/^the\s+/iu, '').toLocaleLowerCase('en-GB'));
     const matchedOptions = options.filter(option =>
