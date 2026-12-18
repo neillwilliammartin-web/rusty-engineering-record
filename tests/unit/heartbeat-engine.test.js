@@ -110,7 +110,7 @@ test('readback-only recovery returns public verification status separately from 
   assert.equal(submissions, 1, 'readback recovery must never resubmit the public action');
 });
 
-test('visible comments complete for the owner while visible posts await challenge verification', () => {
+test('visible but unverified public activity remains uncertain until the green badge is read back', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -118,7 +118,7 @@ test('visible comments complete for the owner while visible posts await challeng
       createdAt: '2026-12-15T19:00:00.000Z'
     });
     const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
-    assert.equal(result.state, kind === 'post' ? 'uncertain' : 'visible', kind);
+    assert.equal(result.state, 'uncertain', kind);
     assert.equal(result.retryable, false, kind);
     assert.match(result.reason, /verification-pending/u, kind);
   }
@@ -1373,7 +1373,7 @@ test('a comment cannot be counted green from a not-required submission or readba
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
 });
 
@@ -1407,7 +1407,7 @@ test('a visible but unverified comment stays held without blocking the next hear
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(held.job.state, 'deferred');
-  assert.equal(held.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(held.job.reason, 'comment-visible-verification-pending');
   assert.equal(held.resolution.state, 'uncertain');
   assert.equal(held.resolution.reason, 'comment-visible-verification-pending');
   assert.equal(held.publicReadback, 'visible-unverified');
