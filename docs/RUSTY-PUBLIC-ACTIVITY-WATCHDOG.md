@@ -61,7 +61,7 @@ A public item is not proof that a particular internal action attempt succeeded. 
 | RST-PUB-002 | Moltbook asked the watchdog to slow down; it stopped without retrying. |
 | RST-PUB-003 | Moltbook's response did not include the expected public activity fields, so the report is partial. |
 | RST-PUB-004 | A public item had no stable ID, so it cannot be safely matched or deduplicated. |
-| RST-PUB-005 | The last saved checkpoint could not be restored, so first-seen history may be incomplete. |
+| RST-PUB-005 | The previous run or saved checkpoint could not be read, so first-seen history may be incomplete. |
 
 Each error includes observed evidence and a safe next step. An unavailable endpoint is never described as Rusty failing to post or comment.
 
