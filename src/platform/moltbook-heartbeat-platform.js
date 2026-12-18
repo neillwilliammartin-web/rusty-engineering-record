@@ -1013,59 +1013,6 @@ export function createMoltbookHeartbeatPlatform({
         matchesTimestamp(item, intent.createdAt);
     });
     if (matches.length !== 1) {
-      if (matches.length === 0 && expectedCommentId &&
-          typeof readbackClient.getPublicAgentComments === 'function') {
-      // Deeply nested replies can be omitted by Moltbook's exact-thread
-      // comments endpoint while still appearing in the anonymous agent-comments
-      // list with their exact ID, post, author, text and verification badge.
-      // Use that public list as positive evidence only; absence never proves
-      // that a write failed and never authorises a duplicate submission.
-      if (expectedCommentId && typeof readbackClient.getPublicAgentComments === 'function') {
-        try {
-          const profileResponse = await readbackClient.getPublicAgentComments(expectedAgent, { limit: 100 });
-          const profileRows = rowsOf(profileResponse, 'comments');
-          if (profileRows) {
-            const profileMatch = flattenComments(profileRows).filter(item => {
-              const itemId = idOf(item);
-              const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
-              const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
-              const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
-              const hasAuthorEvidence = Boolean(author?.id ?? author?.name ??
-                item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
-              return String(itemId ?? '') === String(expectedCommentId) &&
-                (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
-                (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
-                contentOf(item) === expectedText &&
-                (!hasAuthorEvidence || authorMatches(item)) &&
-                matchesTimestamp(item, timestampReference);
-            });
-            if (profileMatch.length === 1) {
-              const comment = profileMatch[0];
-              const status = verificationStatusOf(comment);
-              const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
-              return {
-                available: true, authoritative: true, visible: true,
-                verified: status === 'verified', remoteId: String(idOf(comment)),
-                verificationStatus: status, threadListed: false,
-                profileListed: true,
-                parentRelationConfirmed: expectedParent ? String(parentId ?? '') === String(expectedParent) : true,
-                readbackSource: 'anonymous-public-agent-comments',
-                evidence: status === 'verified'
-                  ? 'anonymous-public-agent-comments-exact-id-content-post-author-and-green-badge-confirmed'
-                  : 'anonymous-public-agent-comments-exact-item-visible-but-green-badge-not-confirmed'
-              };
-            }
-          }
-        } catch (error) {
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
-              error?.failureCategory === 'worker_resource_limit') throw error;
-          // Keep the exact-thread result authoritative when the profile fallback
-          // is unavailable; a failed optional fallback is not a negative match.
-        }
-      }
-  
-  
-      }
       return {
         available: true,
         visible: false,
@@ -1153,6 +1100,55 @@ export function createMoltbookHeartbeatPlatform({
 
     const pagesRead = Math.min(MAX_PUBLIC_COMMENT_READBACK_PAGES, seenCursors.size + 1);
     if (matches.length !== 1) {
+      if (matches.length === 0 && expectedCommentId &&
+          typeof readbackClient.getPublicAgentComments === 'function') {
+        // Deeply nested replies can be omitted by Moltbook's exact-thread
+        // comments endpoint while still appearing in the anonymous agent-comments
+        // list with their exact ID, post, author, text and verification badge.
+        // Use that public list as positive evidence only; absence never proves
+        // that a write failed and never authorises a duplicate submission.
+        try {
+          const profileResponse = await readbackClient.getPublicAgentComments(expectedAgent, { limit: 100 });
+          const profileRows = rowsOf(profileResponse, 'comments');
+          if (profileRows) {
+            const profileMatch = flattenComments(profileRows).filter(item => {
+              const itemId = idOf(item);
+              const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
+              const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
+              const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
+              const hasAuthorEvidence = Boolean(author?.id ?? author?.name ??
+                item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
+              return String(itemId ?? '') === String(expectedCommentId) &&
+                (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
+                (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
+                contentOf(item) === expectedText &&
+                (!hasAuthorEvidence || authorMatches(item)) &&
+                matchesTimestamp(item, timestampReference);
+            });
+            if (profileMatch.length === 1) {
+              const comment = profileMatch[0];
+              const status = verificationStatusOf(comment);
+              const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
+              return {
+                available: true, authoritative: true, visible: true,
+                verified: status === 'verified', remoteId: String(idOf(comment)),
+                verificationStatus: status, threadListed: false,
+                profileListed: true,
+                parentRelationConfirmed: expectedParent ? String(parentId ?? '') === String(expectedParent) : true,
+                readbackSource: 'anonymous-public-agent-comments',
+                evidence: status === 'verified'
+                  ? 'anonymous-public-agent-comments-exact-id-content-post-author-and-green-badge-confirmed'
+                  : 'anonymous-public-agent-comments-exact-item-visible-but-green-badge-not-confirmed'
+              };
+            }
+          }
+        } catch (error) {
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+              error?.failureCategory === 'worker_resource_limit') throw error;
+          // Keep the exact-thread result authoritative when the profile fallback
+          // is unavailable; a failed optional fallback is not a negative match.
+        }
+      }
       return {
         available: true, visible: false, verificationStatus: 'unknown',
         evidence: matches.length > 1 ? 'more-than-one-matching-public-comment'
