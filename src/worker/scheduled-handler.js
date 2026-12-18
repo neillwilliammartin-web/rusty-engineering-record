@@ -428,24 +428,26 @@ export function createScheduledHandler({
         }
       }
       steps.push(result);
-      const researchProfile = result?.researchProfileAttempted ??
-        (['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null);
-      if (['a', 'b'].includes(researchProfile) && result?.research && typeof logger?.info === 'function') {
+      const heartbeatResult = result?.result && typeof result.result === 'object' ? result.result : result;
+      const researchProfile = heartbeatResult?.researchProfileAttempted ??
+        (['a', 'b'].includes(heartbeatResult?.researchProfileCompleted) ? heartbeatResult.researchProfileCompleted : null);
+      if (['a', 'b'].includes(researchProfile) && typeof logger?.info === 'function') {
+        const research = heartbeatResult.research ?? {};
         logger.info({
           event: 'rusty-research-profile-finished',
-          heartbeatId: result.logicalHeartbeatId ?? null,
+          heartbeatId: result.logicalHeartbeatId ?? heartbeatResult.logicalHeartbeatId ?? null,
           stepIndex,
           profile: researchProfile,
-          status: result.researchProfileStatus ??
-            (result.researchProfileCompleted === researchProfile ? 'completed' : 'failed'),
-          discussionsFound: Number(result.research.discussionsFound ?? 0),
-          initialThreadsChecked: Number(result.research.initialThreadsChecked ?? 0),
-          initialCommentsQueued: Number(result.research.initialCommentsQueued ?? 0),
-          initialCommentsSkipped: Number(result.research.initialCommentsSkipped ?? 0),
-          initialCommentsDraftFailures: Number(result.research.initialCommentsDraftFailures ?? 0),
-          initialCommentDraftFailureReasons: safeCountMap(result.research.initialCommentDraftFailureReasons),
-          initialCommentDraftQaFailures: safeCountMap(result.research.initialCommentDraftQaFailures),
-          feedItemsFound: Number(result.research.feedItemsFound ?? 0)
+          status: heartbeatResult.researchProfileStatus ??
+            (heartbeatResult.researchProfileCompleted === researchProfile ? 'completed' : 'failed'),
+          discussionsFound: Number(research.discussionsFound ?? 0),
+          initialThreadsChecked: Number(research.initialThreadsChecked ?? 0),
+          initialCommentsQueued: Number(research.initialCommentsQueued ?? 0),
+          initialCommentsSkipped: Number(research.initialCommentsSkipped ?? 0),
+          initialCommentsDraftFailures: Number(research.initialCommentsDraftFailures ?? 0),
+          initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
+          initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+          feedItemsFound: Number(research.feedItemsFound ?? 0)
         });
       }
       if (isTerminalStep(result)) break;
