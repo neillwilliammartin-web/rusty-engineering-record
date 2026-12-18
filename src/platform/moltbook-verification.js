@@ -1931,15 +1931,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
   const sourceForceUnits = unitSignature(challengeText);
   const forceProductContext = evidence => {
-    const sourceTokens = normalizeCueTokens(challengeText);
-    const phraseTokens = normalizeCueTokens(evidence);
-    if (!phraseTokens.length || phraseTokens.length > sourceTokens.length) return '';
-    for (let start = 0; start <= sourceTokens.length - phraseTokens.length; start += 1) {
-      if (phraseTokens.every((token, offset) => sourceTokens[start + offset] === token)) {
-        return sourceTokens.slice(Math.max(0, start - 8), Math.min(sourceTokens.length, start + phraseTokens.length + 8)).join(' ');
-      }
-    }
-    return '';
+    const source = normalizeEvidence(challengeText);
+    const phrase = normalizeEvidence(evidence);
+    const start = phrase ? source.indexOf(phrase) : -1;
+    return start < 0 ? '' : source.slice(Math.max(0, start - 36), Math.min(source.length, start + phrase.length + 36));
   };
   const forceProductHasOtherDimensionCue = evidence =>
     /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u
