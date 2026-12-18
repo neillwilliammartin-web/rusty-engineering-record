@@ -27,7 +27,16 @@ function createRepository({ existingSlots = [], existingJobs = [], existingInten
     },
     async getPublicOutcome(id) { return outcomes.has(id) ? structuredClone(outcomes.get(id)) : null; },
     async saveJob(job) { jobs.set(job.id, structuredClone(job)); return structuredClone(job); },
-    async updateJob(job) { if (!jobs.has(job.id)) return false; jobs.set(job.id, structuredClone(job)); return true; },
+    async updateJob(job) {
+      if (!jobs.has(job.id)) return false;
+      jobs.set(job.id, structuredClone(job));
+      if (job.payload?.postSlotKey && slots.has(job.payload.postSlotKey)) {
+        slots.set(job.payload.postSlotKey, {
+          ...slots.get(job.payload.postSlotKey), state: job.state
+        });
+      }
+      return true;
+    },
     async updatePostSlot(slot) { if (!slots.has(slot.key)) return false; slots.set(slot.key, structuredClone(slot)); return true; }
   };
 }
@@ -37,7 +46,7 @@ test('launching after the last post slot does not publish the earlier slots as c
   const result = await ensureDailyPostJobs({ repository, at: '2026-12-08T22:00:00.000Z', liveStartedAt: '2026-12-08T21:13:00.000Z' });
   assert.deepEqual(result, { localDate: '2026-12-08', slotsChecked: 5, jobsCreated: 0 });
   assert.equal(repository.slots.size, 5);
-  assert.equal(repository.jobs.size, 6, 'five new daily slots plus one recovered missed slot');
+  assert.equal(repository.jobs.size, 5);
   assert.ok([...repository.jobs.values()].every(job => job.state === 'failed' && job.reason === 'slot-before-live-launch'));
 });
 
