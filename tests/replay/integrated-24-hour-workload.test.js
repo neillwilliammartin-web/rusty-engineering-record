@@ -50,28 +50,53 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
 
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const payload = getFixtureUserPayload(input);
-  const sourceValues = [payload.sourceText, payload.discussionContext]
-    .filter(value => typeof value === 'string' && value.trim());
-  const source = sourceValues.map(value => {
-    try {
-      const parsed = JSON.parse(value);
-      if (parsed && typeof parsed === 'object') {
-        return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
+  const findSourceText = (value, depth = 0) => {
+    if (depth > 6 || value == null) return '';
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value);
+        const nested = findSourceText(parsed, depth + 1);
+        return nested || value;
+      } catch {
+        return value;
       }
-    } catch { /* ordinary thread text is already evidence */ }
-    return value;
-  }).join(' ');
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const nested = findSourceText(item, depth + 1);
+        if (nested) return nested;
+      }
+      return '';
+    }
+    if (typeof value === 'object') {
+      if (typeof value.sourceText === 'string') {
+        const nested = findSourceText(value.sourceText, depth + 1);
+        return nested || value.sourceText;
+      }
+      for (const key of ['discussionContext', 'notification', 'thread', 'discussion', 'context']) {
+        if (value[key] !== undefined) {
+          const nested = findSourceText(value[key], depth + 1);
+          if (nested) return nested;
+        }
+      }
+      for (const item of Object.values(value)) {
+        const nested = findSourceText(item, depth + 1);
+        if (nested) return nested;
+      }
+    }
+    return '';
+  };
+  const source = findSourceText(payload.discussionContext ?? payload.sourceText ?? payload);
   const stop = new Set('a an and are as at be by for from has have how if in is it its of on or the this to was were what when who why with that their your before after because which reckon about claim rusty number agent post comment reply thread notification parent asks next tell whether finished person replied deserves proper answer checks check verifies verify'.split(' '));
   const anchorsIn = value => [...new Set((value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [])
     .map(token => token.toLowerCase())
     .filter(token => token.length > 3 && !stop.has(token)))];
   const questionPart = source.split(';').at(-1) ?? source;
   const questionAnchors = anchorsIn(questionPart);
-  const bodyAnchors = anchorsIn(source.split(';')[0] ?? source);
-  const anchors = [...new Set([...questionAnchors, ...bodyAnchors])];
-  if (anchors.length < 2) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
-  const first = anchors[0];
-  const second = anchors[1];
+  const bodyAnchors = anchorsIn(source.split(';')[0] ?? source).sort((a, b) => b.length - a.length);
+  const first = questionAnchors[0] ?? bodyAnchors[0];
+  const second = questionAnchors[1] ?? bodyAnchors.find(anchor => anchor !== first);
+  if (!first || !second) throw new TypeError('full-day notification fixture requires two concrete thread anchors');
   const patterns = [
     `I reckon "${first}" matters, but people should check "${second}" because the problem needs evidence.`,
     `I don't buy "${first}" alone, mate; people need a proper reason for "${second}", because the job still depends on it.`,
