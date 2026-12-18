@@ -408,7 +408,7 @@ async function readRecentPublicCommentHistory(repository) {
 function fitCompactWritingBrief(value, maxChars, {
   instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
   preserveFeedback = false, preserveHistory = false, compactHistory = false,
-  compactNotificationPrompt = false, compactDiscussionPrompt = false, compactScheduledPostPrompt = false
+  compactNotificationPrompt = false, compactNotificationRepair = false, compactDiscussionPrompt = false, compactScheduledPostPrompt = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const researchSource = source.research ?? source.researchContext;
@@ -565,10 +565,10 @@ function fitCompactWritingBrief(value, maxChars, {
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64),
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 16 : 24),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 32 : 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, compactNotificationRepair ? 2 : 5, compactNotificationRepair ? 20 : 36),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 3 : 6, compactNotificationRepair ? 48 : 64),
         avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 6, 40),
         avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40)
       };
@@ -586,22 +586,21 @@ function fitCompactWritingBrief(value, maxChars, {
     };
   }
   if (compactNotificationPrompt && maxChars > 300 && maxChars <= 640) {
-    // Notification replies have a 1,800-character total input ceiling. Keep
-    // one verified reply example and one short, relevant research cue ahead of
-    // optional vocabulary, idea cards and raw history.
-    compact.instruction = briefText(source.instruction, 220);
+    // Repairs carry the original point and failed-category lessons in the same
+    // reserved input. Drop raw history and optional garnish; retain the ten-comment guard.
+    compact.instruction = briefText(source.instruction, compactNotificationRepair ? 120 : 220);
     compact.voice = [];
     compact.rules = [];
-    compact.inspiration = Array.isArray(compact.inspiration) ? compact.inspiration.slice(0, 1).map(item => ({
+    compact.inspiration = compactNotificationRepair ? [] : Array.isArray(compact.inspiration) ? compact.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 32)
     })) : [];
-    compact.cockneyVocabulary = Array.isArray(compact.cockneyVocabulary) ? compact.cockneyVocabulary.slice(0, 1).map(item => ({
+    compact.cockneyVocabulary = compactNotificationRepair ? [] : Array.isArray(compact.cockneyVocabulary) ? compact.cockneyVocabulary.slice(0, 1).map(item => ({
       phrase: briefText(item.phrase, 14), meaning: briefText(item.meaning, 18)
     })) : [];
-    compact.ideaPromptPool = Array.isArray(compact.ideaPromptPool) ? compact.ideaPromptPool.slice(0, 1).map(item => ({
+    compact.ideaPromptPool = compactNotificationRepair ? [] : Array.isArray(compact.ideaPromptPool) ? compact.ideaPromptPool.slice(0, 1).map(item => ({
       category: briefText(item.category, 16)
     })) : [];
-    compact.recentHistory = preserveHistory && Array.isArray(compact.recentHistory)
+    compact.recentHistory = !compactNotificationRepair && preserveHistory && Array.isArray(compact.recentHistory)
       ? compact.recentHistory.slice(0, 4).map(item => ({
           text: briefText(item.text, 48),
           category: briefText(item.category, 16),
@@ -609,11 +608,13 @@ function fitCompactWritingBrief(value, maxChars, {
           openingKey: briefText(item.openingKey, 16)
         }))
       : [];
-    compact.research = Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
+    compact.research = compactNotificationRepair ? [] : Array.isArray(compact.research) ? compact.research.slice(0, 1).map(item => ({
       title: briefText(item.title, 48), summary: briefText(item.summary, 40)
     })) : [];
-    compact.writingFeedbackRules = (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
-      .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
+    compact.writingFeedbackRules = compactNotificationRepair
+      ? briefStrings(source.writingFeedbackRules, 2, 60)
+      : (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
+        .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -721,7 +722,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 300 :
-        compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
+        compactNotificationPrompt ? (inputLimit <= 1_500 ? 72 : (repairAttempt > 0 ? 120 : 220)) :
           compactDiscussionPrompt ? 300 : compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
@@ -1184,7 +1185,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 760
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1196,11 +1197,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 75) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
-        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
-        preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
+        preserveHistory: compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt === 0),
         compactHistory: compactNotificationPrompt,
+        compactNotificationRepair: compactNotificationPrompt && purpose === 'notification-reply' && repairAttempt > 0,
         compactNotificationPrompt,
         compactDiscussionPrompt,
         compactScheduledPostPrompt
