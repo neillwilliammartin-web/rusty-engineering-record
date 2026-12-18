@@ -1222,7 +1222,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.doesNotMatch(prompt, /as if\\/as though, formal complaint, on strike/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Do not use 'I do not buy' as a stock catchphrase/i);
@@ -1957,7 +1957,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /visible checker-recognised turn when apt/i);
-  assert.doesNotMatch(prompt, /as if\\/as though, formal complaint, on strike/i);
+  assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
