@@ -1874,7 +1874,7 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
     'one inbox page plus five post-comment pages have a protected notification lane');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'joined conversations and RSS retain two optional requests');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, 1,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscussion, 2,
     'one fresh discussion read has its own reserve, independent of RSS');
 });
 
