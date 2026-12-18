@@ -1612,7 +1612,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
     }
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
-    if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
+    if (systemPrompt.length + userPrompt.length > inputLimit) {
+      const error = new Error('writing-context-exceeds-reserved-input-limit');
+      error.code = 'writing-context-exceeds-reserved-input-limit';
+      error.stage = 'prompt-sizing';
+      error.diagnostics = {
+        systemPromptChars: systemPrompt.length,
+        userPromptChars: userPrompt.length,
+        inputLimit
+      };
+      throw error;
+    }
     const now = clock.now();
     const jobId = `ai-writing:${purpose}:${crypto.randomUUID()}`;
     const callReservationEstimate = estimateWritingReservation({
