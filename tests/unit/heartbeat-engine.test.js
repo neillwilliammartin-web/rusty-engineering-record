@@ -1160,7 +1160,7 @@ test('fresh discussion work gets the action slot before an older readback-only r
     publicReadback: 'unavailable',
     submissionEvidence: { remoteId: 'old-remote-comment', submittedAt: '2026-12-07T12:00:01.000Z' },
     recordedAt: '2026-12-07T12:00:02.000Z',
-    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
   });
   const recovery = createJob({
     id: 'old-readback-recovery',
@@ -2621,8 +2621,8 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     actionId: id,
     idempotencyKey,
     transportOutcome: 'accepted',
-    publicReadback: 'unavailable',
-    publicReadbackEvidence: { available: false, visible: false, evidence: 'old timestamp false negative' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'pending', evidence: 'legacy visible comment awaiting verification' },
     submissionEvidence: {
       status: 201,
       remoteId: 'comment-from-current-day',
@@ -2635,8 +2635,9 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
   });
   const jobs = [createJob({
-    id, idempotencyKey, priority: 2, state: 'queued',
-    reason: 'retrying-readback-only-recovery',
+    id, idempotencyKey, priority: 2, state: 'held',
+    reason: 'public-readback-confirmed-verification-pending',
+    nextAttemptAt: null,
     kind: 'ordinary-comment', sourceId: 'parent-post', payload,
     createdAt: jobCreatedAt
   })];
