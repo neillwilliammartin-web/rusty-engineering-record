@@ -3336,7 +3336,7 @@ export function createMoltbookVerificationHandler({
         status: 'quarantined',
         verified: false,
         decision: 'must-remain-held',
-        reason: solverFailed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks'
+        reason: solverFailed ? 'challenge-solver-failed' : repeatedGroundedOperationFailure ? sharedDeterministicFailure : 'challenge-solution-failed-local-checks'
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
