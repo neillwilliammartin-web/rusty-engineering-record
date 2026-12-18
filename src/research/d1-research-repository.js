@@ -42,6 +42,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         }
         records.splice(low, 0, nextRecord);
       }
+      const overflowed = records.length > cached.limit;
       const bounded = records.slice(0, cached.limit);
       // An incomplete top-N view cannot know which unseen older row should
       // replace a cached row that leaves the filter or moves behind its cutoff.
@@ -49,7 +50,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         recordCache.delete(key);
         continue;
       }
-      recordCache.set(key, { ...cached, records: bounded });
+      recordCache.set(key, { ...cached, complete: cached.complete && !overflowed, records: bounded });
     }
   };
   return Object.freeze({
