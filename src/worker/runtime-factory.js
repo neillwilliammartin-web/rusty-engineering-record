@@ -254,7 +254,9 @@ export function createRustyWorkerRuntime(env, {
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
   enforceEditorialScore = true,
-  researchCycle = runAutonomousResearchCycle
+  researchCycle = runAutonomousResearchCycle,
+  platformOverride = null,
+  communityActionsOverride = null
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -341,10 +343,11 @@ export function createRustyWorkerRuntime(env, {
     fetchImpl: publicActionFetch, verificationHandler: verificationAdapter
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
+  const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
   const platform = Object.freeze({
-    ...liveHeartbeatPlatform,
+    ...selectedPlatform,
     submit: publicWritesEnabled
-      ? liveHeartbeatPlatform.submit
+      ? selectedPlatform.submit
       : async () => {
         const error = new Error('Rusty public actions are disabled by the environment');
         error.code = 'PUBLIC_ACTIONS_DISABLED';
@@ -353,7 +356,10 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient, fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, readbackRetryDelayMs: 4_000 })
+    ? (communityActionsOverride ?? createMoltbookCommunityActionClient({
+        apiKey, agentId, agentName, readClient: readbackClient, recoveryReadClient: readbackRecoveryClient,
+        fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, readbackRetryDelayMs: 4_000
+      }))
     : null;
 
   const researchInterests = Object.freeze([
