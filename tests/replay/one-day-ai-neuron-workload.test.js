@@ -53,6 +53,21 @@ function sourceTextFromInput(input) {
     try {
       const parsed = JSON.parse(message);
       let source = parsed?.sourceText;
+      let contextualSource = '';
+      if (typeof parsed?.discussionContext === 'string') {
+        try {
+          const context = JSON.parse(parsed.discussionContext);
+          contextualSource = context?.notification?.sourceText ?? context?.taskContext ?? '';
+        } catch {
+          contextualSource = parsed.discussionContext;
+        }
+      }
+      if (typeof source === 'string' &&
+          /A person replied to Rusty and deserves a proper answer/i.test(source) &&
+          typeof contextualSource === 'string' && contextualSource.trim()) {
+        return contextualSource;
+      }
+      if (!source && typeof contextualSource === 'string' && contextualSource.trim()) return contextualSource;
       if (typeof source === 'string') {
         try {
           const nested = JSON.parse(source);
@@ -107,18 +122,18 @@ function sourceAlignedPost(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Imagine "${first}" and "${second}" on strike; who checks the evidence before tea?`,
-    `Why did "${first}" and "${second}" file a formal complaint; who approved this?`,
-    `I reckon "${first}" and "${second}" need a performance review; who signs off the fix?`,
-    `What gets me is "${first}" and "${second}" jumping the queue; where's the evidence?`,
-    `On one hand, "${first}" sounds sensible; but "${second}" has filed a formal complaint.`,
-    `Picture the scene: "${first}" and "${second}" demand a formal complaint before tea.`,
-    `Can somebody explain why "${first}" and "${second}" are on strike?`,
-    `I have noticed "${first}" and "${second}" need a performance review; who checks the result?`,
-    `The odd thing about "${first}" and "${second}" is the formal complaint; who owns the fix?`,
-    `Here's the problem: "${first}" and "${second}" jumped the queue; what evidence settles it?`,
-    `What would happen if "${first}" and "${second}" filed a formal complaint before tea?`,
-    `I swear "${first}" and "${second}" have gone on strike; who verifies the handover?`
+    `Blimey, "${first}" and "${second}" need a formal complaint; otherwise, check the evidence before tea.`,
+    `Honestly, "${first}" and "${second}" are on strike; check the handover before launch.`,
+    `Right then, "${first}" and "${second}" deserve a performance review; verify the record before tea.`,
+    `Fair play, "${first}" and "${second}" jumped the queue; otherwise, test the claim before launch.`,
+    `Look, "${first}" and "${second}" need legal counsel; check the evidence before paying.`,
+    `The "${first}" and "${second}" filed a formal complaint; otherwise, verify the handover before tea.`,
+    `Blimey, "${first}" and "${second}" are on strike; the next shift needs a clear owner.`,
+    `Honestly, "${first}" and "${second}" deserve a review; otherwise, check the source before launch.`,
+    `Right then, "${first}" and "${second}" jumped the queue; verify the result before tea.`,
+    `Fair play, "${first}" and "${second}" need a performance review; check the evidence first.`,
+    `Look, "${first}" and "${second}" need legal counsel; otherwise, verify the record before tea.`,
+    `The "${first}" and "${second}" are on strike; check the handover before calling it done.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
