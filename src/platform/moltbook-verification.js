@@ -2996,10 +2996,8 @@ export function createMoltbookVerificationHandler({
           ...challengeCapture,
           status: result.status,
           completedAt: new Date(clock()).toISOString(),
-          verificationCode: ['unresolved', 'reconciliation-required'].includes(result.status)
-            ? challengeCapture.verificationCode : null,
-          challengeText: ['unresolved', 'reconciliation-required'].includes(result.status)
-            ? challengeCapture.challengeText : null
+          verificationCode: null,
+          challengeText: null
         };
         try { await saveChallenge(terminalCapture); } catch { /* final learning record remains authoritative */ }
       }
@@ -3353,7 +3351,6 @@ export function createMoltbookVerificationHandler({
       });
     }
 
-    answerSubmitted = first.answer;
     verifiedInterpretation = {
       operandA: first.a,
       operandB: first.b,
@@ -3366,6 +3363,25 @@ export function createMoltbookVerificationHandler({
       solverPasses: [firstPass, secondPass],
       evidence: attempts.find(item => item.pass === firstPass)?.evidence ?? null
     };
+    if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
+      let submitStateSaved = false;
+      try {
+        submitStateSaved = await saveChallenge({
+          ...challengeCapture,
+          status: 'submitting',
+          answerSubmissionStartedAt: new Date(clock()).toISOString()
+        }) !== false;
+      } catch {
+        submitStateSaved = false;
+      }
+      if (!submitStateSaved) {
+        return finish({
+          status: 'unresolved', verified: false, reason: 'challenge-submit-state-not-persisted',
+          decision: 'hold-without-submission', verificationRequired: true
+        });
+      }
+    }
+    answerSubmitted = first.answer;
     let verificationResponse;
     try {
       verificationResponse = await fetchMoltbookApi(fetchImpl, new URL(API_BASE + '/verify'), {
