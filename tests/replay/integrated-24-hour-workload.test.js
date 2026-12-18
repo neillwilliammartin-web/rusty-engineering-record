@@ -186,7 +186,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       let criticPayload = {};
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
-      const notificationPostMatch = allPromptText.match(/notice-post-(\\d+)/iu);
+      const notificationPostMatch = allPromptText.match(/notice-post-(\d+)/iu);
       const sourceIndex = notificationPostMatch ? Number(notificationPostMatch[1]) - 1 : -1;
 
       // The notification context carries its stable post ID in the compact
