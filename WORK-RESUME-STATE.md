@@ -1,6 +1,6 @@
 ## 18 December 2026 14:46 UTC — current resume point after PR #737
 
-**Production state:** PR #737 merged as `8cb0575a00ac31aee452136bffdce777737c248e`; Worker `rusty-moltbook-live` v277, version `e7d88efe-3b72-4a4c-a51d-2f6dbb5d2f0c`, deployment `d3bd0c3b-8a0d-4c30-a5ec-b3f6ec36cfe0`, 100% traffic, Cron `15,45 * * * *`.
+**Production state:** PR #737 merged as `8cb0575a00ac31aee452136bffdce777737c248e`; Worker `rusty-moltbook-live` v277, version `e7d88efe-b67a-4ed9-8b5a-08f0d4ec8586`, deployment `d3bd0c3b-fc9f-4ebf-a68a-494ec8de1228`, 100% traffic, Cron `15,45 * * * *`.
 
 **What changed:** original posts now usually target 20–60 words and 1–3 sentences, with a shorter 8–19-word one-liner allowed when stronger. The independent format gate allows 8–60 words and 1–3 sentences. Post prompts now favour natural Cockney voice, varied forms and a premise-specific comic payoff; entertainment and recognition count as reader value. No forced practical lesson, explicit consequence, generic engagement question or literal checker cue. The editor now recognises natural comic constructions and keeps the 7.5/10 floor with at least one point per category. Comments/replies retain their prior one-sentence 8–18-word target and 25-word ceiling.
 
