@@ -633,7 +633,13 @@ function fitCompactWritingBrief(value, maxChars, {
   }
   if (JSON.stringify(compact).length > maxChars && compact.successfulExamples?.length) {
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
+      contentType: item.contentType,
       tier: item.tier,
+      publicationConfirmed: true,
+      verificationStatus: item.verificationStatus,
+      ...(item.contentType === 'post'
+        ? { profileListed: true, renderedListed: item.renderedListed, profileReadbackSource: item.profileReadbackSource }
+        : { threadListed: true, readbackSource: item.readbackSource }),
       text: briefText(item.text, compactNotificationPrompt || compactDiscussionPrompt ? 56 : 36),
       instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.'
     }));
@@ -666,9 +672,14 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.instruction = briefText(source.instruction, 28);
     compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 1, 28);
     compact.successfulExamples = compact.successfulExamples.slice(0, 1).map(item => ({
+      contentType: item.contentType,
       tier: item.tier,
+      publicationConfirmed: true,
+      verificationStatus: item.verificationStatus,
+      threadListed: true,
+      readbackSource: item.readbackSource,
       text: briefText(item.text, 36),
-      instruction: 'Craft only; never copy.'
+      instruction: 'Verified public example; study craft only. Never copy wording, jokes or distinctive phrasing.'
     }));
     compact.research = compact.research?.slice(0, 1).map(item => ({
       title: briefText(item.title, 32), summary: briefText(item.summary, 18)
