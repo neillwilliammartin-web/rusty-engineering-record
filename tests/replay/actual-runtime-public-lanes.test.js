@@ -21,11 +21,6 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     AI: { async run() { return { response: 'A fully formed isolated draft with a clear point and proper punctuation.', usage: { neurons: 12 } }; } }
   };
-  const runtime = createRustyWorkerRuntime(env, {
-    clock,
-    fetchImpl: async () => { throw new Error('external network must not be used by this offline integration'); }
-  });
-
   const platformWrites = [];
   runtime.ports.platform = {
     async checkPublicProfile() {
@@ -41,7 +36,7 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
   };
 
   const communityWrites = [];
-  runtime.ports.communityActions = {
+  const communityActions = {
     async submit(intent) {
       communityWrites.push(structuredClone(intent));
       return {
@@ -66,6 +61,12 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
       };
     }
   };
+  const runtime = createRustyWorkerRuntime(env, {
+    clock,
+    fetchImpl: async () => { throw new Error('external network must not be used by this offline integration'); },
+    platformOverride: platform,
+    communityActionsOverride: communityActions
+  });
   runtime.ports.notifications = {
     async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] }; }
   };
